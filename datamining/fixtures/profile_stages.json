@@ -1,0 +1,12 @@
+{
+  "item": "Menu 00",
+  "stages": {
+    "fit_train": 182.0,
+    "test_predict_with_ci_ms": 90.24,
+    "test_predict_no_ci_ms": 42.19,
+    "future2_predict_with_ci_ms": 81.88,
+    "horizon30_predict_no_ci_ms": 31.69,
+    "test_saving_ms": 48.05,
+    "test_rows": 45
+  }
+}

@@ -7,26 +7,26 @@ use Filament\Forms\Components\TextInput;
 use Filament\Support\RawJs;
 
 /**
- * Helper for all numeric inputs in Filament forms.
- * Uses the Alpine $money mask for automatic thousands (dot) and decimal (comma) formatting.
- * Thousands dots are stripped before validation/saving; decimal commas are normalized to dots.
+ * Pembantu untuk semua input numerik di form Filament.
+ * Memakai mask Alpine $money untuk format ribuan (titik) dan desimal (koma) otomatis.
+ * Titik ribuan dihapus sebelum validasi/penyimpanan; koma desimal dinormalkan menjadi titik.
  */
 class NumericInput
 {
     /**
-     * Apply full numeric configuration to a TextInput:
-     * numeric() (number keyboard + validation) + type text (so mask works)
-     * + thousands/decimal mask + strip dots + dynamic rules (max + decimal/integer)
-     * + comma-to-dot normalization.
+     * Terapkan konfigurasi numerik lengkap ke TextInput:
+     * numeric() (keyboard angka + validasi) + type text (agar mask bekerja)
+     * + mask ribuan/desimal + hapus titik + aturan dinamis (max + decimal/integer)
+     * + normalisasi koma ke titik.
      *
-     * Accepts either a field name (created via TextInput::make()) or an existing TextInput,
-     * following the Laravel Builder idiom: normalize union types with an instanceof check.
+     * Menerima nama field (dibuat via TextInput::make()) atau TextInput yang sudah ada,
+     * mengikuti idiom Builder Laravel: normalkan tipe union dengan pemeriksaan instanceof.
      *
-     * @param  string | TextInput  $input  field name or pre-built TextInput instance
-     * @param  int  $maxDigits  number of integer digits (e.g. 6 = max 999.999, 9 = max 999.999.999)
-     * @param  int  $precision  decimal digits (0 = integer, 3 = max 3 decimals)
+     * @param  string | TextInput  $input  nama field atau instance TextInput siap pakai
+     * @param  int  $maxDigits  jumlah digit bilangan bulat (mis. 6 = maks 999.999, 9 = maks 999.999.999)
+     * @param  int  $precision  digit desimal (0 = bilangan bulat, 3 = maks 3 desimal)
      */
-    public static function apply(string | TextInput $input, int $maxDigits, int $precision): TextInput
+    public static function apply(string|TextInput $input, int $maxDigits, int $precision): TextInput
     {
         $input = $input instanceof TextInput ? $input : TextInput::make($input);
 
@@ -44,7 +44,7 @@ class NumericInput
     }
 
     /**
-     * Preset: money (maxDigits 9, integer): price, amount, total_cost, etc.
+     * Preset: uang (maxDigits 9, bilangan bulat): price, amount, total_cost, dll.
      */
     public static function money(string $name): TextInput
     {
@@ -52,7 +52,7 @@ class NumericInput
     }
 
     /**
-     * Preset: quantity (maxDigits 6, 3 decimals): quantity, quantity_used, etc.
+     * Preset: kuantitas (maxDigits 6, 3 desimal): quantity, quantity_used, dll.
      */
     public static function quantity(string $name): TextInput
     {
@@ -60,11 +60,11 @@ class NumericInput
     }
 
     /**
-     * Maximum input length (characters), including thousand dots & decimal comma.
-     * Used only for the HTML maxlength attribute, NOT for validation
-     * (validation uses rulesFor(), since max_digits is broken for decimals).
+     * Panjang input maksimum (karakter), termasuk titik ribuan & koma desimal.
+     * Hanya dipakai untuk atribut maxlength HTML, BUKAN untuk validasi
+     * (validasi memakai rulesFor(), karena max_digits rusak untuk desimal).
      *
-     * Examples: (6,3) → "999.999,999" = 11; (9,0) → "999.999.999" = 11; (6,0) → "999.999" = 7.
+     * Contoh: (6,3) → "999.999,999" = 11; (9,0) → "999.999.999" = 11; (6,0) → "999.999" = 7.
      */
     public static function maxLengthFor(int $maxDigits, int $precision): int
     {
@@ -75,10 +75,10 @@ class NumericInput
     }
 
     /**
-     * Build validation rules from maxDigits & precision.
-     * Uses native Laravel rules (max + decimal/integer) instead of max_digits,
-     * which is broken for decimal values (Laravel counts string length and
-     * rejects any non-digit character, e.g. the decimal dot).
+     * Bangun aturan validasi dari maxDigits & precision.
+     * Memakai aturan bawaan Laravel (max + decimal/integer), bukan max_digits,
+     * yang rusak untuk nilai desimal (Laravel menghitung panjang string dan
+     * menolak karakter non-digit, misalnya titik desimal).
      *
      * @return array<int, string>
      */
@@ -98,8 +98,8 @@ class NumericInput
     }
 
     /**
-     * Map a unit value to decimal precision:
-     * gram/ml → 0 (integer only), others (kg/liter/pcs/sachet) → 3.
+     * Petakan nilai satuan ke presisi desimal:
+     * gram/ml → 0 (hanya bilangan bulat), lainnya (kg/liter/pcs/sachet) → 3.
      */
     public static function precisionForUnit(?string $unit): int
     {
@@ -107,10 +107,10 @@ class NumericInput
     }
 
     /**
-     * Alpine $money mask with Indonesian formatting:
-     * - thousands separator: '.' (automatic, e.g. 15000 → 15.000)
-     * - decimal separator: ',' (comma)
-     * - precision: number of decimal digits (0 = integer, 3 = max 3 decimals)
+     * Mask Alpine $money dengan format Indonesia:
+     * - pemisah ribuan: '.' (otomatis, mis. 15000 → 15.000)
+     * - pemisah desimal: ',' (koma)
+     * - precision: jumlah digit desimal (0 = bilangan bulat, 3 = maks 3 desimal)
      */
     public static function mask(int $precision): RawJs
     {
@@ -118,7 +118,7 @@ class NumericInput
     }
 
     /**
-     * Convert decimal comma (Indonesian format) to dot for numeric validation & DB.
+     * Ubah koma desimal (format Indonesia) menjadi titik untuk validasi numerik & DB.
      */
     public static function normalizeState(mixed $state): mixed
     {

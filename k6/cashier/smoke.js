@@ -24,12 +24,12 @@ export default function () {
     ensureLoggedIn();
 
     const endpoints = [
-        { name: 'Dashboard',      url: `${BASE_URL}/cashier/dashboard` },
-        { name: 'Pesanan Baru',   url: `${BASE_URL}/cashier/pesanan-baru` },
-        { name: 'Pesanan Aktif',  url: `${BASE_URL}/cashier/pesanan-aktif` },
-        { name: 'Riwayat',        url: `${BASE_URL}/cashier/riwayat` },
-        { name: 'Profil',         url: `${BASE_URL}/cashier/profil` },
-        { name: 'Detail Pesanan', url: `${BASE_URL}/cashier/order/7396` },
+        { name: 'Dashboard',      url: `${BASE_URL}/kasir/dashboard` },
+        { name: 'Pesanan Baru',   url: `${BASE_URL}/kasir/pesanan-baru` },
+        { name: 'Pesanan Aktif',  url: `${BASE_URL}/kasir/pesanan-aktif` },
+        { name: 'Riwayat',        url: `${BASE_URL}/kasir/riwayat-pesanan` },
+        { name: 'Profil',         url: `${BASE_URL}/kasir/profil` },
+        { name: 'Detail Pesanan', url: `${BASE_URL}/kasir/pesanan/7396` },
     ];
 
     for (const ep of endpoints) {

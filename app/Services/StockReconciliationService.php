@@ -11,15 +11,24 @@ use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
+/**
+ * Penyesuaian stok manual dan rekonsiliasi selisih bahan.
+ *
+ * Transaction: yes (createManualAdjustment).
+ * Side effects: stock_adjustments, stock_movements, ingredient_batches.
+ * Caller: Filament StockAdjustment and Stock batch pages.
+ */
 class StockReconciliationService
 {
     public function __construct(
         protected InventoryService $inventoryService
     ) {}
+
     public static function generateAdjustmentCode(): string
     {
         $dateKey = now()->format('dmy');
         $todayCount = StockAdjustment::whereDate('created_at', today())->count();
+
         return sprintf('ADJ-%s-%d', $dateKey, $todayCount + 1);
     }
 

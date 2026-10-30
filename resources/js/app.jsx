@@ -5,8 +5,11 @@ import { route } from 'ziggy-js';
 import { ORANGE } from '@/theme';
 import CashierLayout from '@/Layouts/CashierLayout';
 import '../css/app.css';
+import '../css/system/tokens.css';
+import '../css/system/primitives.css';
+import '../css/system/customer.css';
 
-// Make route() available globally (used in components)
+// Membuat route() tersedia global (dipakai di komponen)
 window.route = (name, params, absolute) => route(name, params, absolute);
 
 const pages = import.meta.glob('./Pages/**/*.jsx');

@@ -20,6 +20,6 @@ class StockAdminSmokeTest extends TestCase
 
         $this->get('/admin/penyesuaian-stok')->assertSuccessful();
         $this->get('/admin/bahan-baku')->assertSuccessful();
-        $this->get('/admin/bahan-baku/' . $ingredient->id . '/history')->assertSuccessful();
+        $this->get('/admin/bahan-baku/'.$ingredient->id.'/history')->assertSuccessful();
     }
 }

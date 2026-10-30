@@ -2,28 +2,31 @@
 
 namespace App\Filament\Resources\ReceivableResource\Pages;
 
-use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Filament\Forms\Components\NumericInput;
 use App\Filament\Resources\ReceivableResource;
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Services\ReceivableService;
 use App\Support\Formatter;
+use App\Support\LimitGuard;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
 
 class RiwayatBayar extends Page implements HasTable
 {
@@ -55,26 +58,17 @@ class RiwayatBayar extends Page implements HasTable
                         ->state(fn (): string => Formatter::rupiah((float) $this->order->total_amount)),
                     TextEntry::make('dibayar')
                         ->label('Total Dibayar')
-                        ->state(fn (): string => Formatter::rupiah((float) $this->order->orderPayments->sum('amount')))
+                        ->state(fn (): string => Formatter::rupiah((float) $this->order->paid_amount))
                         ->color('success'),
                     TextEntry::make('sisa')
                         ->label('Sisa')
-                        ->state(function (): string {
-                            $remaining = (float) $this->order->total_amount - (float) $this->order->orderPayments->sum('amount');
-
-                            return Formatter::rupiah($remaining);
-                        })
-                        ->color(function (): string {
-                            $remaining = (float) $this->order->total_amount - (float) $this->order->orderPayments->sum('amount');
-
-                            return $remaining > 0 ? 'danger' : 'success';
-                        }),
+                        ->state(fn (): string => Formatter::rupiah((float) $this->order->remaining_amount))
+                        ->color(fn (): string => $this->order->remaining_amount > 0 ? 'danger' : 'success'),
                     TextEntry::make('status')
                         ->label('Status')
-                        ->state(fn () => $this->order->status)
+                        ->state(fn (): string => $this->order->is_paid ? 'Lunas' : 'Belum Lunas')
                         ->badge()
-                        ->color(fn (): string => $this->order->status === OrderStatus::Completed ? 'success' : 'warning')
-                        ->formatStateUsing(fn (): string => $this->order->status === OrderStatus::Completed ? 'Lunas' : 'Belum Lunas'),
+                        ->color(fn (): string => $this->order->is_paid ? 'success' : 'warning'),
                 ])->columns(4),
             EmbeddedTable::make(),
         ]);
@@ -83,7 +77,7 @@ class RiwayatBayar extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(OrderPayment::where('order_id', $this->order->id))
+            ->query(OrderPayment::where('order_id', $this->order->id)->with('cashier'))
             ->columns([
                 TextColumn::make('payment_date')
                     ->label('Waktu')
@@ -96,45 +90,62 @@ class RiwayatBayar extends Page implements HasTable
                 TextColumn::make('payment_method')
                     ->label('Metode')
                     ->badge()
-                    ->formatStateUsing(fn (?PaymentMethod $state): string => match ($state) {
-                        PaymentMethod::Cash => 'Tunai',
-                        PaymentMethod::Qris => 'QRIS',
-                        default => $state?->label() ?? '-',
-                    }),
+                    ->formatStateUsing(fn (?PaymentMethod $state): string => $state?->label() ?? '-'),
+                TextColumn::make('cashier.name')
+                    ->label('Kasir')
+                    ->default('-'),
+                TextColumn::make('note')
+                    ->label('Catatan')
+                    ->wrap()
+                    ->toggleable(),
+                TextColumn::make('voided_at')
+                    ->label('Void')
+                    ->dateTime('d M Y, H:i')
+                    ->placeholder('-')
+                    ->color('danger'),
             ])
             ->defaultSort('payment_date', 'desc')
             ->recordActions([
-                EditAction::make()
-                    ->modalHeading('Edit Pembayaran')
+                Action::make('void_payment')
+                    ->label('Void')
+                    ->icon(Heroicon::OutlinedXCircle)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Batalkan Pembayaran')
+                    ->modalDescription('Baris pembayaran tidak dihapus; status void disimpan agar jejak audit tetap ada.')
+                    ->visible(fn (OrderPayment $record): bool => $record->voided_at === null && LimitGuard::allowsWrites())
                     ->form([
-                        NumericInput::money('amount')
-                            ->label('Jumlah')
+                        TextInput::make('reason')
+                            ->label('Alasan')
                             ->required()
-                            ->minValue(1)
-                            ->prefix('Rp'),
-                        Select::make('payment_method')
-                            ->label('Metode')
-                            ->options([
-                                PaymentMethod::Cash->value => 'Tunai',
-                                'transfer' => 'Transfer',
-                                PaymentMethod::Qris->value => 'QRIS',
-                            ])
-                            ->native(false)
-                            ->required(),
-                        DateTimePicker::make('payment_date')
-                            ->label('Tanggal')
-                            ->required(),
+                            ->maxLength(255),
                     ])
-                    ->after(function () {
-                        $this->order->refresh();
-                        $this->order->recalculatePaymentStatus();
-                    }),
-                DeleteAction::make()
-                    ->modalHeading('Hapus Pembayaran')
-                    ->modalDescription('Yakin ingin menghapus pembayaran ini? Sisa pembayaran akan dihitung ulang sehingga status pembayaran tetap sesuai.')
-                    ->after(function () {
-                        $this->order->refresh();
-                        $this->order->recalculatePaymentStatus();
+                    ->action(function (OrderPayment $record, array $data): void {
+                        if (! LimitGuard::allowsWrites()) {
+                            Notification::make()
+                                ->danger()
+                                ->title('Mode baca-saja')
+                                ->body('Sistem sedang dalam mode '.LimitGuard::label().'. Void pembayaran ditunda sementara.')
+                                ->send();
+
+                            return;
+                        }
+
+                        try {
+                            app(ReceivableService::class)->voidPayment($record, auth()->user(), $data['reason']);
+                            $this->order->refresh();
+
+                            Notification::make()
+                                ->success()
+                                ->title('Pembayaran di-void')
+                                ->send();
+                        } catch (AuthorizationException $e) {
+                            Notification::make()
+                                ->danger()
+                                ->title('Tidak berhak')
+                                ->body($e->getMessage())
+                                ->send();
+                        }
                     }),
             ]);
     }
@@ -144,6 +155,7 @@ class RiwayatBayar extends Page implements HasTable
         return [
             Action::make('catat_pembayaran')
                 ->label('Catat Pembayaran')
+                ->visible(fn (): bool => LimitGuard::allowsWrites())
                 ->modalHeading('Catat Pembayaran Baru')
                 ->form([
                     NumericInput::money('amount')
@@ -165,33 +177,36 @@ class RiwayatBayar extends Page implements HasTable
                         ->label('Tanggal')
                         ->required()
                         ->default(now()),
+                    TextInput::make('note')
+                        ->label('Catatan')
+                        ->maxLength(255),
                 ])
-                ->action(function (array $data) {
-                    $totalPaid = (float) $this->order->orderPayments()->sum('amount');
-                    $remaining = (float) $this->order->total_amount - $totalPaid;
-
-                    if ((float) $data['amount'] > $remaining) {
+                ->action(function (array $data): void {
+                    if (! LimitGuard::allowsWrites()) {
                         Notification::make()
                             ->danger()
-                            ->title('Pembayaran melebihi sisa')
-                            ->body("Sisa pembayaran: " . Formatter::rupiah($remaining))
+                            ->title('Mode baca-saja')
+                            ->body('Sistem sedang dalam mode '.LimitGuard::label().'. Pembayaran tidak dapat dicatat.')
                             ->send();
+
                         return;
                     }
 
-                    $this->order->orderPayments()->create([
-                        'amount' => $data['amount'],
-                        'payment_method' => $data['payment_method'],
-                        'payment_date' => $data['payment_date'],
-                    ]);
+                    try {
+                        app(ReceivableService::class)->recordPayment($this->order, $data, auth()->user());
+                        $this->order->refresh();
 
-                    $this->order->recalculatePaymentStatus();
-                    $this->order->refresh();
-
-                    Notification::make()
-                        ->success()
-                        ->title('Pembayaran tercatat')
-                        ->send();
+                        Notification::make()
+                            ->success()
+                            ->title('Pembayaran tercatat')
+                            ->send();
+                    } catch (ValidationException $e) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Pembayaran tidak valid')
+                            ->body(collect($e->errors())->flatten()->first())
+                            ->send();
+                    }
                 }),
         ];
     }

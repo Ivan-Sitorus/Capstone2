@@ -8,6 +8,7 @@ use App\Filament\Resources\ReceivableResource\Pages\RiwayatBayar;
 use App\Filament\Resources\ReceivableResource\Tables\ReceivableTable;
 use App\Models\Order;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -17,9 +18,9 @@ class ReceivableResource extends Resource
 {
     protected static ?string $model = Order::class;
 
-    protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBanknotes;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Transaksi';
+    protected static string|UnitEnum|null $navigationGroup = 'Transaksi';
 
     protected static ?string $navigationLabel = 'Piutang';
 
@@ -34,12 +35,12 @@ class ReceivableResource extends Resource
 
     public static function canCreate(): bool
     {
-        return \Filament\Facades\Filament::auth()->user()?->role === UserRole::Admin;
+        return Filament::auth()->user()?->role === UserRole::Admin;
     }
 
     public static function canEdit($record): bool
     {
-        return \Filament\Facades\Filament::auth()->user()?->role === UserRole::Admin;
+        return Filament::auth()->user()?->role === UserRole::Admin;
     }
 
     public static function canDelete($record): bool

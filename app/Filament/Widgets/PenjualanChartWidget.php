@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\OrderStatus;
 use App\Filament\Support\ChartPalette;
 use App\Models\Order;
+use App\Support\DbDialect;
 use Filament\Support\RawJs;
 use Filament\Widgets\LineChartWidget;
 use Illuminate\Support\Carbon;
@@ -12,9 +13,10 @@ use Livewire\Attributes\On;
 
 class PenjualanChartWidget extends LineChartWidget
 {
-    protected int | string | array $columnSpan = 2;
+    protected int|string|array $columnSpan = 2;
 
     public ?string $from = null;
+
     public ?string $until = null;
 
     private function rangeFrom(): string
@@ -39,6 +41,7 @@ class PenjualanChartWidget extends LineChartWidget
     {
         $from = Carbon::parse($this->rangeFrom())->translatedFormat('d M Y');
         $until = Carbon::parse($this->rangeUntil())->translatedFormat('d M Y');
+
         return "Penjualan ({$from} - {$until})";
     }
 
@@ -62,14 +65,14 @@ class PenjualanChartWidget extends LineChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => $fromDate->translatedFormat('d M Y') . ' - ' . $untilDate->translatedFormat('d M Y'),
+                    'label' => $fromDate->translatedFormat('d M Y').' - '.$untilDate->translatedFormat('d M Y'),
                     'data' => $current,
                     'borderColor' => '#3B6FD4',
                     'backgroundColor' => 'rgba(59, 111, 212, 0.1)',
                     'fill' => true,
                 ],
                 [
-                    'label' => $previousFrom->translatedFormat('d M Y') . ' - ' . $previousUntil->translatedFormat('d M Y'),
+                    'label' => $previousFrom->translatedFormat('d M Y').' - '.$previousUntil->translatedFormat('d M Y'),
                     'data' => $previous,
                     'borderColor' => '#E8692A',
                     'backgroundColor' => 'rgba(232, 105, 42, 0.1)',
@@ -81,7 +84,7 @@ class PenjualanChartWidget extends LineChartWidget
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 
@@ -118,7 +121,7 @@ class PenjualanChartWidget extends LineChartWidget
         }
 
         Order::query()
-            ->selectRaw("to_char(created_at, 'YYYY-MM-DD') as day, sum(total_amount) as total")
+            ->selectRaw(DbDialect::dateFormat('created_at', 'YYYY-MM-DD').' as day, sum(total_amount) as total')
             ->whereDate('created_at', '>=', $from)
             ->whereDate('created_at', '<=', $to)
             ->where('status', '!=', OrderStatus::Cancelled->value)

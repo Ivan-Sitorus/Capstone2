@@ -14,15 +14,16 @@ class TrackCashierHistory
     public function __construct(
         protected CashierHistoryService $cashierHistoryService
     ) {}
+
     /**
-     * Handle an incoming request.
+     * Tangani request yang masuk.
      *
-     * Only maintains existing sessions for cashier staff.
-     * - Closes expired sessions (idle > 30 min)
-     * - Updates last_activity_at (throttled to once per 60s)
+     * Hanya memelihara sesi yang sudah ada untuk staf kasir.
+     * - Menutup sesi kedaluwarsa (idle > 30 menit)
+     * - Memperbarui last_activity_at (dibatasi sekali per 60 detik)
      *
-     * Session creation ONLY happens in AuthController after successful login.
-     * This middleware does NOT create sessions. It only maintains them.
+     * Pembuatan sesi HANYA terjadi di AuthController setelah login berhasil.
+     * Middleware ini TIDAK membuat sesi. Middleware ini hanya memeliharanya.
      */
     public function handle(Request $request, Closure $next): Response
     {

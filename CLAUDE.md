@@ -32,7 +32,7 @@ Fase ini mencakup modul Pelanggan (mobile PWA), Kasir (desktop web), Panel Admin
 | Web Server | FrankenPHP / Nginx |
 | Deployment | Docker (FrankenPHP) + Vercel (opsional) |
 | Payment | Manual (Cash / QRIS) |
-| Data Mining | Python 3.13 + FastAPI + scikit-learn + Prophet |
+| Data Mining | Python 3.15.1 + FastAPI + scikit-learn + Prophet |
 
 > **Data Mining:** Terintegrasi: FastAPI di `datamining/` (port 8001); pipeline K-Means/Prophet/FP-Growth mengembalikan **data JSON saja**. Admin memakai **komponen native Filament** (Resources + Widget chart/tabel) yang membaca tabel `datamining_runs`; proses dijalankan `App\Services\DataMiningRunner` (fire-and-forget `POST /run`). Utilitas pemilihan K di `datamining/kmeans_utils.py` (+ uji paritas).
 
@@ -41,7 +41,7 @@ Fase ini mencakup modul Pelanggan (mobile PWA), Kasir (desktop web), Panel Admin
 ## Panel Admin (Filament v5)
 
 Panel `/admin` (guard `admin`; hanya role admin **dan** status `active` yang boleh masuk) berisi:
-Dashboard (filter rentang tanggal), Menu & Kategori, Bahan Baku (+batch/riwayat), Penyesuaian Stok, Pesanan, Piutang, QR Code Meja (token opaque `qr_token`), Riwayat Kasir, Akun Staff (status Aktif/Nonaktif), Pengaturan Struk & WhatsApp (`/admin/pengaturan-struk-dan-whatsapp`), dan 5 modul Data Mining berbasis Resource native Filament (`prediksi-menu`, `klasterisasi-menu`, `prediksi-bahan-baku`, `klasterisasi-bahan-baku`, `asosiatif-menu`).
+Dashboard (filter rentang tanggal), Menu & Kategori, Bahan Baku (+batch/riwayat), Penyesuaian Stok, Pesanan, Piutang, QR Code Meja (short code 8 karakter), Riwayat Kasir, Akun Staff (status Aktif/Nonaktif), Pengaturan Struk & WhatsApp (`/admin/pengaturan-struk-dan-whatsapp`), dan 5 modul Data Mining berbasis Resource native Filament (`prediksi-menu`, `klasterisasi-menu`, `prediksi-bahan-baku`, `klasterisasi-bahan-baku`, `asosiatif-menu`).
 
 Aturan tampilan admin: label Bahasa Indonesia, tanggal `d M Y` atau `d M Y, H:i:s`, rentang data `d M Y s/d d M Y`, durasi `N detik`, tanpa bulk action, tombol aksi `Buat …`. Date picker dashboard & data mining memakai `native(true)` (bisa diklik dan diketik).
 
@@ -803,9 +803,9 @@ menu_ingredients   : id, menu_id FK, ingredient_id FK NULL, quantity_used, unit
 
 **cafe_tables**
 ```sql
-id, table_number INT UNIQUE, qr_token VARCHAR(64) NULL UNIQUE, qr_code VARCHAR UNIQUE, timestamps, softDeletes
+id, table_number INT UNIQUE, short_code VARCHAR(8) NULL UNIQUE, timestamps, softDeletes
 ```
-> QR memakai `qr_token` (opaque, anti-enumerasi), bukan id sekuensial.
+> QR memakai `short_code` base62 8 karakter, bukan id sekuensial maupun UUID.
 
 **orders**
 ```sql
@@ -899,4 +899,4 @@ VITE_APP_URL="${APP_URL}"
 7. **Cart pelanggan**: Zustand (runtime) + IndexedDB (offline persistence), sync via `useCart.js`
 8. **Polling**: halaman status & kanban kasir → `router.reload({ only: ['...'] })` atau hook `usePolling` tiap 5-10 detik
 9. **Format**: `formatRupiah` dkk dari `@/helpers.js`; warna dari `@/theme.js`, TIDAK boleh hardcode format angka/warna manual
-10. **QR Code**: per meja, format `{APP_URL}/order?table={qr_token}` (token opaque, bukan id sekuensial)
+10. **QR Code**: per meja, format `{APP_URL}/pelanggan/identitas?table={short_code}` (short code, bukan id sekuensial)

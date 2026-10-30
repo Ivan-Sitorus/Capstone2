@@ -53,7 +53,7 @@ export default function () {
     // Halaman Menu
     group('Halaman Menu', function () {
         var res = http.get(
-            BASE_URL + '/customer/menu?table=' + tableId,
+            BASE_URL + '/pelanggan/menu?table=' + tableId,
             { headers: webHeaders(), redirects: 5 }
         );
         var ok = check(res, {
@@ -71,7 +71,7 @@ export default function () {
     var orderCode = null;
     group('Buat Pesanan', function () {
         var res = http.post(
-            BASE_URL + '/api/order',
+            BASE_URL + '/api/pesanan',
             buildOrderPayload(tableId, randomMenus(2)),
             { headers: jsonHeaders(), redirects: 5 }
         );

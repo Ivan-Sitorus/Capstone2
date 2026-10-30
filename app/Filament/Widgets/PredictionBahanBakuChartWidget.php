@@ -3,13 +3,17 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Support\ChartPalette;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
 use App\Models\DataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Support\RawJs;
 use Filament\Widgets\BarChartWidget;
 
 class PredictionBahanBakuChartWidget extends BarChartWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
@@ -18,14 +22,9 @@ class PredictionBahanBakuChartWidget extends BarChartWidget
         return 'Total Prediksi Penggunaan Bahan Baku (2 hari ke depan)';
     }
 
-    protected function getPollingInterval(): ?string
-    {
-        return '5s';
-    }
-
     protected function getData(): array
     {
-        $run = DataminingRun::find($this->runId) ?? DataminingRun::latestCompleted('prediction-bahan-baku');
+        $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('prediction-bahan-baku');
         $summary = $run?->payload['summary_table'] ?? [];
 
         return [
@@ -42,7 +41,7 @@ class PredictionBahanBakuChartWidget extends BarChartWidget
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 

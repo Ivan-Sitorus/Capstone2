@@ -1,0 +1,155 @@
+# Profil `lite-sqlite`: satu server kecil / mini-PC dengan SQLite.
+#
+#   cp .env.example .env          # lalu isi APP_KEY + APP_URL
+#   docker compose -f docker-compose.lite.yml up -d --build
+#   docker compose -f docker-compose.lite.yml exec app php artisan migrate --force
+#
+# Tidak ada service PostgreSQL/Redis di profil ini. Database, upload, dan
+# dokumen privat disimpan di named volume supaya tetap ada saat container
+# dibuat ulang. Lihat docs/deployment/lite-sqlite.md.
+#
+# Catatan teknis: volume `lite-database` menutupi direktori database/ dari
+# image, jadi migrations/seeders/factories di-bind ulang read-only di
+# bawahnya. Tanpa itu `artisan migrate` tidak menemukan file migrasi.
+
+name: minepos-lite
+
+x-lite-db-env: &lite-db-env
+    DB_CONNECTION: 'sqlite'
+    DB_DATABASE: '/var/www/html/database/database.sqlite'
+    DB_FOREIGN_KEYS: 'true'
+    DB_SQLITE_TRANSACTION_MODE: 'IMMEDIATE'
+    DB_SQLITE_BUSY_TIMEOUT: '5000'
+    DB_SQLITE_JOURNAL_MODE: 'WAL'
+    DB_SQLITE_SYNCHRONOUS: 'NORMAL'
+
+x-lite-app-env: &lite-app-env
+    APP_ENV: 'production'
+    APP_DEBUG: 'false'
+    APP_URL: '${LITE_APP_URL:-http://localhost:8081}'
+    APP_KEY: '${APP_KEY:-}'
+    LOG_CHANNEL: 'stderr'
+    LOG_LEVEL: '${LITE_LOG_LEVEL:-warning}'
+    <<: *lite-db-env
+    # Cache/queue di database agar app dan worker melihat state yang sama.
+    SESSION_DRIVER: 'database'
+    CACHE_STORE: 'database'
+    QUEUE_CONNECTION: 'database'
+    FILESYSTEM_DISK: 'local'
+    DATAMINING_URL: 'http://datamining:8001'
+    DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
+
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: 'minepos-lite:latest'
+        # Named volume baru dimiliki root; siapkan file DB dan permission
+        # sebelum menyerahkan proses ke supervisord image.
+        entrypoint:
+            - '/bin/sh'
+            - '-c'
+            - |
+                set -eu
+                if [ -z "${APP_KEY:-}" ]; then
+                    echo "APP_KEY kosong: isi APP_KEY di .env (php artisan key:generate --show)." >&2
+                    exit 1
+                fi
+                mkdir -p /var/www/html/database \
+                    /var/www/html/storage/app/public \
+                    /var/www/html/storage/app/private
+                touch /var/www/html/database/database.sqlite
+                chown -R www-data:www-data \
+                    /var/www/html/database \
+                    /var/www/html/storage/app/public \
+                    /var/www/html/storage/app/private
+                chmod 775 /var/www/html/database
+                chmod 664 /var/www/html/database/database.sqlite
+                exec /usr/local/bin/startup.sh
+        environment:
+            <<: *lite-app-env
+        volumes:
+            - 'lite-database:/var/www/html/database'
+            - './database/migrations:/var/www/html/database/migrations:ro'
+            - './database/seeders:/var/www/html/database/seeders:ro'
+            - './database/factories:/var/www/html/database/factories:ro'
+            - 'lite-uploads:/var/www/html/storage/app/public'
+            - 'lite-private:/var/www/html/storage/app/private'
+        ports:
+            - '${LITE_APP_PORT:-8081}:80'
+        networks:
+            - lite
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:80/up"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 30s
+        restart: unless-stopped
+
+    # Worker Laravel untuk queue `datamining`. Memakai UID www-data Alpine
+    # (82) supaya file WAL SQLite tetap bisa ditulis bersama app.
+    worker:
+        image: 'minepos-lite:latest'
+        command: ["php", "artisan", "queue:work", "--queue=datamining", "--tries=1", "--timeout=900", "--sleep=2"]
+        user: 'www-data'
+        environment:
+            <<: *lite-app-env
+        volumes:
+            - 'lite-database:/var/www/html/database'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - lite
+        restart: unless-stopped
+
+    datamining:
+        build:
+            context: .
+            dockerfile: datamining/Dockerfile
+        image: 'minepos-datamining:latest'
+        # UID 82 = www-data pada image PHP Alpine, sehingga SQLite/WAL dapat
+        # dibaca-tulis oleh kedua container tanpa permission drift.
+        user: '82:82'
+        environment:
+            DB_DRIVER: 'sqlite'
+            DB_DATABASE: '/var/www/html/database/database.sqlite'
+            DB_SQLITE_BUSY_TIMEOUT: '5000'
+            HOME: '/tmp'
+            MPLCONFIGDIR: '/tmp/matplotlib'
+            PYTHONDONTWRITEBYTECODE: '1'
+            TZ: 'Asia/Jakarta'
+            DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
+            DATAMINING_ALLOWED_ORIGINS: '${DATAMINING_ALLOWED_ORIGINS:-}'
+        volumes:
+            - 'lite-database:/var/www/html/database'
+        # Hanya Laravel di network `lite` yang boleh memanggil FastAPI.
+        expose:
+            - '8001'
+        mem_limit: 1g
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - lite
+        healthcheck:
+            test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+            interval: 15s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+        restart: unless-stopped
+
+networks:
+    lite:
+        driver: bridge
+
+volumes:
+    lite-database:
+        driver: local
+    lite-uploads:
+        driver: local
+    lite-private:
+        driver: local

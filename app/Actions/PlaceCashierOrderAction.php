@@ -2,22 +2,32 @@
 
 namespace App\Actions;
 
-use App\Enums\MenuStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
-use App\Exceptions\MenuUnavailableException;
+use App\Enums\PaymentMethod;
 use App\Http\Requests\StoreOrderRequest;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\InventoryService;
+use App\Services\Orders\OrderLineBuilder;
+use App\Services\Stock\StockReservationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Use case: membuat pesanan kasir dan langsung memotong stok.
+ *
+ * Transaction: yes (order, item, validasi stok, dan pemotongan batch).
+ * Side effects: orders, order_items, stock_movements, ingredient_batches.
+ * Caller: CashierOrderCreateController.
+ */
 class PlaceCashierOrderAction
 {
     public function __construct(
         protected InventoryService $inventoryService,
+        protected StockReservationService $stockReservations,
+        protected OrderLineBuilder $lineBuilder,
     ) {}
 
     public function handle(StoreOrderRequest $request): array
@@ -30,52 +40,32 @@ class PlaceCashierOrderAction
                 'order_type' => OrderType::Cashier->value,
                 'payment_method' => $request->payment_method,
                 'customer_name' => $request->customer_name,
-                'status' => OrderStatus::Pending->value,
+                'phone' => $request->phone,
+                'status' => $request->payment_method === PaymentMethod::PayLater->value
+                    ? OrderStatus::Unpaid->value
+                    : OrderStatus::Pending->value,
                 'total_amount' => 0,
             ]);
 
-            $isMahasiswa = (bool) $request->input('is_mahasiswa', false);
-            $total = 0;
-            $itemsToInsert = [];
+            $hasDiscountAccess = (bool) $request->input('has_discount_access', false);
 
-            $menuIds = collect($request->items)->pluck('menu_id')->unique()->all();
-            // Lock the referenced menus for the duration of the transaction and
-            // re-check the status from fresh rows: the POS grid/cache may still
-            // show a menu that was deactivated between page load and submit.
-            $menus = Menu::whereIn('id', $menuIds)->lockForUpdate()->get()->keyBy('id');
+            // Kunci menu selama transaksi dan susun baris dari baris terbaru:
+            // grid/cache POS bisa saja masih menampilkan menu yang dinonaktifkan
+            // antara muat halaman dan kirim.
+            $lines = $this->lineBuilder->build(
+                $order,
+                $request->items,
+                fn (Menu $menu): int => $menu->priceFor($hasDiscountAccess),
+            );
 
-            foreach ($request->items as $position => $item) {
-                $menu = $menus->get($item['menu_id']);
+            // Kasir mengurangi stok langsung, jadi validasi memakai aturan
+            // availability yang sama dengan pesanan QR. Pemeriksaan diulang di
+            // dalam transaksi agar dua kasir tidak menjual porsi yang sama.
+            $this->stockReservations->ensureAvailable($lines['quantities']);
 
-                if (! $menu || $menu->status !== MenuStatus::Active) {
-                    throw new MenuUnavailableException(
-                        'Menu '.($menu?->name ?? "#{$item['menu_id']}").' tidak tersedia.'
-                    );
-                }
+            OrderItem::insert($lines['rows']);
 
-                $unitPrice = ($isMahasiswa && $menu->is_student_discount && $menu->student_price !== null)
-                    ? $menu->student_price
-                    : $menu->price;
-                $subtotal = $unitPrice * (int) $item['quantity'];
-
-                $itemsToInsert[] = [
-                    'order_id' => $order->id,
-                    'menu_id' => $menu->id,
-                    'item_position' => $position,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $unitPrice,
-                    'cost_price' => (int) $menu->cost_price,
-                    'subtotal' => $subtotal,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
-
-                $total += $subtotal;
-            }
-
-            OrderItem::insert($itemsToInsert);
-
-            $order->update(['total_amount' => $total]);
+            $order->update(['total_amount' => $lines['total']]);
             $orderModel = $order;
 
             $this->inventoryService->processSaleForOrder($order);

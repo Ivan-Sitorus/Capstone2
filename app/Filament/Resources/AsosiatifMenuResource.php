@@ -7,10 +7,13 @@ use App\Filament\Resources\AsosiatifMenuResource\Pages\ViewAsosiatifMenu;
 use App\Filament\Resources\AsosiatifMenuResource\Tables\AsosiatifMenuTable;
 use App\Filament\Widgets\AssociationChartWidget;
 use App\Filament\Widgets\AssociationSummaryWidget;
+use App\Filament\Widgets\DataminingBusinessNarrativeWidget;
+use App\Filament\Widgets\DataminingBusinessSummaryWidget;
 use App\Filament\Widgets\DataminingPreprocessingLogsWidget;
 use App\Filament\Widgets\DataminingRunStatsWidget;
 use App\Filament\Widgets\FrequentItemsWidget;
 use App\Models\DataminingRun;
+use App\Support\Feature;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables\Table;
@@ -23,9 +26,9 @@ class AsosiatifMenuResource extends Resource
 
     protected static ?string $model = DataminingRun::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-link';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-link';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Analitik';
+    protected static string|UnitEnum|null $navigationGroup = 'Analitik';
 
     protected static ?string $navigationLabel = 'Asosiasi Menu';
 
@@ -36,6 +39,14 @@ class AsosiatifMenuResource extends Resource
     protected static ?string $slug = 'asosiatif-menu';
 
     protected static ?int $navigationSort = 13;
+
+    public static function canViewAny(): bool
+    {
+        // Halaman analitik mengikuti feature flag profil deployment; Prophet
+        // hanya tersedia bila flag datamining dan prophet sama-sama aktif.
+        return Feature::enabled('datamining')
+            && parent::canViewAny();
+    }
 
     public static function getEloquentQuery(): Builder
     {
@@ -55,6 +66,14 @@ class AsosiatifMenuResource extends Resource
     public static function canDelete($record): bool
     {
         return true;
+    }
+
+    public static function getBusinessWidgets(): array
+    {
+        return [
+            DataminingBusinessSummaryWidget::class,
+            DataminingBusinessNarrativeWidget::class,
+        ];
     }
 
     public static function getResultWidgets(): array

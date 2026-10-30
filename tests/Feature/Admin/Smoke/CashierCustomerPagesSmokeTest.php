@@ -49,6 +49,6 @@ class CashierCustomerPagesSmokeTest extends TestCase
             }
         }
 
-        $this->assertEmpty($failed, 'Halaman gagal: ' . implode(', ', $failed));
+        $this->assertEmpty($failed, 'Halaman gagal: '.implode(', ', $failed));
     }
 }

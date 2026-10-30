@@ -2,7 +2,8 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use App\Support\Formatter;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -10,7 +11,9 @@ use Filament\Widgets\TableWidget;
 
 class FrequentItemsWidget extends TableWidget
 {
-    protected int | string | array $columnSpan = 1;
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 1;
 
     public ?int $runId = null;
 
@@ -22,8 +25,9 @@ class FrequentItemsWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
+            ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
-                $run = DataminingRun::find($this->runId);
+                $run = DataminingPayload::run($this->runId);
                 $rows = $run?->payload['freq_1_itemsets'] ?? [];
 
                 return collect($rows)

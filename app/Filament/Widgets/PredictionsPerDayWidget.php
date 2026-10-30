@@ -2,27 +2,41 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Support\Carbon;
 
 class PredictionsPerDayWidget extends TableWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
     protected function getTableHeading(): ?string
     {
-        return 'Prediksi 2 Hari ke Depan';
+        $payload = DataminingPayload::payload($this->runId);
+        $days = (int) ($payload['horizon_days'] ?? 0);
+
+        if ($days < 1) {
+            $first = $payload['predictions'][0]['forecast'] ?? [];
+
+            $days = is_array($first) ? count($first) : 0;
+        }
+
+        return $days > 0 ? "Prediksi {$days} Hari ke Depan" : 'Prediksi Harian';
     }
 
     public function table(Table $table): Table
     {
         return $table
+            ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
-                $run = DataminingRun::find($this->runId);
+                $run = DataminingPayload::run($this->runId);
                 $predictions = $run?->payload['predictions'] ?? [];
 
                 $rows = [];
@@ -56,7 +70,7 @@ class PredictionsPerDayWidget extends TableWidget
                         }
 
                         try {
-                            return \Illuminate\Support\Carbon::parse($state)->translatedFormat('d M Y');
+                            return Carbon::parse($state)->translatedFormat('d M Y');
                         } catch (\Throwable) {
                             return (string) $state;
                         }

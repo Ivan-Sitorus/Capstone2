@@ -32,13 +32,13 @@ class MenuAvailabilityTest extends TestCase
         $menu = $this->makeMenu('inactive');
 
         $response = $this->actingAs($cashier)
-            ->from(route('kasir.new-order'))
-            ->post(route('kasir.new-order.store'), [
+            ->from(route('kasir.order.create'))
+            ->post(route('kasir.order.create.store'), [
                 'payment_method' => 'cash',
                 'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
             ]);
 
-        $response->assertRedirect(route('kasir.new-order'));
+        $response->assertRedirect(route('kasir.order.create'));
         $response->assertSessionHas('error');
 
         $this->assertDatabaseCount('orders', 0);
@@ -52,7 +52,7 @@ class MenuAvailabilityTest extends TestCase
 
         $response = $this->postJson(route('customer.order.store'), [
             'customer_name' => 'Budi',
-            'table_id' => $table->id,
+            'table_code' => $table->short_code,
             'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
         ]);
 
@@ -69,8 +69,8 @@ class MenuAvailabilityTest extends TestCase
         $menu = $this->makeMenu('active');
 
         $response = $this->actingAs($cashier)
-            ->from(route('kasir.new-order'))
-            ->post(route('kasir.new-order.store'), [
+            ->from(route('kasir.order.create'))
+            ->post(route('kasir.order.create.store'), [
                 'payment_method' => 'cash',
                 'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
             ]);

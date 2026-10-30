@@ -1,0 +1,110 @@
+<?php
+
+namespace Tests\Feature\Customer;
+
+use App\Models\CafeTable;
+use App\Models\Category;
+use App\Models\Menu;
+use App\Models\Order;
+use App\Support\CustomerSession;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class CustomerTableBindingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeMenu(): Menu
+    {
+        $category = Category::create(['name' => 'Kopi']);
+
+        return Menu::create([
+            'category_id' => $category->id,
+            'name' => 'Espresso',
+            'price' => 12000,
+            'cost_price' => 7000,
+            'status' => 'active',
+        ]);
+    }
+
+    private function payload(Menu $menu, array $overrides = []): array
+    {
+        return array_merge([
+            'customer_name' => 'Budi',
+            'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
+        ], $overrides);
+    }
+
+    public function test_order_binds_the_table_from_the_verified_short_code(): void
+    {
+        $table = CafeTable::create(['table_number' => 1]);
+        $menu = $this->makeMenu();
+
+        $this->postJson(route('customer.order.store'), $this->payload($menu, [
+            'table_code' => $table->short_code,
+        ]))->assertCreated();
+
+        $order = Order::firstOrFail();
+        $this->assertSame($table->id, $order->table_id);
+        $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
+    }
+
+    public function test_order_rejects_a_client_supplied_numeric_table_id(): void
+    {
+        $table = CafeTable::create(['table_number' => 1]);
+        $other = CafeTable::create(['table_number' => 2]);
+        $menu = $this->makeMenu();
+
+        $this->withSession([CustomerSession::TABLE_KEY => $table->id])
+            ->postJson(route('customer.order.store'), $this->payload($menu, [
+                'table_id' => $other->id,
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('table_id');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_session_table_wins_over_a_tampered_table_code(): void
+    {
+        $table = CafeTable::create(['table_number' => 1]);
+        $other = CafeTable::create(['table_number' => 2]);
+        $menu = $this->makeMenu();
+
+        $this->withSession([CustomerSession::TABLE_KEY => $table->id])
+            ->postJson(route('customer.order.store'), $this->payload($menu, [
+                'table_code' => $other->short_code,
+            ]))
+            ->assertCreated();
+
+        $this->assertSame($table->id, Order::firstOrFail()->table_id);
+    }
+
+    public function test_order_without_a_verified_table_is_rejected(): void
+    {
+        $menu = $this->makeMenu();
+
+        $this->postJson(route('customer.order.store'), $this->payload($menu))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('table_code');
+
+        $this->postJson(route('customer.order.store'), $this->payload($menu, [
+            'table_code' => 'zzzzzzzz',
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('table_code');
+    }
+
+    public function test_identity_submit_binds_the_table_and_keeps_the_short_code_in_the_redirect(): void
+    {
+        $table = CafeTable::create(['table_number' => 3]);
+
+        $this->post(route('customer.identity.submit'), [
+            'customer_name' => 'Budi',
+            'phone' => '081200000001',
+            'table_code' => $table->short_code,
+        ])->assertRedirect(route('customer.menu', ['table' => $table->short_code]));
+
+        $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
+    }
+}

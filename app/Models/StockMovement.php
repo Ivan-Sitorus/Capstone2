@@ -12,6 +12,7 @@ use LogicException;
 class StockMovement extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'ingredient_id',
         'ingredient_batch_id',

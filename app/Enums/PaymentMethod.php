@@ -6,6 +6,7 @@ enum PaymentMethod: string
 {
     case Cash = 'cash';
     case Qris = 'qris';
+    case Transfer = 'transfer';
     case PayLater = 'pay_later';
 
     public function label(): string
@@ -13,6 +14,7 @@ enum PaymentMethod: string
         return match ($this) {
             self::Cash => 'Tunai',
             self::Qris => 'QRIS',
+            self::Transfer => 'Transfer',
             self::PayLater => 'Bayar Nanti',
         };
     }

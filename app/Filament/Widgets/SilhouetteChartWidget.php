@@ -3,13 +3,16 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Support\ChartPalette;
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Support\RawJs;
 use Filament\Widgets\LineChartWidget;
 
 class SilhouetteChartWidget extends LineChartWidget
 {
-    protected int | string | array $columnSpan = 1;
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 1;
 
     public ?int $runId = null;
 
@@ -20,7 +23,7 @@ class SilhouetteChartWidget extends LineChartWidget
 
     protected function getData(): array
     {
-        $run = DataminingRun::find($this->runId);
+        $run = DataminingPayload::run($this->runId);
         $curve = $run?->payload['silhouette_curve'] ?? [];
 
         return [
@@ -37,7 +40,7 @@ class SilhouetteChartWidget extends LineChartWidget
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 

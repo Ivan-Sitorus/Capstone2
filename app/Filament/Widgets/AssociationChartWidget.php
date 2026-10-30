@@ -3,13 +3,17 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Support\ChartPalette;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
 use App\Models\DataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Support\RawJs;
 use Filament\Widgets\BarChartWidget;
 
 class AssociationChartWidget extends BarChartWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
@@ -18,14 +22,9 @@ class AssociationChartWidget extends BarChartWidget
         return 'Lift Association Rules (Top)';
     }
 
-    protected function getPollingInterval(): ?string
-    {
-        return '5s';
-    }
-
     protected function getData(): array
     {
-        $run = DataminingRun::find($this->runId) ?? DataminingRun::latestCompleted('association');
+        $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('association');
         $rules = $run?->payload['rules'] ?? [];
 
         return [
@@ -39,13 +38,13 @@ class AssociationChartWidget extends BarChartWidget
                 ],
             ],
             'labels' => array_map(
-                fn ($r) => ($r['menu_pertama'] ?? '') . ' → ' . ($r['menu_kedua'] ?? ''),
+                fn ($r) => ($r['menu_pertama'] ?? '').' → '.($r['menu_kedua'] ?? ''),
                 $rules
             ),
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 

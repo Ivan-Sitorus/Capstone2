@@ -2,10 +2,8 @@
 
 namespace App\Filament\Resources\KlasterisasiBahanBakuResource\Pages;
 
+use App\Filament\Actions\DataminingRunAction;
 use App\Filament\Resources\KlasterisasiBahanBakuResource;
-use App\Services\DataMiningRunner;
-use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Pages\ListRecords;
 
 class ListKlasterisasiBahanBaku extends ListRecords
@@ -15,32 +13,11 @@ class ListKlasterisasiBahanBaku extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('jalankan')
-                ->label('Buat Klasterisasi Bahan Baku')
-                ->icon('heroicon-o-sparkles')
-                ->color('primary')
-                ->modalHeading('Buat Klasterisasi Bahan Baku')
-                ->form([
-                    DatePicker::make('date_from')
-                        ->label('Dari Tanggal')
-                        ->required()
-                        ->displayFormat('d M Y')
-                        ->maxDate(now()),
-                    DatePicker::make('date_to')
-                        ->label('Sampai Tanggal')
-                        ->required()
-                        ->displayFormat('d M Y')
-                        ->after('date_from')
-                        ->maxDate(now()),
-                ])
-                ->action(function (array $data): void {
-                    app(DataMiningRunner::class)->dispatch(
-                        KlasterisasiBahanBakuResource::TYPE,
-                        $data['date_from'],
-                        $data['date_to'],
-                    );
-                })
-                ->successNotificationTitle('Data mining dijalankan — hasil akan muncul otomatis.'),
+            DataminingRunAction::make(
+                KlasterisasiBahanBakuResource::TYPE,
+                'Buat Klasterisasi Bahan Baku',
+                DataminingRunAction::SELECTION_INGREDIENT,
+            ),
         ];
     }
 }

@@ -3,7 +3,9 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Tables\Components\ColumnInfoTooltip;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
 use App\Models\DataminingRun;
+use App\Support\DataminingPayload;
 use App\Support\Formatter;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -11,21 +13,19 @@ use Filament\Widgets\TableWidget;
 
 class AssociationSummaryWidget extends TableWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
-
-    protected function getPollingInterval(): ?string
-    {
-        return '5s';
-    }
 
     public function table(Table $table): Table
     {
         return $table
+            ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->heading('Association Rules (Jika membeli X, maka membeli Y)')
             ->records(function () {
-                $run = DataminingRun::find($this->runId) ?? DataminingRun::latestCompleted('association');
+                $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('association');
                 $rules = $run?->payload['rules'] ?? [];
 
                 return collect($rules)

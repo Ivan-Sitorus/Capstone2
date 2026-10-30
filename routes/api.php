@@ -4,17 +4,19 @@ use App\Http\Controllers\Customer\CustomerOrderController;
 use App\Http\Controllers\Customer\CustomerPaymentController;
 use Illuminate\Support\Facades\Route;
 
-// Customer order store (called via axios from Cart page). `customer.session`
-// starts the session on these API routes so the order can bind the anonymous
-// customer identity for later ownership checks.
+// Penyimpanan pesanan pelanggan (dipanggil via axios dari halaman Cart). `customer.session`
+// memulai sesi pada route API ini agar pesanan dapat mengikat identitas
+// pelanggan anonim untuk pemeriksaan kepemilikan berikutnya.
 Route::post('/pesanan', [CustomerOrderController::class, 'store'])
-    ->middleware('customer.session')
+    ->middleware(['customer.session', 'throttle:60,1', 'customer.origin', 'system.writable'])
     ->name('customer.order.store');
 
-// Payment method selection. Every route that resolves an order id must prove
-// the order belongs to the session-bound customer identity.
-Route::middleware(['customer.session', 'customer.order'])->group(function () {
+// Pemilihan metode pembayaran. Setiap route yang me-resolve id pesanan harus membuktikan
+// bahwa pesanan milik identitas pelanggan yang terikat di sesi.
+Route::middleware(['customer.session', 'customer.order', 'throttle:60,1', 'customer.origin', 'system.writable'])->group(function () {
     Route::post('/pesanan/{order}/pay/cash', [CustomerPaymentController::class, 'chooseCash'])->name('customer.payment.cash');
     Route::post('/pesanan/{order}/pay/qris', [CustomerPaymentController::class, 'chooseQris'])->name('customer.payment.qris-init');
-    Route::post('/pesanan/{order}/qris-proof', [CustomerPaymentController::class, 'uploadQrisProof'])->name('customer.payment.qris-proof');
+    Route::post('/pesanan/{order}/qris-proof', [CustomerPaymentController::class, 'uploadQrisProof'])
+        ->middleware('feature:qris_proof')
+        ->name('customer.payment.qris-proof');
 });

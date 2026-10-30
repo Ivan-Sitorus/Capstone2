@@ -6,7 +6,7 @@
  * Skenario : Naik bertahap hingga 100 VU, lihat di mana sistem mulai melambat.
  *
  * Jalankan : k6 run k6/customer/stress.js
- *            k6 run -e TABLE_IDS=1,2,3 -e MENU_IDS=1,2,3,4,5 k6/customer/stress.js
+ *            k6 run -e TABLE_CODES=ABC12345,DEF67890 -e MENU_IDS=1,2,3,4,5 k6/customer/stress.js
  */
 
 import http from 'k6/http';
@@ -57,7 +57,7 @@ export default function () {
     // 1. Halaman Menu
     group('Stress -- Halaman Menu', function () {
         var res = http.get(
-            BASE_URL + '/customer/menu?table=' + tableId,
+            BASE_URL + '/pelanggan/menu?table=' + tableId,
             { headers: webHeaders(), redirects: 5 }
         );
         var ok = check(res, {
@@ -73,7 +73,7 @@ export default function () {
     var orderCode = null;
     group('Stress -- Buat Pesanan', function () {
         var res = http.post(
-            BASE_URL + '/api/order',
+            BASE_URL + '/api/pesanan',
             buildOrderPayload(tableId, randomMenus(2)),
             { headers: jsonHeaders(), redirects: 5 }
         );

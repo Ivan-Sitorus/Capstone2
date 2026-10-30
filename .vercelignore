@@ -13,10 +13,9 @@ docker
 docs
 scripts
 .opencode
-.sisyphus
+.omo
 .vscode
 .projectlatestver
-.playwright-mcp
 node_modules
 vendor
 *.png

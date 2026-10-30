@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\StockResource\Pages;
 
-use App\Enums\BatchMode;
 use App\Enums\AdjustmentType;
+use App\Enums\BatchMode;
 use App\Enums\MovementType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -14,7 +14,6 @@ use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
-use App\Filament\Resources\StockAdjustmentResource;
 use App\Services\StockReconciliationService;
 use App\Support\Formatter;
 use Filament\Actions\Action;
@@ -22,21 +21,20 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
-use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Auth;
@@ -75,7 +73,7 @@ class ManageBatches extends Page implements HasTable
         return $table
             ->query(fn () => IngredientBatch::where('ingredient_id', $this->record->id)
                 ->with('batchPayments')
-                ->when(!$this->showDepleted, fn ($q) => $q->where('quantity', '>', 0)))
+                ->when(! $this->showDepleted, fn ($q) => $q->where('quantity', '>', 0)))
             ->columns([
                 TextColumn::make('batch_code')
                     ->label('Kode Batch')
@@ -104,6 +102,7 @@ class ManageBatches extends Page implements HasTable
                     ->formatStateUsing(function ($state, IngredientBatch $record) use ($unit) {
                         $qty = (float) ($record->initial_quantity ?? $record->quantity ?? 0);
                         $fmtQty = number_format($qty, (float) $qty != (int) $qty ? 2 : 0, ',', '.');
+
                         return Formatter::rupiah((float) $state).' / '.$fmtQty.' '.$unit;
                     })
                     ->sortable(),
@@ -116,6 +115,7 @@ class ManageBatches extends Page implements HasTable
                     ->state(function (IngredientBatch $record): float {
                         $totalCost = (float) ($record->total_cost ?? 0);
                         $paid = (float) $record->batchPayments->sum('amount');
+
                         return max(0, $totalCost - $paid);
                     })
                     ->formatStateUsing(fn ($state) => Formatter::rupiah($state))
@@ -135,7 +135,7 @@ class ManageBatches extends Page implements HasTable
                 Action::make('toggle_depleted')
                     ->label(fn () => $this->showDepleted ? 'Sembunyikan Batch Habis' : 'Tampilkan Batch Habis')
                     ->color(fn () => $this->showDepleted ? 'gray' : 'info')
-                    ->action(fn () => $this->showDepleted = !$this->showDepleted),
+                    ->action(fn () => $this->showDepleted = ! $this->showDepleted),
                 CreateAction::make()
                     ->model(IngredientBatch::class)
                     ->form($this->batchFormFields(isCreate: true))
@@ -181,108 +181,114 @@ class ManageBatches extends Page implements HasTable
                         ->color('info')
                         ->url(fn (IngredientBatch $record) => StockResource::getUrl('riwayat-bayar-batch', ['record' => $record])),
                     EditAction::make()
-                    ->mutateRecordDataUsing(function (array $data, IngredientBatch $record): array {
-                        $data['total_harga'] = (float) ($record->total_cost ?? 0);
-                        return $data;
-                    })
-                    ->form($this->batchFormFields())
-                    ->before(function (EditAction $action, IngredientBatch $record) {
-                        $data = $action->getData();
+                        ->mutateRecordDataUsing(function (array $data, IngredientBatch $record): array {
+                            $data['total_harga'] = (float) ($record->total_cost ?? 0);
 
-                        // Guard: total price cannot go below already-paid amount
-                        $newTotal = (float) str_replace(',', '.', $data['total_harga'] ?? $record->total_cost ?? 0);
-                        $totalPaid = (float) $record->batchPayments()->sum('amount');
-                        if ($totalPaid > $newTotal) {
-                            Notification::make()
-                                ->danger()
-                                ->title('Total harga tidak boleh kurang dari total dibayar')
-                                ->body('Total sudah dibayar: ' . Formatter::rupiah($totalPaid) . '. Naikkan total harga atau hapus pembayaran di Riwayat Bayar.')
-                                ->send();
-                            $action->cancel();
-                            return;
-                        }
+                            return $data;
+                        })
+                        ->form($this->batchFormFields())
+                        ->before(function (EditAction $action, IngredientBatch $record) {
+                            $data = $action->getData();
 
-                        $rawQty = $data['quantity'] ?? null;
-                        if ($rawQty === null) return;
-                        $newQty = (float) str_replace(',', '.', $rawQty);
-                        $oldQty = (float) $record->quantity;
-                        if (abs($oldQty - $newQty) < 0.001) return;
+                            // Penjaga: total harga tidak boleh di bawah jumlah yang sudah dibayar
+                            $newTotal = (float) str_replace(',', '.', $data['total_harga'] ?? $record->total_cost ?? 0);
+                            $totalPaid = (float) $record->batchPayments()->sum('amount');
+                            if ($totalPaid > $newTotal) {
+                                Notification::make()
+                                    ->danger()
+                                    ->title('Total harga tidak boleh kurang dari total dibayar')
+                                    ->body('Total sudah dibayar: '.Formatter::rupiah($totalPaid).'. Naikkan total harga atau hapus pembayaran di Riwayat Bayar.')
+                                    ->send();
+                                $action->cancel();
 
-                        $diff = $newQty - $oldQty;
-                        $unit = $record->ingredient?->unit?->value ?? '';
-                        $batchCode = $record->batch_code ?? '#'.$record->id;
-                        $adjType = $diff > 0 ? AdjustmentType::Increase->value : AdjustmentType::Decrease->value;
-                        $note = "Batch {$batchCode}: qty {$oldQty} → {$newQty} {$unit}";
+                                return;
+                            }
 
-                        StockAdjustment::create([
-                            'code' => StockReconciliationService::generateAdjustmentCode(),
-                            'ingredient_id' => $record->ingredient_id,
-                            'adjustment_type' => $adjType,
-                            'quantity' => abs($diff),
-                            'quantity_before' => $oldQty,
-                            'quantity_after' => $newQty,
-                            'reason' => $note,
-                            'reported_by' => Auth::id(),
-                            'adjusted_at' => now(),
-                        ]);
+                            $rawQty = $data['quantity'] ?? null;
+                            if ($rawQty === null) {
+                                return;
+                            }
+                            $newQty = (float) str_replace(',', '.', $rawQty);
+                            $oldQty = (float) $record->quantity;
+                            if (abs($oldQty - $newQty) < 0.001) {
+                                return;
+                            }
 
-                        Notification::make()
-                            ->success()
-                            ->title('Penyesuaian stok otomatis tercatat')
-                            ->body($note)
-                            ->send();
-                    })
-                    ->using(function (array $data, $livewire, IngredientBatch $record, $table): void {
-                        $totalCost = (float) ($data['total_harga'] ?? 0);
-
-                        $data['total_cost'] = $totalCost;
-                        unset($data['total_harga'], $data['sudah_lunas'], $data['total_dibayar']);
-
-                        $record->update($data);
-                        $record->recalculatePaymentStatus();
-                    }),
-                DeleteAction::make()
-                    ->before(function (DeleteAction $action, IngredientBatch $record) {
-                        $hasMovements = $record->stockMovements()->exists();
-                        $hasPayments = $record->batchPayments()->exists();
-
-                        if ($hasMovements || $hasPayments) {
-                            $blockers = array_values(array_filter([
-                                $hasMovements ? 'riwayat pemakaian stok' : null,
-                                $hasPayments ? 'riwayat pembayaran supplier' : null,
-                            ]));
-
-                            Notification::make()
-                                ->danger()
-                                ->title('Batch tidak dapat dihapus')
-                                ->body('Batch ini sudah memiliki '.implode(' dan ', $blockers).'. Riwayat harus tetap tersimpan agar audit stok dan utang tetap utuh.')
-                                ->send();
-
-                            $action->halt();
-
-                            return;
-                        }
-
-                        if ((float) $record->quantity > 0) {
-                        $unit = $record->ingredient?->unit?->value ?? '';
-                        $batchCode = $record->batch_code ?? '#'.$record->id;
-                        $note = "Hapus batch {$batchCode}: sisa {$record->quantity} {$unit}";
+                            $diff = $newQty - $oldQty;
+                            $unit = $record->ingredient?->unit?->value ?? '';
+                            $batchCode = $record->batch_code ?? '#'.$record->id;
+                            $adjType = $diff > 0 ? AdjustmentType::Increase->value : AdjustmentType::Decrease->value;
+                            $note = "Batch {$batchCode}: qty {$oldQty} → {$newQty} {$unit}";
 
                             StockAdjustment::create([
                                 'code' => StockReconciliationService::generateAdjustmentCode(),
                                 'ingredient_id' => $record->ingredient_id,
-                                'adjustment_type' => AdjustmentType::Decrease->value,
-                                'quantity' => (float) $record->quantity,
-                                'quantity_before' => (float) $record->quantity,
-                                'quantity_after' => 0,
+                                'adjustment_type' => $adjType,
+                                'quantity' => abs($diff),
+                                'quantity_before' => $oldQty,
+                                'quantity_after' => $newQty,
                                 'reason' => $note,
                                 'reported_by' => Auth::id(),
                                 'adjusted_at' => now(),
                             ]);
-                        }
-                    }),
+
+                            Notification::make()
+                                ->success()
+                                ->title('Penyesuaian stok otomatis tercatat')
+                                ->body($note)
+                                ->send();
+                        })
+                        ->using(function (array $data, $livewire, IngredientBatch $record, $table): void {
+                            $totalCost = (float) ($data['total_harga'] ?? 0);
+
+                            $data['total_cost'] = $totalCost;
+                            unset($data['total_harga'], $data['sudah_lunas'], $data['total_dibayar']);
+
+                            $record->update($data);
+                            $record->recalculatePaymentStatus();
+                        }),
+                    DeleteAction::make()
+                        ->before(function (DeleteAction $action, IngredientBatch $record) {
+                            $hasMovements = $record->stockMovements()->exists();
+                            $hasPayments = $record->batchPayments()->exists();
+
+                            if ($hasMovements || $hasPayments) {
+                                $blockers = array_values(array_filter([
+                                    $hasMovements ? 'riwayat pemakaian stok' : null,
+                                    $hasPayments ? 'riwayat pembayaran supplier' : null,
+                                ]));
+
+                                Notification::make()
+                                    ->danger()
+                                    ->title('Batch tidak dapat dihapus')
+                                    ->body('Batch ini sudah memiliki '.implode(' dan ', $blockers).'. Riwayat harus tetap tersimpan agar audit stok dan utang tetap utuh.')
+                                    ->send();
+
+                                $action->halt();
+
+                                return;
+                            }
+
+                            if ((float) $record->quantity > 0) {
+                                $unit = $record->ingredient?->unit?->value ?? '';
+                                $batchCode = $record->batch_code ?? '#'.$record->id;
+                                $note = "Hapus batch {$batchCode}: sisa {$record->quantity} {$unit}";
+
+                                StockAdjustment::create([
+                                    'code' => StockReconciliationService::generateAdjustmentCode(),
+                                    'ingredient_id' => $record->ingredient_id,
+                                    'adjustment_type' => AdjustmentType::Decrease->value,
+                                    'quantity' => (float) $record->quantity,
+                                    'quantity_before' => (float) $record->quantity,
+                                    'quantity_after' => 0,
+                                    'reason' => $note,
+                                    'reported_by' => Auth::id(),
+                                    'adjusted_at' => now(),
+                                ]);
+                            }
+                        }),
                 ])
-                ->icon(Heroicon::OutlinedEllipsisVertical),
+                    ->icon(Heroicon::OutlinedEllipsisVertical),
             ])
             ->toolbarActions([])
             ->defaultSort('expiry_date', 'asc');
@@ -338,7 +344,7 @@ class ManageBatches extends Page implements HasTable
                     fn (Get $get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get): void {
                         $totalHarga = (float) str_replace('.', '', (string) ($get('total_harga') ?? 0));
                         if ((float) $value > $totalHarga) {
-                            $fail('Total dibayar tidak boleh melebihi total harga (' . Formatter::rupiah($totalHarga) . ').');
+                            $fail('Total dibayar tidak boleh melebihi total harga ('.Formatter::rupiah($totalHarga).').');
                         }
                     },
                 ]);

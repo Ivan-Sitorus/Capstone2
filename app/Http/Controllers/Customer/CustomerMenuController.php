@@ -6,11 +6,11 @@ use App\Enums\MenuStatus;
 use App\Http\Controllers\Controller;
 use App\Models\CafeTable;
 use App\Models\Category;
+use App\Services\Stock\MenuStockService;
 use App\Support\CustomerSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,26 +18,30 @@ class CustomerMenuController extends Controller
 {
     private function findTable(mixed $token): ?CafeTable
     {
-        if (! is_string($token) || $token === '') {
+        // Hanya short code base62 8 karakter yang valid. UUID, id numerik, dan
+        // tautan lama sengaja tidak didukung agar QR cetak lama tidak bisa
+        // dipakai lagi.
+        if (! is_string($token) || ! preg_match('/^[0-9A-Za-z]{8}$/', $token)) {
             return null;
         }
 
-        // QR meja memakai token opaque UUID.
-        if (Str::isUuid($token)) {
-            return Cache::remember("cafe_table_{$token}", 600, fn () =>
-                CafeTable::select(['id', 'table_number', 'qr_token'])->where('qr_token', $token)->first()
-            );
+        return Cache::remember("cafe_table_{$token}", 600, fn () => CafeTable::select(['id', 'table_number', 'short_code'])->where('short_code', $token)->first()
+        );
+    }
+
+    /**
+     * Hanya field yang benar-benar dirender/dibutuhkan halaman pelanggan untuk navigasi.
+     */
+    private function tablePayload(?CafeTable $table): ?array
+    {
+        if (! $table) {
+            return null;
         }
 
-        // Tautan internal aplikasi (identitas, keranjang, pembayaran) memakai id
-        // meja numerik, jadi nilai numerik diresolusi lewat kolom id. Nilai lain
-        // (termasuk array) ditolak agar tidak pernah dikirim ke kolom uuid
-        // (mencegah SQLSTATE 22P02) dan tetap dijawab 404.
-        if (ctype_digit($token)) {
-            return CafeTable::select(['id', 'table_number', 'qr_token'])->where('id', (int) $token)->first();
-        }
-
-        return null;
+        return [
+            'table_number' => $table->table_number,
+            'short_code' => $table->short_code,
+        ];
     }
 
     public function showIdentity(Request $request): Response
@@ -50,7 +54,13 @@ class CustomerMenuController extends Controller
             abort(404);
         }
 
-        return Inertia::render('Customer/Identity', ['table' => $table]);
+        if ($table) {
+            // Simpan meja hasil scan di sesi: pembuatan pesanan tidak boleh
+            // mempercayai id meja kiriman klien.
+            CustomerSession::bindTable($table);
+        }
+
+        return Inertia::render('Customer/Identity', ['table' => $this->tablePayload($table)]);
     }
 
     public function submitIdentity(Request $request): RedirectResponse
@@ -58,29 +68,39 @@ class CustomerMenuController extends Controller
         $validated = $request->validate([
             'customer_name' => 'required|string|max:255',
             'phone' => 'required|string|max:20',
-            'table_id' => 'nullable|integer|exists:cafe_tables,id',
+            'table_code' => 'nullable|string|size:8|exists:cafe_tables,short_code',
         ]);
 
-        // Persist the anonymous identity server-side so the order endpoints can
-        // authorise against it rather than a client-supplied phone.
+        // Simpan identitas anonim di sisi server agar endpoint pesanan dapat
+        // mengotorisasi terhadapnya, bukan terhadap nomor telepon dari klien.
         CustomerSession::bind($validated['customer_name'], $validated['phone']);
 
-        return redirect()->route('customer.menu');
+        $table = $this->findTable($validated['table_code'] ?? null);
+
+        if ($table) {
+            CustomerSession::bindTable($table);
+        }
+
+        return $table
+            ? redirect()->route('customer.menu', ['table' => $table->short_code])
+            : redirect()->route('customer.menu');
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request, MenuStockService $menuStock): Response
     {
         $categories = Cache::remember('customer_menu', 300, function () {
             return Category::with([
-                    'menus' => fn ($q) => $q
-                        ->select(['id', 'category_id', 'name', 'price', 'image', 'status'])
-                        ->where('status', MenuStatus::Active->value)
-                        ->orderBy('name'),
+                'menus' => fn ($q) => $q
+                    ->select(['id', 'category_id', 'name', 'price', 'discounted_price', 'image', 'status'])
+                    ->where('status', MenuStatus::Active->value)
+                    ->orderBy('name'),
             ])
                 ->select(['id', 'name'])
                 ->orderBy('name')
                 ->get();
         });
+
+        $categories = $menuStock->decorateCategoriesWithAvailability($categories);
 
         $tableParam = $request->query('table');
         $table = $this->findTable($tableParam);
@@ -89,9 +109,13 @@ class CustomerMenuController extends Controller
             abort(404);
         }
 
+        if ($table) {
+            CustomerSession::bindTable($table);
+        }
+
         return Inertia::render('Customer/Menu/Index', [
             'categories' => $categories,
-            'table' => $table,
+            'table' => $this->tablePayload($table),
         ]);
     }
 }

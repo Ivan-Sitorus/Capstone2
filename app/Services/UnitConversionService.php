@@ -6,6 +6,13 @@ use App\Enums\Unit;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
+/**
+ * Konversi antar satuan yang bertipe sama (mis. gram ke kilogram).
+ *
+ * Transaction: no.
+ * Side effects: none (pure calculation).
+ * Caller: unit-aware form/display code, tests.
+ */
 class UnitConversionService
 {
     public function convert(float $amount, Unit $from, Unit $to): float

@@ -2,20 +2,23 @@
 
 namespace App\Providers;
 
+use App\Listeners\InvalidateSessionsOnPasswordReset;
+use App\Models\BatchPayment;
 use App\Models\Menu;
+use App\Models\Order;
+use App\Models\OrderPayment;
+use App\Observers\BatchPaymentObserver;
 use App\Observers\MenuObserver;
+use App\Observers\OrderPaymentObserver;
 use App\Services\MenuImageService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Middleware\Authenticate;
-use App\Models\BatchPayment;
-use App\Models\Order;
-use App\Models\OrderPayment;
-use App\Observers\BatchPaymentObserver;
-use App\Observers\OrderPaymentObserver;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
         Route::bind('orderCode', function (string $value): Order {
             return Order::where('order_code', $value)->firstOrFail();
         });
+
+        Event::listen(PasswordReset::class, InvalidateSessionsOnPasswordReset::class);
 
         Menu::observe(MenuObserver::class);
         OrderPayment::observe(OrderPaymentObserver::class);

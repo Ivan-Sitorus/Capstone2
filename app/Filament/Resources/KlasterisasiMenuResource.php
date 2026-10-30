@@ -7,12 +7,15 @@ use App\Filament\Resources\KlasterisasiMenuResource\Pages\ViewKlasterisasiMenu;
 use App\Filament\Resources\KlasterisasiMenuResource\Tables\KlasterisasiMenuTable;
 use App\Filament\Widgets\ClusteringChartWidget;
 use App\Filament\Widgets\ClusteringSummaryWidget;
+use App\Filament\Widgets\DataminingBusinessNarrativeWidget;
+use App\Filament\Widgets\DataminingBusinessSummaryWidget;
 use App\Filament\Widgets\DataminingPreprocessingLogsWidget;
 use App\Filament\Widgets\DataminingRunStatsWidget;
 use App\Filament\Widgets\ElbowChartWidget;
 use App\Filament\Widgets\KategorisasiMenuWidget;
 use App\Filament\Widgets\SilhouetteChartWidget;
 use App\Models\DataminingRun;
+use App\Support\Feature;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables\Table;
@@ -25,9 +28,9 @@ class KlasterisasiMenuResource extends Resource
 
     protected static ?string $model = DataminingRun::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-squares-2x2';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-squares-2x2';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Analitik';
+    protected static string|UnitEnum|null $navigationGroup = 'Analitik';
 
     protected static ?string $navigationLabel = 'Klasterisasi Menu';
 
@@ -38,6 +41,14 @@ class KlasterisasiMenuResource extends Resource
     protected static ?string $slug = 'klasterisasi-menu';
 
     protected static ?int $navigationSort = 16;
+
+    public static function canViewAny(): bool
+    {
+        // Halaman analitik mengikuti feature flag profil deployment; Prophet
+        // hanya tersedia bila flag datamining dan prophet sama-sama aktif.
+        return Feature::enabled('datamining')
+            && parent::canViewAny();
+    }
 
     public static function getEloquentQuery(): Builder
     {
@@ -57,6 +68,14 @@ class KlasterisasiMenuResource extends Resource
     public static function canDelete($record): bool
     {
         return true;
+    }
+
+    public static function getBusinessWidgets(): array
+    {
+        return [
+            DataminingBusinessSummaryWidget::class,
+            DataminingBusinessNarrativeWidget::class,
+        ];
     }
 
     public static function getResultWidgets(): array

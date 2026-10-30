@@ -1,0 +1,85 @@
+[
+  {
+    "name": "legacy_default",
+    "type": "prediction",
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31",
+    "menu_ids": [],
+    "ingredient_ids": [],
+    "horizon_days": 2,
+    "fingerprint": "fp",
+    "code_version": "3a",
+    "expected": "datamining:prediction:2026-01-01:2026-01-31:fp:3a"
+  },
+  {
+    "name": "menu_selection_seven_days",
+    "type": "prediction",
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31",
+    "menu_ids": [
+      3,
+      1
+    ],
+    "ingredient_ids": [],
+    "horizon_days": 7,
+    "fingerprint": "fp",
+    "code_version": "3a",
+    "expected": "datamining:prediction:2026-01-01:2026-01-31:menus=1,3:days=7:fp:3a"
+  },
+  {
+    "name": "ingredient_selection_default_horizon",
+    "type": "prediction-bahan-baku",
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31",
+    "menu_ids": [],
+    "ingredient_ids": [
+      5,
+      2
+    ],
+    "horizon_days": 2,
+    "fingerprint": "fp",
+    "code_version": "3a",
+    "expected": "datamining:prediction-bahan-baku:2026-01-01:2026-01-31:ingredients=2,5:fp:3a"
+  },
+  {
+    "name": "one_day_horizon",
+    "type": "prediction",
+    "date_from": "2026-02-01",
+    "date_to": "2026-02-28",
+    "menu_ids": [
+      7
+    ],
+    "ingredient_ids": [],
+    "horizon_days": 1,
+    "fingerprint": "fp",
+    "code_version": "3a",
+    "expected": "datamining:prediction:2026-02-01:2026-02-28:menus=7:days=1:fp:3a"
+  },
+  {
+    "name": "empty_fingerprint",
+    "type": "clustering",
+    "date_from": "2026-03-01",
+    "date_to": "2026-03-31",
+    "menu_ids": [],
+    "ingredient_ids": [],
+    "horizon_days": 2,
+    "fingerprint": "",
+    "code_version": "3a",
+    "expected": "datamining:clustering:2026-03-01:2026-03-31:-:3a"
+  },
+  {
+    "name": "next_code_version",
+    "type": "prediction",
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31",
+    "menu_ids": [
+      1,
+      2
+    ],
+    "ingredient_ids": [],
+    "horizon_days": 4,
+    "fingerprint": "abcdef",
+    "code_version": "3b",
+    "expected": "datamining:prediction:2026-01-01:2026-01-31:menus=1,2:days=4:abcdef:3b"
+  }
+]

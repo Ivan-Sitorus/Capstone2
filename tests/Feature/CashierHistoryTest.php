@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\TrackCashierHistory;
-use App\Models\Order;
 use App\Models\CashierHistory;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\CashierHistoryService;
 use Carbon\Carbon;
@@ -21,7 +21,7 @@ class CashierHistoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new CashierHistoryService();
+        $this->service = new CashierHistoryService;
     }
 
     /** @test */
@@ -44,7 +44,6 @@ class CashierHistoryTest extends TestCase
             'is_active' => true,
         ]);
     }
-
 
     /** @test */
     public function test_admin_login_does_not_create_session(): void
@@ -462,5 +461,4 @@ class CashierHistoryTest extends TestCase
             'is_active' => true,
         ]);
     }
-
 }

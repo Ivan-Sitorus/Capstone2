@@ -6,9 +6,10 @@ use App\Enums\AdjustmentType;
 use App\Filament\Resources\StockAdjustmentResource;
 use App\Filament\Resources\StockAdjustmentResource\Actions\DetailAdjustmentAction;
 use App\Models\Ingredient;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -43,26 +44,22 @@ class StockAdjustmentTable
                     ->limit(30),
                 TextColumn::make('quantity')
                     ->label('Jumlah')
-                    ->formatStateUsing(fn ($state, $record) =>
-                        ($record->adjustment_type === AdjustmentType::Increase ? '+' : '-')
-                        . StockAdjustmentResource::formatNumber((float) $state)
-                        . ' ' . ($record->ingredient?->unit?->value ?? '')
+                    ->formatStateUsing(fn ($state, $record) => ($record->adjustment_type === AdjustmentType::Increase ? '+' : '-')
+                        .StockAdjustmentResource::formatNumber((float) $state)
+                        .' '.($record->ingredient?->unit?->value ?? '')
                     )
-                    ->color(fn ($record): string =>
-                        $record->adjustment_type === AdjustmentType::Decrease ? 'danger' : 'success')
+                    ->color(fn ($record): string => $record->adjustment_type === AdjustmentType::Decrease ? 'danger' : 'success')
                     ->sortable(),
                 TextColumn::make('quantity_before')
                     ->label('Sebelum')
-                    ->formatStateUsing(fn ($state, $record) =>
-                        StockAdjustmentResource::formatNumber((float) $state)
-                        . ' ' . ($record->ingredient?->unit?->value ?? '')
+                    ->formatStateUsing(fn ($state, $record) => StockAdjustmentResource::formatNumber((float) $state)
+                        .' '.($record->ingredient?->unit?->value ?? '')
                     )
                     ->sortable(),
                 TextColumn::make('quantity_after')
                     ->label('Sesudah')
-                    ->formatStateUsing(fn ($state, $record) =>
-                        StockAdjustmentResource::formatNumber((float) $state)
-                        . ' ' . ($record->ingredient?->unit?->value ?? '')
+                    ->formatStateUsing(fn ($state, $record) => StockAdjustmentResource::formatNumber((float) $state)
+                        .' '.($record->ingredient?->unit?->value ?? '')
                     )
                     ->sortable(),
                 TextColumn::make('reportedBy.name')
@@ -111,7 +108,7 @@ class StockAdjustmentTable
                         ->modalSubmitActionLabel('Ya, Hapus')
                         ->modalCancelActionLabel('Batal'),
                 ])
-                ->icon(\Filament\Support\Icons\Heroicon::OutlinedEllipsisVertical),
+                    ->icon(Heroicon::OutlinedEllipsisVertical),
             ])
             ->toolbarActions([])
             ->defaultSort('adjusted_at', 'desc');

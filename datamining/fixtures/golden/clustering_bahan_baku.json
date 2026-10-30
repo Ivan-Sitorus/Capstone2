@@ -1,0 +1,180 @@
+{
+  "best_k": 3,
+  "clusters": [
+    {
+      "avg_usage": 748.5,
+      "count": 2,
+      "ingredients": [
+        {
+          "jumlah": 771.0,
+          "name": "Bahan 03",
+          "unit": "gram"
+        },
+        {
+          "jumlah": 726.0,
+          "name": "Bahan 02",
+          "unit": "pcs"
+        }
+      ],
+      "klaster": 0,
+      "total_usage": 1497.0
+    },
+    {
+      "avg_usage": 972.0,
+      "count": 1,
+      "ingredients": [
+        {
+          "jumlah": 972.0,
+          "name": "Bahan 04",
+          "unit": "ml"
+        }
+      ],
+      "klaster": 1,
+      "total_usage": 972.0
+    },
+    {
+      "avg_usage": 581.0,
+      "count": 3,
+      "ingredients": [
+        {
+          "jumlah": 638.0,
+          "name": "Bahan 00",
+          "unit": "gram"
+        },
+        {
+          "jumlah": 562.0,
+          "name": "Bahan 01",
+          "unit": "ml"
+        },
+        {
+          "jumlah": 543.0,
+          "name": "Bahan 05",
+          "unit": "pcs"
+        }
+      ],
+      "klaster": 2,
+      "total_usage": 1743.0
+    }
+  ],
+  "date_range": {
+    "from": "2026-01-01",
+    "to": "2026-03-01"
+  },
+  "elbow": {
+    "inertia": [
+      0.213909,
+      0.032963,
+      0.006482,
+      0.000981
+    ],
+    "k": [
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "preprocessing_logs": [
+    {
+      "detail": "Diagregasi per Tanggal \u00d7 Bahan Baku. Baris: 253, bahan baku unik: 6.",
+      "tahap": "Agregasi Harian"
+    },
+    {
+      "detail": "Tanggal hilang diisi Jumlah_Digunakan=0. Total baris: 350.",
+      "tahap": "Lengkapi Tanggal Kosong"
+    },
+    {
+      "detail": "Total nilai outlier di-cap: 16 baris.",
+      "tahap": "Outlier IQR Capping (per Bahan Baku)"
+    },
+    {
+      "detail": "Outlier total agregat di-cap: 0 bahan baku.",
+      "tahap": "Outlier IQR Capping (Total Agregat)"
+    },
+    {
+      "detail": "MinMaxScaler diterapkan pada 6 bahan baku.",
+      "tahap": "Feature Scaling"
+    },
+    {
+      "detail": "K terbaik: 3 (Silhouette Score: 0.5245). Range K: 2\u20135.",
+      "tahap": "Penentuan K Optimal (Silhouette)"
+    },
+    {
+      "detail": "K-Means dijalankan: K=3, random_state=42, n_init=10.",
+      "tahap": "K-Means Clustering"
+    },
+    {
+      "detail": "Rata-rata jumlah penggunaan dihitung per klaster, diurutkan dari tertinggi ke terendah.",
+      "tahap": "Analisis Rata-rata per Klaster"
+    }
+  ],
+  "rata_rata_table": [
+    {
+      "Klaster": 1,
+      "Rata-rata Jumlah Penggunaan": 972.0
+    },
+    {
+      "Klaster": 0,
+      "Rata-rata Jumlah Penggunaan": 748.5
+    },
+    {
+      "Klaster": 2,
+      "Rata-rata Jumlah Penggunaan": 581.0
+    }
+  ],
+  "silhouette_curve": {
+    "k": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "score": [
+      0.48831,
+      0.524499,
+      0.450048,
+      0.258333
+    ]
+  },
+  "silhouette_score": 0.5245,
+  "status": "success",
+  "table_rows": [
+    {
+      "Klaster": 0,
+      "Nama Bahan Baku": "Bahan 03",
+      "Satuan": "gram",
+      "Total Penggunaan": 771.0
+    },
+    {
+      "Klaster": 0,
+      "Nama Bahan Baku": "Bahan 02",
+      "Satuan": "pcs",
+      "Total Penggunaan": 726.0
+    },
+    {
+      "Klaster": 1,
+      "Nama Bahan Baku": "Bahan 04",
+      "Satuan": "ml",
+      "Total Penggunaan": 972.0
+    },
+    {
+      "Klaster": 2,
+      "Nama Bahan Baku": "Bahan 00",
+      "Satuan": "gram",
+      "Total Penggunaan": 638.0
+    },
+    {
+      "Klaster": 2,
+      "Nama Bahan Baku": "Bahan 01",
+      "Satuan": "ml",
+      "Total Penggunaan": 562.0
+    },
+    {
+      "Klaster": 2,
+      "Nama Bahan Baku": "Bahan 05",
+      "Satuan": "pcs",
+      "Total Penggunaan": 543.0
+    }
+  ],
+  "total_ingredients": 6
+}

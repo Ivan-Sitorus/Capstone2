@@ -3,13 +3,17 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Support\ChartPalette;
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Support\RawJs;
 use Filament\Widgets\LineChartWidget;
+use Illuminate\Support\Carbon;
 
 class ForecastVsActualChartWidget extends LineChartWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
@@ -17,7 +21,7 @@ class ForecastVsActualChartWidget extends LineChartWidget
     {
         $name = $this->filter ?? ($this->items()[0] ?? '');
 
-        return 'Prediksi vs Aktual (Test): ' . $name;
+        return 'Prediksi vs Aktual (Test): '.$name;
     }
 
     public function mount(): void
@@ -63,7 +67,7 @@ class ForecastVsActualChartWidget extends LineChartWidget
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 
@@ -91,7 +95,7 @@ class ForecastVsActualChartWidget extends LineChartWidget
 
     private function payload(): array
     {
-        return DataminingRun::find($this->runId)?->payload ?? [];
+        return DataminingPayload::run($this->runId)?->payload ?? [];
     }
 
     private function items(): array
@@ -140,7 +144,7 @@ class ForecastVsActualChartWidget extends LineChartWidget
             }
 
             try {
-                return \Illuminate\Support\Carbon::parse($label)->translatedFormat('d M Y');
+                return Carbon::parse($label)->translatedFormat('d M Y');
             } catch (\Throwable) {
                 return (string) $label;
             }

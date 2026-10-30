@@ -1,0 +1,815 @@
+{
+  "date_range": {
+    "from": "2026-01-01",
+    "to": "2026-03-01"
+  },
+  "feature_importance": [
+    {
+      "Weekday": 7.4762,
+      "Weekend": 11.3333,
+      "item": "Menu 00"
+    },
+    {
+      "Weekday": 8.5714,
+      "Weekend": 9.7222,
+      "item": "Menu 01"
+    },
+    {
+      "Weekday": 8.9524,
+      "Weekend": 9.0,
+      "item": "Menu 02"
+    },
+    {
+      "Weekday": 8.1667,
+      "Weekend": 8.2778,
+      "item": "Menu 03"
+    },
+    {
+      "Weekday": 8.7143,
+      "Weekend": 7.8889,
+      "item": "Menu 04"
+    },
+    {
+      "Weekday": 7.9524,
+      "Weekend": 8.3889,
+      "item": "Menu 05"
+    },
+    {
+      "Weekday": 7.3333,
+      "Weekend": 7.0,
+      "item": "Menu 06"
+    },
+    {
+      "Weekday": 9.0238,
+      "Weekend": 10.7778,
+      "item": "Menu 07"
+    }
+  ],
+  "forecast_days": 2,
+  "forecast_range": {
+    "from": "2026-03-02",
+    "to": "2026-03-03"
+  },
+  "forecast_test": [
+    {
+      "actual": [
+        5.0,
+        9.0,
+        5.0,
+        21.0,
+        16.0,
+        0.0,
+        21.0,
+        7.0,
+        6.0,
+        11.0,
+        3.0,
+        4.0,
+        3.0,
+        11.0,
+        9.0
+      ],
+      "ds": [
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "nama": "Menu 00",
+      "predicted": [
+        7.0,
+        5.0,
+        8.0,
+        4.0,
+        2.0,
+        10.0,
+        12.0,
+        7.0,
+        5.0,
+        8.0,
+        3.0,
+        2.0,
+        10.0,
+        12.0,
+        7.0
+      ]
+    },
+    {
+      "actual": [
+        4.0,
+        3.0,
+        9.0,
+        21.0,
+        4.0,
+        5.0,
+        7.0,
+        19.0,
+        5.0,
+        3.0,
+        7.0,
+        11.0,
+        5.0,
+        9.0,
+        3.0
+      ],
+      "ds": [
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "nama": "Menu 01",
+      "predicted": [
+        7.0,
+        7.0,
+        3.0,
+        11.0,
+        9.0,
+        9.0,
+        11.0,
+        7.0,
+        7.0,
+        3.0,
+        11.0,
+        8.0,
+        9.0,
+        11.0,
+        6.0
+      ]
+    },
+    {
+      "actual": [
+        4.0,
+        8.0,
+        10.0,
+        4.0,
+        14.0,
+        12.0,
+        4.0,
+        6.0,
+        8.0,
+        3.0,
+        20.0,
+        20.0,
+        8.0,
+        5.0,
+        20.0
+      ],
+      "ds": [
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "nama": "Menu 02",
+      "predicted": [
+        11.0,
+        7.0,
+        7.0,
+        12.0,
+        9.0,
+        4.0,
+        7.0,
+        10.0,
+        7.0,
+        6.0,
+        12.0,
+        9.0,
+        4.0,
+        7.0,
+        10.0
+      ]
+    },
+    {
+      "actual": [
+        7.0,
+        4.0,
+        8.0,
+        19.0,
+        19.0,
+        10.0,
+        5.0,
+        19.0,
+        9.0,
+        6.0,
+        5.0,
+        6.0,
+        4.0,
+        5.0,
+        4.0
+      ],
+      "ds": [
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "nama": "Menu 03",
+      "predicted": [
+        5.0,
+        5.0,
+        9.0,
+        9.0,
+        6.0,
+        6.0,
+        9.0,
+        5.0,
+        5.0,
+        9.0,
+        9.0,
+        6.0,
+        6.0,
+        9.0,
+        5.0
+      ]
+    },
+    {
+      "actual": [
+        5.0,
+        11.0,
+        4.0,
+        3.0,
+        9.0,
+        6.0,
+        23.0,
+        2.0,
+        3.0,
+        6.0,
+        6.0,
+        11.0,
+        2.0,
+        3.0,
+        7.0
+      ],
+      "ds": [
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "nama": "Menu 04",
+      "predicted": [
+        9.0,
+        13.0,
+        9.0,
+        13.0,
+        16.0,
+        15.0,
+        14.0,
+        10.0,
+        14.0,
+        10.0,
+        14.0,
+        17.0,
+        16.0,
+        15.0,
+        11.0
+      ]
+    },
+    {
+      "actual": [
+        10.0,
+        9.0,
+        6.0,
+        5.0,
+        19.0,
+        5.0,
+        19.0,
+        4.0,
+        4.0,
+        11.0,
+        8.0,
+        10.0,
+        2.0,
+        2.0,
+        1.0
+      ],
+      "ds": [
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "nama": "Menu 05",
+      "predicted": [
+        12.0,
+        9.0,
+        10.0,
+        8.0,
+        7.0,
+        5.0,
+        5.0,
+        12.0,
+        9.0,
+        10.0,
+        8.0,
+        7.0,
+        5.0,
+        5.0,
+        12.0
+      ]
+    },
+    {
+      "actual": [
+        5.0,
+        18.0,
+        9.0,
+        18.0,
+        11.0,
+        3.0,
+        3.0,
+        6.0,
+        4.0,
+        5.0,
+        3.0,
+        5.0,
+        13.0,
+        18.0,
+        6.0
+      ],
+      "ds": [
+        "2026-02-14",
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28"
+      ],
+      "nama": "Menu 06",
+      "predicted": [
+        11.0,
+        10.0,
+        12.0,
+        10.0,
+        10.0,
+        13.0,
+        10.0,
+        12.0,
+        11.0,
+        13.0,
+        11.0,
+        11.0,
+        14.0,
+        11.0,
+        13.0
+      ]
+    },
+    {
+      "actual": [
+        9.0,
+        7.0,
+        12.0,
+        7.0,
+        3.0,
+        12.0,
+        9.0,
+        0.0,
+        7.0,
+        10.0,
+        9.0,
+        5.0,
+        19.0,
+        14.0,
+        14.0
+      ],
+      "ds": [
+        "2026-02-15",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-02-19",
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-23",
+        "2026-02-24",
+        "2026-02-25",
+        "2026-02-26",
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "nama": "Menu 07",
+      "predicted": [
+        6.0,
+        8.0,
+        7.0,
+        4.0,
+        7.0,
+        3.0,
+        10.0,
+        5.0,
+        7.0,
+        6.0,
+        3.0,
+        7.0,
+        3.0,
+        9.0,
+        4.0
+      ]
+    }
+  ],
+  "predictions": [
+    {
+      "forecast": [
+        {
+          "batas_atas": 13,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 4,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 15,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 7,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 5.0,
+      "mape": 51.02,
+      "model": "Prophet",
+      "nama_menu": "Menu 00",
+      "rmse": 7.13,
+      "smape": 62.7,
+      "total_forecast": 11.0
+    },
+    {
+      "forecast": [
+        {
+          "batas_atas": 19,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 6,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 13,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 2,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 4.4,
+      "mape": 64.97,
+      "model": "Prophet",
+      "nama_menu": "Menu 01",
+      "rmse": 5.29,
+      "smape": 54.74,
+      "total_forecast": 8.0
+    },
+    {
+      "forecast": [
+        {
+          "batas_atas": 15,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 7,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 15,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 6,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 5.2,
+      "mape": 67.27,
+      "model": "Prophet",
+      "nama_menu": "Menu 02",
+      "rmse": 6.07,
+      "smape": 57.5,
+      "total_forecast": 13.0
+    },
+    {
+      "forecast": [
+        {
+          "batas_atas": 13,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 4,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 18,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 9,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 4.47,
+      "mape": 47.35,
+      "model": "Prophet",
+      "nama_menu": "Menu 03",
+      "rmse": 6.14,
+      "smape": 49.35,
+      "total_forecast": 13.0
+    },
+    {
+      "forecast": [
+        {
+          "batas_atas": 25,
+          "batas_bawah": 2,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 15,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 22,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 11,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 7.53,
+      "mape": 200.12,
+      "model": "Prophet",
+      "nama_menu": "Menu 04",
+      "rmse": 8.22,
+      "smape": 82.34,
+      "total_forecast": 26.0
+    },
+    {
+      "forecast": [
+        {
+          "batas_atas": 17,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 9,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 18,
+          "batas_bawah": 2,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 10,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 4.6,
+      "mape": 136.51,
+      "model": "Prophet",
+      "nama_menu": "Menu 05",
+      "rmse": 6.36,
+      "smape": 59.05,
+      "total_forecast": 19.0
+    },
+    {
+      "forecast": [
+        {
+          "batas_atas": 22,
+          "batas_bawah": 4,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 14,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 21,
+          "batas_bawah": 2,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 13,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 6.2,
+      "mape": 120.19,
+      "model": "Prophet",
+      "nama_menu": "Menu 06",
+      "rmse": 6.69,
+      "smape": 68.51,
+      "total_forecast": 27.0
+    },
+    {
+      "forecast": [
+        {
+          "batas_atas": 13,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Senin",
+          "prediksi": 6,
+          "tanggal": "2026-03-02"
+        },
+        {
+          "batas_atas": 16,
+          "batas_bawah": 0,
+          "day_type": "Weekday",
+          "hari": "Selasa",
+          "prediksi": 5,
+          "tanggal": "2026-03-03"
+        }
+      ],
+      "mae": 4.93,
+      "mape": 49.26,
+      "model": "Prophet",
+      "nama_menu": "Menu 07",
+      "rmse": 6.35,
+      "smape": 70.29,
+      "total_forecast": 11.0
+    }
+  ],
+  "preprocessing_logs": [
+    {
+      "detail": "Diagregasi per Tanggal\u00d7Menu. Baris: 468, menu unik: 8.",
+      "tahap": "Agregasi Harian & Day_Type"
+    },
+    {
+      "detail": "Tanggal hilang diisi Jumlah=0. Total baris: 479.",
+      "tahap": "Lengkapi Tanggal Kosong"
+    },
+    {
+      "detail": "Total outlier di-cap: 58 baris.",
+      "tahap": "Outlier IQR Capping"
+    },
+    {
+      "detail": "Preprocessing selesai. 8 menu, periode 2026-01-01 s/d 2026-03-01.",
+      "tahap": "Data Siap"
+    },
+    {
+      "detail": "Data dibagi train (75%) dan test (25%) untuk 8 menu.",
+      "tahap": "Persiapan Data Per Menu"
+    },
+    {
+      "detail": "1 model Prophet per menu, difit pada data train (75%), dievaluasi pada test (25%). Menu 00: MAPE 51.0%  SMAPE 62.7% | Menu 01: MAPE 65.0%  SMAPE 54.7% | Menu 02: MAPE 67.3%  SMAPE 57.5% | Menu 03: MAPE 47.4%  SMAPE 49.4% | Menu 04: MAPE 200.1%  SMAPE 82.3% | Menu 05: MAPE 136.5%  SMAPE 59.0% | Menu 06: MAPE 120.2%  SMAPE 68.5% | Menu 07: MAPE 49.3%  SMAPE 70.3%",
+      "tahap": "Training Model Prophet & Evaluasi"
+    }
+  ],
+  "status": "success",
+  "summary_table": [
+    {
+      "avg_per_day": 13.5,
+      "mae": 6.2,
+      "mape": 120.19,
+      "model": "Prophet",
+      "nama_menu": "Menu 06",
+      "rmse": 6.69,
+      "smape": 68.51,
+      "total_forecast": 27.0
+    },
+    {
+      "avg_per_day": 13.0,
+      "mae": 7.53,
+      "mape": 200.12,
+      "model": "Prophet",
+      "nama_menu": "Menu 04",
+      "rmse": 8.22,
+      "smape": 82.34,
+      "total_forecast": 26.0
+    },
+    {
+      "avg_per_day": 9.5,
+      "mae": 4.6,
+      "mape": 136.51,
+      "model": "Prophet",
+      "nama_menu": "Menu 05",
+      "rmse": 6.36,
+      "smape": 59.05,
+      "total_forecast": 19.0
+    },
+    {
+      "avg_per_day": 6.5,
+      "mae": 5.2,
+      "mape": 67.27,
+      "model": "Prophet",
+      "nama_menu": "Menu 02",
+      "rmse": 6.07,
+      "smape": 57.5,
+      "total_forecast": 13.0
+    },
+    {
+      "avg_per_day": 6.5,
+      "mae": 4.47,
+      "mape": 47.35,
+      "model": "Prophet",
+      "nama_menu": "Menu 03",
+      "rmse": 6.14,
+      "smape": 49.35,
+      "total_forecast": 13.0
+    },
+    {
+      "avg_per_day": 5.5,
+      "mae": 5.0,
+      "mape": 51.02,
+      "model": "Prophet",
+      "nama_menu": "Menu 00",
+      "rmse": 7.13,
+      "smape": 62.7,
+      "total_forecast": 11.0
+    },
+    {
+      "avg_per_day": 5.5,
+      "mae": 4.93,
+      "mape": 49.26,
+      "model": "Prophet",
+      "nama_menu": "Menu 07",
+      "rmse": 6.35,
+      "smape": 70.29,
+      "total_forecast": 11.0
+    },
+    {
+      "avg_per_day": 4.0,
+      "mae": 4.4,
+      "mape": 64.97,
+      "model": "Prophet",
+      "nama_menu": "Menu 01",
+      "rmse": 5.29,
+      "smape": 54.74,
+      "total_forecast": 8.0
+    }
+  ],
+  "total_menu": 8
+}

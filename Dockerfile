@@ -1,10 +1,11 @@
 # Single-stage production image: PHP 8.5 FPM + NGINX + Supervisor
 # Alpine packages come from ONE repo version: no ABI mismatches
-FROM php:8.5.12-fpm-alpine
+FROM php:8.5.12-fpm-alpine3.24
 
 # ── Runtime packages + build deps (layer 1/2: cached for re-runs) ──
 RUN apk add --no-cache \
     libpq \
+    sqlite-libs \
     icu-libs \
     libpng \
     libjpeg-turbo \
@@ -20,35 +21,57 @@ RUN apk add --no-cache \
     nginx \
     supervisor
 
-# ── Build-time dependencies (layer 2/2: removed after compilation) ───
-RUN apk add --no-cache \
-    $PHPIZE_DEPS \
-    oniguruma-dev \
-    libxml2-dev \
-    postgresql-dev \
-    icu-dev \
-    libzip-dev \
-    freetype-dev \
-    libjpeg-turbo-dev \
-    libpng-dev \
-    libwebp-dev \
-    linux-headers
+# ── Patch CVE curl/libcurl ───────────────────────────────────────────
+# Alpine 3.24 menyediakan curl/libcurl 8.23.0-r0 (perbaikan CVE-2026-92392).
+# Hanya dua paket ini yang dinaikkan; PHP dan ekstensi tetap dari base image.
+RUN apk upgrade --no-cache curl libcurl
 
 # ── Timezone ─────────────────────────────────────────────────────────
 ENV TZ=Asia/Jakarta
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
 # ── PHP extensions ───────────────────────────────────────────────────
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp && \
+# Build deps are installed and removed in the SAME layer so the compiler
+# toolchain never becomes part of the final image. Runtime libs above stay
+# because they are explicitly installed in the earlier layer.
+RUN apk add --no-cache \
+        $PHPIZE_DEPS \
+        oniguruma-dev \
+        libxml2-dev \
+        postgresql-dev \
+        sqlite-dev \
+        icu-dev \
+        libzip-dev \
+        freetype-dev \
+        libjpeg-turbo-dev \
+        libpng-dev \
+        libwebp-dev \
+        linux-headers && \
+    docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp && \
     docker-php-ext-install -j$(nproc) \
         pdo_pgsql \
         pgsql \
+        pdo_mysql \
+        pdo_sqlite \
         gd \
         bcmath \
         zip \
         intl \
         exif \
-        pcntl
+        pcntl && \
+    apk del $PHPIZE_DEPS \
+        oniguruma-dev \
+        libxml2-dev \
+        postgresql-dev \
+        sqlite-dev \
+        icu-dev \
+        libzip-dev \
+        freetype-dev \
+        libjpeg-turbo-dev \
+        libpng-dev \
+        libwebp-dev \
+        linux-headers && \
+    rm -rf /tmp/* /var/cache/apk/*
 
 # ── PHP opcache (production settings) + custom ini ───────────────────
 RUN { \
@@ -59,6 +82,7 @@ RUN { \
         echo "opcache.revalidate_freq=2"; \
         echo "opcache.fast_shutdown=1"; \
         echo "imagick.skip_version_check=1"; \
+        echo "memory_limit=256M"; \
     } > /usr/local/etc/php/conf.d/99-pos.ini
 
 # ── PHP-FPM: listen on Unix socket ───────────────────────────────────
@@ -118,10 +142,6 @@ RUN printf '%s\n' \
     'stderr_logfile=/dev/stderr' \
     'stderr_logfile_maxbytes=0' \
     > /etc/supervisord.conf
-
-# ── Cleanup build-time dependencies ──────────────────────────────────
-RUN apk del $PHPIZE_DEPS linux-headers && \
-    rm -rf /tmp/* /var/cache/apk/*
 
 # ── Startup script (fixes storage permissions at runtime for volume mounts) ─
 RUN printf '%s\n' \

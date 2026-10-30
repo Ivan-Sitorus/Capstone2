@@ -5,7 +5,6 @@ namespace App\Filament\Resources\MenuResource\Forms;
 use App\Enums\MenuStatus;
 use App\Enums\Unit;
 use App\Filament\Forms\Components\NumericInput;
-use App\Filament\Resources\MenuResource;
 use App\Models\Ingredient;
 use App\Models\MenuIngredient;
 use App\Services\MenuImageService;
@@ -24,48 +23,48 @@ class MenuForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make("name")
-                ->label("Nama Menu")
+            TextInput::make('name')
+                ->label('Nama Menu')
                 ->required()
                 ->maxLength(255)
                 ->live(onBlur: true),
-            Select::make("category_id")
-                ->label("Kategori Menu")
-                ->relationship("category", "name")
+            Select::make('category_id')
+                ->label('Kategori Menu')
+                ->relationship('category', 'name')
                 ->required()
                 ->searchable()
                 ->preload()
                 ->native(false)
-                ->placeholder("Pilih Kategori Menu")
+                ->placeholder('Pilih Kategori Menu')
                 ->createOptionForm([
-                    TextInput::make("name")
-                        ->label("Kategori Menu")
+                    TextInput::make('name')
+                        ->label('Kategori Menu')
                         ->required()
                         ->maxLength(255),
                 ])
-                ->createOptionAction(fn (Action $action) => $action->label("+ Kategori Baru")),
-            FileUpload::make("image")
-                ->label("Gambar Menu")
-                ->directory("menus/")
-                ->disk("public")
-                ->imagePreviewHeight("200")
-                ->placeholder("Pilih gambar...")
-                ->acceptedFileTypes(["image/jpeg", "image/png", "image/webp"])
+                ->createOptionAction(fn (Action $action) => $action->label('+ Kategori Baru')),
+            FileUpload::make('image')
+                ->label('Gambar Menu')
+                ->directory('menus/')
+                ->disk('public')
+                ->imagePreviewHeight('200')
+                ->placeholder('Pilih gambar...')
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                 ->maxSize(5120)
                 ->nullable()
                 ->saveUploadedFileUsing(function ($file) {
                     return app(MenuImageService::class)->convertAndStore($file);
                 }),
-            NumericInput::money("price")
-                ->label("Harga")
+            NumericInput::money('price')
+                ->label('Harga')
                 ->required()
                 ->minValue(1)
-                ->prefix("Rp"),
-            NumericInput::money("cost_price")
-                ->label("Biaya Modal")
+                ->prefix('Rp'),
+            NumericInput::money('cost_price')
+                ->label('Biaya Modal')
                 ->required()
                 ->minValue(0)
-                ->prefix("Rp"),
+                ->prefix('Rp'),
             Select::make('status')
                 ->label('Status')
                 ->options([
@@ -75,44 +74,49 @@ class MenuForm
                 ->default(MenuStatus::Active->value)
                 ->native(false)
                 ->required(),
-            NumericInput::money("discounted_price")
-                ->label("Harga Diskon")
+            NumericInput::money('discounted_price')
+                ->label('Harga Diskon')
                 ->minValue(0)
                 ->rules([
                     fn (Get $get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get) {
-                        $price = (int) str_replace('.', '', (string) ($get("price") ?? 0));
-                        $discountedPrice = (int) str_replace('.', '', (string) ($value ?? 0));
-                        if ($discountedPrice > $price) {
-                            $fail("Harga diskon tidak boleh lebih besar dari harga menu (".Formatter::rupiah($price).").");
+                        if ($value === null || $value === '') {
+                            return;
+                        }
+
+                        $price = (int) str_replace('.', '', (string) ($get('price') ?? 0));
+                        $discountedPrice = (int) str_replace('.', '', (string) $value);
+                        if ($discountedPrice <= 0 || $discountedPrice >= $price) {
+                            $fail('Harga diskon harus lebih dari 0 dan lebih kecil dari harga menu ('.Formatter::rupiah($price).').');
                         }
                     },
                 ])
-                ->prefix("Rp")
-                ->placeholder("Kosongkan jika tidak ada"),
-            Repeater::make("menuIngredients")
-                ->relationship("menuIngredients")
-                ->label("Resep Menu")
-                ->addActionLabel("+ Tambah Bahan")
+                ->prefix('Rp')
+                ->placeholder('Kosongkan jika tidak ada'),
+            Repeater::make('menuIngredients')
+                ->relationship('menuIngredients')
+                ->label('Resep Menu')
+                ->addActionLabel('+ Tambah Bahan')
                 ->columnSpanFull()
                 ->minItems(1)
                 ->required()
                 ->schema([
-                    Select::make("ingredient_id")
-                        ->label("Bahan Baku")
-                        ->relationship("ingredient", "name")
+                    Select::make('ingredient_id')
+                        ->label('Bahan Baku')
+                        ->relationship('ingredient', 'name')
                         ->required()
                         ->searchable()
                         ->preload()
                         ->native(false)
                         ->live()
                         ->distinct()
-                        ->placeholder("Pilih bahan baku...")
-                        ->getOptionLabelFromRecordUsing(fn ($record) => $record->name." (".($record->unit?->value ?? '').")")
+                        ->placeholder('Pilih bahan baku...')
+                        ->getOptionLabelFromRecordUsing(fn ($record) => $record->name.' ('.($record->unit?->value ?? '').')')
                         ->suffix(fn (Get $get) => Ingredient::find($get('ingredient_id'))?->unit?->value ?? '')
                         ->afterStateUpdated(function (Set $set, Get $get): void {
                             $ingredientId = $get('ingredient_id');
                             if (! $ingredientId) {
                                 $set('unit', null);
+
                                 return;
                             }
                             $ingredient = Ingredient::find($ingredientId);
@@ -122,8 +126,8 @@ class MenuForm
                             // Weight/volume (gram/kg/ml/liter) dibiarkan kosong agar user memilih sendiri.
                             $set('unit', $unit && $unit->unitType() === 'count' ? $unit->value : null);
                         }),
-                    Select::make("unit")
-                        ->label("Satuan")
+                    Select::make('unit')
+                        ->label('Satuan')
                         ->required()
                         ->native(false)
                         ->live()
@@ -168,8 +172,8 @@ class MenuForm
                             // Auto-pilih hanya untuk count; weight/volume biarkan kosong.
                             return $unit && $unit->unitType() === 'count' ? $unit->value : null;
                         }),
-                    TextInput::make("quantity_used")
-                        ->label("Jumlah per Porsi")
+                    TextInput::make('quantity_used')
+                        ->label('Jumlah per Porsi')
                         ->required()
                         ->numeric()
                         ->type('text')

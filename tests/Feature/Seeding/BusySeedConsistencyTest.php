@@ -18,7 +18,7 @@ class BusySeedConsistencyTest extends TestCase
 
         $totalMismatch = DB::selectOne(
             'select count(*) as c from orders o where o.total_amount <> '
-            . '(select coalesce(sum(subtotal), 0) from order_items oi where oi.order_id = o.id)'
+            .'(select coalesce(sum(subtotal), 0) from order_items oi where oi.order_id = o.id)'
         );
         $this->assertSame(0, (int) $totalMismatch->c, 'total_amount harus sama dengan jumlah subtotal');
 
@@ -35,22 +35,22 @@ class BusySeedConsistencyTest extends TestCase
 
         $stockMismatch = DB::selectOne(
             'select count(*) as c from ('
-            . 'select i.id, '
-            . 'coalesce((select sum(quantity_change) from stock_movements m where m.ingredient_id = i.id), 0) mv, '
-            . 'coalesce((select sum(quantity) from ingredient_batches b where b.ingredient_id = i.id), 0) st '
-            . 'from ingredients i) z where round(mv, 3) <> round(st, 3)'
+            .'select i.id, '
+            .'coalesce((select sum(quantity_change) from stock_movements m where m.ingredient_id = i.id), 0) mv, '
+            .'coalesce((select sum(quantity) from ingredient_batches b where b.ingredient_id = i.id), 0) st '
+            .'from ingredients i) z where round(mv, 3) <> round(st, 3)'
         );
         $this->assertSame(0, (int) $stockMismatch->c, 'jumlah movement harus sama dengan stok');
 
         $orderOverpay = DB::selectOne(
             'select count(*) as c from (select order_id, sum(amount) s from order_payments group by order_id) x '
-            . 'join orders o on o.id = x.order_id where x.s > o.total_amount'
+            .'join orders o on o.id = x.order_id where x.s > o.total_amount'
         );
         $this->assertSame(0, (int) $orderOverpay->c, 'pembayaran piutang tidak boleh melebihi total');
 
         $batchOverpay = DB::selectOne(
             'select count(*) as c from (select ingredient_batch_id, sum(amount) s from batch_payments group by ingredient_batch_id) x '
-            . 'join ingredient_batches b on b.id = x.ingredient_batch_id where x.s > b.total_cost'
+            .'join ingredient_batches b on b.id = x.ingredient_batch_id where x.s > b.total_cost'
         );
         $this->assertSame(0, (int) $batchOverpay->c, 'pembayaran utang tidak boleh melebihi total biaya batch');
 

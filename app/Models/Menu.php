@@ -4,17 +4,18 @@ namespace App\Models;
 
 use App\Enums\MenuStatus;
 use App\Services\MenuImageService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Menu extends Model
 {
     use HasFactory, SoftDeletes;
+
     protected $fillable = [
         'category_id',
         'name',
@@ -46,7 +47,7 @@ class Menu extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        return $this->image ? url('storage/' . $this->image) : null;
+        return $this->image ? url('storage/'.$this->image) : null;
     }
 
     public function scopeActive(Builder $query): void
@@ -60,11 +61,9 @@ class Menu extends Model
     }
 
     /**
-     * Calculate how many servings can be made from current stock.
-     * NOT an accessor, must be called explicitly when stock display is needed.
-     * Use with eager-loaded batches to avoid N+1 queries.
-     *
-     * @return ?float
+     * Hitung berapa porsi yang dapat dibuat dari stok saat ini.
+     * BUKAN accessor, harus dipanggil eksplisit saat tampilan stok dibutuhkan.
+     * Gunakan dengan batch yang di-eager-load untuk menghindari query N+1.
      */
     public function computeAvailableServings(): ?float
     {
@@ -74,13 +73,15 @@ class Menu extends Model
         }
         $minServings = null;
         foreach ($ingredients as $mi) {
-            if (! $mi->ingredient) continue;
+            if (! $mi->ingredient) {
+                continue;
+            }
             $totalStock = (float) $mi->ingredient->batches()
                 ->where('quantity', '>', 0)
                 ->where(function ($q) {
                     $q->whereNull('expiry_date')
-                      ->orWhereDate('expiry_date', '>', now())
-                      ->orWhere('allow_expired_usage', true);
+                        ->orWhereDate('expiry_date', '>', now())
+                        ->orWhere('allow_expired_usage', true);
                 })
                 ->sum('quantity') ?: 0;
             $needed = (float) $mi->quantity_used;
@@ -89,6 +90,7 @@ class Menu extends Model
                 $minServings = $servings;
             }
         }
+
         return $minServings ?? 0;
     }
 
@@ -118,8 +120,28 @@ class Menu extends Model
         return $this->menuIngredients()->exists();
     }
 
+    public function hasValidDiscountedPrice(): bool
+    {
+        return $this->discounted_price !== null
+            && $this->discounted_price > 0
+            && $this->discounted_price < $this->price;
+    }
+
+    /**
+     * Harga yang benar-benar dibayar pelanggan/kasir. Diskon hanya berlaku bila
+     * menu punya `discounted_price` yang valid dan pemesan memilih akses diskon.
+     */
+    public function priceFor(bool $hasDiscountAccess): int
+    {
+        return $hasDiscountAccess && $this->hasValidDiscountedPrice()
+            ? (int) $this->discounted_price
+            : (int) $this->price;
+    }
+
     public function getEffectivePriceAttribute(): int
     {
-        return $this->discounted_price ?? $this->price;
+        return $this->hasValidDiscountedPrice()
+            ? (int) $this->discounted_price
+            : (int) $this->price;
     }
 }

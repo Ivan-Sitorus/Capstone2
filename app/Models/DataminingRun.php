@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DataminingRunStatus;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class DataminingRun extends Model
@@ -19,7 +20,7 @@ class DataminingRun extends Model
     {
         return [
             'parameters' => 'array',
-            'payload'    => 'array',
+            'payload' => 'array',
         ];
     }
 
@@ -32,6 +33,14 @@ class DataminingRun extends Model
             ->first();
     }
 
+    public function isFinished(): bool
+    {
+        return in_array($this->status, [
+            DataminingRunStatus::Completed->value,
+            DataminingRunStatus::Failed->value,
+        ], true);
+    }
+
     public static function latest(string $type): ?self
     {
         return static::query()
@@ -40,7 +49,7 @@ class DataminingRun extends Model
             ->first();
     }
 
-    public static function completedHistory(string $type, int $limit = 3): \Illuminate\Database\Eloquent\Collection
+    public static function completedHistory(string $type, int $limit = 3): Collection
     {
         return static::query()
             ->where('type', $type)

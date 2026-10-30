@@ -4,7 +4,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 
-from kmeans_utils import select_kmeans
+from minepos_mining.pipelines.kmeans_utils import select_kmeans
 
 
 def old_select_kmeans(x_train, k_max=10):

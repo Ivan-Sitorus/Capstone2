@@ -3,22 +3,22 @@
 namespace App\Filament\Resources\ReceivableResource\Pages;
 
 use App\Enums\MenuStatus;
-use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\UserRole;
 use App\Filament\Forms\Components\NumericInput;
 use App\Filament\Resources\ReceivableResource;
 use App\Models\Menu;
-use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\User;
+use App\Services\ReceivableService;
 use App\Support\Formatter;
+use App\Support\LimitGuard;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Validation\ValidationException;
 
 class ListReceivables extends ListRecords
 {
@@ -39,6 +39,7 @@ class ListReceivables extends ListRecords
         return [
             CreateAction::make()
                 ->label('Buat Piutang')
+                ->visible(fn (): bool => LimitGuard::allowsWrites())
                 ->modalHeading('Buat Piutang Baru')
                 ->form([
                     Select::make('cashier_id')
@@ -52,6 +53,10 @@ class ListReceivables extends ListRecords
                         ->label('Nama Pelanggan')
                         ->required()
                         ->maxLength(255),
+                    TextInput::make('phone')
+                        ->label('No. HP')
+                        ->tel()
+                        ->maxLength(20),
                     Repeater::make('items')
                         ->label('Item Pesanan')
                         ->schema([
@@ -73,10 +78,11 @@ class ListReceivables extends ListRecords
                                     $menu = Menu::find($get('menu_id'));
                                     if ($menu && $menu->discounted_price) {
                                         return [
-                                            'normal'   => 'Normal (' . Formatter::rupiah($menu->price) . ')',
-                                            'discount' => 'Diskon (' . Formatter::rupiah($menu->discounted_price) . ')',
+                                            'normal' => 'Normal ('.Formatter::rupiah($menu->price).')',
+                                            'discount' => 'Diskon ('.Formatter::rupiah($menu->discounted_price).')',
                                         ];
                                     }
+
                                     return ['normal' => 'Normal'];
                                 })
                                 ->native(false)
@@ -93,55 +99,46 @@ class ListReceivables extends ListRecords
                         ->prefix('Rp'),
                 ])
                 ->action(function (array $data) {
-                    $menuIds = array_column($data['items'], 'menu_id');
-                    $menus = Menu::whereIn('id', $menuIds)->get()->keyBy('id');
+                    if (! LimitGuard::allowsWrites()) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Mode baca-saja')
+                            ->body('Sistem sedang dalam mode '.LimitGuard::label().'. Piutang baru tidak dapat dibuat.')
+                            ->send();
 
-                    $resolveUnitPrice = function (array $item, Menu $menu): int {
-                        if (($item['price_type'] ?? 'normal') === 'discount' && $menu->discounted_price) {
-                            return $menu->discounted_price;
-                        }
-                        return $menu->price ?? 0;
-                    };
-
-                    $total = 0;
-
-                    foreach ($data['items'] as $item) {
-                        $menu = $menus->get($item['menu_id']);
-                        $unitPrice = $resolveUnitPrice($item, $menu);
-                        $total += $unitPrice * $item['quantity'];
+                        return;
                     }
 
-                    $order = Order::create([
-                        'cashier_id' => $data['cashier_id'],
-                        'customer_name' => $data['customer_name'],
-                        'total_amount' => $total,
-                        'payment_method' => PaymentMethod::PayLater,
-                        'status' => OrderStatus::Unpaid,
-                    ]);
+                    try {
+                        app(ReceivableService::class)->createReceivable([
+                            'cashier_id' => $data['cashier_id'],
+                            'customer_name' => $data['customer_name'],
+                            'phone' => $data['phone'] ?? null,
+                            'items' => $data['items'],
+                            'paid_amount' => $data['paid_amount'] ?? 0,
+                        ], auth()->user());
+                    } catch (ValidationException $e) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Piutang tidak valid')
+                            ->body(collect($e->errors())->flatten()->first())
+                            ->send();
 
-                    $items = [];
-                    foreach ($data['items'] as $item) {
-                        $menu = $menus->get($item['menu_id']);
-                        $unitPrice = $resolveUnitPrice($item, $menu);
-                        $items[] = [
-                            'order_id' => $order->id,
-                            'menu_id' => $item['menu_id'],
-                            'quantity' => $item['quantity'],
-                            'unit_price' => $unitPrice,
-                            'subtotal' => $unitPrice * $item['quantity'],
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ];
-                    }
-                    OrderItem::insert($items);
+                        return;
+                    } catch (\RuntimeException $e) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Gagal membuat piutang')
+                            ->body($e->getMessage())
+                            ->send();
 
-                    if (($data['paid_amount'] ?? 0) > 0) {
-                        $order->orderPayments()->create([
-                            'amount' => $data['paid_amount'],
-                            'payment_date' => now(),
-                            'payment_method' => PaymentMethod::Cash->value,
-                        ]);
+                        return;
                     }
+
+                    Notification::make()
+                        ->success()
+                        ->title('Piutang dibuat')
+                        ->send();
                 }),
         ];
     }

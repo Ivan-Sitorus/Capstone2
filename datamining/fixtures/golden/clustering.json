@@ -1,0 +1,204 @@
+{
+  "best_k": 2,
+  "cluster_summary": [
+    {
+      "Klaster": 0,
+      "Rata-rata Jumlah Penjualan": 494.17,
+      "Rata-rata Keuntungan": 5071739.33
+    },
+    {
+      "Klaster": 1,
+      "Rata-rata Jumlah Penjualan": 555.5,
+      "Rata-rata Keuntungan": 9779243.5
+    }
+  ],
+  "date_range": {
+    "from": "2026-01-01",
+    "to": "2026-03-01"
+  },
+  "elbow": {
+    "inertia": [
+      0.678926,
+      0.328445,
+      0.118163,
+      0.072173,
+      0.037964,
+      0.006008
+    ],
+    "k": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "kategorisasi_rows": [
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 1,
+      "Nama Item": "Menu 07",
+      "Total_Jumlah": 573.0,
+      "Total_Keuntungan": 10064939.0
+    },
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 1,
+      "Nama Item": "Menu 02",
+      "Total_Jumlah": 538.0,
+      "Total_Keuntungan": 9493548.0
+    },
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 0,
+      "Nama Item": "Menu 01",
+      "Total_Jumlah": 535.0,
+      "Total_Keuntungan": 4940055.0
+    },
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 0,
+      "Nama Item": "Menu 00",
+      "Total_Jumlah": 518.0,
+      "Total_Keuntungan": 2946672.0
+    },
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 0,
+      "Nama Item": "Menu 04",
+      "Total_Jumlah": 508.0,
+      "Total_Keuntungan": 6027420.0
+    },
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 0,
+      "Nama Item": "Menu 03",
+      "Total_Jumlah": 492.0,
+      "Total_Keuntungan": 6008304.0
+    },
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 0,
+      "Nama Item": "Menu 05",
+      "Total_Jumlah": 485.0,
+      "Total_Keuntungan": 7454935.0
+    },
+    {
+      "Kategori": "Sangat Laris",
+      "Klaster": 0,
+      "Nama Item": "Menu 06",
+      "Total_Jumlah": 427.0,
+      "Total_Keuntungan": 3053050.0
+    }
+  ],
+  "preprocessing_logs": [
+    {
+      "detail": "Berhasil memuat 468 baris item pesanan dari 8 menu unik. Rentang data: 2026-01-01 s/d 2026-03-01.",
+      "tahap": "Load Data Riwayat Pesanan"
+    },
+    {
+      "detail": "Diagregasi per Tanggal \u00d7 Nama Item. Baris: 468, menu unik: 8.",
+      "tahap": "Agregasi Harian per Menu"
+    },
+    {
+      "detail": "Tanggal hilang diisi Jumlah=0, Keuntungan=0. Total baris setelah: 479.",
+      "tahap": "Lengkapi Tanggal Kosong"
+    },
+    {
+      "detail": "Outlier di-cap: Jumlah=58 baris, Keuntungan=58 baris.",
+      "tahap": "Outlier IQR Capping (Jumlah & Keuntungan)"
+    },
+    {
+      "detail": "Total 8 menu. Total_Jumlah: min=427.0, max=573.0. Total_Keuntungan: min=Rp2,946,672, max=Rp10,064,939.",
+      "tahap": "Agregasi Total per Menu"
+    },
+    {
+      "detail": "MinMaxScaler diterapkan pada [Total_Jumlah, Total_Keuntungan] \u2192 rentang [0, 1].",
+      "tahap": "Feature Scaling (MinMaxScaler)"
+    },
+    {
+      "detail": "K terbaik: 2 (Silhouette Score: 0.4824). Rentang K yang diuji: 2\u20137.",
+      "tahap": "Penentuan K Optimal (Silhouette Score)"
+    },
+    {
+      "detail": "K-Means dijalankan: K=2, random_state=42, n_init=10.",
+      "tahap": "K-Means Clustering"
+    },
+    {
+      "detail": "Kategori berdasarkan Total_Jumlah: Sangat Laris (\u2265400), Laris (350\u2013399), Cukup (200\u2013349), Kurang Laris (<200).",
+      "tahap": "Kategorisasi Penjualan"
+    }
+  ],
+  "silhouette_curve": {
+    "k": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "score": [
+      0.482366,
+      0.434337,
+      0.425856,
+      0.307932,
+      0.264113,
+      0.127249
+    ]
+  },
+  "silhouette_score": 0.4824,
+  "status": "success",
+  "table_rows": [
+    {
+      "Klaster": 0,
+      "Nama Item": "Menu 05",
+      "Total_Jumlah": 485.0,
+      "Total_Keuntungan": 7454935.0
+    },
+    {
+      "Klaster": 0,
+      "Nama Item": "Menu 04",
+      "Total_Jumlah": 508.0,
+      "Total_Keuntungan": 6027420.0
+    },
+    {
+      "Klaster": 0,
+      "Nama Item": "Menu 03",
+      "Total_Jumlah": 492.0,
+      "Total_Keuntungan": 6008304.0
+    },
+    {
+      "Klaster": 0,
+      "Nama Item": "Menu 01",
+      "Total_Jumlah": 535.0,
+      "Total_Keuntungan": 4940055.0
+    },
+    {
+      "Klaster": 0,
+      "Nama Item": "Menu 06",
+      "Total_Jumlah": 427.0,
+      "Total_Keuntungan": 3053050.0
+    },
+    {
+      "Klaster": 0,
+      "Nama Item": "Menu 00",
+      "Total_Jumlah": 518.0,
+      "Total_Keuntungan": 2946672.0
+    },
+    {
+      "Klaster": 1,
+      "Nama Item": "Menu 07",
+      "Total_Jumlah": 573.0,
+      "Total_Keuntungan": 10064939.0
+    },
+    {
+      "Klaster": 1,
+      "Nama Item": "Menu 02",
+      "Total_Jumlah": 538.0,
+      "Total_Keuntungan": 9493548.0
+    }
+  ],
+  "total_menu": 8
+}

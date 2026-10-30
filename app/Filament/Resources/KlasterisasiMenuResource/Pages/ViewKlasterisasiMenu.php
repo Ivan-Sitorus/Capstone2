@@ -4,11 +4,14 @@ namespace App\Filament\Resources\KlasterisasiMenuResource\Pages;
 
 use App\Enums\DataminingRunStatus;
 use App\Filament\Resources\KlasterisasiMenuResource;
+use App\Models\DataminingRun;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Carbon;
 
 class ViewKlasterisasiMenu extends ViewRecord
 {
@@ -41,14 +44,24 @@ class ViewKlasterisasiMenu extends ViewRecord
                         ->default('-')
                         ->columnSpanFull(),
                 ]),
-            Grid::make()->schema(fn (): array => $this->getWidgetsSchemaComponents(
-                KlasterisasiMenuResource::getResultWidgets(),
-                ['runId' => $this->record->id],
-            )),
+            Tabs::make('Hasil Analisis')->tabs([
+                Tab::make('Ringkasan Bisnis')
+                    ->icon('heroicon-o-briefcase')
+                    ->schema(fn (): array => $this->getWidgetsSchemaComponents(
+                        KlasterisasiMenuResource::getBusinessWidgets(),
+                        ['runId' => $this->record->id],
+                    )),
+                Tab::make('Detail Teknis')
+                    ->icon('heroicon-o-cog-6-tooth')
+                    ->schema(fn (): array => $this->getWidgetsSchemaComponents(
+                        KlasterisasiMenuResource::getResultWidgets(),
+                        ['runId' => $this->record->id],
+                    )),
+            ]),
         ]);
     }
 
-    private static function range(\App\Models\DataminingRun $record): string
+    private static function range(DataminingRun $record): string
     {
         $from = self::formatDate($record->parameters['date_from'] ?? null);
         $to = self::formatDate($record->parameters['date_to'] ?? null);
@@ -57,7 +70,7 @@ class ViewKlasterisasiMenu extends ViewRecord
             return '-';
         }
 
-        return ($from ?? '-') . ' s/d ' . ($to ?? '-');
+        return ($from ?? '-').' s/d '.($to ?? '-');
     }
 
     private static function formatDate(mixed $value): ?string
@@ -67,7 +80,7 @@ class ViewKlasterisasiMenu extends ViewRecord
         }
 
         try {
-            $date = \Illuminate\Support\Carbon::parse($value);
+            $date = Carbon::parse($value);
         } catch (\Throwable) {
             return (string) $value;
         }

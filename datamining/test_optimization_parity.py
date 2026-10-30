@@ -13,10 +13,7 @@ import pandas as pd
 from mlxtend.frequent_patterns import fpgrowth, association_rules as mlxtend_rules
 from mlxtend.preprocessing import TransactionEncoder
 
-import association
-import prediction
-import prediksibaku
-import bahanbaku  # noqa: F401  (ensures imports resolve)
+from minepos_mining.pipelines import association, bahanbaku, prediksibaku, prediction  # noqa: F401
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -374,10 +371,22 @@ def test_bahanbaku_fill_cap_parity():
     assert old_n == new_n
 
 
+def _canonical_association(result):
+    """Rules with equal lift may be emitted in any order; compare as sets."""
+    result = dict(result)
+    result["rules"] = sorted(
+        result["rules"],
+        key=lambda row: (row["menu_pertama"], row["menu_kedua"]),
+    )
+    result["freq_1_itemsets"] = sorted(result["freq_1_itemsets"], key=lambda row: row["item"])
+    result["freq_2_itemsets"] = sorted(result["freq_2_itemsets"], key=lambda row: row["items"])
+    return result
+
+
 def test_association_parity():
     df = make_order_df(seed=3, n_items=7, n_days=25, orders_per_day=8)
-    old = old_association_result(df.copy())
-    new = association.run_association_pipeline(df.copy())
+    old = _canonical_association(old_association_result(df.copy()))
+    new = _canonical_association(association.run_association_pipeline(df.copy()))
     assert old["total_transactions"] == new["total_transactions"]
     assert old["freq_1_itemsets"] == new["freq_1_itemsets"]
     assert old["freq_2_itemsets"] == new["freq_2_itemsets"]
@@ -385,7 +394,7 @@ def test_association_parity():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Micro-benchmarks (old vs new)
+# Benchmark mikro (lama vs baru)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def benchmark():

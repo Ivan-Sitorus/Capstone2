@@ -40,7 +40,10 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            // Harus lebih besar dari LIMIT_EXPORT_JOB_TIMEOUT (default 1800)
+            // dan --timeout worker, supaya ekspor besar (590k baris) tidak
+            // diambil ulang worker lain saat masih berjalan.
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 1900),
             'after_commit' => false,
         ],
 

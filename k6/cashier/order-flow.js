@@ -46,7 +46,7 @@ function randomItems() {
 }
 
 function randomPaymentMethod() {
-    const methods = ['cash', 'qris', 'bayar_nanti'];
+    const methods = ['cash', 'qris', 'pay_later'];
     return methods[Math.floor(Math.random() * methods.length)];
 }
 

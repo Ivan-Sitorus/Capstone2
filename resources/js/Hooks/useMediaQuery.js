@@ -1,3 +1,8 @@
+/**
+ * Hook media query untuk breakpoint layout kasir.
+ *
+ * Side effects: matchMedia listener while mounted.
+ */
 import { useEffect, useState } from 'react';
 
 /**
@@ -24,14 +29,9 @@ export default function useMediaQuery(query) {
 
         setMatches(mediaQueryList.matches);
 
-        if (typeof mediaQueryList.addEventListener === 'function') {
-            mediaQueryList.addEventListener('change', handleChange);
-            return () => mediaQueryList.removeEventListener('change', handleChange);
-        }
-
-        // Fallback browser lama (Safari < 14)
-        mediaQueryList.addListener(handleChange);
-        return () => mediaQueryList.removeListener(handleChange);
+        // Browser baseline: Safari 14+ (2020) has MediaQueryList.addEventListener.
+        mediaQueryList.addEventListener('change', handleChange);
+        return () => mediaQueryList.removeEventListener('change', handleChange);
     }, [query]);
 
     return matches;

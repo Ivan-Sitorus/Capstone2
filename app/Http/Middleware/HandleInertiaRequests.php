@@ -4,13 +4,15 @@ namespace App\Http\Middleware;
 
 use App\Enums\UserRole;
 use App\Models\Order;
+use App\Services\AboutService;
+use App\Services\CafeProfileService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
     /**
-     * The root template that's loaded on the first page visit.
+     * Template root yang dimuat pada kunjungan halaman pertama.
      *
      * @see https://inertiajs.com/server-side-setup#root-template
      *
@@ -19,7 +21,7 @@ class HandleInertiaRequests extends Middleware
     protected $rootView = 'app';
 
     /**
-     * Determines the current asset version.
+     * Menentukan versi aset saat ini.
      *
      * @see https://inertiajs.com/asset-versioning
      */
@@ -29,7 +31,7 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Define the props that are shared by default.
+     * Tentukan prop yang dibagikan secara default.
      *
      * @see https://inertiajs.com/shared-data
      *
@@ -42,19 +44,23 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'auth' => [
                 'user' => $user ? [
-                    'id'         => $user->id,
-                    'name'       => $user->name,
-                    'email'      => $user->email,
-                    'role'       => $user->role,
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->role,
                     'created_at' => $user->created_at,
                 ] : null,
             ],
             'flash' => [
-                'success'     => fn () => session('success'),
-                'error'       => fn () => session('error'),
-                'order_id'    => fn () => session('order_id'),
+                'success' => fn () => session('success'),
+                'error' => fn () => session('error'),
+                'order_id' => fn () => session('order_id'),
                 'order_total' => fn () => session('order_total'),
             ],
+            // Satu sumber data untuk brand, halaman Tentang, dan struk.
+            // Service sudah memakai Cache::remember dengan forget bertarget.
+            'cafe' => fn () => app(CafeProfileService::class)->profile(),
+            'about' => fn () => app(AboutService::class)->content(),
             // Lazy closure: dihitung langsung tanpa cache agar badge selalu
             // akurat setiap navigasi (query COUNT ringan, satu sumber kebenaran)
             'pendingOrderCount' => fn () => $user && in_array($user->role, [UserRole::Cashier, UserRole::Admin])

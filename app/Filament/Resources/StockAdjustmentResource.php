@@ -3,17 +3,16 @@
 namespace App\Filament\Resources;
 
 use App\Enums\AdjustmentType;
-use App\Filament\Resources\StockAdjustmentResource\Actions\DetailAdjustmentAction;
 use App\Filament\Resources\StockAdjustmentResource\Forms\StockAdjustmentForm;
 use App\Filament\Resources\StockAdjustmentResource\Pages\ListStockAdjustments;
 use App\Filament\Resources\StockAdjustmentResource\RelationManagers\MovementsRelationManager;
 use App\Filament\Resources\StockAdjustmentResource\Tables\StockAdjustmentTable;
 use App\Models\StockAdjustment;
+use BackedEnum;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
@@ -22,11 +21,11 @@ class StockAdjustmentResource extends Resource
 {
     protected static ?string $model = StockAdjustment::class;
 
-    protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
     protected static bool $shouldRegisterNavigation = true;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Inventori';
+    protected static string|UnitEnum|null $navigationGroup = 'Inventori';
 
     protected static ?string $navigationLabel = 'Penyesuaian Stok';
 
@@ -59,17 +58,14 @@ class StockAdjustmentResource extends Resource
                         ->formatStateUsing(fn ($state, $record): string => static::formatQty(
                             $state, $record, $p
                         ))
-                        ->color(fn ($state, $record): string =>
-                            static::getAdjustmentType($record, $p) === AdjustmentType::Decrease ? 'danger' : 'success'),
+                        ->color(fn ($state, $record): string => static::getAdjustmentType($record, $p) === AdjustmentType::Decrease ? 'danger' : 'success'),
                     TextEntry::make($p.'quantity_before')->label('Sebelum')
-                        ->formatStateUsing(fn ($state, $record): string =>
-                            number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.')
-                            . ' ' . static::getUnit($record, $p)
+                        ->formatStateUsing(fn ($state, $record): string => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.')
+                            .' '.static::getUnit($record, $p)
                         ),
                     TextEntry::make($p.'quantity_after')->label('Sesudah')
-                        ->formatStateUsing(fn ($state, $record): string =>
-                            number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.')
-                            . ' ' . static::getUnit($record, $p)
+                        ->formatStateUsing(fn ($state, $record): string => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.')
+                            .' '.static::getUnit($record, $p)
                         ),
                     TextEntry::make($p.'reason')->label('Catatan Penyesuaian')->default('-')->columnSpanFull(),
                     TextEntry::make($p.'reportedBy.name')->label('Dilaporkan Oleh')->default('-'),
@@ -95,12 +91,14 @@ class StockAdjustmentResource extends Resource
     public static function getAdjustmentType($record, string $prefix): ?AdjustmentType
     {
         $adj = static::resolveRecord($record, $prefix);
+
         return $adj?->adjustment_type ?? AdjustmentType::Increase;
     }
 
     public static function getUnit($record, string $prefix): string
     {
         $adj = static::resolveRecord($record, $prefix);
+
         return $adj?->ingredient?->unit?->value ?? '';
     }
 
@@ -123,7 +121,8 @@ class StockAdjustmentResource extends Resource
             abs((float) $state) != (int) abs((float) $state) ? 2 : 0,
             ',', '.'
         );
-        return $sign . $num . ' ' . static::getUnit($record, $prefix);
+
+        return $sign.$num.' '.static::getUnit($record, $prefix);
     }
 
     public static function getRelations(): array

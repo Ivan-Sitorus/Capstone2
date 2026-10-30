@@ -5,13 +5,11 @@ namespace App\Exceptions;
 use RuntimeException;
 
 /**
- * Thrown when a sale/stock movement cannot be fulfilled because one or more
- * ingredient batches do not hold enough stock.
+ * Dilempar saat penjualan/pergerakan stok tidak dapat dipenuhi karena satu atau lebih
+ * batch bahan baku tidak memiliki stok yang cukup.
  *
- * Extends RuntimeException so existing broad `catch (\RuntimeException)`
- * guards keep working, while callers that care can catch this specific type
- * and map it to an HTTP 409 Conflict instead of a 500.
+ * Mewarisi RuntimeException agar `catch (\RuntimeException)` yang luas tetap
+ * bekerja, sementara pemanggil yang peduli bisa menangkap tipe spesifik ini
+ * dan memetakannya ke HTTP 409 Conflict, bukan 500.
  */
-class InsufficientStockException extends RuntimeException
-{
-}
+class InsufficientStockException extends RuntimeException {}

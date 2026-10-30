@@ -14,7 +14,12 @@ return new class extends Migration
             $table->unsignedBigInteger('amount');
             $table->timestamp('payment_date');
             $table->string('payment_method');
+            $table->foreignId('cashier_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('note')->nullable();
+            $table->timestamp('voided_at')->nullable();
             $table->timestamps();
+
+            $table->index(['order_id', 'voided_at']);
         });
     }
 

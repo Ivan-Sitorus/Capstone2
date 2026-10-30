@@ -12,8 +12,14 @@ use App\Models\Menu;
 use App\Models\Order;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
+/**
+ * Pemotongan dan penyesuaian stok bahan dari batch, plus pengecekan ketersediaan.
+ *
+ * Transaction: yes (processSaleForOrder, decreaseStockForOrder, decreaseStockForIngredient).
+ * Side effects: ingredients, ingredient_batches, stock_movements.
+ * Caller: order actions, OrderProcessingService, ReceivableService, StockReconciliationService.
+ */
 class InventoryService
 {
     public function processSaleForOrder(Order $order): array
@@ -64,12 +70,32 @@ class InventoryService
         return DB::transaction(function () use ($items) {
             $stockChanges = [];
 
-            // Pre-load all menus in one query to avoid N+1
+            // Muat semua menu dalam satu query untuk menghindari N+1
             $menuIds = array_unique(array_column($items, 'menu_id'));
             $menus = Menu::with(['menuIngredients.ingredient'])
                 ->whereIn('id', $menuIds)
                 ->get()
                 ->keyBy('id');
+
+            // Kunci bahan yang terlibat dalam urutan id yang tetap. Reservasi QR
+            // memakai lock yang sama, sehingga penghitungan availability dan
+            // pemotongan batch tidak dapat berjalan bersamaan di antara keduanya.
+            $ingredientIds = $menus
+                ->flatMap(fn (Menu $menu) => $menu->menuIngredients->pluck('ingredient_id'))
+                ->filter()
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            if ($ingredientIds !== []) {
+                Ingredient::query()
+                    ->whereIn('id', $ingredientIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get(['id']);
+            }
 
             foreach ($items as $item) {
                 $menu = $menus->get($item['menu_id']) ?? Menu::with('menuIngredients.ingredient')->findOrFail($item['menu_id']);
@@ -124,6 +150,7 @@ class InventoryService
     public function decreaseStockForIngredient(int $ingredientId, float $quantity, array $context = []): array
     {
         $ingredient = Ingredient::findOrFail($ingredientId);
+
         return DB::transaction(function () use ($ingredient, $quantity, $context) {
             return $this->deductIngredientStock($ingredient, $quantity, $context);
         });
@@ -174,8 +201,8 @@ class InventoryService
             ->where('quantity', '>', 0)
             ->where(function ($q) {
                 $q->whereNull('expiry_date')
-                  ->orWhereDate('expiry_date', '>', now())
-                  ->orWhere('allow_expired_usage', true);
+                    ->orWhereDate('expiry_date', '>', now())
+                    ->orWhere('allow_expired_usage', true);
             })
             ->lockForUpdate();
 

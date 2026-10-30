@@ -2,8 +2,12 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\RequestPasswordReset;
 use App\Filament\Pages\Dashboard;
+use App\Http\Controllers\Admin\ExportDownloadController;
 use App\Http\Controllers\Auth\FilamentLogoutController;
+use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\SecurityHeaders;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -36,9 +40,11 @@ class AdminPanelProvider extends PanelProvider
     {
         return $panel
             ->id('admin')
+            ->default()
             ->path('admin')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->login()
+            ->passwordReset(requestAction: RequestPasswordReset::class)
             ->authGuard('admin')
             ->colors([
                 'primary' => Color::Indigo,
@@ -55,6 +61,7 @@ class AdminPanelProvider extends PanelProvider
                 'Keuangan',
                 'Staff',
                 'Analitik',
+                'Pengaturan',
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
@@ -76,6 +83,11 @@ class AdminPanelProvider extends PanelProvider
                 Route::post('/admin/logout', FilamentLogoutController::class)
                     ->name('filament.admin.auth.logout');
             })
+            ->authenticatedRoutes(function () {
+                Route::get('/exports/{reportExport}/download', ExportDownloadController::class)
+                    ->middleware('signed')
+                    ->name('exports.download');
+            })
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
@@ -86,9 +98,11 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                SecurityHeaders::class,
             ])
             ->authMiddleware([
                 Authenticate::class,
+                EnsurePasswordChanged::class,
             ]);
     }
 }

@@ -10,8 +10,8 @@ use App\Models\Order;
 use App\Support\Formatter;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Support\Icons\Heroicon;
 use Filament\Forms\Components\DatePicker;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -26,7 +26,7 @@ class ReceivableTable
             ->modifyQueryUsing(fn (Builder $query) => $query
                 ->where(function (Builder $q) {
                     $q->where('payment_method', PaymentMethod::PayLater->value)
-                      ->orWhere('status', OrderStatus::Unpaid->value);
+                        ->orWhere('status', OrderStatus::Unpaid->value);
                 })
                 ->with('cashier', 'orderPayments')
             )
@@ -88,19 +88,19 @@ class ReceivableTable
             ->recordUrl(fn (Order $record): string => ReceivableResource::getUrl('riwayat-bayar', ['record' => $record]))
             ->recordActions([
                 ActionGroup::make([
-                Action::make('detail')
-                    ->label('Detail')
-                    ->icon(Heroicon::OutlinedEye)
-                    ->infolist(OrderResource::getInfolistComponents())
-                    ->modalAutofocus(false)
-                    ->modalSubmitAction(false)
-                    ->modalCancelActionLabel('Tutup'),
+                    Action::make('detail')
+                        ->label('Detail')
+                        ->icon(Heroicon::OutlinedEye)
+                        ->infolist(OrderResource::getInfolistComponents())
+                        ->modalAutofocus(false)
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Tutup'),
                     Action::make('riwayat_bayar')
                         ->label('Riwayat Bayar')
                         ->icon(Heroicon::OutlinedBanknotes)
                         ->url(fn (Order $record) => ReceivableResource::getUrl('riwayat-bayar', ['record' => $record])),
                 ])
-                ->icon(Heroicon::OutlinedEllipsisVertical),
+                    ->icon(Heroicon::OutlinedEllipsisVertical),
             ])
             ->defaultSort('created_at', 'desc');
     }

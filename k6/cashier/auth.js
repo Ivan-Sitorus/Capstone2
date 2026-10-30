@@ -33,7 +33,7 @@ export function ensureLoggedIn(
     if (_loggedIn) return;
 
     // 1. GET /login → simpan XSRF-TOKEN ke cookie jar VU
-    const loginPage = http.get(`${BASE_URL}/login`, {
+    const loginPage = http.get(`${BASE_URL}/kasir/login`, {
         headers: { 'Accept': 'text/html' },
     });
 
@@ -50,15 +50,14 @@ export function ensureLoggedIn(
 
     // 3. POST login — cookie jar VU otomatis menyimpan session cookie
     const loginRes = http.post(
-        `${BASE_URL}/login`,
+        `${BASE_URL}/kasir/login`,
         JSON.stringify({ email, password }),
         {
             headers: {
                 'Content-Type': 'application/json',
                 'Accept':       'application/json',
                 'X-XSRF-TOKEN': xsrfToken,
-                'X-Inertia':    'true',
-                'Referer':      `${BASE_URL}/login`,
+                'Referer':      `${BASE_URL}/kasir/login`,
             },
             redirects: 10,
         }
@@ -66,7 +65,7 @@ export function ensureLoggedIn(
 
     const ok = check(loginRes, {
         '[Auth] Login berhasil': (r) =>
-            r.status === 200 || r.url.includes('/cashier/'),
+            r.status === 200 || r.url.includes('/kasir/'),
     });
 
     if (!ok) {

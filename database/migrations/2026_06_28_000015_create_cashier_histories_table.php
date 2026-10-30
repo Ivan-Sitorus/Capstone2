@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('cashier_histories', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained('users')->nullOnDelete();
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('session_id')->nullable();
             $table->timestamp('started_at');
             $table->timestamp('ended_at')->nullable();

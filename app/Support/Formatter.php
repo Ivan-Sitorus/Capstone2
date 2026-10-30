@@ -3,24 +3,24 @@
 namespace App\Support;
 
 /**
- * Centralised id-ID number and currency formatting.
+ * Pemformatan angka dan mata uang id-ID yang terpusat.
  *
- * The canonical rupiah output is "Rp 45.000": the "Rp " prefix (with a
- * space), zero decimals and dot thousands separator, matching the existing
- * admin UI output and resources/js formatRupiah().
+ * Output rupiah kanonis adalah "Rp 45.000": prefiks "Rp " (dengan spasi),
+ * nol desimal, dan pemisah ribuan titik, cocok dengan output UI admin yang ada
+ * dan resources/js formatRupiah().
  */
 final class Formatter
 {
     /**
-     * Format an amount as Indonesian rupiah, e.g. 45000 => "Rp 45.000".
+     * Format jumlah sebagai rupiah Indonesia, mis. 45000 => "Rp 45.000".
      */
     public static function rupiah(int|float $amount): string
     {
-        return 'Rp ' . number_format($amount, 0, ',', '.');
+        return 'Rp '.number_format($amount, 0, ',', '.');
     }
 
     /**
-     * Format a plain number using id-ID grouping, e.g. 45000 => "45.000".
+     * Format angka biasa memakai pengelompokan id-ID, mis. 45000 => "45.000".
      */
     public static function number(int|float $value, int $decimals = 0): string
     {
@@ -28,12 +28,12 @@ final class Formatter
     }
 
     /**
-     * Format a ratio as an id-ID percentage, e.g. 0.1234 => "12,34%".
+     * Format rasio sebagai persentase id-ID, mis. 0.1234 => "12,34%".
      *
-     * Pass the raw ratio (0..1); the value is multiplied by 100 here.
+     * Berikan rasio mentah (0..1); nilainya dikalikan 100 di sini.
      */
     public static function percent(float $ratio, int $decimals = 2): string
     {
-        return number_format($ratio * 100, $decimals, ',', '.') . '%';
+        return number_format($ratio * 100, $decimals, ',', '.').'%';
     }
 }

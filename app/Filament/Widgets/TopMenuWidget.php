@@ -11,9 +11,10 @@ use Livewire\Attributes\On;
 
 class TopMenuWidget extends BarChartWidget
 {
-    protected int | string | array $columnSpan = 2;
+    protected int|string|array $columnSpan = 2;
 
     public ?string $from = null;
+
     public ?string $until = null;
 
     private function rangeFrom(): string
@@ -38,6 +39,7 @@ class TopMenuWidget extends BarChartWidget
     {
         $from = Carbon::parse($this->rangeFrom())->translatedFormat('d M Y');
         $until = Carbon::parse($this->rangeUntil())->translatedFormat('d M Y');
+
         return "Top 10 Menu ({$from} - {$until})";
     }
 
@@ -68,7 +70,7 @@ class TopMenuWidget extends BarChartWidget
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 

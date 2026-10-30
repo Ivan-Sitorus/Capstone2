@@ -4,12 +4,15 @@ namespace App\Filament\Tables;
 
 use App\Enums\DataminingRunStatus;
 use App\Models\DataminingRun;
+use App\Services\DataMiningRunner;
+use App\Support\DataminingParameters;
 use App\Support\Formatter;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Carbon;
 use Throwable;
 
 class DataminingRunTable
@@ -37,6 +40,10 @@ class DataminingRunTable
                 TextColumn::make('jumlah')
                     ->label($countLabel)
                     ->state(fn (DataminingRun $record): string => Formatter::number(count($record->payload[$countKey] ?? []))),
+                TextColumn::make('pilihan')
+                    ->label('Item Dipilih')
+                    ->state(fn (DataminingRun $record): string => DataminingParameters::selectionLabel($record->parameters ?? [])),
+                ...self::horizonColumn($resource),
                 TextColumn::make('duration')
                     ->label('Durasi')
                     ->state(fn (DataminingRun $record): string => self::duration($record)),
@@ -54,8 +61,40 @@ class DataminingRunTable
                     ->url(fn (DataminingRun $record): string => $resource::getUrl('view', ['record' => $record])),
                 DeleteAction::make()->label('Hapus'),
             ])
-            ->poll('5s')
+            ->poll(function () use ($table): ?string {
+                $query = $table->getQuery();
+
+                if (! $query) {
+                    return null;
+                }
+
+                $hasRunning = (clone $query)
+                    ->where('status', DataminingRunStatus::Running->value)
+                    ->exists();
+
+                return $hasRunning ? '5s' : null;
+            })
             ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * Kolom horizon hanya relevan untuk pipeline Prophet; pipeline clustering
+     * dan asosiasi tidak memakai horizon sehingga kolomnya tidak ditampilkan.
+     *
+     * @param  class-string  $resource
+     * @return list<TextColumn>
+     */
+    private static function horizonColumn(string $resource): array
+    {
+        if (! in_array($resource::TYPE, DataMiningRunner::PROPHET_TYPES, true)) {
+            return [];
+        }
+
+        return [
+            TextColumn::make('horizon')
+                ->label('Horizon')
+                ->state(fn (DataminingRun $record): string => DataminingParameters::horizonLabel($record->parameters ?? [])),
+        ];
     }
 
     private static function range(DataminingRun $record): string
@@ -67,7 +106,7 @@ class DataminingRunTable
             return '-';
         }
 
-        return ($from ?? '-') . ' s/d ' . ($to ?? '-');
+        return ($from ?? '-').' s/d '.($to ?? '-');
     }
 
     private static function formatDate(mixed $value): ?string
@@ -77,7 +116,7 @@ class DataminingRunTable
         }
 
         try {
-            $date = \Illuminate\Support\Carbon::parse($value);
+            $date = Carbon::parse($value);
         } catch (Throwable) {
             return (string) $value;
         }
@@ -97,6 +136,6 @@ class DataminingRunTable
             return '-';
         }
 
-        return (int) $seconds . ' detik';
+        return (int) $seconds.' detik';
     }
 }

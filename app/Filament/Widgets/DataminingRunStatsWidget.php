@@ -2,20 +2,23 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use App\Support\Formatter;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class DataminingRunStatsWidget extends StatsOverviewWidget
 {
-    protected int | array | null $columns = 4;
+    use PollsActiveDataminingRun;
+
+    protected int|array|null $columns = 4;
 
     public ?int $runId = null;
 
     protected function getStats(): array
     {
-        $run = DataminingRun::find($this->runId);
+        $run = DataminingPayload::run($this->runId);
         $payload = $run?->payload ?? [];
 
         $stats = [];
