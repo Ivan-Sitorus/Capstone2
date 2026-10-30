@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Exports\ExportLimits;
 use App\Exports\ReportType;
 use App\Models\ReportExport;
 use App\Support\QueryGuard;
@@ -19,12 +20,18 @@ class GenerateReportExportJob implements ShouldQueue
 
     public const QUEUE = 'exports';
 
-    public int $timeout = 900;
+    /**
+     * Batas waktu worker (detik). Diisi dari config saat job dibuat agar
+     * profil deployment bisa menaikkannya tanpa mengubah kode; ekspor 590k
+     * baris berjalan di queue, bukan di request HTTP.
+     */
+    public int $timeout;
 
     public int $tries = 1;
 
     public function __construct(public ReportExport $reportExport)
     {
+        $this->timeout = max(60, ExportLimits::fromConfig()->jobTimeout);
         $this->onQueue(self::QUEUE);
     }
 
@@ -38,7 +45,9 @@ class GenerateReportExportJob implements ShouldQueue
         $type = ReportType::tryFrom($record->report_type)
             ?? throw new InvalidArgumentException("Unknown report type [{$record->report_type}].");
 
-        $this->assertValidDateRange($record);
+        $limits = ExportLimits::fromConfig();
+
+        $this->assertValidDateRange($record, $limits);
 
         $record->markProcessing();
 
@@ -96,7 +105,7 @@ class GenerateReportExportJob implements ShouldQueue
         }
     }
 
-    private function assertValidDateRange(ReportExport $record): void
+    private function assertValidDateRange(ReportExport $record, ExportLimits $limits): void
     {
         if ($record->date_to->lessThan($record->date_from)) {
             throw new InvalidArgumentException('End date must be on or after start date.');
@@ -107,7 +116,7 @@ class GenerateReportExportJob implements ShouldQueue
         QueryGuard::assertDateRange(
             $record->date_from->toDateString(),
             $record->date_to->toDateString(),
-            (int) config('limits.report_max_days'),
+            $limits->maxDays,
         );
     }
 

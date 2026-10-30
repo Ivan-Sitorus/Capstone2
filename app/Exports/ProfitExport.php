@@ -18,9 +18,9 @@ class ProfitExport extends AbstractXlsxExport
         ];
     }
 
-    public function rows(string $startDate, string $endDate): iterable
+    protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
-        [$start, $end] = $this->range($startDate, $endDate);
+        [$start, $end] = $this->range($periodStart, $periodEnd);
 
         $itemTotals = DB::table('order_items')
             ->selectRaw('order_id, SUM(unit_price * quantity) AS revenue, SUM(cost_price * quantity) AS cogs, SUM(subtotal) AS subtotal_total')
@@ -38,7 +38,7 @@ class ProfitExport extends AbstractXlsxExport
             ->selectRaw('COALESCE(SUM(item_totals.subtotal_total), 0) - COALESCE(SUM(orders.total_amount), 0) AS discount')
             ->groupByRaw('DATE(orders.created_at)')
             ->orderBy('report_date')
-            ->get();
+            ->cursor();
 
         foreach ($rows as $row) {
             $revenue = (int) $row->revenue;

@@ -19,8 +19,31 @@ return [
 
     // Batas jumlah baris: export di-queue dan dipecah per chunk,
     // tabel interaktif memakai pagination/LIMIT.
+    // `export_max_rows` adalah kunci lama (dipertahankan agar konfigurasi
+    // deployment lama tetap terbaca); batas worksheet memakai
+    // `export_max_rows_per_sheet` di bawah.
     'export_max_rows' => (int) env('LIMIT_EXPORT_MAX_ROWS', 100000),
     'interactive_max_rows' => (int) env('LIMIT_INTERACTIVE_MAX_ROWS', 5000),
+
+    /*
+     | Batas ekspor berlembar (plan P3). Laporan berentang tanggal ditulis
+     | ke beberapa worksheet bulanan supaya Excel tetap valid dan memori
+     | proses worker tetap terbatas:
+     | - export_max_days          : rentang tanggal maksimal per permintaan.
+     | - export_max_rows_per_sheet: baris data per worksheet; bila satu bulan
+     |                              melewati batas, lanjut ke worksheet baru.
+     | - export_max_sheets        : pengaman jumlah worksheet per berkas.
+     | - export_max_file_rows     : batas keras baris data per berkas; lebih
+     |                              dari ini permintaan ditolak dengan pesan jelas.
+     | - export_chunk_size        : ukuran chunk query streaming (lazyById).
+     | - export_job_timeout       : batas waktu worker untuk job ekspor (detik).
+     */
+    'export_max_days' => (int) env('LIMIT_EXPORT_MAX_DAYS', 366),
+    'export_max_rows_per_sheet' => (int) env('LIMIT_EXPORT_MAX_ROWS_PER_SHEET', env('LIMIT_EXPORT_MAX_ROWS', 100000)),
+    'export_max_sheets' => (int) env('LIMIT_EXPORT_MAX_SHEETS', 30),
+    'export_max_file_rows' => (int) env('LIMIT_EXPORT_MAX_FILE_ROWS', 1000000),
+    'export_chunk_size' => (int) env('LIMIT_EXPORT_CHUNK_SIZE', 1000),
+    'export_job_timeout' => (int) env('LIMIT_EXPORT_JOB_TIMEOUT', 1800),
 
     // File export di disk privat dibersihkan setelah N hari.
     'export_retention_days' => (int) env('LIMIT_EXPORT_RETENTION_DAYS', 7),
