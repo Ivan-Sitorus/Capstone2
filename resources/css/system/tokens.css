@@ -1,0 +1,221 @@
+/*
+ * MinePOS design tokens — pure CSS (tanpa Tailwind).
+ * Sumber nilai: resources/js/theme.js + CLAUDE.md (palet pelanggan/kasir).
+ * Semua komponen React pelanggan WAJIB memakai variabel di file ini.
+ */
+
+:root {
+    color-scheme: light;
+
+    /* ── Brand ───────────────────────────────────────────────── */
+    --color-brand-700: #b4531f;
+    --color-brand-600: #c05a1a;
+    --color-brand-500: #e8692a;
+    --color-brand-400: #e8763a;
+    --color-brand-300: #f0c4a0;
+    --color-brand-100: #ffe4d4;
+    --color-brand-50: #fff0e8;
+
+    --color-navy-900: #112d3e;
+    --color-navy-800: #1b3a4b;
+    --color-navy-700: #1e3a4c;
+    --color-navy-600: #1a2332;
+    --color-navy-500: #0f1621;
+
+    /* ── Warm neutral (identitas visual pelanggan) ───────────── */
+    --color-stone-0: #ffffff;
+    --color-stone-25: #faf8f5;
+    --color-stone-50: #f7f5f2;
+    --color-stone-100: #efede9;
+    --color-stone-150: #f2efe9;
+    --color-stone-200: #e5e1db;
+    --color-stone-300: #e2ded8;
+    --color-stone-400: #a8a29e;
+    --color-stone-500: #78716c;
+    --color-stone-600: #57534e;
+    --color-stone-700: #44403c;
+    --color-stone-800: #292524;
+    --color-stone-900: #1c1917;
+
+    --color-green-700: #15803d;
+    --color-green-600: #3d8a5a;
+    --color-green-500: #4d9b6a;
+    --color-green-100: #e8f5e9;
+    --color-amber-700: #b45309;
+    --color-amber-100: #fef9ec;
+    --color-blue-600: #2563eb;
+    --color-blue-500: #3b6fd4;
+    --color-blue-100: #e3f2fd;
+    --color-red-700: #b91c1c;
+    --color-red-600: #dc2626;
+    --color-red-100: #fdedec;
+    --color-whatsapp: #25d366;
+
+    /* ── Surface ─────────────────────────────────────────────── */
+    --surface-page: var(--color-stone-50);
+    --surface-raised: var(--color-stone-0);
+    --surface-sunken: var(--color-stone-100);
+    --surface-muted: var(--color-stone-150);
+    --surface-glass: rgba(255, 255, 255, 0.88);
+    --surface-inverse: var(--color-stone-900);
+    --surface-accent-soft: var(--color-brand-50);
+    --surface-scrim: rgba(28, 25, 23, 0.55);
+
+    /* ── Text ────────────────────────────────────────────────── */
+    --text-primary: var(--color-stone-900);
+    --text-secondary: var(--color-stone-700);
+    --text-muted: var(--color-stone-500);
+    --text-subtle: var(--color-stone-400);
+    --text-inverse: var(--color-stone-0);
+    --text-brand: var(--color-brand-500);
+    --text-on-brand: var(--color-stone-0);
+
+    /* ── Border ──────────────────────────────────────────────── */
+    --border-subtle: var(--color-stone-300);
+    --border-strong: var(--color-stone-400);
+    --border-inverse: rgba(255, 255, 255, 0.18);
+    --border-accent: var(--color-brand-300);
+
+    /* ── Action ──────────────────────────────────────────────── */
+    --action-primary-bg: var(--color-stone-700);
+    --action-primary-bg-hover: var(--color-stone-900);
+    --action-primary-bg-active: var(--color-stone-800);
+    --action-primary-fg: var(--color-stone-0);
+    --action-accent-bg: var(--color-brand-500);
+    --action-accent-bg-hover: var(--color-brand-600);
+    --action-accent-fg: var(--color-stone-0);
+    --action-secondary-bg: var(--color-stone-0);
+    --action-secondary-bg-hover: var(--color-stone-50);
+    --action-secondary-fg: var(--color-stone-700);
+    --action-ghost-bg-hover: var(--color-stone-100);
+    --action-danger-bg: var(--color-red-600);
+    --action-danger-fg: var(--color-stone-0);
+    --action-disabled-bg: var(--color-stone-200);
+    --action-disabled-fg: var(--color-stone-400);
+    --focus-ring: 0 0 0 3px rgba(232, 105, 42, 0.35);
+
+    /* ── Status (dot + tint + border) ────────────────────────── */
+    --status-success-fg: var(--color-green-700);
+    --status-success-dot: var(--color-green-600);
+    --status-success-bg: var(--color-green-100);
+    --status-warning-fg: var(--color-amber-700);
+    --status-warning-dot: #fbbf24;
+    --status-warning-bg: var(--color-amber-100);
+    --status-danger-fg: var(--color-red-700);
+    --status-danger-dot: var(--color-red-600);
+    --status-danger-bg: var(--color-red-100);
+    --status-info-fg: #1d4ed8;
+    --status-info-dot: var(--color-blue-500);
+    --status-info-bg: var(--color-blue-100);
+    --status-neutral-fg: var(--text-muted);
+    --status-neutral-dot: var(--color-stone-400);
+    --status-neutral-bg: var(--color-stone-100);
+
+    /* ── Spacing (grid 4px) ──────────────────────────────────── */
+    --space-0: 0;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 28px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-14: 56px;
+    --space-16: 64px;
+
+    /* ── Radius ──────────────────────────────────────────────── */
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-2xl: 20px;
+    --radius-3xl: 28px;
+    --radius-pill: 999px;
+
+    /* ── Shadow ──────────────────────────────────────────────── */
+    --shadow-xs: 0 1px 3px rgba(28, 25, 23, 0.06);
+    --shadow-sm: 0 2px 8px -2px rgba(28, 25, 23, 0.05);
+    --shadow-md: 0 4px 20px -2px rgba(28, 25, 23, 0.08);
+    --shadow-lg: 0 10px 30px rgba(28, 25, 23, 0.1);
+    --shadow-xl: 0 20px 60px rgba(28, 25, 23, 0.22);
+    --shadow-nav: 0 -2px 16px rgba(28, 25, 23, 0.08);
+
+    /* ── Typography ──────────────────────────────────────────── */
+    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, monospace;
+
+    --text-2xs: 0.625rem; /* 10px */
+    --text-xs: 0.6875rem; /* 11px */
+    --text-sm: 0.75rem; /* 12px */
+    --text-base: 0.8125rem; /* 13px */
+    --text-md: 0.875rem; /* 14px */
+    --text-lg: 0.9375rem; /* 15px */
+    --text-xl: 1.0625rem; /* 17px */
+    --text-2xl: 1.25rem; /* 20px */
+    --text-3xl: 1.625rem; /* 26px */
+    --text-4xl: 2rem; /* 32px */
+
+    --leading-tight: 1.2;
+    --leading-snug: 1.35;
+    --leading-normal: 1.5;
+    --leading-relaxed: 1.7;
+
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+
+    --tracking-tight: -0.02em;
+    --tracking-wide: 0.08em;
+    --tracking-wider: 0.12em;
+
+    /* ── Layout / shell ──────────────────────────────────────── */
+    --shell-max-mobile: 430px;
+    --shell-max-tablet: 840px;
+    --shell-gutter: var(--space-5);
+    --shell-gutter-lg: var(--space-8);
+    --bottom-nav-height: 64px;
+    --content-max: 640px;
+    --tap-target: 44px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+
+    /* ── Z-index ─────────────────────────────────────────────── */
+    --z-backdrop: 0;
+    --z-content: 1;
+    --z-sticky: 50;
+    --z-nav: 100;
+    --z-overlay: 300;
+    --z-toast: 400;
+
+    /* ── Motion ──────────────────────────────────────────────── */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --duration-fast: 140ms;
+    --duration-base: 200ms;
+
+    /* ── Background motif (SVG, seamless) ────────────────────── */
+    --backdrop-image: url('/images/wallpaper-customer.svg');
+    --backdrop-size: clamp(280px, 36vw, 420px);
+    --backdrop-overlay: linear-gradient(
+        180deg,
+        rgba(247, 245, 242, 0.72) 0%,
+        rgba(247, 245, 242, 0.88) 42%,
+        rgba(247, 245, 242, 0.94) 100%
+    );
+
+    /* ── Palet kasir (belum dimigrasi; disiapkan untuk Wave 3b-2) ─ */
+    --cashier-sidebar: #1a2332;
+    --cashier-sidebar-logo: #0f1621;
+    --cashier-sidebar-border: #2a3441;
+    --cashier-active: #3b6fd4;
+    --cashier-text: #1a1a2e;
+    --cashier-muted: #6c757d;
+}

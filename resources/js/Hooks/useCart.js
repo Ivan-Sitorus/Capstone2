@@ -2,7 +2,7 @@ import useCartStore from '@/Store/cartStore';
 
 export default function useCart() {
     const items     = useCartStore(s => s.items);
-    const tableId   = useCartStore(s => s.tableId);
+    const tableCode = useCartStore(s => s.tableCode);
     const setTable  = useCartStore(s => s.setTable);
     const addItem   = useCartStore(s => s.addItem);
     const removeItem= useCartStore(s => s.removeItem);
@@ -12,7 +12,7 @@ export default function useCart() {
     const count     = useCartStore(s => s.count());
 
     return {
-        items, tableId, setTable, addItem, removeItem, updateQty, clearCart,
+        items, tableCode, setTable, addItem, removeItem, updateQty, clearCart,
         total, count,
     };
 }

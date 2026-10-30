@@ -4,28 +4,28 @@ import axios from 'axios';
 import useCart from '@/Hooks/useCart';
 import { ChevronLeft, Banknote, QrCode, MapPin, Wallet } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import { formatRupiah } from '@/helpers';
-import { WHITE, STONE_50, GRAY_100, GRAY_200, STONE_700, STONE_900, STONE_500, RED_50, RED_TINT, RED_DARK, STONE_GREY, SHADOW_SOFT, FONT_SANS } from '@/theme';
+import { Button, Card, IconButton, MoneyText } from '@/Components/ui/ds';
+import Modal from '@/Components/ui/ds/Modal';
 
 const METHODS = [
     {
-        key:   'cash',
+        key: 'cash',
         title: 'Bayar ke Kasir (Cash)',
-        desc:  'Bayar langsung di kasir setelah pesanan dikonfirmasi',
-        Icon:  Banknote,
+        desc: 'Bayar langsung di kasir setelah pesanan dikonfirmasi',
+        Icon: Banknote,
     },
     {
-        key:   'qris',
+        key: 'qris',
         title: 'QRIS',
-        desc:  'Scan QR code & upload bukti pembayaran',
-        Icon:  QrCode,
+        desc: 'Scan QR code & upload bukti pembayaran',
+        Icon: QrCode,
     },
 ];
 
 export default function PaymentChoose({ order, items, table_number }) {
-    const [selected,      setSelected]      = useState(null);
-    const [loading,       setLoading]       = useState(false);
-    const [error,         setError]         = useState('');
+    const [selected, setSelected] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const [showCashModal, setShowCashModal] = useState(false);
     const [cashOrderCode, setCashOrderCode] = useState('');
     const { clearCart } = useCart();
@@ -52,12 +52,14 @@ export default function PaymentChoose({ order, items, table_number }) {
     }
 
     function handleAcknowledge() {
-        let tableId = null;
+        let tableCode = null;
         try {
             const saved = sessionStorage.getItem('minepos_customer');
-            if (saved) tableId = JSON.parse(saved)?.tableId;
-        } catch (_) {}
-        router.visit(tableId ? route('customer.menu', { table: tableId }) : route('customer.menu'));
+            if (saved) tableCode = JSON.parse(saved)?.tableCode;
+        } catch (_) {
+            tableCode = null;
+        }
+        router.visit(tableCode ? route('customer.menu', { table: tableCode }) : route('customer.menu'));
     }
 
     return (
@@ -66,369 +68,152 @@ export default function PaymentChoose({ order, items, table_number }) {
                 <title>Pilih Pembayaran - MinePOS</title>
                 <link rel="preconnect" href="https://fonts.googleapis.com" />
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-                <style>{`
-                    html, body { background: ${STONE_50}; }
-                    .mineposp-scroll::-webkit-scrollbar { display: none; }
-                    .mineposp-btn-back { transition: background 0.15s; }
-                    .mineposp-btn-back:hover { background: ${GRAY_100} !important; }
-                    .mineposp-method { transition: border-color 0.2s, box-shadow 0.2s; }
-                    .mineposp-confirm {
-                        transition: background 0.15s, transform 0.1s;
-                    }
-                    .mineposp-confirm:active { transform: scale(0.98); }
-                    .mineposp-confirm:hover:not(:disabled) { background: ${STONE_900} !important; }
-                `}</style>
+                <link
+                    rel="stylesheet"
+                    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+                />
             </Head>
 
-            {/* ── Fixed flex-column container ── */}
-            <div style={{
-                position: 'fixed', top: 0, left: '50%', transform: 'translateX(-50%)',
-                width: '100%', maxWidth: 430, height: '100dvh',
-                display: 'flex', flexDirection: 'column', zIndex: 1,
-            }}>
-
-                {/* ── Header ── */}
-                <header style={{
-                    padding: '32px 24px 16px',
-                    display: 'flex', alignItems: 'flex-start', gap: 16,
-                    flexShrink: 0,
-                }}>
-                    <button
+            <div className="payment-page">
+                <header className="page-header">
+                    <IconButton
+                        label="Kembali ke keranjang"
+                        size="sm"
                         onClick={() => router.visit(route('customer.cart'))}
-                        className="mineposp-btn-back"
-                        style={{
-                            marginTop: 2,
-                            width: 36, height: 36, borderRadius: '50%',
-                            background: WHITE,
-                            border: `1px solid ${GRAY_100}`,
-                            boxShadow: SHADOW_SOFT,
-                            cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            flexShrink: 0,
-                        }}
                     >
-                        <ChevronLeft size={20} color={STONE_700} strokeWidth={2} />
-                    </button>
+                        <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
+                    </IconButton>
 
-                    <div style={{ flex: 1 }}>
-                        <h1 style={{
-                            fontSize: 20, fontWeight: 700, color: STONE_900,
-                            fontFamily: FONT_SANS, letterSpacing: '-0.02em', margin: 0,
-                        }}>
-                            Pilih Cara Bayar
-                        </h1>
-                        <p style={{
-                            fontSize: 12, fontWeight: 500, color: STONE_500,
-                            fontFamily: FONT_SANS, marginTop: 4,
-                        }}>
-                            Pesanan #{order.order_code}
-                        </p>
+                    <div className="page-header__text">
+                        <h1 className="page-header__title">Pilih Cara Bayar</h1>
+                        <p className="page-header__subtitle">Pesanan #{order.order_code}</p>
                         {table_number && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                                <MapPin size={12} color={STONE_500} strokeWidth={2} />
-                                <span style={{ fontSize: 12, color: STONE_500, fontFamily: FONT_SANS }}>
-                                    Meja {table_number}
-                                </span>
-                            </div>
+                            <p className="page-header__subtitle">
+                                <MapPin size={12} strokeWidth={2} aria-hidden="true" /> Meja{' '}
+                                {table_number}
+                            </p>
                         )}
                     </div>
                 </header>
 
-                {/* ── Scroll area ── */}
-                <div className="mineposp-scroll" style={{
-                    flex: 1, overflowY: 'auto',
-                    scrollbarWidth: 'none',
-                    WebkitOverflowScrolling: 'touch',
-                    padding: '0 0 24px',
-                    display: 'flex', flexDirection: 'column',
-                }}>
+                <div className="payment-page__body">
+                    <section className="payment-section">
+                        <h2 className="section-label">Ringkasan Pesanan</h2>
 
-                    {/* ── Order Summary ── */}
-                    <section style={{ padding: '0 24px', marginTop: 8 }}>
-                        <h2 style={{
-                            fontSize: 10, fontWeight: 700, color: STONE_500,
-                            textTransform: 'uppercase', letterSpacing: '0.12em',
-                            fontFamily: FONT_SANS, marginBottom: 12,
-                        }}>
-                            Ringkasan Pesanan
-                        </h2>
-
-                        <div style={{
-                            background: WHITE,
-                            borderRadius: 12,
-                            border: `1px solid ${GRAY_100}`,
-                            boxShadow: SHADOW_SOFT,
-                            overflow: 'hidden',
-                        }}>
-                            {/* Item rows */}
-                            {items.map((item, idx) => (
-                                <div key={idx} style={{
-                                    padding: '14px 16px',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                    borderBottom: idx < items.length - 1 ? `1px solid ${GRAY_100}` : 'none',
-                                }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                        {/* Qty badge: rectangular, sesuai Stitch */}
-                                        <span style={{
-                                            background: STONE_50,
-                                            color: STONE_700,
-                                            fontSize: 10, fontWeight: 700,
-                                            padding: '3px 7px', borderRadius: 4,
-                                            fontFamily: FONT_SANS, flexShrink: 0,
-                                        }}>
-                                            {item.qty}x
-                                        </span>
-                                        <span style={{ fontSize: 14, fontWeight: 500, color: STONE_900, fontFamily: FONT_SANS }}>
-                                            {item.name}
-                                        </span>
+                        <Card className="payment-summary" padding="none">
+                            {items.map((item, index) => (
+                                <div className="payment-item" key={`${item.name}-${index}`}>
+                                    <div className="payment-item__left">
+                                        <span className="payment-item__qty">{item.qty}x</span>
+                                        <span className="payment-item__name">{item.name}</span>
                                     </div>
-                                    <span style={{ fontSize: 14, fontWeight: 600, color: STONE_900, fontFamily: FONT_SANS }}>
-                                        {formatRupiah(item.subtotal)}
+                                    <span className="payment-item__price">
+                                        <MoneyText value={item.subtotal} />
                                     </span>
                                 </div>
                             ))}
 
-                            {/* Total row */}
-                            <div style={{
-                                padding: '14px 16px',
-                                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                borderTop: `1px solid ${GRAY_100}`,
-                                background: 'rgba(247,245,242,0.5)',
-                            }}>
-                                <span style={{ fontSize: 15, fontWeight: 700, color: STONE_900, fontFamily: FONT_SANS }}>
-                                    Total
-                                </span>
-                                <span style={{ fontSize: 18, fontWeight: 700, color: STONE_900, fontFamily: FONT_SANS }}>
-                                    {formatRupiah(order.total_amount)}
+                            <div className="payment-total">
+                                <span>Total</span>
+                                <span className="payment-total__value">
+                                    <MoneyText value={order.total_amount} />
                                 </span>
                             </div>
-                        </div>
+                        </Card>
                     </section>
 
-                    {/* ── Payment Methods ── */}
-                    <section style={{ padding: '0 24px', marginTop: 24 }}>
-                        <h2 style={{
-                            fontSize: 10, fontWeight: 700, color: STONE_500,
-                            textTransform: 'uppercase', letterSpacing: '0.12em',
-                            fontFamily: FONT_SANS, marginBottom: 12,
-                        }}>
-                            Metode Pembayaran
-                        </h2>
+                    <section className="payment-section">
+                        <h2 className="section-label">Metode Pembayaran</h2>
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div className="method-list" role="radiogroup" aria-label="Metode pembayaran">
                             {METHODS.map(({ key, title, desc, Icon }) => {
                                 const active = selected === key;
                                 return (
-                                    <div
+                                    <button
                                         key={key}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        className="method"
                                         onClick={() => setSelected(key)}
-                                        className="mineposp-method"
-                                        style={{
-                                            background: WHITE,
-                                            borderRadius: 12,
-                                            border: `1px solid ${active ? STONE_700 : GRAY_100}`,
-                                            boxShadow: active
-                                                ? `0 0 0 1px ${STONE_700}, ${SHADOW_SOFT}`
-                                                : SHADOW_SOFT,
-                                            padding: '14px 16px',
-                                            display: 'flex', alignItems: 'center', gap: 14,
-                                            cursor: 'pointer',
-                                        }}
                                     >
-                                        {/* Icon box: bg tetap stone-bg, tidak berubah saat aktif */}
-                                        <div style={{
-                                            width: 40, height: 40, borderRadius: 10,
-                                            background: STONE_50,
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            flexShrink: 0,
-                                        }}>
-                                            {key === 'qris'
-                                                ? <img src="/images/logo-qris.png" alt="QRIS"
-                                                    style={{ width: 24, height: 24, objectFit: 'contain' }} />
-                                                : <Icon size={20} color={STONE_700} strokeWidth={2} />
-                                            }
-                                        </div>
+                                        <span className="method__icon">
+                                            {key === 'qris' ? (
+                                                <img src="/images/logo-qris.png" alt="QRIS" />
+                                            ) : (
+                                                <Icon
+                                                    size={20}
+                                                    strokeWidth={2}
+                                                    aria-hidden="true"
+                                                />
+                                            )}
+                                        </span>
 
-                                        {/* Labels */}
-                                        <div style={{ flex: 1 }}>
-                                            <p style={{
-                                                fontSize: 14, fontWeight: 700, color: STONE_900,
-                                                fontFamily: FONT_SANS, margin: 0, lineHeight: 1,
-                                            }}>
-                                                {title}
-                                            </p>
-                                            <p style={{
-                                                fontSize: 11, color: STONE_500,
-                                                fontFamily: FONT_SANS, marginTop: 5, lineHeight: 1.4,
-                                            }}>
-                                                {desc}
-                                            </p>
-                                        </div>
+                                        <span className="method__body">
+                                            <span className="method__title">{title}</span>
+                                            <span className="method__desc">{desc}</span>
+                                        </span>
 
-                                        {/* Radio indicator */}
-                                        <div style={{
-                                            width: 20, height: 20, borderRadius: '50%',
-                                            border: `2px solid ${active ? STONE_700 : GRAY_200}`,
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            flexShrink: 0,
-                                            transition: 'border-color 0.2s',
-                                        }}>
-                                            <div style={{
-                                                width: 10, height: 10, borderRadius: '50%',
-                                                background: STONE_700,
-                                                opacity: active ? 1 : 0,
-                                                transition: 'opacity 0.2s',
-                                            }} />
-                                        </div>
-                                    </div>
+                                        <span className="method__radio" aria-hidden="true" />
+                                    </button>
                                 );
                             })}
                         </div>
                     </section>
+                </div>
 
-                </div>{/* end scroll */}
-
-                {/* ── Confirm Button: fixed footer, selalu terlihat ── */}
-                <div style={{
-                    padding: '12px 24px 84px',
-                    flexShrink: 0,
-                    background: 'transparent',
-                }}>
+                <div className="payment-footer">
                     {error && (
-                        <div style={{
-                            marginBottom: 10,
-                            background: RED_50, border: `1px solid ${RED_TINT}`,
-                            borderRadius: 10, padding: '10px 14px',
-                            fontSize: 13, color: RED_DARK, fontFamily: FONT_SANS,
-                        }}>
+                        <div className="notice" data-tone="danger" role="alert">
                             {error}
                         </div>
                     )}
-                    <button
+                    <Button
+                        size="lg"
+                        block
                         onClick={handleSubmit}
                         disabled={!selected || loading}
-                        className="mineposp-confirm"
-                        style={{
-                            width: '100%',
-                            padding: '16px 0',
-                            background: !selected || loading ? STONE_GREY : STONE_700,
-                            color: WHITE,
-                            border: 'none', borderRadius: 12,
-                            fontSize: 15, fontWeight: 700,
-                            cursor: !selected || loading ? 'not-allowed' : 'pointer',
-                            boxShadow: !selected || loading
-                                ? 'none'
-                                : '0 4px 16px rgba(68,64,60,0.30)',
-                            fontFamily: FONT_SANS, letterSpacing: '-0.01em',
-                        }}
                     >
                         {loading ? 'Memproses...' : 'Konfirmasi Pembayaran'}
-                    </button>
+                    </Button>
                 </div>
+            </div>
 
-            </div>{/* end fixed container */}
-
-            {/* ── Cash Modal (C5b) ── */}
             {showCashModal && (
-                <div style={{
-                    position: 'fixed', inset: 0,
-                    background: 'rgba(28,25,23,0.55)',
-                    zIndex: 200,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    padding: '0 24px',
-                }}>
-                    <div style={{
-                        background: WHITE,
-                        borderRadius: 20,
-                        width: '100%', maxWidth: 320,
-                        padding: '28px 24px 24px',
-                        display: 'flex', flexDirection: 'column',
-                        alignItems: 'center', gap: 14,
-                        boxShadow: '0 12px 40px rgba(28,25,23,0.20)',
-                    }}>
-                        {/* Icon */}
-                        <div style={{
-                            width: 64, height: 64, borderRadius: 16,
-                            background: STONE_50, border: `1px solid ${GRAY_100}`,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                            <Wallet size={30} color={STONE_700} strokeWidth={1.75} />
-                        </div>
-
-                        <div style={{
-                            fontSize: 17, fontWeight: 700, color: STONE_900,
-                            fontFamily: FONT_SANS, textAlign: 'center',
-                        }}>
-                            Bayar di Kasir
-                        </div>
-
-                        <div style={{
-                            fontSize: 13, color: STONE_500, lineHeight: 1.6,
-                            fontFamily: FONT_SANS, textAlign: 'center',
-                        }}>
-                            Silakan tunjukkan pesanan ini ke kasir dan lakukan pembayaran tunai.
-                        </div>
-
-                        {/* Order info box */}
-                        <div style={{
-                            width: '100%',
-                            background: STONE_50, borderRadius: 12,
-                            border: `1px solid ${GRAY_100}`,
-                            padding: '14px 16px',
-                            display: 'flex', flexDirection: 'column',
-                            alignItems: 'center', gap: 3,
-                        }}>
-                            <span style={{ fontSize: 10, color: STONE_500, fontFamily: FONT_SANS, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                                No. Pesanan
-                            </span>
-                            <span style={{
-                                fontSize: 15, fontWeight: 700, color: STONE_900,
-                                fontFamily: FONT_SANS, letterSpacing: '0.02em', marginBottom: 8,
-                            }}>
-                                #{cashOrderCode}
-                            </span>
-                            <span style={{ fontSize: 10, color: STONE_500, fontFamily: FONT_SANS, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                                Total Pembayaran
-                            </span>
-                            <span style={{
-                                fontSize: 22, fontWeight: 700, color: STONE_900,
-                                fontFamily: FONT_SANS, letterSpacing: '-0.02em',
-                            }}>
-                                {formatRupiah(order.total_amount)}
-                            </span>
-                        </div>
-
-                        {/* Info riwayat */}
-                        <div style={{
-                            width: '100%', background: STONE_50,
-                            borderRadius: 10, border: `1px solid ${GRAY_100}`,
-                            padding: '10px 14px',
-                        }}>
-                            <span style={{ fontSize: 12, color: STONE_500, lineHeight: 1.5, fontFamily: FONT_SANS }}>
-                                Pantau status pesananmu di tab{' '}
-                                <strong style={{ color: STONE_700 }}>Riwayat</strong>
-                                {' '}untuk melihat update dari kasir.
-                            </span>
-                        </div>
-
-                        {/* Button */}
-                        <button
-                            onClick={handleAcknowledge}
-                            className="mineposp-confirm"
-                            style={{
-                                width: '100%', padding: '13px 0',
-                                background: STONE_700, color: WHITE,
-                                border: 'none', borderRadius: 12,
-                                fontSize: 15, fontWeight: 700, cursor: 'pointer',
-                                fontFamily: FONT_SANS,
-                                boxShadow: '0 4px 16px rgba(68,64,60,0.25)',
-                            }}
-                        >
+                <Modal
+                    open
+                    onClose={handleAcknowledge}
+                    title="Bayar di Kasir"
+                    footer={
+                        <Button block onClick={handleAcknowledge}>
                             Mengerti
-                        </button>
+                        </Button>
+                    }
+                >
+                    <div className="cash-modal">
+                        <div className="cash-modal__icon" aria-hidden="true">
+                            <Wallet size={30} strokeWidth={1.75} />
+                        </div>
+
+                        <p className="cash-modal__desc">
+                            Silakan tunjukkan pesanan ini ke kasir dan lakukan pembayaran tunai.
+                        </p>
+
+                        <div className="cash-modal__order">
+                            <span className="cash-modal__label">No. Pesanan</span>
+                            <span className="cash-modal__code">#{cashOrderCode}</span>
+                            <span className="cash-modal__label">Total Pembayaran</span>
+                            <span className="cash-modal__amount">
+                                <MoneyText value={order.total_amount} />
+                            </span>
+                        </div>
+
+                        <div className="cash-modal__note">
+                            Pantau status pesananmu di tab <strong>Riwayat</strong> untuk melihat
+                            update dari kasir.
+                        </div>
                     </div>
-                </div>
+                </Modal>
             )}
         </CustomerLayout>
     );

@@ -5,7 +5,9 @@ import {
     ShoppingCart,
     ClipboardList,
     History,
+    HandCoins,
     User,
+    Info,
     LogOut,
     CheckCircle,
     XCircle,
@@ -15,16 +17,18 @@ import {
     X as CloseIcon,
 } from 'lucide-react';
 import { Drawer } from '@base-ui/react/drawer';
-import { SLATE_900, SLATE_800, SLATE_200, SLATE_400, SLATE_50, WHITE, BLUE, RED, RED_DARK, RED_50, RED_200, GREEN_50, GREEN_300, GREEN_700 } from '@/theme';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
+import '../../css/cashier.css';
 import '../../css/cashier-mobile.css';
 
 const navItems = [
     { label: 'Dashboard',       href: route('kasir.dashboard'),       icon: LayoutDashboard },
-    { label: 'Pesanan Baru',    href: route('kasir.new-order'),    icon: ShoppingCart },
+    { label: 'Pesanan Baru',    href: route('kasir.order.create'), icon: ShoppingCart },
     { label: 'Pesanan Aktif',   href: route('kasir.active-orders'),   icon: ClipboardList },
     { label: 'Riwayat Pesanan', href: route('kasir.order-history'), icon: History },
+    { label: 'Piutang',         href: route('kasir.receivables.index'), icon: HandCoins },
     { label: 'Profil',          href: route('kasir.profile'),          icon: User },
+    { label: 'Tentang',         href: route('kasir.about'),            icon: Info },
 ];
 
 const CashierSidebarContext = createContext(null);
@@ -33,78 +37,22 @@ export function useCashierSidebar() {
     return useContext(CashierSidebarContext) ?? { collapsed: false, width: 260 };
 }
 
-const srOnlyStyle = {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    padding: 0,
-    margin: -1,
-    overflow: 'hidden',
-    clip: 'rect(0, 0, 0, 0)',
-    whiteSpace: 'nowrap',
-    border: 0,
-};
-
-const mobileHamburgerStyle = {
-    position: 'fixed',
-    top: 10,
-    left: 12,
-    zIndex: 800,
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    border: `1px solid ${SLATE_200}`,
-    background: WHITE,
-    color: SLATE_900,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.10)',
-    flexShrink: 0,
-};
-
-const drawerCloseStyle = {
-    marginLeft: 'auto',
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    border: '1px solid rgba(255,255,255,0.14)',
-    background: SLATE_800,
-    color: SLATE_200,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    flexShrink: 0,
-};
-
 /**
  * Isi sidebar (brand, nav, logout): dipakai ulang oleh <aside> desktop dan
  * drawer off-canvas mobile agar daftar menu tidak pernah terduplikasi.
  */
 function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pendingOrderCount, onNavigate, headerAction }) {
+    const { cafe } = usePage().props;
+    const brandName = cafe?.name || 'MinePOS';
+    const logoUrl = cafe?.logo_url || '/images/logo.jpg';
+
     const collapseButton = (isCollapsed) => (
         <button
             type="button"
+            className="cashier-sidebar__collapse"
             onClick={onToggleCollapse}
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            style={{
-                marginLeft: isCollapsed ? undefined : 'auto',
-                width: isCollapsed ? 40 : 32,
-                height: isCollapsed ? 40 : 32,
-                borderRadius: isCollapsed ? 10 : 8,
-                border: '1px solid rgba(255,255,255,0.14)',
-                background: SLATE_800,
-                color: SLATE_200,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                flexShrink: 0,
-                boxShadow: isCollapsed ? '0 2px 10px rgba(0,0,0,0.20)' : 'none',
-            }}
         >
             {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={16} />}
         </button>
@@ -113,41 +61,28 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
     return (
         <>
             {/* Brand / Logo */}
-            <div style={{
-                padding: '24px 20px',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-            }}>
+            <div className="cashier-brand">
                 {collapsed ? (
                     showCollapseControl && collapseButton(true)
                 ) : (
                     <>
                         <img
-                            src="/images/logo.jpg"
-                            alt="MinePOS"
+                            src={logoUrl}
+                            alt={brandName}
                             width={40}
                             height={40}
-                            style={{
-                                width: 40,
-                                height: 40,
-                                borderRadius: 10,
-                                objectFit: 'cover',
-                                flexShrink: 0,
-                                boxShadow: '0 2px 10px rgba(0,0,0,0.20)',
-                            }}
+                            className="cashier-brand__logo"
                         />
-                        <span style={{ color: 'white', fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap' }}>MinePOS</span>
+                        <span className="cashier-brand__name">{brandName}</span>
                         {headerAction
-                            ? <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>{headerAction}</span>
+                            ? <span className="cashier-brand__action">{headerAction}</span>
                             : (showCollapseControl && collapseButton(false))}
                     </>
                 )}
             </div>
 
             {/* Nav */}
-            <nav style={{ flex: 1, padding: '20px 20px 0', display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
+            <nav className="cashier-nav">
                 {navItems.map(({ label, href, icon: Icon }) => {
                     const active = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') === window.location.pathname.replace(/\/+$/, '');
                     const showBadge = label === 'Pesanan Aktif' && pendingOrderCount > 0;
@@ -158,69 +93,22 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
                             prefetch
                             cacheFor="1m"
                             onClick={onNavigate}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: collapsed ? 0 : 12,
-                                height: 44,
-                                padding: collapsed ? '0 12px' : '0 16px',
-                                borderRadius: 8,
-                                textDecoration: 'none',
-                                fontSize: 14,
-                                fontWeight: active ? 600 : 500,
-                                color: active ? WHITE : SLATE_400,
-                                background: active ? BLUE : 'transparent',
-                                transition: 'background 0.15s, color 0.15s',
-                                justifyContent: collapsed ? 'center' : 'flex-start',
-                            }}
-                            onMouseEnter={e => { if (!active) e.currentTarget.style.background = SLATE_800; }}
-                            onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                            className="cashier-nav__link"
+                            data-active={active ? 'true' : 'false'}
                         >
-                            <span style={{ position: 'relative', display: 'inline-flex' }}>
+                            <span className="cashier-nav__icon">
                                 <Icon size={20} />
                                 {collapsed && showBadge && (
-                                    <span style={{
-                                        background: RED,
-                                        color: WHITE,
-                                        borderRadius: '50%',
-                                        minWidth: 16,
-                                        height: 16,
-                                        position: 'absolute',
-                                        top: -8,
-                                        right: -10,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        fontSize: 9,
-                                        fontWeight: 700,
-                                        lineHeight: 1,
-                                        padding: pendingOrderCount > 9 ? '0 4px' : 0,
-                                    }}>
+                                    <span className="cashier-nav__badge">
                                         {pendingOrderCount > 99 ? '99+' : pendingOrderCount}
                                     </span>
                                 )}
                             </span>
-                            {!collapsed && <span style={{ flex: 1 }}>{label}</span>}
-                            {showBadge && (
-                                !collapsed && (
-                                    <span style={{
-                                        background: RED,
-                                        color: WHITE,
-                                        borderRadius: pendingOrderCount > 9 ? 10 : '50%',
-                                        minWidth: 20,
-                                        height: 20,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        fontSize: 11,
-                                        fontWeight: 700,
-                                        lineHeight: 1,
-                                        padding: pendingOrderCount > 9 ? '0 5px' : 0,
-                                        flexShrink: 0,
-                                    }}>
-                                        {pendingOrderCount > 99 ? '99+' : pendingOrderCount}
-                                    </span>
-                                )
+                            {!collapsed && <span className="cashier-nav__label">{label}</span>}
+                            {showBadge && !collapsed && (
+                                <span className="cashier-nav__badge">
+                                    {pendingOrderCount > 99 ? '99+' : pendingOrderCount}
+                                </span>
                             )}
                         </Link>
                     );
@@ -228,34 +116,17 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
             </nav>
 
             {/* Logout */}
-            <div style={{ padding: '12px 20px 24px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+            <div className="cashier-sidebar__footer">
                 <button
+                    type="button"
                     onClick={() => {
                         if (onNavigate) onNavigate();
                         router.post(route('logout'));
                     }}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: collapsed ? 0 : 12,
-                        height: 44,
-                        padding: collapsed ? '0 12px' : '0 16px',
-                        borderRadius: 8,
-                        width: '100%',
-                        background: 'transparent',
-                        border: 'none',
-                        color: RED_DARK,
-                        fontSize: 14,
-                        fontWeight: 500,
-                        cursor: 'pointer',
-                        transition: 'background 0.15s',
-                        justifyContent: collapsed ? 'center' : 'flex-start',
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(220,38,38,0.08)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                    className="cashier-logout"
                 >
                     <LogOut size={20} />
-                    {!collapsed && 'Keluar'}
+                    {!collapsed && <span>Keluar</span>}
                 </button>
             </div>
         </>
@@ -312,25 +183,13 @@ export default function CashierLayout({ children, fullscreen = false }) {
     return (
         <CashierSidebarContext.Provider value={sidebarContextValue}>
         <div
-            style={{
-                display: 'flex',
-                minHeight: '100dvh',
-                fontFamily: "'Inter', system-ui, sans-serif",
-                '--cashier-sidebar-width': `${sidebarWidth}px`,
-            }}
+            className="cashier-shell"
+            style={{ '--cashier-sidebar-width': `${sidebarWidth}px` }}
         >
 
             {/* ── SIDEBAR (desktop) ── */}
             {!isMobile && (
-                <aside style={{
-                    width: sidebarWidth,
-                    minHeight: '100dvh',
-                    background: SLATE_900,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flexShrink: 0,
-                    transition: 'width 0.2s ease',
-                }}>
+                <aside className="cashier-sidebar" data-collapsed={isSidebarCollapsed ? 'true' : 'false'}>
                     <SidebarContent
                         collapsed={isSidebarCollapsed}
                         showCollapseControl
@@ -352,23 +211,23 @@ export default function CashierLayout({ children, fullscreen = false }) {
                         type="button"
                         aria-label="Buka menu navigasi"
                         title="Buka menu navigasi"
-                        style={mobileHamburgerStyle}
+                        className="cashier-hamburger"
                     >
                         <MenuIcon size={20} />
                     </Drawer.Trigger>
                     <Drawer.Portal>
                         <Drawer.Backdrop className="cashier-drawer-backdrop" />
                         <Drawer.Viewport className="cashier-drawer-nav-viewport">
-                            <Drawer.Popup className="cashier-drawer-nav-popup" aria-modal="true" style={{ background: SLATE_900 }}>
-                                <Drawer.Title style={srOnlyStyle}>Navigasi Kasir</Drawer.Title>
-                                <Drawer.Content style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                            <Drawer.Popup className="cashier-drawer-nav-popup" aria-modal="true">
+                                <Drawer.Title className="cashier-sr-only">Navigasi Kasir</Drawer.Title>
+                                <Drawer.Content className="cashier-drawer-nav-content">
                                     <SidebarContent
                                         collapsed={false}
                                         showCollapseControl={false}
                                         pendingOrderCount={pendingOrderCount}
                                         onNavigate={() => setDrawerOpen(false)}
                                         headerAction={(
-                                            <Drawer.Close type="button" aria-label="Tutup menu" style={drawerCloseStyle}>
+                                            <Drawer.Close type="button" aria-label="Tutup menu" className="cashier-drawer-close">
                                                 <CloseIcon size={18} />
                                             </Drawer.Close>
                                         )}
@@ -382,31 +241,12 @@ export default function CashierLayout({ children, fullscreen = false }) {
 
             {/* ── MAIN CONTENT ── */}
             {fullscreen ? (
-                <main style={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    overflow: 'hidden',
-                    height: '100dvh',
-                    paddingTop: isMobile ? 56 : 0,
-                }}>
+                <main className={`cashier-main${isMobile ? ' cashier-main--mobile' : ''}`}>
                     {children}
                 </main>
             ) : (
-                <main style={{
-                    flex: 1,
-                    background: SLATE_50,
-                    padding: isMobile ? '68px 16px 16px' : 32,
-                    minHeight: '100dvh',
-                }}>
-                    <div style={{
-                        background: 'white',
-                        borderRadius: 12,
-                        padding: isMobile ? 16 : 24,
-                        minHeight: isMobile ? 'calc(100dvh - 84px)' : 'calc(100dvh - 64px)',
-                        border: `1px solid ${SLATE_200}`,
-                        boxShadow: '0 2px 8px rgba(15,23,42,0.03)',
-                    }}>
+                <main className={`cashier-main--plain${isMobile ? ' cashier-main--plain-mobile' : ''}`}>
+                    <div className="cashier-panel">
                         {children}
                     </div>
                 </main>
@@ -414,27 +254,14 @@ export default function CashierLayout({ children, fullscreen = false }) {
 
             {/* ── TOAST ── */}
             {toast && (
-                <div style={{
-                    position: 'fixed',
-                    top: 24,
-                    right: 24,
-                    zIndex: 9999,
-                    background: toast.type === 'success' ? GREEN_50 : RED_50,
-                    border: `1px solid ${toast.type === 'success' ? GREEN_300 : RED_200}`,
-                    borderRadius: 10,
-                    padding: '12px 16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    fontSize: 14,
-                    color: toast.type === 'success' ? GREEN_700 : RED_DARK,
-                    boxShadow: '0 4px 16px rgba(0,0,0,0.10)',
-                    minWidth: 280,
-                    maxWidth: 380,
-                }}>
+                <div
+                    className="cashier-toast"
+                    data-tone={toast.type === 'success' ? 'success' : 'error'}
+                    role="status"
+                >
                     {toast.type === 'success'
-                        ? <CheckCircle size={18} style={{ flexShrink: 0 }} />
-                        : <XCircle size={18} style={{ flexShrink: 0 }} />}
+                        ? <CheckCircle size={18} style={{ flexShrink: 0 }} aria-hidden="true" />
+                        : <XCircle size={18} style={{ flexShrink: 0 }} aria-hidden="true" />}
                     {toast.message}
                 </div>
             )}

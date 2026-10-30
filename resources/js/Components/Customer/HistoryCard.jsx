@@ -1,11 +1,13 @@
 import { Coffee } from 'lucide-react';
-import Money from '@/Components/Common/Money';
-import { STONE_50, STONE_300, STONE_400, STONE_500, STONE_700, STONE_900, AMBER_400, BLUE_400, GREEN_400, FONT_SANS } from '@/theme';
+import { Badge, Card, MoneyText } from '@/Components/ui/ds';
 
 const STATUS_MAP = {
-    pending:  { label: 'Pending',  dot: AMBER_400, bg: 'rgba(251,191,36,0.10)',  border: 'rgba(251,191,36,0.20)'  },
-    diproses: { label: 'Diproses', dot: BLUE_400, bg: 'rgba(96,165,250,0.10)',  border: 'rgba(96,165,250,0.20)'  },
-    selesai:  { label: 'Selesai',  dot: GREEN_400, bg: 'rgba(74,222,128,0.10)', border: 'rgba(74,222,128,0.20)' },
+    pending: { label: 'Pending', tone: 'warning' },
+    diproses: { label: 'Diproses', tone: 'info' },
+    processing: { label: 'Diproses', tone: 'info' },
+    selesai: { label: 'Selesai', tone: 'success' },
+    completed: { label: 'Selesai', tone: 'success' },
+    cancelled: { label: 'Dibatalkan', tone: 'danger' },
 };
 
 function getPaymentLabel(method) {
@@ -15,120 +17,63 @@ function getPaymentLabel(method) {
 }
 
 export default function HistoryCard({ order, onDetail }) {
-    const s         = STATUS_MAP[order.status] ?? { label: order.status, dot: STONE_400, bg: 'rgba(168,162,158,0.10)', border: 'rgba(168,162,158,0.20)' };
-    const payLabel  = getPaymentLabel(order.payment_method);
+    const status = STATUS_MAP[order.status] ?? {
+        label: order.status,
+        tone: 'neutral',
+    };
+    const payLabel = getPaymentLabel(order.payment_method);
     const itemCount = order.items?.length ?? 0;
-    const subtitle  = [payLabel, itemCount ? `${itemCount} item` : ''].filter(Boolean).join(' • ');
-    const hasItems  = Array.isArray(order.items) && order.items.length > 0;
+    const subtitle = [payLabel, itemCount ? `${itemCount} item` : ''].filter(Boolean).join(' • ');
+    const hasItems = Array.isArray(order.items) && order.items.length > 0;
 
     return (
-        <article style={{
-            background: 'rgba(255,255,255,0.90)',
-            backdropFilter: 'blur(6px)',
-            borderRadius: 12,
-            border: `1px solid ${STONE_300}`,
-            padding: 20,
-            marginBottom: 14,
-            boxShadow: '0 2px 8px -2px rgba(0,0,0,0.05)',
-        }}>
-            {/* ── Top row: icon + info + status badge ── */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    {/* Coffee icon circle */}
-                    <div style={{
-                        width: 40, height: 40, borderRadius: '50%',
-                        background: STONE_50,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        flexShrink: 0,
-                    }}>
-                        <Coffee size={18} color={STONE_700} strokeWidth={1.75} />
+        <Card as="article" className="history-card" padding="none">
+            <div className="history-card__top">
+                <div className="history-card__identity">
+                    <div className="history-card__icon" aria-hidden="true">
+                        <Coffee size={18} strokeWidth={1.75} />
                     </div>
                     <div>
-                        <h3 style={{
-                            fontSize: 14, fontWeight: 700, color: STONE_900,
-                            fontFamily: FONT_SANS, margin: 0, letterSpacing: '-0.01em',
-                        }}>
-                            {order.order_code}
-                        </h3>
-                        <p style={{ fontSize: 12, color: 'rgba(68,64,60,0.60)', fontFamily: FONT_SANS, marginTop: 2 }}>
-                            {subtitle}
-                        </p>
+                        <h3 className="history-card__code">{order.order_code}</h3>
+                        <p className="history-card__meta">{subtitle}</p>
                     </div>
                 </div>
 
-                {/* Status badge */}
-                <div style={{
-                    background: s.bg,
-                    border: `1px solid ${s.border}`,
-                    borderRadius: 999,
-                    padding: '4px 10px',
-                    display: 'flex', alignItems: 'center', gap: 5,
-                    flexShrink: 0,
-                }}>
-                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: s.dot, flexShrink: 0 }} />
-                    <span style={{
-                        fontSize: 10, fontWeight: 700, color: STONE_900,
-                        fontFamily: FONT_SANS, textTransform: 'uppercase', letterSpacing: '0.04em',
-                    }}>
-                        {s.label}
-                    </span>
-                </div>
+                <Badge tone={status.tone}>{status.label}</Badge>
             </div>
 
-            {/* ── Item list ── */}
-            <div style={{
-                borderTop: `1px solid ${STONE_50}`,
-                borderBottom: `1px solid ${STONE_50}`,
-                padding: '12px 0',
-                marginBottom: 14,
-                display: 'flex', flexDirection: 'column', gap: 8,
-            }}>
-                {hasItems ? order.items.map((item, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                        <span style={{ color: STONE_700, fontFamily: FONT_SANS }}>
-                            <span style={{ fontWeight: 600 }}>{item.quantity}×</span> {item.name}
-                        </span>
-                        <span style={{ color: STONE_900, fontWeight: 500, fontFamily: FONT_SANS }}>
-                            <Money value={item.subtotal} />
-                        </span>
-                    </div>
-                )) : (
-                    <span style={{ fontSize: 13, color: STONE_500, fontFamily: FONT_SANS }}>
-                        {order.itemsSummary}
-                    </span>
+            <div className="history-card__items">
+                {hasItems ? (
+                    order.items.map((item, index) => (
+                        <div className="history-card__item" key={`${item.name}-${index}`}>
+                            <span className="history-card__item-name">
+                                <strong>{item.quantity}×</strong> {item.name}
+                            </span>
+                            <span className="history-card__item-price">
+                                <MoneyText value={item.subtotal} />
+                            </span>
+                        </div>
+                    ))
+                ) : (
+                    <span className="history-card__item-name">{order.itemsSummary}</span>
                 )}
             </div>
 
-            {/* ── Footer: total + detail button ── */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <div className="history-card__foot">
                 <div>
-                    <p style={{
-                        fontSize: 10, fontWeight: 700, color: 'rgba(68,64,60,0.50)',
-                        textTransform: 'uppercase', letterSpacing: '0.06em',
-                        fontFamily: FONT_SANS, marginBottom: 3,
-                    }}>
-                        TOTAL
-                    </p>
-                    <p style={{ fontSize: 20, fontWeight: 700, color: STONE_900, fontFamily: FONT_SANS, letterSpacing: '-0.02em' }}>
-                        <Money value={order.total_amount} />
+                    <p className="history-card__total-label">TOTAL</p>
+                    <p className="history-card__total">
+                        <MoneyText value={order.total_amount} />
                     </p>
                 </div>
                 <button
+                    type="button"
+                    className="history-card__detail"
                     onClick={() => onDetail(order)}
-                    style={{
-                        padding: '8px 22px',
-                        border: `1px solid ${STONE_300}`,
-                        borderRadius: 8,
-                        background: 'transparent',
-                        fontSize: 13, fontWeight: 700,
-                        color: STONE_700, fontFamily: FONT_SANS,
-                        cursor: 'pointer',
-                        transition: 'background 0.15s',
-                    }}
                 >
                     Detail
                 </button>
             </div>
-        </article>
+        </Card>
     );
 }

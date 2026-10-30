@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Sistem Point of Sale MinePOS STIE Totalwin Semarang. Kelola pesanan, transaksi, dan menu dengan mudah.">
     <meta name="theme-color" content="#E8692A">
     <title>MinePOS</title>

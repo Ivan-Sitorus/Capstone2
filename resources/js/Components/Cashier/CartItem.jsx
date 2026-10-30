@@ -1,42 +1,46 @@
 import { formatRupiah } from '@/helpers';
-import { WHITE, GRAY_100, GRAY_200, GRAY_400, GRAY_500, GRAY_900, BLUE } from '@/theme';
 
-export default function CartItem({ item, onIncrement, onDecrement }) {
+export default function CartItem({ item, hasDiscountAccess = false, onIncrement, onDecrement }) {
+    const discounted = item.discountedPrice;
+    const effectivePrice = hasDiscountAccess && discounted != null && discounted > 0 && discounted < item.price
+        ? discounted
+        : item.price;
+
     return (
-        <div style={{ display: 'flex', alignItems: 'center', padding: '14px 0', borderBottom: `1px solid ${GRAY_100}`, gap: 12 }}>
+        <div className="cart-item">
             {/* Name + unit price */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: GRAY_900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {item.name}
-                </div>
-                <div style={{ fontSize: 12, color: GRAY_400, marginTop: 2 }}>
-                    {formatRupiah(item.price)}
-                </div>
+            <div className="cart-item__info">
+                <div className="cart-item__name">{item.name}</div>
+                <div className="cart-item__price">{formatRupiah(effectivePrice)}</div>
             </div>
 
             {/* [-] qty [+] */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <div className="cart-item__controls">
                 <button
+                    type="button"
+                    className="cart-item__qty-btn"
+                    data-action="decrement"
                     onClick={() => onDecrement(item.menuId)}
-                    style={{ width: 30, height: 30, background: WHITE, color: GRAY_500, border: `1px solid ${GRAY_200}`, borderRadius: 6, fontSize: 18, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    aria-label={`Kurangi ${item.name}`}
                 >
                     −
                 </button>
 
-                <span style={{ fontSize: 14, fontWeight: 600, color: GRAY_900, minWidth: 20, textAlign: 'center' }}>
-                    {item.quantity}
-                </span>
+                <span className="cart-item__qty">{item.quantity}</span>
 
                 <button
+                    type="button"
+                    className="cart-item__qty-btn"
+                    data-action="increment"
                     onClick={() => onIncrement(item.menuId)}
-                    style={{ width: 30, height: 30, background: BLUE, color: WHITE, border: 'none', borderRadius: 6, fontSize: 18, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    aria-label={`Tambah ${item.name}`}
                 >
                     +
                 </button>
 
                 {/* Item total */}
-                <span style={{ fontSize: 14, fontWeight: 700, color: GRAY_900, minWidth: 76, textAlign: 'right', flexShrink: 0 }}>
-                    {formatRupiah(item.price * item.quantity)}
+                <span className="cart-item__total">
+                    {formatRupiah(effectivePrice * item.quantity)}
                 </span>
             </div>
         </div>

@@ -5,24 +5,24 @@ import { ArrowLeft } from 'lucide-react';
 import StatusBadge from '@/Components/Common/StatusBadge';
 import Money from '@/Components/Common/Money';
 import { formatDate, formatTime } from '@/helpers';
-import { WHITE, SLATE_100, SLATE_900, SLATE_500, SLATE_200, BLUE, SLATE_50, GREEN_MUTED_LIGHT, BLUE_SOFT, BLUE_MUTED_BG, BLUE_LIGHT, BLUE_DARK, RED_MUTED, SHADOW_CASHIER, SHADOW_CASHIER_SM } from '@/theme';
 
-const paymentLabel = { cash: 'Tunai (Cash)', qris: 'QRIS' };
+const paymentLabel = { cash: 'Tunai (Cash)', qris: 'QRIS', transfer: 'Transfer', pay_later: 'Bayar Nanti' };
 
 export default function OrderShow({ order }) {
-    const [processing,     setProcessing]     = useState(false);
+    const [processing,      setProcessing]      = useState(false);
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [rejectNote,      setRejectNote]      = useState('');
 
     const isCashPending = order.status === 'pending' && order.payment_method === 'cash';
-    const isQrisPending = order.status === 'pending' && order.payment_method === 'qris' && !!order.payment_proof;
+    const isQrisPending = order.status === 'pending' && order.payment_method === 'qris';
+    const hasQrisProof  = !!order.payment_proof_url;
     const canAdvance    = order.status === 'processing';
 
-    async function handleAction(url, body = {}) {
+    async function handleAction(url, body = {}, method = 'patch') {
         if (processing) return;
         setProcessing(true);
         try {
-            await axios.patch(url, body);
+            await axios[method](url, body);
             router.reload({ only: ['order'] });
         } finally {
             setProcessing(false);
@@ -39,330 +39,242 @@ export default function OrderShow({ order }) {
         }
     }
 
-    function handleAdvance()      { handleAction(route('kasir.order.update-status', { order: order.id }), { status: 'completed' }); }
-    function handleConfirmCash()  { handleAction(route('kasir.order.confirm-cash', { order: order.id })); }
-    function handleConfirmQris()  { handleAction(route('kasir.order.confirm-qris', { order: order.id })); setShowRejectModal(false); }
-    function handleRejectQris()   { handleAction(route('kasir.order.reject-qris', { order: order.id }), { note: rejectNote }); setShowRejectModal(false); setRejectNote(''); }
+    function handleAdvance()     { handleAction(route('kasir.order.update-status', { order: order.id }), { status: 'completed' }); }
+    function handleConfirmCash() { handleAction(route('kasir.order.confirm-cash', { order: order.id })); }
+    function handleAcceptQris()  { handleAction(route('kasir.order.qris.accept', { order: order.id }), {}, 'post'); setShowRejectModal(false); }
+    function handleRejectQris()  { handleAction(route('kasir.order.qris.reject', { order: order.id }), { reason: rejectNote }, 'post'); setShowRejectModal(false); setRejectNote(''); }
 
     return (
-        <div style={{ flex: 1, overflowY: 'auto', padding: 32, background: SLATE_50 }}>
-            <div style={{ background: WHITE, borderRadius: 12, padding: 24, border: `1px solid ${SLATE_200}`, boxShadow: '0 2px 8px rgba(15,23,42,0.03)' }}>
+        <div className="cashier-page">
+            <div className="cashier-page__card">
 
-            {/* ── Header ── */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <button onClick={handleBack} aria-label="Kembali" style={{
-                        width: 36, height: 36, borderRadius: 8, flexShrink: 0,
-                        background: WHITE, border: `1px solid ${SLATE_200}`,
-                        boxShadow: SHADOW_CASHIER_SM, cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: SLATE_900,
-                    }}>
-                        <ArrowLeft size={18} />
-                    </button>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <h1 style={{
-                            fontSize: 24, fontWeight: 700, color: SLATE_900,
-                            margin: 0, letterSpacing: '-0.5px',
-                            fontFamily: '"DM Sans", system-ui',
-                        }}>
-                            Detail Pesanan {order.order_code}
-                        </h1>
-                        <p style={{ fontSize: 14, color: SLATE_500, margin: 0, fontFamily: 'Outfit, system-ui' }}>
-                            {formatDate(order.created_at)}, {formatTime(order.created_at)} WIB
-                        </p>
+                {/* ── Header ── */}
+                <div className="order-show__header">
+                    <div className="order-show__heading">
+                        <button
+                            type="button"
+                            onClick={handleBack}
+                            aria-label="Kembali"
+                            className="order-show__back"
+                        >
+                            <ArrowLeft size={18} />
+                        </button>
+                        <div>
+                            <h1 className="order-show__title">
+                                Detail Pesanan {order.order_code}
+                            </h1>
+                            <p className="order-show__meta">
+                                {formatDate(order.created_at)}, {formatTime(order.created_at)} WIB
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="order-show__status-area">
+                        {canAdvance && (
+                            <button
+                                type="button"
+                                onClick={handleAdvance}
+                                disabled={processing}
+                                className="cashier-btn"
+                                data-size="sm"
+                            >
+                                {processing ? 'Memproses...' : 'Tandai Selesai'}
+                            </button>
+                        )}
+                        <StatusBadge status={order.status} />
                     </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    {canAdvance && (
+                {/* ── Cash Confirmation Button ── */}
+                {isCashPending && (
+                    <div className="order-show__cash-row">
                         <button
-                            onClick={handleAdvance}
+                            type="button"
+                            onClick={handleConfirmCash}
                             disabled={processing}
-                            style={{
-                                height: 36, padding: '0 18px',
-                                background: processing ? GREEN_MUTED_LIGHT : BLUE,
-                                color: WHITE, border: 'none', borderRadius: 8,
-                                fontSize: 13, fontWeight: 600,
-                                fontFamily: 'Outfit, system-ui',
-                                cursor: processing ? 'not-allowed' : 'pointer',
-                            }}
+                            className="cashier-btn"
                         >
-                            {processing ? 'Memproses...' : 'Tandai Selesai'}
-                        </button>
-                    )}
-                    <StatusBadge status={order.status} />
-                </div>
-            </div>
-
-            {/* ── Cash Confirmation Button ── */}
-            {isCashPending && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
-                    <button
-                        onClick={handleConfirmCash}
-                        disabled={processing}
-                        style={{
-                            height: 40, padding: '0 20px',
-                            background: processing ? BLUE_SOFT : BLUE, color: WHITE,
-                            border: 'none', borderRadius: 8,
-                            fontSize: 13, fontWeight: 700,
-                            fontFamily: 'Outfit, system-ui',
-                            cursor: processing ? 'not-allowed' : 'pointer',
-                        }}
-                    >
-                        Konfirmasi Pembayaran
-                    </button>
-                </div>
-            )}
-
-            {/* ── QRIS Proof Banner ── */}
-            {isQrisPending && (
-                <div style={{
-                    background: BLUE_MUTED_BG, border: `1px solid ${BLUE_LIGHT}`, borderRadius: 12,
-                    padding: '16px 20px', marginBottom: 20,
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                        <span style={{ fontSize: 14, fontWeight: 700, color: BLUE_DARK, fontFamily: '"DM Sans", system-ui' }}>
-                            Bukti Pembayaran QRIS Diterima
-                        </span>
-                        <span style={{ fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
-                            Verifikasi bukti transfer pelanggan sebelum memproses pesanan
-                        </span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                        <button
-                            onClick={() => setShowRejectModal(true)}
-                            style={{
-                                height: 36, padding: '0 14px',
-                                background: WHITE, color: RED_MUTED,
-                                border: `1.5px solid ${RED_MUTED}`, borderRadius: 8,
-                                fontSize: 13, fontWeight: 600,
-                                fontFamily: 'Outfit, system-ui', cursor: 'pointer',
-                            }}
-                        >
-                            Tolak
-                        </button>
-                        <button
-                            onClick={handleConfirmQris}
-                            disabled={processing}
-                            style={{
-                                height: 36, padding: '0 14px',
-                                background: BLUE, color: WHITE,
-                                border: 'none', borderRadius: 8,
-                                fontSize: 13, fontWeight: 700,
-                                fontFamily: 'Outfit, system-ui', cursor: processing ? 'not-allowed' : 'pointer',
-                            }}
-                        >
-                            ✓ Konfirmasi
+                            Konfirmasi Pembayaran
                         </button>
                     </div>
-                </div>
-            )}
+                )}
 
-            {/* ── 2-column content ── */}
-            <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-
-                {/* LEFT: Items Card */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{
-                        background: WHITE, borderRadius: 16,
-                        border: `1px solid ${SLATE_200}`,
-                        boxShadow: SHADOW_CASHIER, overflow: 'hidden',
-                    }}>
-                        {/* Card title */}
-                        <div style={{
-                            padding: '16px 20px',
-                            background: SLATE_100, borderBottom: `1px solid ${SLATE_200}`,
-                        }}>
-                            <span style={{
-                                fontSize: 16, fontWeight: 600, color: SLATE_900,
-                                fontFamily: 'Outfit, system-ui',
-                            }}>
-                                Daftar Item Pesanan
+                {/* ── QRIS Proof Banner ── */}
+                {isQrisPending && (
+                    <div className="order-show__qris-banner">
+                        <div className="order-show__qris-text">
+                            <span className="order-show__qris-title">
+                                {hasQrisProof ? 'Bukti Pembayaran QRIS Diterima' : 'QRIS Tanpa Bukti'}
                             </span>
+                            <span className="order-show__qris-desc">
+                                {hasQrisProof
+                                    ? 'Verifikasi bukti transfer pelanggan sebelum memproses pesanan'
+                                    : 'Pelanggan melewati unggah bukti. Terima dengan catatan audit "diterima tanpa bukti".'}
+                            </span>
+                            {hasQrisProof && order.payment_proof_url && (
+                                <a
+                                    href={order.payment_proof_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="order-show__qris-link"
+                                >
+                                    Lihat bukti (tautan berlaku 5 menit)
+                                </a>
+                            )}
                         </div>
-                        {/* Column headers */}
-                        <div style={{
-                            display: 'flex', padding: '12px 20px',
-                            borderBottom: `1px solid ${SLATE_200}`,
-                        }}>
-                            <div style={{ flex: 1 }}>
-                                <span style={{ fontSize: 12, fontWeight: 600, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Nama Item</span>
-                            </div>
-                            <div style={{ width: 100, flexShrink: 0 }}>
-                                <span style={{ fontSize: 12, fontWeight: 600, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Harga</span>
-                            </div>
-                            <div style={{ width: 80, flexShrink: 0 }}>
-                                <span style={{ fontSize: 12, fontWeight: 600, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Jumlah</span>
-                            </div>
-                            <div style={{ width: 120, flexShrink: 0 }}>
-                                <span style={{ fontSize: 12, fontWeight: 600, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Subtotal</span>
-                            </div>
-                        </div>
-                        {/* Rows */}
-                        {order.items.map(item => (
-                            <div key={item.id} style={{
-                                display: 'flex', padding: '14px 20px',
-                                borderBottom: `1px solid ${SLATE_200}`,
-                            }}>
-                                <div style={{ flex: 1 }}>
-                                    <span style={{ fontSize: 14, fontWeight: 500, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>
-                                        {item.name}
-                                    </span>
-                                </div>
-                                <div style={{ width: 100, flexShrink: 0 }}>
-                                    <span style={{ fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
-                                        <Money value={item.unit_price} />
-                                    </span>
-                                </div>
-                                <div style={{ width: 80, flexShrink: 0 }}>
-                                    <span style={{ fontSize: 13, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>
-                                        {item.quantity}
-                                    </span>
-                                </div>
-                                <div style={{ width: 120, flexShrink: 0 }}>
-                                    <span style={{ fontSize: 13, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>
-                                        <Money value={item.subtotal} />
-                                    </span>
-                                </div>
-                            </div>
-                        ))}
-                        {/* Total row */}
-                        <div style={{
-                            display: 'flex', justifyContent: 'space-between',
-                            padding: '16px 20px', background: SLATE_100,
-                        }}>
-                            <span style={{
-                                fontSize: 16, fontWeight: 700, color: SLATE_900,
-                                fontFamily: 'Outfit, system-ui',
-                            }}>
-                                Total Pembayaran
-                            </span>
-                            <span style={{
-                                fontSize: 20, fontWeight: 700, color: BLUE,
-                                fontFamily: 'Outfit, system-ui',
-                            }}>
-                                <Money value={order.total_amount} />
-                            </span>
+                        <div className="order-show__qris-actions">
+                            {hasQrisProof && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowRejectModal(true)}
+                                    className="cashier-btn"
+                                    data-variant="danger-outline"
+                                    data-size="sm"
+                                >
+                                    Tolak
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={handleAcceptQris}
+                                disabled={processing}
+                                className="cashier-btn"
+                                data-size="sm"
+                            >
+                                {hasQrisProof ? '✓ Konfirmasi' : 'Terima Tanpa Bukti'}
+                            </button>
                         </div>
                     </div>
+                )}
 
-                </div>
+                {/* ── 2-column content ── */}
+                <div className="order-show__grid">
 
-                {/* RIGHT: Info Card */}
-                <div style={{ width: 360, flexShrink: 0 }}>
-                    <div style={{
-                        background: WHITE, borderRadius: 16,
-                        border: `1px solid ${SLATE_200}`, boxShadow: SHADOW_CASHIER,
-                        overflow: 'hidden',
-                    }}>
-                        <div style={{
-                            padding: '16px 20px',
-                            background: SLATE_100, borderBottom: `1px solid ${SLATE_200}`,
-                        }}>
-                            <span style={{ fontSize: 16, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>
-                                Informasi Pesanan
-                            </span>
-                        </div>
-                        <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                            <InfoRow label="ID Pesanan"         value={order.order_code}   bold />
-                            <InfoRow label="Nama Pelanggan"     value={order.customer_name} bold />
-                            <InfoRow label="No. Telepon"        value={order.customer_phone} />
-                            <InfoRow label="Meja"               value={order.table_number ? `No. ${order.table_number}` : '-'} />
-                            <InfoRow label="Tanggal"            value={formatDate(order.created_at)} />
-                            <InfoRow label="Waktu"              value={`${formatTime(order.created_at)} WIB`} />
-                            <InfoRow label="Metode Pembayaran"  value={paymentLabel[order.payment_method] ?? '-'} bold />
-                            <InfoRow label="Kasir"              value={order.cashier_name ?? '-'} />
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span style={{ fontSize: 13, fontWeight: 500, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
-                                    Status
+                    {/* LEFT: Items Card */}
+                    <div className="order-show__items-col">
+                        <div className="info-card">
+                            {/* Card title */}
+                            <div className="info-card__head">Daftar Item Pesanan</div>
+
+                            <div className="items-table">
+                                {/* Column headers */}
+                                <div className="items-table__head">
+                                    <div className="items-table__name">Nama Item</div>
+                                    <div className="items-table__col-price">Harga</div>
+                                    <div className="items-table__col-qty">Jumlah</div>
+                                    <div className="items-table__col-subtotal">Subtotal</div>
+                                </div>
+                                {/* Rows */}
+                                {order.items.map(item => (
+                                    <div key={item.id} className="items-table__row">
+                                        <div className="items-table__name">{item.name}</div>
+                                        <div className="items-table__col-price">
+                                            <Money value={item.unit_price} />
+                                        </div>
+                                        <div className="items-table__col-qty">{item.quantity}</div>
+                                        <div className="items-table__col-subtotal">
+                                            <Money value={item.subtotal} />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Total row */}
+                            <div className="items-table__total">
+                                <span className="items-table__total-label">Total Pembayaran</span>
+                                <span className="items-table__total-value">
+                                    <Money value={order.total_amount} />
                                 </span>
-                                <StatusBadge status={order.status} />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* RIGHT: Info Card */}
+                    <div className="order-show__info-col">
+                        <div className="info-card">
+                            <div className="info-card__head">Informasi Pesanan</div>
+                            <div className="info-card__body">
+                                <InfoRow label="ID Pesanan"        value={order.order_code} bold />
+                                <InfoRow label="Nama Pelanggan"    value={order.customer_name} bold />
+                                <InfoRow label="No. Telepon"       value={order.customer_phone} />
+                                <InfoRow label="Meja"              value={order.table_number ? `No. ${order.table_number}` : '-'} />
+                                <InfoRow label="Tanggal"           value={formatDate(order.created_at)} />
+                                <InfoRow label="Waktu"             value={`${formatTime(order.created_at)} WIB`} />
+                                <InfoRow label="Metode Pembayaran" value={paymentLabel[order.payment_method] ?? '-'} bold />
+                                <InfoRow label="Kasir"             value={order.cashier_name ?? '-'} />
+                                <div className="info-row">
+                                    <span className="info-row__label">Status</span>
+                                    <StatusBadge status={order.status} />
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            {/* ── Reject Modal ── */}
-            {showRejectModal && (
-                <div style={{
-                    position: 'fixed', inset: 0,
-                    background: 'rgba(0,0,0,0.40)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    zIndex: 200,
-                }}>
-                    <div style={{
-                        background: WHITE, borderRadius: 16, padding: 28,
-                        width: 420,
-                        boxShadow: '0 20px 60px rgba(15,23,42,0.20)',
-                    }}>
-                        <h3 style={{
-                            fontSize: 18, fontWeight: 700, color: SLATE_900,
-                            marginBottom: 8, fontFamily: '"DM Sans", system-ui',
-                        }}>
-                            Tolak Bukti QRIS
-                        </h3>
-                        <p style={{ fontSize: 14, color: SLATE_500, marginBottom: 16, fontFamily: 'Outfit, system-ui' }}>
-                            Isi alasan penolakan (opsional). Pelanggan dapat upload ulang.
-                        </p>
-                        <textarea
-                            value={rejectNote}
-                            onChange={e => setRejectNote(e.target.value)}
-                            placeholder="Contoh: Nominal tidak sesuai / Bukti tidak jelas"
-                            rows={3}
-                            style={{
-                                width: '100%', border: `1px solid ${SLATE_200}`, borderRadius: 10,
-                                padding: 12, fontSize: 14, resize: 'vertical',
-                                boxSizing: 'border-box', outline: 'none',
-                                fontFamily: 'Outfit, system-ui', color: SLATE_900,
-                                background: SLATE_100,
-                            }}
-                        />
-                        <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
-                            <button
-                                onClick={() => setShowRejectModal(false)}
-                                style={{
-                                    flex: 1, height: 42,
-                                    background: WHITE, color: SLATE_500,
-                                    border: `1px solid ${SLATE_200}`, borderRadius: 8,
-                                    fontSize: 14, cursor: 'pointer',
-                                    fontFamily: 'Outfit, system-ui',
-                                }}
-                            >
-                                Batal
-                            </button>
-                            <button
-                                onClick={handleRejectQris}
-                                style={{
-                                    flex: 1, height: 42,
-                                    background: RED_MUTED, color: WHITE,
-                                    border: 'none', borderRadius: 8,
-                                    fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                                    fontFamily: 'Outfit, system-ui',
-                                }}
-                            >
-                                Konfirmasi Tolak
-                            </button>
+                {/* ── Reject Modal ── */}
+                {showRejectModal && (
+                    <div className="cashier-modal">
+                        <div className="cashier-modal__dialog">
+                            <div className="cashier-modal__header">
+                                <div className="cashier-modal__heading">
+                                    <h3 className="cashier-modal__title">Tolak Bukti QRIS</h3>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowRejectModal(false)}
+                                    aria-label="Tutup"
+                                    className="cashier-modal__close"
+                                >
+                                    <span aria-hidden="true">×</span>
+                                </button>
+                            </div>
+                            <div className="cashier-modal__body">
+                                <p className="cancel-modal__text">
+                                    Isi alasan penolakan (opsional). Pelanggan dapat upload ulang.
+                                </p>
+                                <label className="cancel-modal__label" htmlFor="reject-note">
+                                    Alasan penolakan
+                                </label>
+                                <textarea
+                                    id="reject-note"
+                                    value={rejectNote}
+                                    onChange={e => setRejectNote(e.target.value)}
+                                    placeholder="Contoh: Nominal tidak sesuai / Bukti tidak jelas"
+                                    rows={3}
+                                    className="cashier-textarea"
+                                />
+                            </div>
+                            <div className="cashier-modal__footer">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowRejectModal(false)}
+                                    className="cashier-btn"
+                                    data-variant="secondary"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleRejectQris}
+                                    className="cashier-btn"
+                                    data-variant="danger"
+                                >
+                                    Konfirmasi Tolak
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
             </div>
-            </div>
+        </div>
     );
 }
 
 function InfoRow({ label, value, bold }) {
     return (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 13, fontWeight: 500, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
-                {label}
-            </span>
-            <span style={{ fontSize: 13, fontWeight: bold ? 600 : 400, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>
-                {value}
-            </span>
+        <div className="info-row">
+            <span className="info-row__label">{label}</span>
+            <span className="info-row__value" data-bold={bold ? 'true' : 'false'}>{value}</span>
         </div>
     );
 }

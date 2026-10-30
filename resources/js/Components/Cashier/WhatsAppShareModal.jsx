@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { Send } from 'lucide-react';
-import Modal from '@/Components/Shared/Modal';
-import { Button } from '@/Components/ui/button';
-import { Input } from '@/Components/ui/input';
+import Modal from '@/Components/ui/ds/Modal';
 import { formatRupiah } from '@/helpers';
 
 export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
@@ -12,7 +10,7 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
     const [error, setError] = useState('');
 
     function handlePhoneChange(e) {
-        // Auto-strip non-digits
+        // Buang otomatis non-digit
         const value = e.target.value.replace(/\D/g, '');
         setPhone(value);
         if (error) setError('');
@@ -45,7 +43,7 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
         onSkip();
     }
 
-    // Build simple preview message from order data
+    // Bangun pratinjau pesan sederhana dari data pesanan
     const itemSummary =
         order?.items
             ?.slice(0, 2)
@@ -56,60 +54,64 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
         : `Struk Belanja di MinePOS total ${formatRupiah(order?.total_amount || 0)}.`;
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Kirim Struk via WhatsApp" size="sm">
-            <div className="px-6 pb-6">
-                {/* Phone input with +62 prefix */}
-                <div className="mb-4">
-                    <label className="text-sm font-medium text-foreground mb-1.5 block">
+        <Modal open={isOpen} onClose={onClose} title="Kirim Struk via WhatsApp">
+            <div className="wa-share">
+                {/* Input telepon dengan prefiks +62 */}
+                <div>
+                    <label className="wa-share__label" htmlFor="wa-share-phone">
                         Nomor WhatsApp Pelanggan
                     </label>
-                    <div className="flex">
-                        <span className="inline-flex items-center px-3.5 border border-r-0 border-border rounded-l-lg bg-muted text-muted-foreground text-sm shrink-0">
-                            +62
-                        </span>
-                        <Input
+                    <div className="wa-share__row">
+                        <span className="wa-share__prefix">+62</span>
+                        <input
+                            id="wa-share-phone"
                             type="tel"
+                            inputMode="numeric"
                             value={phone}
                             onChange={handlePhoneChange}
                             placeholder="81234567890"
-                            className="rounded-l-none"
+                            className="cashier-input wa-share__input"
                         />
                     </div>
                     {error && (
-                        <p className="mt-1.5 text-xs text-destructive flex items-center gap-1">
-                            <span>⚠</span> {error}
+                        <p className="wa-share__error" role="alert">
+                            <span aria-hidden="true">⚠</span> {error}
                         </p>
                     )}
                 </div>
 
-                {/* Non-editable message preview */}
-                <div className="mb-5">
-                    <label className="text-sm font-medium text-foreground mb-1.5 block">
-                        Pesan yang akan dikirim
-                    </label>
-                    <div className="bg-muted border border-border rounded-lg p-3.5 text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed select-none">
+                {/* Pratinjau pesan tidak dapat diedit */}
+                <div>
+                    <span className="wa-share__label">Pesan yang akan dikirim</span>
+                    <div className="wa-share__preview">
                         {previewMessage}
                     </div>
                 </div>
 
-                {/* Action buttons */}
-                <div className="flex flex-col gap-2.5">
-                    <Button
+                {/* Tombol aksi */}
+                <div className="wa-share__actions">
+                    <button
+                        type="button"
                         onClick={handleSend}
                         disabled={sending}
-                        className="w-full h-11 gap-2"
+                        className="cashier-btn"
+                        data-block="true"
+                        data-size="lg"
                     >
-                        <Send size={16} />
+                        <Send size={16} aria-hidden="true" />
                         {sending ? 'Memproses...' : 'Kirim via WhatsApp'}
-                    </Button>
-                    <Button
-                        variant="outline"
+                    </button>
+                    <button
+                        type="button"
                         onClick={handleSkip}
                         disabled={sending}
-                        className="w-full h-11"
+                        className="cashier-btn"
+                        data-variant="secondary"
+                        data-block="true"
+                        data-size="lg"
                     >
                         Lewati
-                    </Button>
+                    </button>
                 </div>
             </div>
         </Modal>

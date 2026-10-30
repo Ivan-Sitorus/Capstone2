@@ -4,24 +4,23 @@ import { Search, Calendar, CreditCard, ChevronDown } from 'lucide-react';
 import StatusBadge from '@/Components/Common/StatusBadge';
 import Money from '@/Components/Common/Money';
 import { formatDate, formatTime } from '@/helpers';
-import { WHITE, SLATE_100, SLATE_900, SLATE_500, SLATE_400, SLATE_200, BLUE, SLATE_700, SLATE_50, SHADOW_CASHIER, SHADOW_CASHIER_SM } from '@/theme';
 
-const METHOD_LABELS = { cash: 'Tunai', qris: 'QRIS', bayar_nanti: 'Bayar Nanti' };
+const METHOD_LABELS = { cash: 'Tunai', qris: 'QRIS', pay_later: 'Bayar Nanti' };
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 
-const COLS = [
-    { key: 'id',      label: 'ID Pesanan',  width: 150 },
-    { key: 'date',    label: 'Tanggal',     width: 120 },
-    { key: 'time',    label: 'Waktu',       width: 80  },
-    { key: 'total',   label: 'Total',       width: 140 },
-    { key: 'payment', label: 'Pembayaran',  width: 110 },
-    { key: 'cashier', label: 'Kasir',       flex: 1    },
-    { key: 'status',  label: 'Status',      width: 110 },
-    { key: 'action',  label: 'Aksi',        width: 70  },
+const COLUMNS = [
+    'ID Pesanan',
+    'Tanggal',
+    'Waktu',
+    'Total',
+    'Pembayaran',
+    'Kasir',
+    'Status',
+    'Aksi',
 ];
 
 export default function OrderHistory({ orders, filters }) {
-    // orders is a Laravel paginator object: { data: [], links: {}, meta: {} }
+    // orders adalah objek paginator Laravel: { data: [], links: {}, meta: {} }
     const rows      = orders.data ?? [];
     const prevUrl   = orders.prev_page_url ?? null;
     const nextUrl   = orders.next_page_url ?? null;
@@ -56,241 +55,152 @@ export default function OrderHistory({ orders, filters }) {
 
     return (
         <><Head title="Riwayat Pesanan | MinePOS" />
-            <div style={{ flex: 1, overflowY: 'auto', padding: 32, background: SLATE_50 }}>
-            <div style={{ background: WHITE, borderRadius: 12, padding: 24, border: `1px solid ${SLATE_200}`, boxShadow: '0 2px 8px rgba(15,23,42,0.03)' }}>
+            <div className="cashier-page">
+                <div className="cashier-page__card">
 
-            {/* ── Header ── */}
-            <div style={{ marginBottom: 28, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <h1 style={{
-                    fontSize: 26, fontWeight: 700, color: SLATE_900,
-                    margin: 0, letterSpacing: '-0.5px',
-                    fontFamily: '"DM Sans", system-ui',
-                }}>
-                    Riwayat Pesanan
-                </h1>
-                <p style={{ fontSize: 14, color: SLATE_500, margin: 0, fontFamily: 'Outfit, system-ui' }}>
-                    Lihat semua transaksi yang telah selesai
-                </p>
-            </div>
+                    {/* ── Kepala ── */}
+                    <div className="cashier-page__header">
+                        <h1 className="cashier-page__title">Riwayat Pesanan</h1>
+                        <p className="cashier-page__subtitle">
+                            Lihat semua transaksi yang telah selesai
+                        </p>
+                    </div>
 
-            {/* ── Toolbar ── */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-                {/* Search */}
-                <div style={{ position: 'relative', flex: 1 }}>
-                    <Search size={18} style={{
-                        position: 'absolute', left: 14, top: '50%',
-                        transform: 'translateY(-50%)', color: SLATE_400, pointerEvents: 'none',
-                    }} />
-                    <input
-                        type="text"
-                        value={search}
-                        onChange={handleSearch}
-                        placeholder="Cari transaksi..."
-                        style={{
-                            width: '100%', height: 44,
-                            border: `1px solid ${SLATE_200}`, borderRadius: 12,
-                            padding: '0 16px 0 44px', fontSize: 14,
-                            color: SLATE_900, background: WHITE,
-                            outline: 'none', boxSizing: 'border-box',
-                            boxShadow: SHADOW_CASHIER_SM,
-                            fontFamily: 'Outfit, system-ui',
-                        }}
-                    />
-                </div>
+                    {/* ── Bilah alat ── */}
+                    <div className="history__toolbar">
+                        {/* Pencarian */}
+                        <div className="history__search">
+                            <span className="history__icon" aria-hidden="true">
+                                <Search size={18} />
+                            </span>
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={handleSearch}
+                                placeholder="Cari transaksi..."
+                                aria-label="Cari transaksi"
+                                className="cashier-input"
+                            />
+                        </div>
 
-                {/* Date */}
-                <div style={{ position: 'relative' }}>
-                    <Calendar size={16} style={{
-                        position: 'absolute', left: 14, top: '50%',
-                        transform: 'translateY(-50%)', color: SLATE_500, pointerEvents: 'none',
-                    }} />
-                    <input
-                        type="date"
-                        value={date}
-                        onChange={handleDate}
-                        style={{
-                            height: 44, width: 180,
-                            border: `1px solid ${SLATE_200}`, borderRadius: 12,
-                            padding: '0 14px 0 40px', fontSize: 13,
-                            color: SLATE_900, background: WHITE,
-                            outline: 'none', boxSizing: 'border-box',
-                            boxShadow: SHADOW_CASHIER_SM,
-                            fontFamily: 'Outfit, system-ui',
-                        }}
-                    />
-                </div>
+                        {/* Tanggal */}
+                        <div className="history__field">
+                            <span className="history__icon" aria-hidden="true">
+                                <Calendar size={16} />
+                            </span>
+                            <input
+                                type="date"
+                                value={date}
+                                onChange={handleDate}
+                                aria-label="Tanggal transaksi"
+                                className="cashier-input"
+                            />
+                        </div>
 
-                {/* Payment method */}
-                <div style={{ position: 'relative' }}>
-                    <CreditCard size={16} style={{
-                        position: 'absolute', left: 14, top: '50%',
-                        transform: 'translateY(-50%)', color: SLATE_500, pointerEvents: 'none',
-                    }} />
-                    <select
-                        value={method}
-                        onChange={handleMethod}
-                        style={{
-                            height: 44, width: 180,
-                            border: `1px solid ${SLATE_200}`, borderRadius: 12,
-                            padding: '0 36px 0 40px', fontSize: 13,
-                            color: SLATE_900, background: WHITE,
-                            outline: 'none', appearance: 'none',
-                            boxSizing: 'border-box', cursor: 'pointer',
-                            boxShadow: SHADOW_CASHIER_SM,
-                            fontFamily: 'Outfit, system-ui',
-                        }}
-                    >
-                        <option value="">Semua Metode</option>
-                        <option value="cash">Tunai</option>
-                        <option value="qris">QRIS</option>
-                    </select>
-                    <ChevronDown size={14} style={{
-                        position: 'absolute', right: 12, top: '50%',
-                        transform: 'translateY(-50%)', color: SLATE_400, pointerEvents: 'none',
-                    }} />
-                </div>
-            </div>
-
-            {/* ── Table Card ── */}
-            <div style={{
-                background: WHITE, borderRadius: 16,
-                border: `1px solid ${SLATE_200}`,
-                boxShadow: SHADOW_CASHIER, overflow: 'hidden',
-            }}>
-                {/* Head */}
-                <div style={{
-                    display: 'flex', alignItems: 'center',
-                    background: SLATE_100, padding: '12px 16px',
-                    borderBottom: `1px solid ${SLATE_200}`,
-                }}>
-                    {COLS.map(col => (
-                        <div key={col.key} style={{ width: col.width, flex: col.flex, flexShrink: col.flex ? undefined : 0 }}>
-                            <span style={{
-                                fontSize: 12, fontWeight: 600, color: SLATE_700,
-                                fontFamily: 'Outfit, system-ui',
-                            }}>
-                                {col.label}
+                        {/* Metode pembayaran */}
+                        <div className="history__field">
+                            <span className="history__icon" aria-hidden="true">
+                                <CreditCard size={16} />
+                            </span>
+                            <select
+                                value={method}
+                                onChange={handleMethod}
+                                aria-label="Metode pembayaran"
+                                className="cashier-select"
+                            >
+                                <option value="">Semua Metode</option>
+                                <option value="cash">Tunai</option>
+                                <option value="qris">QRIS</option>
+                            </select>
+                            <span className="history__chevron" aria-hidden="true">
+                                <ChevronDown size={14} />
                             </span>
                         </div>
-                    ))}
-                </div>
-
-                {/* Rows */}
-                {rows.length === 0 ? (
-                    <div style={{
-                        textAlign: 'center', color: SLATE_400,
-                        padding: '48px 16px', fontSize: 14,
-                        fontFamily: 'Outfit, system-ui',
-                    }}>
-                        Tidak ada data riwayat pesanan
                     </div>
-                ) : (
-                    rows.map(order => (
-                        <OrderRow key={order.id} order={order} />
-                    ))
-                )}
-            </div>
 
-            {/* Pagination */}
-            {lastPage > 1 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
-                    <span style={{ fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
-                        Halaman {currPage} dari {lastPage}
-                    </span>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                        {prevUrl && (
-                            <Link
-                                href={prevUrl}
-                                style={{
-                                    padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 500,
-                                    border: `1px solid ${SLATE_200}`, color: SLATE_900,
-                                    background: WHITE, textDecoration: 'none',
-                                    fontFamily: 'Outfit, system-ui',
-                                }}
-                            >← Sebelumnya</Link>
-                        )}
-                        {nextUrl && (
-                            <Link
-                                href={nextUrl}
-                                style={{
-                                    padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 500,
-                                    background: BLUE, color: WHITE, border: 'none',
-                                    textDecoration: 'none', fontFamily: 'Outfit, system-ui',
-                                }}
-                            >Berikutnya →</Link>
-                        )}
+                    {/* ── Kartu tabel ── */}
+                    <div className="cashier-table-wrap">
+                        <table className="history-table">
+                            <thead>
+                                <tr>
+                                    {COLUMNS.map((label) => <th key={label}>{label}</th>)}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={COLUMNS.length} className="history__empty">
+                                            Tidak ada data riwayat pesanan
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    rows.map(order => (
+                                        <OrderRow key={order.id} order={order} />
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
                     </div>
-                </div>
-            )}
 
-            </div>
+                    {/* Paginasi */}
+                    {lastPage > 1 && (
+                        <div className="cashier-pagination">
+                            <span className="cashier-pagination__info">
+                                Halaman {currPage} dari {lastPage}
+                            </span>
+                            <div className="cashier-pagination__actions">
+                                {prevUrl && (
+                                    <Link href={prevUrl} className="cashier-pagination__link">
+                                        ← Sebelumnya
+                                    </Link>
+                                )}
+                                {nextUrl && (
+                                    <Link
+                                        href={nextUrl}
+                                        className="cashier-pagination__link"
+                                        data-primary="true"
+                                    >
+                                        Berikutnya →
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                </div>
             </div>
         </>
     );
 }
 
 function OrderRow({ order }) {
-    const [hovered, setHovered] = useState(false);
     const methodLabel = METHOD_LABELS[order.payment_method] ?? order.payment_method ?? '-';
 
     return (
-        <div
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            style={{
-                display: 'flex', alignItems: 'center',
-                padding: '14px 16px',
-                borderBottom: `1px solid ${SLATE_200}`,
-                background: hovered ? SLATE_100 : WHITE,
-                transition: 'background 0.1s',
-            }}
-        >
-            <div style={{ width: 150, flexShrink: 0 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>
-                    {order.order_code}
-                </span>
-            </div>
-            <div style={{ width: 120, flexShrink: 0 }}>
-                <span style={{ fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
-                    {formatDate(order.created_at)}
-                </span>
-            </div>
-            <div style={{ width: 80, flexShrink: 0 }}>
-                <span style={{ fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
-                    {formatTime(order.created_at)}
-                </span>
-            </div>
-            <div style={{ width: 140, flexShrink: 0 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>
-                    <Money value={order.total_amount} />
-                </span>
-            </div>
-            <div style={{ width: 110, flexShrink: 0 }}>
-                <span style={{ fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>{methodLabel}</span>
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <span style={{
-                    fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block',
-                }}>
+        <tr>
+            <td className="history-table__code">{order.order_code}</td>
+            <td>{formatDate(order.created_at)}</td>
+            <td>{formatTime(order.created_at)}</td>
+            <td className="history-table__strong">
+                <Money value={order.total_amount} />
+            </td>
+            <td>{methodLabel}</td>
+            <td>
+                <span className="history-table__cashier">
                     {order.cashier_name ?? '-'}
                 </span>
-            </div>
-            <div style={{ width: 110, flexShrink: 0 }}>
+            </td>
+            <td>
                 <StatusBadge status={order.status} />
-            </div>
-            <div style={{ width: 70, flexShrink: 0 }}>
+            </td>
+            <td>
                 <Link
                     href={route('kasir.order.show', { order: order.id })}
-                    style={{
-                        fontSize: 13, fontWeight: 500,
-                        color: BLUE, textDecoration: 'none',
-                        fontFamily: 'Outfit, system-ui',
-                    }}
+                    className="cashier-link"
                 >
                     Detail
                 </Link>
-            </div>
-        </div>
+            </td>
+        </tr>
     );
 }

@@ -7,17 +7,17 @@ import MenuGridItem from '@/Components/Cashier/MenuGridItem';
 import CartItem from '@/Components/Cashier/CartItem';
 import { formatRupiah, formatTime } from '@/helpers';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
-import { BLUE, BLUE_50, GRAY_900, GRAY_600, GRAY_BORDER, WHITE, GRAY_BG, SLATE_400, SLATE_LIGHT, GRAY_700, SLATE_DARK, SLATE_300, GREEN_600, SLATE_200, SLATE_900, SLATE_500, RED, RED_50, SLATE_100, BLUE_100, BLUE_SOFT, GREEN_50, GREEN_VIVID } from '@/theme';
 
 const CART_SNAP_POINTS = [0.5, 0.9];
 
-export default function NewOrder({ categories }) {
+export default function CreateOrder({ categories }) {
     const [cartItems,      setCartItems]     = useState([]);
     const [activeCategory, setActiveCategory] = useState('Semua');
     const [search,         setSearch]         = useState('');
     const [showPayModal,   setShowPayModal]   = useState(false);
     const [payMethod,      setPayMethod]      = useState('cash');
     const [customerName,   setCustomerName]   = useState('');
+    const [customerPhone,  setCustomerPhone]  = useState('');
     const [processing,     setProcessing]     = useState(false);
     const [nameError,      setNameError]      = useState(false);
     const [showSuccess,    setShowSuccess]    = useState(false);
@@ -70,23 +70,28 @@ export default function NewOrder({ categories }) {
         return menus;
     }, [allMenus, activeCategory, search]);
 
-    const [isStudent, setIsStudent] = useState(false);
+    const [hasDiscountAccess, setHasDiscountAccess] = useState(false);
 
     const totalQty      = cartItems.reduce((s, i) => s + i.quantity, 0);
     const total         = cartItems.reduce((s, i) => s + i.price * i.quantity, 0);
-    const totalCashback = isStudent ? cartItems.reduce((s, i) => s + (i.cashback ?? 0) * i.quantity, 0) : 0;
-    const grandTotal    = total - totalCashback;
+    const unitPriceOf   = (item) => {
+        const discounted = item.discountedPrice;
+        return hasDiscountAccess && discounted != null && discounted > 0 && discounted < item.price
+            ? discounted
+            : item.price;
+    };
+    const grandTotal    = cartItems.reduce((s, i) => s + unitPriceOf(i) * i.quantity, 0);
+    const discountTotal = total - grandTotal;
     const isPortrait    = viewport.height > viewport.width;
 
     const cartExpandedWidth = isLeftSidebarCollapsed ? 380 : 340;
-    const cartPanelWidth = isCartCollapsed ? 78 : cartExpandedWidth;
-    const menuGridColumns = isMobile
-        ? 'repeat(auto-fill, minmax(140px, 1fr))'
+    const menuTileMin = isMobile
+        ? 140
         : isPortrait
-            ? 'repeat(auto-fill, minmax(170px, 1fr))'
+            ? 170
             : isCartCollapsed
-                ? 'repeat(auto-fill, minmax(185px, 1fr))'
-                : 'repeat(auto-fill, minmax(210px, 1fr))';
+                ? 185
+                : 210;
 
     useEffect(() => {
         const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -108,7 +113,7 @@ export default function NewOrder({ categories }) {
         setCartItems(prev => {
             const existing = prev.find(i => i.menuId === menu.id);
             if (existing) return prev.map(i => i.menuId === menu.id ? { ...i, quantity: i.quantity + 1 } : i);
-            return [...prev, { menuId: menu.id, name: menu.name, price: Number(menu.price), cashback: Number(menu.cashback ?? 0), quantity: 1 }];
+            return [...prev, { menuId: menu.id, name: menu.name, price: Number(menu.price), discountedPrice: menu.discounted_price != null ? Number(menu.discounted_price) : null, quantity: 1 }];
         });
     }
     const increment = (menuId) => setCartItems(prev => prev.map(i => i.menuId === menuId ? { ...i, quantity: i.quantity + 1 } : i));
@@ -124,6 +129,7 @@ export default function NewOrder({ categories }) {
         if (processing) return;
         setShowPayModal(false);
         setCustomerName('');
+        setCustomerPhone('');
         setNameError(false);
     }
 
@@ -142,8 +148,8 @@ export default function NewOrder({ categories }) {
         const orderTotal = grandTotal;
         setProcessing(true);
         router.post(
-            route('kasir.new-order.store'),
-            { items: cartItems.map(i => ({ menu_id: i.menuId, quantity: i.quantity })), payment_method: method, customer_name: customerName.trim() || null, is_mahasiswa: isStudent },
+            route('kasir.order.create.store'),
+            { items: cartItems.map(i => ({ menu_id: i.menuId, quantity: i.quantity })), payment_method: method, customer_name: customerName.trim() || null, phone: customerPhone.trim() || null, has_discount_access: hasDiscountAccess },
             {
                 // Pertahankan state komponen agar popup sukses muncul (tanpa ini
                 // komponen remount → setShowSuccess gagal → popup tak muncul)
@@ -167,108 +173,126 @@ export default function NewOrder({ categories }) {
         setShowSuccess(false);
         setCartItems([]);
         setCustomerName('');
+        setCustomerPhone('');
         setPayMethod('cash');
-        setIsStudent(false);
+        setHasDiscountAccess(false);
     }
 
     const cartItemsList = (
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div className="pos__cart-list">
             {cartItems.length === 0 ? (
-                <p style={{ color: SLATE_400, textAlign: 'center', marginTop: 40, fontSize: 14 }}>Keranjang kosong</p>
+                <p className="pos__cart-empty">Keranjang kosong</p>
             ) : (
-                cartItems.map(item => <CartItem key={item.menuId} item={item} onIncrement={increment} onDecrement={decrement} />)
+                cartItems.map(item => <CartItem key={item.menuId} item={item} hasDiscountAccess={hasDiscountAccess} onIncrement={increment} onDecrement={decrement} />)
             )}
         </div>
     );
 
     const cartSummary = (
-        <div style={{ borderTop: `1px solid ${GRAY_BORDER}`, paddingTop: 16, marginTop: 'auto' }}>
-            {/* Toggle Mahasiswa */}
-            <div
-                onClick={() => setIsStudent(p => !p)}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, cursor: 'pointer', userSelect: 'none' }}
+        <div className="pos__summary">
+            {/* Toggle akses diskon */}
+            <button
+                type="button"
+                onClick={() => setHasDiscountAccess(p => !p)}
+                className="pos__discount-toggle"
+                aria-pressed={hasDiscountAccess}
             >
-                <div style={{
-                    width: 16, height: 16, borderRadius: 4, flexShrink: 0,
-                    border: `1.5px solid ${isStudent ? BLUE : SLATE_300}`,
-                    background: isStudent ? BLUE : 'white',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                    {isStudent && <span style={{ color: 'white', fontSize: 11, lineHeight: 1 }}>✓</span>}
-                </div>
-                <span style={{ fontSize: 13, color: GRAY_600 }}>Mahasiswa STIE Totalwin Semarang</span>
-            </div>
+                <span className="pos__checkbox" data-checked={hasDiscountAccess ? 'true' : 'false'} aria-hidden="true">
+                    {hasDiscountAccess && <span>✓</span>}
+                </span>
+                Punya akses diskon
+            </button>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 14, color: GRAY_600 }}>Subtotal</span>
-                <span style={{ fontSize: 14, fontWeight: 500, color: GRAY_900 }}>{formatRupiah(total)}</span>
+            <div className="pos__summary-row">
+                <span>Subtotal</span>
+                <strong>{formatRupiah(total)}</strong>
             </div>
-            {isStudent && totalCashback > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <span style={{ fontSize: 13, color: GREEN_600 }}>Cashback Mahasiswa</span>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: GREEN_600 }}>- {formatRupiah(totalCashback)}</span>
+            {hasDiscountAccess && discountTotal > 0 && (
+                <div className="pos__summary-row" data-tone="discount">
+                    <span>Diskon</span>
+                    <strong>- {formatRupiah(discountTotal)}</strong>
                 </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderTop: `1px solid ${GRAY_BORDER}`, marginBottom: 16 }}>
-                <span style={{ fontSize: 16, fontWeight: 700, color: GRAY_900 }}>Total</span>
-                <span style={{ fontSize: 16, fontWeight: 700, color: GRAY_900 }}>{formatRupiah(grandTotal)}</span>
+            <div className="pos__summary-row" data-tone="total">
+                <span>Total</span>
+                <span>{formatRupiah(grandTotal)}</span>
             </div>
             <button
-                onClick={openModal} disabled={cartItems.length === 0}
-                style={{ width: '100%', height: 52, background: cartItems.length === 0 ? SLATE_300 : BLUE, color: 'white', border: 'none', borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: cartItems.length === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', boxShadow: cartItems.length > 0 ? '0 4px 16px rgba(59,111,212,0.30)' : 'none', transition: 'background 0.15s' }}
+                type="button"
+                onClick={openModal}
+                disabled={cartItems.length === 0}
+                className="cashier-btn pos__pay-btn"
+                data-spread="true"
+                data-block="true"
             >
                 <span>BAYAR</span>
-                <span style={{ fontSize: 18 }}>{formatRupiah(grandTotal)}</span>
+                <span>{formatRupiah(grandTotal)}</span>
             </button>
         </div>
     );
 
     return (
         <><Head title="Pesanan Baru | MinePOS" />
-            <div style={{ display: 'flex', flexDirection: isPortrait || isMobile ? 'column' : 'row', height: '100%', minHeight: 0, overflow: 'hidden' }}>
+            <div
+                className="pos"
+                data-orientation={isPortrait ? 'portrait' : 'landscape'}
+                data-mobile={isMobile ? 'true' : 'false'}
+                style={{
+                    '--pos-cart-width': `${cartExpandedWidth}px`,
+                    '--pos-tile-min': `${menuTileMin}px`,
+                }}
+            >
 
                 {/* ══ PANEL TENGAH ══ */}
-                <div
-                    style={{
-                        flex: 1,
-                        padding: isPortrait ? 14 : 24,
-                        paddingBottom: isMobile ? 96 : (isPortrait ? 14 : 24),
-                        background: GRAY_BG,
-                        overflowY: 'auto',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 16,
-                        height: isMobile ? 'auto' : (isPortrait ? 'auto' : '100dvh'),
-                        minHeight: 0,
-                    }}
-                >
+                <div className="pos__menu-panel">
                     {/* Search */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <div style={{ position: 'relative', flex: 1 }}>
-                            <Search size={18} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: SLATE_400, pointerEvents: 'none' }} />
+                    <div className="pos__toolbar">
+                        <div className="pos__search">
+                            <span className="cashier-input-wrap__icon" aria-hidden="true">
+                                <Search size={18} />
+                            </span>
                             <input
-                                type="text" value={search} onChange={e => setSearch(e.target.value)}
+                                type="text"
+                                value={search}
+                                onChange={e => setSearch(e.target.value)}
                                 placeholder="Cari menu..."
-                                style={{ width: '100%', height: 44, border: `1px solid ${GRAY_BORDER}`, borderRadius: 8, padding: '0 40px 0 44px', fontSize: 14, color: GRAY_900, background: WHITE, outline: 'none', boxSizing: 'border-box', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
+                                aria-label="Cari menu"
+                                className="cashier-input"
                             />
                             {search && (
-                                <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: SLATE_400, padding: 0, display: 'flex' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch('')}
+                                    className="pos__clear"
+                                    aria-label="Hapus pencarian"
+                                >
                                     <X size={16} />
                                 </button>
                             )}
                         </div>
-                        <span style={{ fontSize: 11, color: GRAY_600, whiteSpace: 'nowrap', flexShrink: 0 }}>Diperbarui {formatTime(lastUpdated)}</span>
-                        <button onClick={refreshMenu} aria-label="Muat ulang menu" style={{ width: 40, height: 40, border: `1px solid ${GRAY_BORDER}`, borderRadius: 8, background: WHITE, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: BLUE, flexShrink: 0 }}>
+                        <span className="pos__updated">Diperbarui {formatTime(lastUpdated)}</span>
+                        <button
+                            type="button"
+                            onClick={refreshMenu}
+                            aria-label="Muat ulang menu"
+                            className="cashier-icon-btn pos__refresh"
+                        >
                             <RefreshCw size={16} />
                         </button>
                     </div>
 
                     {/* Category chips */}
-                    <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, flexShrink: 0 }}>
+                    <div className="pos__chips">
                         {['Semua', ...categories.map(c => c.name)].map(cat => {
                             const active = activeCategory === cat;
                             return (
-                                <button key={cat} onClick={() => setActiveCategory(cat)} style={{ height: 36, padding: '0 16px', borderRadius: 100, border: active ? 'none' : `1.5px solid ${SLATE_LIGHT}`, cursor: 'pointer', fontSize: 13, fontWeight: active ? 600 : 500, background: active ? BLUE : WHITE, color: active ? WHITE : GRAY_700, whiteSpace: 'nowrap', transition: 'background 0.15s, color 0.15s', flexShrink: 0 }}>
+                                <button
+                                    key={cat}
+                                    type="button"
+                                    onClick={() => setActiveCategory(cat)}
+                                    className="pos__chip"
+                                    aria-pressed={active}
+                                >
                                     {cat}
                                 </button>
                             );
@@ -277,9 +301,9 @@ export default function NewOrder({ categories }) {
 
                     {/* Menu grid */}
                     {filteredMenus.length === 0 ? (
-                        <div style={{ textAlign: 'center', color: SLATE_400, paddingTop: 48, fontSize: 14 }}>Tidak ada menu ditemukan</div>
+                        <div className="pos__empty">Tidak ada menu ditemukan</div>
                     ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: menuGridColumns, gap: isPortrait ? 10 : 16 }}>
+                        <div className="pos__grid">
                             {filteredMenus.map(menu => <MenuGridItem key={menu.id} menu={menu} onAdd={addToCart} />)}
                         </div>
                     )}
@@ -287,52 +311,28 @@ export default function NewOrder({ categories }) {
 
                 {/* ══ PANEL KANAN: Keranjang (desktop) ══ */}
                 {!isMobile && (
-                <div
-                    style={{
-                        width: isPortrait ? '100%' : cartPanelWidth,
-                        background: WHITE,
-                        borderLeft: isPortrait ? 'none' : `1px solid ${GRAY_BORDER}`,
-                        borderTop: isPortrait ? `1px solid ${GRAY_BORDER}` : 'none',
-                        padding: isCartCollapsed ? '14px 12px' : (isPortrait ? '14px 16px 16px' : 24),
-                        display: 'flex',
-                        flexDirection: 'column',
-                        flexShrink: 0,
-                        height: isPortrait ? (isCartCollapsed ? 72 : '44vh') : '100dvh',
-                        overflowY: 'auto',
-                        overflowX: 'hidden',
-                        transition: 'width 0.2s ease, height 0.2s ease, padding 0.2s ease',
-                    }}
-                >
-                    <div style={{ display: 'flex', justifyContent: isCartCollapsed ? 'center' : 'space-between', alignItems: 'center', marginBottom: isCartCollapsed ? 0 : 16, gap: 10 }}>
-                        {!isCartCollapsed && <span style={{ fontSize: 16, fontWeight: 700, color: GRAY_900, letterSpacing: '-0.2px' }}>Keranjang Pesanan</span>}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ background: BLUE, color: 'white', borderRadius: '50%', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{totalQty}</span>
+                <div className="pos__cart" data-collapsed={isCartCollapsed ? 'true' : 'false'}>
+                    <div className="pos__cart-header">
+                        {!isCartCollapsed && <h2 className="pos__cart-title">Keranjang Pesanan</h2>}
+                        <div className="pos__cart-tools">
+                            <span className="pos__cart-count">{totalQty}</span>
                             <button
                                 type="button"
                                 onClick={() => setIsCartCollapsed(prev => !prev)}
                                 title={isCartCollapsed ? 'Expand keranjang' : 'Collapse keranjang'}
-                                style={{
-                                    width: 32,
-                                    height: 32,
-                                    borderRadius: 8,
-                                    border: `1px solid ${GRAY_BORDER}`,
-                                    background: GRAY_BG,
-                                    color: SLATE_DARK,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    cursor: 'pointer',
-                                }}
+                                aria-label={isCartCollapsed ? 'Expand keranjang' : 'Collapse keranjang'}
+                                aria-expanded={!isCartCollapsed}
+                                className="pos__cart-toggle"
                             >
                                 {isCartCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
                             </button>
                         </div>
                     </div>
                     {!isCartCollapsed && (
-                        <>
+                        <div className="pos__cart-body">
                             {cartItemsList}
                             {cartSummary}
-                        </>
+                        </div>
                     )}
                 </div>
                 )}
@@ -354,35 +354,14 @@ export default function NewOrder({ categories }) {
                     <Drawer.Trigger
                         type="button"
                         title="Buka keranjang"
-                        style={{
-                            position: 'fixed',
-                            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
-                            left: '50%',
-                            transform: 'translateX(-50%)',
-                            zIndex: 800,
-                            height: 52,
-                            maxWidth: 'calc(100vw - 32px)',
-                            padding: '0 22px',
-                            borderRadius: 999,
-                            border: 'none',
-                            background: cartItems.length === 0 ? BLUE_SOFT : BLUE,
-                            color: WHITE,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 10,
-                            fontSize: 15,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                            boxShadow: cartItems.length === 0 ? '0 6px 18px rgba(15,23,42,0.12)' : '0 8px 24px rgba(59,111,212,0.35)',
-                        }}
+                        className="pos__mobile-trigger"
+                        data-empty={cartItems.length === 0 ? 'true' : 'false'}
                     >
-                        <ShoppingCart size={18} />
+                        <ShoppingCart size={18} aria-hidden="true" />
                         <span>Keranjang ({totalQty})</span>
                         {totalQty > 0 && (
                             <>
-                                <span style={{ width: 4, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.65)' }} />
+                                <span className="pos__mobile-sep" aria-hidden="true" />
                                 <span>{formatRupiah(grandTotal)}</span>
                             </>
                         )}
@@ -390,29 +369,28 @@ export default function NewOrder({ categories }) {
                     <Drawer.Portal>
                         <Drawer.Backdrop className="cashier-drawer-backdrop" />
                         <Drawer.Viewport className="cashier-sheet-viewport">
-                            <Drawer.Popup className="cashier-sheet-popup" aria-modal="true" style={{ background: WHITE }}>
-                                <div style={{ flexShrink: 0, padding: '10px 16px 12px', borderBottom: `1px solid ${GRAY_BORDER}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                    <div aria-hidden="true" style={{ width: 44, height: 5, borderRadius: 999, background: SLATE_300, margin: '0 auto' }} />
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                        <Drawer.Title style={{ margin: 0, fontSize: 16, fontWeight: 700, color: GRAY_900, letterSpacing: '-0.2px' }}>
+                            <Drawer.Popup className="cashier-sheet-popup pos__sheet">
+                                <div className="pos__sheet-head">
+                                    <div className="pos__sheet-grab" aria-hidden="true" />
+                                    <div className="pos__sheet-title-row">
+                                        <Drawer.Title className="pos__sheet-title">
                                             Keranjang Pesanan
                                         </Drawer.Title>
-                                        <span style={{ background: BLUE, color: 'white', borderRadius: 999, minWidth: 26, height: 26, padding: totalQty > 9 ? '0 8px' : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{totalQty}</span>
+                                        <span className="pos__sheet-count">{totalQty}</span>
                                         <Drawer.Close
                                             type="button"
                                             aria-label="Tutup keranjang"
-                                            style={{ marginLeft: 'auto', width: 34, height: 34, borderRadius: 10, border: `1px solid ${GRAY_BORDER}`, background: GRAY_BG, color: SLATE_DARK, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+                                            className="pos__sheet-close"
                                         >
                                             <X size={18} />
                                         </Drawer.Close>
                                     </div>
                                 </div>
-                                <Drawer.Content
-                                    className="cashier-sheet-content"
-                                    style={{ padding: '0 16px', paddingBottom: 'max(0px, env(safe-area-inset-bottom, 0px))' }}
-                                >
-                                    {cartItemsList}
-                                    {cartSummary}
+                                <Drawer.Content className="cashier-sheet-content pos__sheet-content">
+                                    <div className="pos__cart-body">
+                                        {cartItemsList}
+                                        {cartSummary}
+                                    </div>
                                 </Drawer.Content>
                             </Drawer.Popup>
                         </Drawer.Viewport>
@@ -423,184 +401,181 @@ export default function NewOrder({ categories }) {
             {/* ══ MODAL ══ */}
             {showPayModal && (
                 <div
-                    style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 24 }}
+                    className="cashier-modal"
                     onClick={e => { if (e.target === e.currentTarget) closeModal(); }}
                 >
-                    <div style={{ background: WHITE, borderRadius: 24, width: '100%', maxWidth: 440, boxShadow: '0 24px 64px rgba(15,23,42,0.18), 0 2px 8px rgba(15,23,42,0.06)', overflow: 'hidden' }}>
+                    <div className="cashier-modal__dialog pay-modal">
 
-                        {/* ─── Pilih Cara Bayar ─── */}
-                        {(<>
-                                {/* Header */}
-                                <div style={{ padding: '22px 24px 16px', borderBottom: `1px solid ${SLATE_200}` }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                                        <button onClick={closeModal} style={{ width: 36, height: 36, borderRadius: 12, background: SLATE_100, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                            <X size={20} color={SLATE_900} />
-                                        </button>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                                            <span style={{ fontSize: 20, fontWeight: 700, color: SLATE_900, fontFamily: '"DM Sans", system-ui', lineHeight: 1.2 }}>Metode Pembayaran</span>
-                                            <span style={{ fontSize: 12, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>{cartItems.length} item · {formatRupiah(total)}</span>
-                                        </div>
-                                    </div>
+                        {/* Header */}
+                        <div className="pay-modal__header">
+                            <button
+                                type="button"
+                                onClick={closeModal}
+                                aria-label="Tutup"
+                                className="pay-modal__close"
+                            >
+                                <X size={20} />
+                            </button>
+                            <div className="pay-modal__heading">
+                                <span className="pay-modal__title">Metode Pembayaran</span>
+                                <span className="pay-modal__subtitle">{cartItems.length} item · {formatRupiah(total)}</span>
+                            </div>
+                        </div>
+
+                        {/* Body */}
+                        <div className="pay-modal__body">
+
+                            {/* Nama Pelanggan */}
+                            <div className="pay-modal__field">
+                                <label className="pay-modal__label" htmlFor="pay-customer-name">Nama Pelanggan</label>
+                                <div className="cashier-input-wrap">
+                                    <span className="cashier-input-wrap__icon" aria-hidden="true">
+                                        <User size={18} />
+                                    </span>
+                                    <input
+                                        id="pay-customer-name"
+                                        type="text"
+                                        value={customerName}
+                                        onChange={e => { setCustomerName(e.target.value); if (nameError) setNameError(false); }}
+                                        placeholder="Masukkan nama pelanggan..."
+                                        aria-invalid={nameError ? 'true' : undefined}
+                                        aria-describedby={nameError ? 'pay-customer-name-error' : undefined}
+                                        className="cashier-input"
+                                    />
                                 </div>
+                                {nameError && (
+                                    <p className="cashier-error" id="pay-customer-name-error">
+                                        Nama pelanggan wajib diisi
+                                    </p>
+                                )}
+                            </div>
 
-                                {/* Body */}
-                                <div style={{ padding: '0 24px 24px', display: 'flex', flexDirection: 'column', gap: 18, maxHeight: '68vh', overflowY: 'auto' }}>
+                            {/* No. HP Pelanggan */}
+                            <div className="pay-modal__field">
+                                <label className="pay-modal__label" htmlFor="pay-customer-phone">No. HP Pelanggan (opsional)</label>
+                                <input
+                                    id="pay-customer-phone"
+                                    type="tel"
+                                    inputMode="numeric"
+                                    value={customerPhone}
+                                    onChange={e => setCustomerPhone(e.target.value.replace(/[^0-9]/g, ''))}
+                                    placeholder="Mis. 081234567890"
+                                    maxLength={20}
+                                    className="cashier-input"
+                                />
+                            </div>
 
-                                    {/* Nama Pelanggan */}
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 8, borderTop: `1px solid ${SLATE_200}`, marginTop: 4 }}>
-                                        <label style={{ fontSize: 13, fontWeight: 500, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>Nama Pelanggan</label>
-                                        <div style={{ position: 'relative' }}>
-                                            <User size={18} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: SLATE_400, pointerEvents: 'none' }} />
-                                            <input
-                                                type="text"
-                                                value={customerName}
-                                                onChange={e => { setCustomerName(e.target.value); if (nameError) setNameError(false); }}
-                                                placeholder="Masukkan nama pelanggan..."
-                                                style={{ width: '100%', height: 44, border: `1px solid ${nameError ? RED : SLATE_200}`, borderRadius: 12, padding: '0 14px 0 42px', fontSize: 14, color: SLATE_900, background: nameError ? RED_50 : WHITE, outline: 'none', boxSizing: 'border-box', fontFamily: 'Outfit, system-ui', transition: 'border-color 0.15s' }}
-                                                onFocus={e => e.target.style.borderColor = nameError ? RED : BLUE}
-                                                onBlur={e => e.target.style.borderColor = nameError ? RED : SLATE_200}
-                                            />
-                                        </div>
-                                        {nameError && (
-                                            <p style={{ margin: '4px 0 0', fontSize: 12, color: RED, fontFamily: 'Outfit, system-ui' }}>
-                                                Nama pelanggan wajib diisi
-                                            </p>
-                                        )}
-                                    </div>
+                            {/* Metode Pembayaran */}
+                            <p className="pay-modal__section-label">Metode Pembayaran</p>
 
-                                    {/* Metode Pembayaran */}
-                                    <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: SLATE_500, fontFamily: 'Outfit, system-ui', letterSpacing: 0.5 }}>Metode Pembayaran</p>
+                            <div className="pay-modal__options">
+                                {/* Cash */}
+                                <button
+                                    type="button"
+                                    onClick={() => setPayMethod('cash')}
+                                    className="pay-option"
+                                    data-selected={payMethod === 'cash' ? 'true' : 'false'}
+                                    aria-pressed={payMethod === 'cash'}
+                                >
+                                    <span className="pay-option__icon" aria-hidden="true">
+                                        <Banknote size={22} />
+                                    </span>
+                                    <span className="pay-option__text">
+                                        <span className="pay-option__title">Bayar ke Kasir (Cash)</span>
+                                        <span className="pay-option__desc">Bayar langsung di kasir setelah pesanan dikonfirmasi</span>
+                                    </span>
+                                    <span className="pay-option__radio" aria-hidden="true">
+                                        {payMethod === 'cash' && <span className="pay-option__radio-dot" />}
+                                    </span>
+                                </button>
 
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: -8 }}>
-                                        {/* Cash */}
-                                        <button
-                                            onClick={() => setPayMethod('cash')}
-                                            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px 16px 16px', borderRadius: 16, cursor: 'pointer', textAlign: 'left', border: payMethod === 'cash' ? `2px solid ${BLUE}` : `1px solid ${SLATE_200}`, background: payMethod === 'cash' ? BLUE_50 : WHITE, boxShadow: payMethod === 'cash' ? '0 2px 10px rgba(59,111,212,0.10)' : 'none', transition: 'all 0.15s' }}
-                                        >
-                                            <div style={{ width: 42, height: 42, borderRadius: 12, background: payMethod === 'cash' ? BLUE_100 : SLATE_100, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <Banknote size={22} color={payMethod === 'cash' ? BLUE : SLATE_500} />
-                                            </div>
-                                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                                <span style={{ fontSize: 15, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>Bayar ke Kasir (Cash)</span>
-                                                <span style={{ fontSize: 12, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Bayar langsung di kasir setelah pesanan dikonfirmasi</span>
-                                            </div>
-                                            <div style={{ width: 22, height: 22, borderRadius: '50%', border: payMethod === 'cash' ? `2px solid ${BLUE}` : `1.5px solid ${SLATE_300}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                {payMethod === 'cash' && <div style={{ width: 12, height: 12, borderRadius: '50%', background: BLUE }} />}
-                                            </div>
-                                        </button>
+                                {/* QRIS */}
+                                <button
+                                    type="button"
+                                    onClick={() => setPayMethod('qris')}
+                                    className="pay-option"
+                                    data-selected={payMethod === 'qris' ? 'true' : 'false'}
+                                    aria-pressed={payMethod === 'qris'}
+                                >
+                                    <span className="pay-option__icon" aria-hidden="true">
+                                        <img src="/images/logo-qris.png" alt="" />
+                                    </span>
+                                    <span className="pay-option__text">
+                                        <span className="pay-option__title">QRIS</span>
+                                        <span className="pay-option__desc">Scan QR code &amp; konfirmasi kasir</span>
+                                    </span>
+                                    <span className="pay-option__radio" aria-hidden="true">
+                                        {payMethod === 'qris' && <span className="pay-option__radio-dot" />}
+                                    </span>
+                                </button>
 
-                                        {/* QRIS */}
-                                        <button
-                                            onClick={() => setPayMethod('qris')}
-                                            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px 16px 16px', borderRadius: 16, cursor: 'pointer', textAlign: 'left', border: payMethod === 'qris' ? `2px solid ${BLUE}` : `1px solid ${SLATE_200}`, background: payMethod === 'qris' ? BLUE_50 : WHITE, boxShadow: payMethod === 'qris' ? '0 2px 10px rgba(59,111,212,0.10)' : 'none', transition: 'all 0.15s' }}
-                                        >
-                                            <div style={{ width: 42, height: 42, borderRadius: 12, background: payMethod === 'qris' ? BLUE_100 : SLATE_100, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <img src="/images/logo-qris.png" alt="QRIS" style={{ width: 28, height: 28, objectFit: 'contain' }} />
-                                            </div>
-                                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                                <span style={{ fontSize: 15, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>QRIS</span>
-                                                <span style={{ fontSize: 12, color: SLATE_400, fontFamily: 'Outfit, system-ui' }}>Scan QR code & konfirmasi kasir</span>
-                                            </div>
-                                            <div style={{ width: 22, height: 22, borderRadius: '50%', border: payMethod === 'qris' ? `2px solid ${BLUE}` : `1.5px solid ${SLATE_300}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                {payMethod === 'qris' && <div style={{ width: 12, height: 12, borderRadius: '50%', background: BLUE }} />}
-                                            </div>
-                                        </button>
+                                {/* Bayar Nanti */}
+                                <button
+                                    type="button"
+                                    onClick={() => setPayMethod('pay_later')}
+                                    className="pay-option"
+                                    data-selected={payMethod === 'pay_later' ? 'true' : 'false'}
+                                    aria-pressed={payMethod === 'pay_later'}
+                                >
+                                    <span className="pay-option__icon" aria-hidden="true">
+                                        <Clock size={22} />
+                                    </span>
+                                    <span className="pay-option__text">
+                                        <span className="pay-option__title">Bayar Nanti</span>
+                                        <span className="pay-option__desc">Simpan pesanan, pelanggan bayar nanti</span>
+                                    </span>
+                                    <span className="pay-option__radio" aria-hidden="true">
+                                        {payMethod === 'pay_later' && <span className="pay-option__radio-dot" />}
+                                    </span>
+                                </button>
+                            </div>
 
-                                        {/* Bayar Nanti */}
-                                        <button
-                                            onClick={() => setPayMethod('bayar_nanti')}
-                                            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px 16px 16px', borderRadius: 16, cursor: 'pointer', textAlign: 'left', border: payMethod === 'bayar_nanti' ? `2px solid ${BLUE}` : `1px solid ${SLATE_200}`, background: payMethod === 'bayar_nanti' ? BLUE_50 : WHITE, boxShadow: payMethod === 'bayar_nanti' ? '0 2px 10px rgba(59,111,212,0.10)' : 'none', transition: 'all 0.15s' }}
-                                        >
-                                            <div style={{ width: 42, height: 42, borderRadius: 12, background: payMethod === 'bayar_nanti' ? BLUE_100 : SLATE_100, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <Clock size={22} color={payMethod === 'bayar_nanti' ? BLUE : SLATE_500} />
-                                            </div>
-                                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                                <span style={{ fontSize: 15, fontWeight: 600, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>Bayar Nanti</span>
-                                                <span style={{ fontSize: 12, color: SLATE_400, fontFamily: 'Outfit, system-ui' }}>Simpan pesanan, pelanggan bayar nanti</span>
-                                            </div>
-                                            <div style={{ width: 22, height: 22, borderRadius: '50%', border: payMethod === 'bayar_nanti' ? `2px solid ${BLUE}` : `1.5px solid ${SLATE_300}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                {payMethod === 'bayar_nanti' && <div style={{ width: 12, height: 12, borderRadius: '50%', background: BLUE }} />}
-                                            </div>
-                                        </button>
-                                    </div>
+                            {/* Security note */}
+                            <div className="pay-modal__note">
+                                <Lock size={11} aria-hidden="true" />
+                                <span />
+                            </div>
+                        </div>
 
-                                    {/* Security note */}
-                                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 5, padding: '0 0 4px' }}>
-                                        <Lock size={11} color={SLATE_400} />
-                                        <span style={{ fontSize: 11, color: SLATE_400, fontFamily: 'Outfit, system-ui' }}></span>
-                                    </div>
-                                </div>
-
-                                {/* CTA */}
-                                <div style={{ padding: '0 24px 24px' }}>
-                                    <button
-                                        onClick={handleChooseProceed} disabled={processing}
-                                        style={{ width: '100%', height: 54, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: processing ? BLUE_SOFT : BLUE, color: WHITE, border: 'none', borderRadius: 14, fontSize: 16, fontWeight: 700, fontFamily: '"DM Sans", system-ui', cursor: processing ? 'not-allowed' : 'pointer', boxShadow: '0 4px 16px rgba(59,111,212,0.28)' }}
-                                    >
-                                        {processing ? 'Memproses...' : 'Konfirmasi Pembayaran'}
-                                    </button>
-                                </div>
-                            </>
-                        )}
-
+                        {/* CTA */}
+                        <div className="pay-modal__cta">
+                            <button
+                                type="button"
+                                onClick={handleChooseProceed}
+                                disabled={processing}
+                                className="cashier-btn pay-modal__submit"
+                                data-block="true"
+                            >
+                                {processing ? 'Memproses...' : 'Konfirmasi Pembayaran'}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
-            {/* ══ SUCCESS POPUP (3c Pencil, blue kasir theme) ══ */}
+
+            {/* ══ SUCCESS POPUP ══ */}
             {showSuccess && (
-                <div style={{
-                    position: 'fixed', inset: 0,
-                    background: 'rgba(0,0,0,0.50)',
-                    zIndex: 2000,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                    <div style={{
-                        background: WHITE,
-                        borderRadius: 24,
-                        width: 320,
-                        padding: '28px 24px 24px',
-                        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16,
-                        boxShadow: '0 8px 30px rgba(15,23,42,0.18)',
-                    }}>
-                        <div style={{
-                            width: 72, height: 72, borderRadius: 36,
-                            background: GREEN_50,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                            <CircleCheck size={40} color={GREEN_VIVID} strokeWidth={2} />
+                <div className="cashier-modal">
+                    <div className="success-popup__dialog">
+                        <div className="success-popup__icon">
+                            <CircleCheck size={40} strokeWidth={2} aria-hidden="true" />
                         </div>
 
-                        <span style={{ fontSize: 18, fontWeight: 700, color: SLATE_900, fontFamily: '"DM Sans", system-ui', textAlign: 'center' }}>
-                            Pesanan Diterima!
-                        </span>
+                        <span className="success-popup__title">Pesanan Diterima!</span>
 
-                        <span style={{ fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui', textAlign: 'center', lineHeight: 1.5, width: '100%' }}>
+                        <span className="success-popup__text">
                             Pesanan berhasil dibuat dan siap diproses. Anda bisa langsung membuat pesanan berikutnya.
                         </span>
 
-                        <div style={{
-                            background: BLUE_50, borderRadius: 14,
-                            width: '100%', padding: '12px 16px',
-                            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
-                        }}>
-                            <span style={{ fontSize: 11, fontWeight: 500, color: SLATE_400, fontFamily: 'Outfit, system-ui' }}>
-                                Total Pembayaran
-                            </span>
-                            <span style={{ fontSize: 22, fontWeight: 700, color: BLUE, fontFamily: '"DM Sans", system-ui' }}>
-                                {formatRupiah(successTotal)}
-                            </span>
+                        <div className="success-popup__total">
+                            <span className="success-popup__total-label">Total Pembayaran</span>
+                            <span className="success-popup__total-value">{formatRupiah(successTotal)}</span>
                         </div>
 
                         <button
+                            type="button"
                             onClick={handleSuccessOk}
-                            style={{
-                                width: '100%', height: 46,
-                                background: BLUE, color: WHITE,
-                                border: 'none', borderRadius: 14,
-                                fontSize: 15, fontWeight: 700, fontFamily: '"DM Sans", system-ui',
-                                cursor: 'pointer',
-                                boxShadow: '0 4px 14px rgba(59,111,212,0.30)',
-                            }}
+                            className="cashier-btn success-popup__ok"
                         >
                             OK
                         </button>

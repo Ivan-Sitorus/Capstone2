@@ -1,140 +1,126 @@
 import { useEffect } from 'react';
 import { router, usePoll } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import { formatRupiah } from '@/helpers';
-import { WARM_WHITE, ORANGE_100, WARM_TEXT, WARM_TEXT_MUTED, WARM_ICON, WHITE, WARM_BORDER, GREEN, SLATE_MUTED, BRAND_ORANGE, RED_DARK, RED_50, RED_TINT, BROWN } from '@/theme';
+import { Button, Card, MoneyText } from '@/Components/ui/ds';
 
 export default function QrisStatus({ order }) {
     const isRejected = order.status === 'pending' && !!order.rejection_note;
-    const isDone     = order.status === 'completed';
+    const isDone = order.status === 'completed';
 
     const shouldPoll = !isDone && !isRejected;
-    const { start, stop } = usePoll(15_000, { only: ['order'] }, { autoStart: false, keepAlive: false });
+    const { start, stop } = usePoll(
+        15_000,
+        { only: ['order'] },
+        { autoStart: false, keepAlive: false },
+    );
 
     useEffect(() => {
-        if (shouldPoll) start(); else stop();
-    }, [shouldPoll]);
+        if (shouldPoll) start();
+        else stop();
+    }, [shouldPoll, start, stop]);
 
-    const isWaiting   = order.status === 'pending' && !order.rejection_note;
+    const isWaiting = order.status === 'pending' && !order.rejection_note;
     const isConfirmed = order.status === 'processing';
 
     return (
         <CustomerLayout>
-            <div style={{
-                padding: 24, maxWidth: 430, margin: '0 auto',
-                fontFamily: "'Outfit', system-ui, sans-serif",
-                minHeight: '100dvh', background: WARM_WHITE,
-                display: 'flex', flexDirection: 'column', alignItems: 'center',
-                justifyContent: 'center',
-            }}>
-
-                {/* Menunggu konfirmasi */}
+            <div className="qris-status">
                 {isWaiting && (
                     <>
-                        <div style={{
-                            width: 80, height: 80, borderRadius: '50%', background: ORANGE_100,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: 36, marginBottom: 20,
-                        }}>⏳</div>
-                        <h1 style={{ fontSize: 22, fontWeight: 700, color: WARM_TEXT, marginBottom: 8, textAlign: 'center' }}>
-                            Menunggu Verifikasi
-                        </h1>
-                        <p style={{ fontSize: 14, color: WARM_TEXT_MUTED, textAlign: 'center', lineHeight: 1.6, marginBottom: 24 }}>
-                            Bukti pembayaran QRIS sedang diverifikasi kasir.<br/>
+                        <div className="qris-status__emoji" aria-hidden="true">
+                            ⏳
+                        </div>
+                        <h1 className="qris-status__title">Menunggu Verifikasi</h1>
+                        <p className="qris-status__desc">
+                            Bukti pembayaran QRIS sedang diverifikasi kasir.
+                            <br />
                             Mohon tunggu beberapa saat.
                         </p>
-                        <p style={{ fontSize: 12, color: WARM_ICON }}>Halaman ini otomatis update setiap 5 detik</p>
+                        <p className="qris-actions__hint">
+                            Halaman ini otomatis update setiap 5 detik
+                        </p>
                     </>
                 )}
 
-                {/* Dikonfirmasi / Diproses / Siap */}
                 {isConfirmed && (
                     <>
-                        <div style={{ fontSize: 72, marginBottom: 16 }}>✅</div>
-                        <h1 style={{ fontSize: 22, fontWeight: 700, color: WARM_TEXT, marginBottom: 8, textAlign: 'center' }}>
-                            Pembayaran Dikonfirmasi!
-                        </h1>
-                        <p style={{ fontSize: 14, color: WARM_TEXT_MUTED, textAlign: 'center', marginBottom: 24 }}>
-                            #{order.order_code} · {formatRupiah(order.total_amount)}
+                        <div className="qris-status__emoji" aria-hidden="true">
+                            ✅
+                        </div>
+                        <h1 className="qris-status__title">Pembayaran Dikonfirmasi!</h1>
+                        <p className="qris-status__desc">
+                            #{order.order_code} · <MoneyText value={order.total_amount} />
                         </p>
-                        <div style={{
-                            background: WHITE, borderRadius: 16, border: `1px solid ${WARM_BORDER}`,
-                            padding: 18, width: '100%',
-                        }}>
+
+                        <Card className="qris-status__steps" padding="none">
                             {[
                                 { label: 'Pembayaran Dikonfirmasi', done: true },
                                 { label: 'Pesanan Sedang Diproses', done: true },
-                            ].map((s, i) => (
-                                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                                    <div style={{
-                                        width: 26, height: 26, borderRadius: '50%',
-                                        background: s.done ? GREEN : WARM_BORDER,
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        color: WHITE, fontSize: 13, fontWeight: 700, flexShrink: 0,
-                                    }}>
-                                        {s.done ? '✓' : ''}
-                                    </div>
-                                    <span style={{ fontSize: 13, color: s.done ? GREEN : SLATE_MUTED, fontWeight: s.done ? 600 : 400 }}>
-                                        {s.label}
+                            ].map((step) => (
+                                <div
+                                    className="qris-status__step"
+                                    data-done={step.done ? 'true' : 'false'}
+                                    key={step.label}
+                                >
+                                    <span className="qris-status__step-dot" aria-hidden="true">
+                                        {step.done ? '✓' : ''}
                                     </span>
+                                    <span className="qris-status__step-label">{step.label}</span>
                                 </div>
                             ))}
+                        </Card>
+                    </>
+                )}
+
+                {isDone && (
+                    <>
+                        <div className="qris-status__emoji" aria-hidden="true">
+                            🎉
+                        </div>
+                        <h1 className="qris-status__title">Pesanan Selesai!</h1>
+                        <p className="qris-status__desc">
+                            Silakan ambil pesanan Anda di kasir.
+                        </p>
+                        <div className="qris-status__actions">
+                            <Button
+                                size="lg"
+                                block
+                                onClick={() => router.visit(route('customer.menu'))}
+                            >
+                                Pesan Lagi
+                            </Button>
                         </div>
                     </>
                 )}
 
-                {/* Selesai */}
-                {isDone && (
-                    <>
-                        <div style={{ fontSize: 72, marginBottom: 16 }}>🎉</div>
-                        <h1 style={{ fontSize: 22, fontWeight: 700, color: WARM_TEXT, marginBottom: 8, textAlign: 'center' }}>
-                            Pesanan Selesai!
-                        </h1>
-                        <p style={{ fontSize: 14, color: WARM_TEXT_MUTED, textAlign: 'center', marginBottom: 28 }}>
-                            Silakan ambil pesanan Anda di kasir.
-                        </p>
-                        <button
-                            onClick={() => router.visit(route('customer.menu'))}
-                            style={{
-                                width: '100%', height: 50, background: BRAND_ORANGE, color: WHITE,
-                                border: 'none', borderRadius: 16, fontSize: 15, fontWeight: 700, cursor: 'pointer',
-                            }}
-                        >
-                            Pesan Lagi
-                        </button>
-                    </>
-                )}
-
-                {/* Ditolak */}
                 {isRejected && (
                     <>
-                        <div style={{ fontSize: 72, marginBottom: 16 }}>✗</div>
-                        <h1 style={{ fontSize: 22, fontWeight: 700, color: RED_DARK, marginBottom: 8, textAlign: 'center' }}>
-                            Bukti Pembayaran Ditolak
-                        </h1>
+                        <div className="qris-status__emoji" aria-hidden="true">
+                            ✕
+                        </div>
+                        <h1 className="qris-status__title">Bukti Pembayaran Ditolak</h1>
+
                         {order.rejection_note && (
-                            <div style={{
-                                background: RED_50, border: `1px solid ${RED_TINT}`,
-                                borderRadius: 12, padding: 14, width: '100%', marginBottom: 20,
-                            }}>
-                                <div style={{ fontSize: 13, color: RED_DARK, fontWeight: 600, marginBottom: 4 }}>
-                                    Alasan:
-                                </div>
-                                <div style={{ fontSize: 13, color: BROWN }}>{order.rejection_note}</div>
+                            <div className="notice qris-status__reject" data-tone="danger">
+                                <p className="notice__title">Alasan:</p>
+                                <p>{order.rejection_note}</p>
                             </div>
                         )}
-                        <p style={{ fontSize: 14, color: WARM_TEXT_MUTED, textAlign: 'center', marginBottom: 24 }}>
+
+                        <p className="qris-status__desc">
                             Silakan upload ulang bukti pembayaran yang valid.
                         </p>
-                        <button
-                            onClick={() => router.visit(route('customer.payment.qris', { order: order.id }))}
-                            style={{
-                                width: '100%', height: 50, background: BRAND_ORANGE, color: WHITE,
-                                border: 'none', borderRadius: 16, fontSize: 15, fontWeight: 700, cursor: 'pointer',
-                            }}
-                        >
-                            Upload Ulang Bukti
-                        </button>
+                        <div className="qris-status__actions">
+                            <Button
+                                size="lg"
+                                block
+                                onClick={() =>
+                                    router.visit(route('customer.payment.qris', { order: order.id }))
+                                }
+                            >
+                                Upload Ulang Bukti
+                            </Button>
+                        </div>
                     </>
                 )}
             </div>

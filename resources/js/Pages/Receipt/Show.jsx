@@ -1,217 +1,212 @@
-import { useEffect, useState } from 'react';
 import { Head } from '@inertiajs/react';
-import { QRCodeCanvas } from 'qrcode.react';
-import { Share2 } from 'lucide-react';
-import Money from '@/Components/Common/Money';
-import { formatDate, formatTime } from '@/helpers';
-import { Card, CardContent } from '@/Components/ui/card';
-import { Badge } from '@/Components/ui/badge';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/Components/ui/table';
-import WhatsAppShareModal from '@/Components/Cashier/WhatsAppShareModal';
+import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
+import { formatDate, formatRupiah, formatTime } from '@/helpers';
+import { Button, Card, MoneyText } from '@/Components/ui/ds';
+
+const STATUS_TONE = {
+    pending: 'warning',
+    processing: 'info',
+    confirmed: 'info',
+    completed: 'success',
+    cancelled: 'danger',
+    unpaid: 'danger',
+};
+
+function Row({ label, value, strong = false, muted = false, tone }) {
+    return (
+        <div className="receipt-row" data-strong={strong ? 'true' : undefined} data-muted={muted ? 'true' : undefined}>
+            <span className="receipt-row__label">{label}</span>
+            <span className="receipt-row__value" data-tone={tone}>
+                {value}
+            </span>
+        </div>
+    );
+}
 
 export default function ReceiptShow({ order, cafe, receiptUrl }) {
-    const [showWhatsApp, setShowWhatsApp] = useState(false);
+    const statusTone = STATUS_TONE[order.status] || 'neutral';
+    const hasPayments = Array.isArray(order.payments) && order.payments.length > 0;
 
-    useEffect(() => {
-        document.title = `Struk #${order.order_code} | ${cafe.receipt_title}`;
-    }, []);
-
-    const paymentLabel =
-        order.payment_method === 'pay_later'
-            ? 'Bayar Nanti'
-            : order.payment_method?.toUpperCase() ?? '-';
+    const whatsappText = `Struk Pesanan ${order.order_code}\n${cafe.name || 'MinePOS'}\nTotal: ${formatRupiah(order.total_amount)}\n${receiptUrl}`;
+    const whatsappHref = cafe.whatsapp_number
+        ? `https://wa.me/${cafe.whatsapp_number}?text=${encodeURIComponent(whatsappText)}`
+        : null;
 
     return (
         <>
             <Head title={`Struk #${order.order_code} | ${cafe.receipt_title}`} />
-            <div className="min-h-screen bg-gray-100 flex items-start justify-center py-10 px-4">
-                <Card
-                    id="receipt"
-                    size="sm"
-                    className="w-full max-w-sm font-inter"
-                >
-                    <CardContent className="p-0">
-                        <div className="text-center pt-8 pb-4 px-6 border-b-2 border-dashed border-gray-200">
-                            <h1 className="text-xl font-bold text-gray-900 m-0">
-                                {cafe.receipt_title}
+
+            <div className="app-shell receipt-page">
+                <div className="app-shell__backdrop" aria-hidden="true" />
+
+                <div className="receipt-page__inner">
+                    <Card className="receipt" padding="none">
+                        {/* ── Cafe identity ── */}
+                        <div className="receipt__head">
+                            <div className="receipt__logo">
+                                {cafe.logo_url ? (
+                                    <img src={cafe.logo_url} alt={cafe.name} />
+                                ) : (
+                                    <Store size={24} aria-hidden="true" />
+                                )}
+                            </div>
+
+                            <h1 className="receipt__title">
+                                {cafe.receipt_title || cafe.name}
                             </h1>
+
                             {cafe.receipt_header && (
-                                <p className="text-sm text-gray-500 m-0 mt-1 leading-relaxed whitespace-pre-line">
-                                    {cafe.receipt_header}
+                                <p className="receipt__header-text">{cafe.receipt_header}</p>
+                            )}
+
+                            {cafe.address && (
+                                <p className="receipt__contact">
+                                    <MapPin size={12} aria-hidden="true" /> {cafe.address}
+                                </p>
+                            )}
+
+                            {cafe.phone && (
+                                <p className="receipt__contact">
+                                    <Phone size={12} aria-hidden="true" /> {cafe.phone}
                                 </p>
                             )}
                         </div>
 
-                        <div className="flex justify-between items-start py-4 px-6 border-b border-gray-200">
-                            <div>
-                                <p className="text-xs text-gray-500 m-0 font-medium">
-                                    No. Pesanan
-                                </p>
-                                <p className="text-base font-bold text-gray-900 m-0 mt-0.5">
-                                    #{order.order_code}
-                                </p>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-xs text-gray-500 m-0 font-medium">
-                                    Tanggal
-                                </p>
-                                <p className="text-sm text-gray-900 m-0 mt-0.5">
-                                    {formatDate(order.created_at)},{' '}
-                                    {formatTime(order.created_at)}
-                                </p>
-                            </div>
-                        </div>
-
-                        {order.customer_name && (
-                            <div className="py-3 px-6 border-b border-gray-200">
-                                <p className="text-xs text-gray-500 m-0 font-medium">
-                                    Pelanggan
-                                </p>
-                                <p className="text-sm font-semibold text-gray-900 m-0 mt-0.5">
-                                    {order.customer_name}
-                                </p>
-                            </div>
-                        )}
-
-                        {order.table_number && (
-                            <div className="py-3 px-6 border-b border-gray-200">
-                                <p className="text-xs text-gray-500 m-0 font-medium">
-                                    Meja
-                                </p>
-                                <p className="text-sm font-semibold text-gray-900 m-0 mt-0.5">
-                                    Meja {order.table_number}
-                                </p>
-                            </div>
-                        )}
-
-                        <div className="border-b border-gray-200">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="text-xs font-semibold uppercase text-gray-500">
-                                            Item
-                                        </TableHead>
-                                        <TableHead className="text-xs font-semibold uppercase text-gray-500 text-center w-[48px]">
-                                            Jml
-                                        </TableHead>
-                                        <TableHead className="text-xs font-semibold uppercase text-gray-500 text-right w-[80px]">
-                                            Subtotal
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {order.items.map((item, idx) => (
-                                        <TableRow key={idx}>
-                                            <TableCell className="py-2.5">
-                                                <p className="text-sm font-medium text-gray-900 truncate">
-                                                    {item.name}
-                                                </p>
-                                                <p className="text-xs text-gray-500 mt-0.5">
-                                                    <Money value={item.unit_price} />
-                                                </p>
-                                            </TableCell>
-                                            <TableCell className="text-sm text-gray-900 text-center py-2.5">
-                                                {item.quantity}
-                                            </TableCell>
-                                            <TableCell className="text-sm font-semibold text-gray-900 text-right py-2.5">
-                                                <Money value={item.subtotal} />
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-
-                        <div className="px-6 pt-3 pb-4 border-b-2 border-dashed border-gray-200">
-                            <div className="flex justify-between items-center py-2">
-                                <span className="text-base font-bold text-gray-900">
-                                    Total
-                                </span>
-                                <span className="text-lg font-bold text-blue-600">
-                                    <Money value={order.total_amount} />
-                                </span>
-                            </div>
-
-                            <div className="flex justify-between items-center pt-1">
-                                <span className="text-xs text-gray-500">
-                                    Pembayaran
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-xs font-medium text-gray-900 capitalize">
-                                        {paymentLabel}
-                                    </span>
-                                    <Badge
-                                        variant="outline"
-                                        className={`text-xs font-semibold px-2 py-0.5 ${
-                                            order.payment_method !== 'pay_later'
-                                                ? 'bg-green-50 text-green-600'
-                                                : 'bg-yellow-50 text-yellow-600'
-                                        }`}
-                                    >
-                                        {order.payment_method !== 'pay_later' ? 'Lunas' : 'Belum Lunas'}
-                                    </Badge>
-                                </div>
-                            </div>
-
+                        {/* ── Order meta ── */}
+                        <div className="receipt__section">
+                            <Row label="No. Pesanan" value={`#${order.order_code}`} strong />
+                            <Row
+                                label="Waktu"
+                                value={`${formatDate(order.created_at)}, ${formatTime(order.created_at)}`}
+                            />
+                            {order.customer_name && (
+                                <Row label="Pelanggan" value={order.customer_name} />
+                            )}
+                            {order.table_number && (
+                                <Row label="Meja" value={`Meja ${order.table_number}`} />
+                            )}
                             {order.cashier_name && (
-                                <div className="flex justify-between items-center pt-1">
-                                    <span className="text-xs text-gray-500">
-                                        Kasir
-                                    </span>
-                                    <span className="text-xs font-medium text-gray-900">
-                                        {order.cashier_name}
-                                    </span>
+                                <Row label="Kasir" value={order.cashier_name} />
+                            )}
+                            <Row
+                                label="Status"
+                                value={order.status_label || order.status || '-'}
+                                tone={statusTone}
+                            />
+                        </div>
+
+                        {/* ── Items ── */}
+                        <div className="receipt__section">
+                            <div className="receipt__items">
+                                {order.items.map((item, index) => (
+                                    <div className="receipt-item" key={`${item.name}-${index}`}>
+                                        <div className="receipt-item__line">
+                                            <span className="receipt-item__name">{item.name}</span>
+                                            <span className="receipt-item__subtotal">
+                                                <MoneyText value={item.subtotal} />
+                                            </span>
+                                        </div>
+                                        <div className="receipt-item__meta">
+                                            {item.quantity} x <MoneyText value={item.unit_price} />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* ── Totals ── */}
+                        <div className="receipt__section receipt__section--dashed">
+                            <Row label="Subtotal" value={<MoneyText value={order.subtotal} />} muted />
+                            {order.discount > 0 && (
+                                <Row
+                                    label="Diskon"
+                                    value={
+                                        <>
+                                            - <MoneyText value={order.discount} />
+                                        </>
+                                    }
+                                    muted
+                                />
+                            )}
+                            <div className="receipt__divider" />
+                            <Row
+                                label="Total"
+                                value={<MoneyText value={order.total_amount} />}
+                                strong
+                            />
+                        </div>
+
+                        {/* ── Payment breakdown ── */}
+                        <div className="receipt__section receipt__section--dashed">
+                            <Row
+                                label="Metode Pembayaran"
+                                value={order.payment_label || order.payment_method || '-'}
+                            />
+                            <Row label="Dibayar" value={<MoneyText value={order.paid_amount} />} />
+                            {order.remaining_amount > 0 && (
+                                <Row
+                                    label="Sisa"
+                                    value={<MoneyText value={order.remaining_amount} />}
+                                />
+                            )}
+
+                            {hasPayments && (
+                                <div className="receipt__payments">
+                                    <div className="receipt__payments-title">
+                                        Riwayat Pembayaran
+                                    </div>
+                                    {order.payments.map((payment, index) => (
+                                        <div className="receipt-payment" key={`${payment.payment_date}-${index}`}>
+                                            <span className="receipt-payment__label">
+                                                {payment.payment_label || 'Pembayaran'} ·{' '}
+                                                {formatDate(payment.payment_date)}
+                                            </span>
+                                            <span className="receipt-payment__amount">
+                                                <MoneyText value={payment.amount} />
+                                            </span>
+                                        </div>
+                                    ))}
                                 </div>
                             )}
                         </div>
 
-                        <div className="flex flex-col items-center py-6 px-6 border-b border-gray-200">
-                            <div className="bg-white p-3 rounded-xl border border-gray-200">
-                                <QRCodeCanvas
-                                    value={receiptUrl}
-                                    size={140}
-                                    level="M"
-                                    className="block"
-                                />
-                            </div>
-                            <p className="text-xs text-gray-500 mt-3 m-0 text-center">
-                                Scan untuk melihat struk digital
-                            </p>
-                            <button
-                                onClick={() => setShowWhatsApp(true)}
-                                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-blue-50 px-3.5 py-2 rounded-lg hover:bg-blue-100 transition-colors"
-                            >
-                                <Share2 size={14} />
-                                Bagikan via WhatsApp
-                            </button>
+                        {/* ── WhatsApp ── */}
+                        <div className="receipt__section">
+                            {whatsappHref ? (
+                                <Button
+                                    as="a"
+                                    variant="whatsapp"
+                                    block
+                                    href={whatsappHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    <MessageCircle size={17} aria-hidden="true" />
+                                    Bagikan Struk via WhatsApp
+                                </Button>
+                            ) : (
+                                <p className="receipt-page__note">
+                                    Nomor WhatsApp cafe belum diatur. Hubungi kasir untuk
+                                    mendapatkan salinan struk.
+                                </p>
+                            )}
                         </div>
 
-                        <div className="text-center py-5 px-6">
-                            <p className="text-xs text-gray-500 m-0 leading-relaxed">
-                                {cafe.receipt_footer}
-                            </p>
-                            <p className="text-[10px] text-gray-400 m-0 mt-1">
-                                #{order.order_code} ·{' '}
-                                {formatDate(order.created_at)}
+                        <div className="receipt__foot">
+                            {cafe.receipt_footer && (
+                                <p className="receipt__footer-text">{cafe.receipt_footer}</p>
+                            )}
+                            <p className="receipt__code">
+                                {cafe.name || 'MinePOS'} · #{order.order_code}
                             </p>
                         </div>
-                    </CardContent>
-                </Card>
+                    </Card>
+
+                    <p className="receipt-page__note">
+                        Struk digital ini dapat dibuka kapan saja melalui tautan yang sama.
+                    </p>
+                </div>
             </div>
-
-            <WhatsAppShareModal
-                isOpen={showWhatsApp}
-                onClose={() => setShowWhatsApp(false)}
-                order={order}
-                onSkip={() => setShowWhatsApp(false)}
-            />
         </>
     );
 }

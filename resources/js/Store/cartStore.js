@@ -2,9 +2,9 @@ import { create } from 'zustand';
 
 const useCartStore = create((set, get) => ({
     items: [],
-    tableId: null,
+    tableCode: null,
 
-    setTable: (tableId) => set({ tableId }),
+    setTable: (tableCode) => set({ tableCode }),
 
     addItem: (menu) => set(state => {
         const existing = state.items.find(i => i.menuId === menu.id);
@@ -15,12 +15,12 @@ const useCartStore = create((set, get) => ({
         };
         return {
             items: [...state.items, {
-                menuId:   menu.id,
-                name:     menu.name,
-                price:    Number(menu.price),
-                cashback: Number(menu.cashback ?? 0),
-                quantity: 1,
-                image:    menu.image ?? null,
+                menuId:          menu.id,
+                name:            menu.name,
+                price:           Number(menu.price),
+                discountedPrice: menu.discounted_price != null ? Number(menu.discounted_price) : null,
+                quantity:        1,
+                image:           menu.image ?? null,
             }],
         };
     }),
@@ -35,7 +35,7 @@ const useCartStore = create((set, get) => ({
             : state.items.map(i => i.menuId === menuId ? { ...i, quantity: qty } : i),
     })),
 
-    clearCart: () => set({ items: [], tableId: null }),
+    clearCart: () => set({ items: [], tableCode: null }),
 
     total:    () => get().items.reduce((s, i) => s + i.price * i.quantity, 0),
     count:    () => get().items.reduce((s, i) => s + i.quantity, 0),

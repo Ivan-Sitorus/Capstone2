@@ -11,10 +11,13 @@
         "lint": "eslint resources/js *.config.js",
         "lint:fix": "eslint resources/js *.config.js --fix",
         "format": "prettier --write \"resources/js/**/*.{js,jsx,css,json}\" \"*.config.js\" package.json components.json",
-        "format:check": "prettier --check \"resources/js/**/*.{js,jsx,css,json}\" \"*.config.js\" package.json components.json"
+        "format:check": "prettier --check \"resources/js/**/*.{js,jsx,css,json}\" \"*.config.js\" package.json components.json",
+        "test:e2e": "playwright test",
+        "test:e2e:ui": "playwright test --ui"
     },
     "devDependencies": {
         "@eslint/js": "^9.39.5",
+        "@playwright/test": "^1.64.1",
         "@tailwindcss/vite": "^4.0.0",
         "@vitejs/plugin-react": "^5.1.4",
         "eslint": "^9.39.5",

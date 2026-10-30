@@ -1,7 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { Home, ShoppingCart, Clock } from 'lucide-react';
+import { Home, ShoppingCart, Clock, Info } from 'lucide-react';
 import useCart from '@/Hooks/useCart';
-import { WHITE, INK, STONE_400, AMBER_600, FONT_SANS } from '@/theme';
 
 function getHistoryHref() {
     try {
@@ -10,7 +9,9 @@ function getHistoryHref() {
             const data = JSON.parse(saved);
             if (data?.phone) return route('customer.history', { phone: data.phone });
         }
-    } catch (_) {}
+    } catch (_) {
+        /* sessionStorage tidak tersedia: jatuh ke riwayat tanpa filter */
+    }
     return route('customer.history');
 }
 
@@ -18,105 +19,51 @@ export default function BottomNav({ activeTab }) {
     const { count } = useCart();
 
     const TABS = [
-        { key: 'menu',    label: 'Menu',      Icon: Home,         href: route('customer.menu') },
-        { key: 'cart',    label: 'Keranjang', Icon: ShoppingCart, href: route('customer.cart') },
-        { key: 'riwayat', label: 'Riwayat',   Icon: Clock,        href: getHistoryHref() },
+        { key: 'menu', label: 'Menu', Icon: Home, href: route('customer.menu') },
+        { key: 'cart', label: 'Keranjang', Icon: ShoppingCart, href: route('customer.cart') },
+        { key: 'riwayat', label: 'Riwayat', Icon: Clock, href: getHistoryHref() },
+        { key: 'lainnya', label: 'Lainnya', Icon: Info, href: route('customer.about') },
     ];
 
     return (
-        <div style={{
-            position:        'fixed',
-            bottom:          0,
-            left:            '50%',
-            transform:       'translateX(-50%)',
-            width:           '100%',
-            maxWidth:        430,
-            background:      WHITE,
-            borderRadius:    '20px 20px 0 0',
-            boxShadow:       '0 -2px 16px rgba(28,25,23,0.08)',
-            zIndex:          100,
-            paddingBottom:   'env(safe-area-inset-bottom, 0px)',
-        }}>
-            <div style={{
-                display:        'flex',
-                alignItems:     'center',
-                height:         64,
-                padding:        '0 8px',
-            }}>
+        <nav className="bottom-nav" aria-label="Navigasi pelanggan">
+            <ul className="bottom-nav__list">
                 {TABS.map(({ key, label, Icon, href }) => {
-                    const active    = activeTab === key;
+                    const active = activeTab === key;
                     const showBadge = key === 'cart' && count > 0;
 
                     return (
-                        <Link
-                            key={key}
-                            href={href}
-                            style={{
-                                flex:           1,
-                                display:        'flex',
-                                flexDirection:  'column',
-                                alignItems:     'center',
-                                justifyContent: 'center',
-                                gap:            4,
-                                textDecoration: 'none',
-                                fontFamily:     FONT_SANS,
-                                position:       'relative',
-                            }}
-                        >
-                            {/* Icon box */}
-                            <div style={{
-                                width:           active ? 44 : 32,
-                                height:          active ? 32 : 32,
-                                borderRadius:    10,
-                                background:      active ? INK : 'transparent',
-                                display:         'flex',
-                                alignItems:      'center',
-                                justifyContent:  'center',
-                                transition:      'background 0.2s ease, width 0.2s ease',
-                                position:        'relative',
-                            }}>
-                                <Icon
-                                    size={18}
-                                    color={active ? WHITE : STONE_400}
-                                    strokeWidth={active ? 2.2 : 1.75}
-                                />
-                                {showBadge && (
-                                    <span style={{
-                                        position:       'absolute',
-                                        top:            -4,
-                                        right:          -4,
-                                        background:     AMBER_600,
-                                        color:          WHITE,
-                                        borderRadius:   '50%',
-                                        width:          15,
-                                        height:         15,
-                                        fontSize:       8,
-                                        fontWeight:     700,
-                                        fontFamily:     FONT_SANS,
-                                        display:        'flex',
-                                        alignItems:     'center',
-                                        justifyContent: 'center',
-                                        border:         `1.5px solid ${WHITE}`,
-                                    }}>
-                                        {count > 9 ? '9+' : count}
+                        <li className="bottom-nav__item" key={key}>
+                            <Link
+                                href={href}
+                                className="bottom-nav__link"
+                                aria-current={active ? 'page' : undefined}
+                            >
+                                <span className="bottom-nav__icon-wrap">
+                                    <span className="bottom-nav__icon">
+                                        <Icon
+                                            size={18}
+                                            aria-hidden="true"
+                                            strokeWidth={active ? 2.2 : 1.75}
+                                        />
                                     </span>
-                                )}
-                            </div>
-
-                            {/* Label */}
-                            <span style={{
-                                fontSize:      10,
-                                fontWeight:    active ? 600 : 400,
-                                color:         active ? INK : STONE_400,
-                                letterSpacing: '0.01em',
-                                lineHeight:    1,
-                            }}>
-                                {label}
-                            </span>
-                        </Link>
+                                    {showBadge && (
+                                        <span className="bottom-nav__badge" aria-hidden="true">
+                                            {count > 9 ? '9+' : count}
+                                        </span>
+                                    )}
+                                </span>
+                                <span className="bottom-nav__label">
+                                    {label}
+                                    {showBadge && (
+                                        <span className="visually-hidden">, {count} item</span>
+                                    )}
+                                </span>
+                            </Link>
+                        </li>
                     );
                 })}
-            </div>
-        </div>
+            </ul>
+        </nav>
     );
 }

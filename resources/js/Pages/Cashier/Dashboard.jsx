@@ -4,171 +4,119 @@ import LiveClock from '@/Components/Cashier/LiveClock';
 import StatBar from '@/Components/Cashier/StatBar';
 import StatusBadge from '@/Components/Common/StatusBadge';
 import Money from '@/Components/Common/Money';
-import { SLATE_50, WHITE, SLATE_200, SLATE_900, SLATE_500, BLUE, SLATE_700, SLATE_400, SLATE_100 } from '@/theme';
 
 export default function Dashboard({ totalSales, transactionCount, activeOrders, recentTransactions }) {
     return (
         <><Head title="Dashboard | MinePOS" />
-            <div style={{ flex: 1, overflowY: 'auto', padding: 32, background: SLATE_50 }}>
-            <div style={{ background: WHITE, borderRadius: 12, padding: 24, border: `1px solid ${SLATE_200}`, boxShadow: '0 2px 8px rgba(15,23,42,0.03)' }}>
+            <div className="cashier-page">
+                <div className="cashier-page__card">
 
-            {/* ── A. Header ── */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28 }}>
-                <div>
-                    <h1 style={{ fontSize: 26, fontWeight: 700, color: SLATE_900, margin: '0 0 4px', letterSpacing: '-0.5px' }}>
-                        Dashboard
-                    </h1>
-                    <p style={{ fontSize: 14, color: SLATE_500, margin: 0 }}>
-                        Selamat datang, Kasir! Berikut ringkasan hari ini.
-                    </p>
-                </div>
+                    {/* ── A. Header ── */}
+                    <div className="cashier-dash__header">
+                        <div className="cashier-dash__intro">
+                            <h1 className="cashier-page__title">Dashboard</h1>
+                            <p className="cashier-page__subtitle">
+                                Selamat datang, Kasir! Berikut ringkasan hari ini.
+                            </p>
+                        </div>
 
-                {/* Date chip */}
-                <LiveClock />
-            </div>
+                        {/* Date chip */}
+                        <LiveClock />
+                    </div>
 
-            {/* ── B. Stat Bar ── */}
-            <StatBar
-                totalSales={totalSales}
-                transactionCount={transactionCount}
-                activeOrders={activeOrders}
-            />
+                    {/* ── B. Stat Bar ── */}
+                    <StatBar
+                        totalSales={totalSales}
+                        transactionCount={transactionCount}
+                        activeOrders={activeOrders}
+                    />
 
-            {/* ── C. Quick Actions ── */}
-            <div style={{ display: 'flex', gap: 12, marginBottom: 28 }}>
-                <button
-                    onClick={() => router.visit(route('kasir.new-order'))}
-                    style={{
-                        display: 'flex', alignItems: 'center', gap: 8,
-                        height: 44, padding: '0 20px',
-                        background: BLUE, color: WHITE,
-                        border: 'none', borderRadius: 8,
-                        fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                        boxShadow: '0 4px 16px rgba(59,111,212,0.25)',
-                    }}
-                >
-                    <Plus size={16} />
-                    Pesanan Baru
-                </button>
+                    {/* ── C. Quick Actions ── */}
+                    <div className="cashier-dash__actions">
+                        <button
+                            type="button"
+                            onClick={() => router.visit(route('kasir.order.create'))}
+                            className="cashier-btn"
+                        >
+                            <Plus size={16} aria-hidden="true" />
+                            Pesanan Baru
+                        </button>
 
-                <button
-                    onClick={() => router.visit(route('kasir.active-orders'))}
-                    style={{
-                        display: 'flex', alignItems: 'center', gap: 8,
-                        height: 44, padding: '0 20px',
-                        background: WHITE, color: SLATE_900,
-                        border: `1px solid ${SLATE_200}`, borderRadius: 8,
-                        fontSize: 14, fontWeight: 500, cursor: 'pointer',
-                        boxShadow: '0 2px 8px rgba(15,23,42,0.04)',
-                    }}
-                >
-                    <ClipboardList size={16} />
-                    Lihat Pesanan
-                </button>
+                        <button
+                            type="button"
+                            onClick={() => router.visit(route('kasir.active-orders'))}
+                            className="cashier-btn"
+                            data-variant="secondary"
+                        >
+                            <ClipboardList size={16} aria-hidden="true" />
+                            Lihat Pesanan
+                        </button>
 
-                <button
-                    onClick={() => router.visit(route('kasir.order-history'))}
-                    style={{
-                        display: 'flex', alignItems: 'center', gap: 8,
-                        height: 44, padding: '0 20px',
-                        background: WHITE, color: SLATE_900,
-                        border: `1px solid ${SLATE_200}`, borderRadius: 8,
-                        fontSize: 14, fontWeight: 500, cursor: 'pointer',
-                        boxShadow: '0 2px 8px rgba(15,23,42,0.04)',
-                    }}
-                >
-                    <Clock size={16} />
-                    Riwayat
-                </button>
-            </div>
+                        <button
+                            type="button"
+                            onClick={() => router.visit(route('kasir.order-history'))}
+                            className="cashier-btn"
+                            data-variant="secondary"
+                        >
+                            <Clock size={16} aria-hidden="true" />
+                            Riwayat
+                        </button>
+                    </div>
 
-            {/* ── D. Transaksi Terbaru ── */}
-            <div>
-                {/* Section header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                    <h2 style={{ fontSize: 18, fontWeight: 600, color: SLATE_900, margin: 0, letterSpacing: '-0.2px' }}>
-                        Transaksi Terbaru
-                    </h2>
-                    <Link
-                        href={route('kasir.order-history')}
-                        style={{ fontSize: 13, fontWeight: 500, color: BLUE, textDecoration: 'none' }}
-                    >
-                        Lihat Semua →
-                    </Link>
-                </div>
+                    {/* ── D. Transaksi Terbaru ── */}
+                    <div>
+                        {/* Section header */}
+                        <div className="cashier-section-head">
+                            <h2 className="cashier-section-title">Transaksi Terbaru</h2>
+                            <Link href={route('kasir.order-history')} className="cashier-link">
+                                Lihat Semua →
+                            </Link>
+                        </div>
 
-                {/* Table card */}
-                <div style={{
-                    background: WHITE,
-                    border: `1px solid ${SLATE_200}`,
-                    borderRadius: 16,
-                    overflow: 'hidden',
-                    boxShadow: '0 4px 14px rgba(15,23,42,0.06)',
-                }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        <thead>
-                            <tr style={{ background: SLATE_100 }}>
-                                {['ID Pesanan', 'Item', 'Total', 'Pembayaran', 'Status'].map((h, i) => (
-                                    <th key={i} style={{
-                                        padding: '12px 16px',
-                                        fontSize: 12,
-                                        fontWeight: 600,
-                                        color: SLATE_700,
-                                        textAlign: 'left',
-                                        textTransform: 'uppercase',
-                                        letterSpacing: '0.4px',
-                                        borderBottom: `1px solid ${SLATE_200}`,
-                                        whiteSpace: 'nowrap',
-                                    }}>
-                                        {h}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {recentTransactions.length === 0 ? (
-                                <tr>
-                                    <td colSpan={5} style={{ padding: '32px 16px', textAlign: 'center', color: SLATE_400, fontSize: 14 }}>
-                                        Belum ada transaksi hari ini
-                                    </td>
-                                </tr>
-                            ) : (
-                                recentTransactions.map((trx, i) => (
-                                    <tr
-                                        key={trx.id}
-                                        style={{
-                                            borderBottom: i < recentTransactions.length - 1 ? `1px solid ${SLATE_200}` : 'none',
-                                            transition: 'background 0.12s',
-                                        }}
-                                        onMouseEnter={e => e.currentTarget.style.background = SLATE_50}
-                                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                                    >
-                                        <td style={{ padding: '14px 16px', fontSize: 13, fontWeight: 600, color: SLATE_900, whiteSpace: 'nowrap' }}>
-                                            #{trx.order_code}
-                                        </td>
-                                        <td style={{ padding: '14px 16px', fontSize: 13, color: SLATE_500, maxWidth: 400 }}>
-                                            <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {trx.itemsSummary || '-'}
-                                            </span>
-                                        </td>
-                                        <td style={{ padding: '14px 16px', fontSize: 13, fontWeight: 600, color: SLATE_900, whiteSpace: 'nowrap' }}>
-                                            <Money value={trx.total_amount} />
-                                        </td>
-                                        <td style={{ padding: '14px 16px', fontSize: 13, color: SLATE_500, textTransform: 'capitalize' }}>
-                                            {trx.payment_method || '-'}
-                                        </td>
-                                        <td style={{ padding: '14px 16px' }}>
-                                            <StatusBadge status={trx.status} />
-                                        </td>
+                        {/* Table card */}
+                        <div className="cashier-table-wrap">
+                            <table className="cashier-table">
+                                <thead>
+                                    <tr>
+                                        {['ID Pesanan', 'Item', 'Total', 'Pembayaran', 'Status'].map((heading, index) => (
+                                            <th key={index}>{heading}</th>
+                                        ))}
                                     </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                                </thead>
+                                <tbody>
+                                    {recentTransactions.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={5} className="cashier-table__empty">
+                                                Belum ada transaksi hari ini
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        recentTransactions.map((trx) => (
+                                            <tr key={trx.id}>
+                                                <td className="cashier-table__code">#{trx.order_code}</td>
+                                                <td>
+                                                    <span className="cashier-table__truncate">
+                                                        {trx.itemsSummary || '-'}
+                                                    </span>
+                                                </td>
+                                                <td className="cashier-table__strong">
+                                                    <Money value={trx.total_amount} />
+                                                </td>
+                                                <td className="cashier-table__capitalize">
+                                                    {trx.payment_method || '-'}
+                                                </td>
+                                                <td>
+                                                    <StatusBadge status={trx.status} />
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
 
-            </div>
+                </div>
             </div>
         </>
     );

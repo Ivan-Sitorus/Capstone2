@@ -3,201 +3,82 @@ import { router, Head, usePoll } from '@inertiajs/react';
 import { Search, ShoppingBag, Coffee } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/Hooks/useCart';
-import { formatRupiah } from '@/helpers';
-import { STONE_50, WHITE, STONE_700, STONE_900, STONE_500, STONE_400, GREEN_600, AMBER_400, STONE_250, SHADOW_CARD, SHADOW_CARD_LIFT, FONT_SANS } from '@/theme';
+import { Badge, Button, Card, EmptyState, MoneyText, QuantityStepper } from '@/Components/ui/ds';
 
 /* ── Menu card ─────────────────────────────────────────────────── */
-function MenuItemCard({ menu, cartItem, onAdd, onIncrement, onDecrement, priority = false, isStudent = false }) {
-    const cashback = Number(menu.cashback ?? 0);
-    const soldOut  = menu.is_available === false;
+function MenuItemCard({
+    menu,
+    cartItem,
+    onAdd,
+    onIncrement,
+    onDecrement,
+    priority = false,
+    hasDiscountAccess = false,
+}) {
+    const normalPrice = Number(menu.price);
+    const discountedPrice = menu.discounted_price != null ? Number(menu.discounted_price) : null;
+    const hasDiscount =
+        hasDiscountAccess &&
+        discountedPrice !== null &&
+        discountedPrice > 0 &&
+        discountedPrice < normalPrice;
+    const effectivePrice = hasDiscount ? discountedPrice : normalPrice;
+    const soldOut = menu.is_available === false;
 
     return (
-        <article className="minepos-card" style={{
-            background:    'rgba(255,255,255,0.90)',
-            backdropFilter: 'blur(6px)',
-            borderRadius:  12,
-            overflow:      'hidden',
-            border:        `1px solid rgba(226,222,216,0.60)`,
-            boxShadow:     SHADOW_CARD,
-            display:       'flex',
-            flexDirection: 'column',
-            opacity:       soldOut ? 0.75 : 1,
-        }}>
-            {/* Image: square aspect */}
-            <div style={{
-                position:       'relative',
-                width:          '100%',
-                aspectRatio:    '1 / 1',
-                background:     'rgba(193,154,107,0.15)',
-                display:        'flex',
-                alignItems:     'center',
-                justifyContent: 'center',
-                overflow:       'hidden',
-            }}>
-                {menu.image
-                    ? <img src={menu.image} alt={menu.name}
+        <article className="menu-card" data-sold-out={soldOut ? 'true' : undefined}>
+            <div className="menu-card__media">
+                {menu.image ? (
+                    <img
+                        src={menu.image}
+                        alt={menu.name}
                         loading={priority ? 'eager' : 'lazy'}
                         decoding={priority ? 'sync' : 'async'}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    : <Coffee size={28} color="rgba(193,154,107,0.70)" strokeWidth={1.5} />
-                }
+                    />
+                ) : (
+                    <Coffee size={28} color="rgba(193,154,107,0.70)" strokeWidth={1.5} aria-hidden="true" />
+                )}
                 {soldOut && (
-                    <div style={{
-                        position:       'absolute',
-                        inset:          0,
-                        display:        'flex',
-                        alignItems:     'center',
-                        justifyContent: 'center',
-                        background:     'rgba(0,0,0,0.20)',
-                        backdropFilter: 'blur(1px)',
-                    }}>
-                        <span style={{
-                            background:    'rgba(68,64,60,0.90)',
-                            color:         WHITE,
-                            fontSize:      10,
-                            fontWeight:    700,
-                            fontFamily:    FONT_SANS,
-                            letterSpacing: '0.05em',
-                            textTransform: 'uppercase',
-                            padding:       '4px 12px',
-                            borderRadius:  999,
-                        }}>
-                            Stok Habis
-                        </span>
+                    <div className="menu-card__sold-out">
+                        <span>Stok Habis</span>
                     </div>
                 )}
             </div>
 
-            {/* Info */}
-            <div style={{
-                padding:       '14px 14px 14px',
-                flex:          1,
-                display:       'flex',
-                flexDirection: 'column',
-                gap:           4,
-            }}>
-                <h3 style={{
-                    fontSize:      13,
-                    fontWeight:    700,
-                    color:         STONE_900,
-                    fontFamily:    FONT_SANS,
-                    lineHeight:    1.3,
-                    letterSpacing: '-0.01em',
-                    margin:        0,
-                }}>
-                    {menu.name}
-                </h3>
+            <div className="menu-card__body">
+                <h3 className="menu-card__name">{menu.name}</h3>
 
-                {/* Price: brand-primary color sesuai Stitch */}
-                <p style={{
-                    fontSize:   13,
-                    fontWeight: 600,
-                    color:      STONE_700,
-                    fontFamily: FONT_SANS,
-                    margin:     0,
-                }}>
-                    {formatRupiah(Number(menu.price))}
+                <p className="menu-card__price">
+                    <MoneyText value={effectivePrice} />
                 </p>
 
-                {/* Cashback badge */}
-                {isStudent && cashback > 0 && (
-                    <p style={{
-                        fontSize:   10,
-                        fontWeight: 500,
-                        color:      GREEN_600,
-                        fontFamily: FONT_SANS,
-                        display:    'flex',
-                        alignItems: 'center',
-                        gap:        4,
-                        margin:     0,
-                    }}>
-                        <span style={{ width: 5, height: 5, borderRadius: '50%', background: GREEN_600, flexShrink: 0 }} />
-                        Cashback {formatRupiah(cashback)}
+                {hasDiscount && (
+                    <p className="menu-card__discount">
+                        <span className="menu-card__discount-dot" aria-hidden="true" />
+                        Harga diskon dari <MoneyText value={normalPrice} />
                     </p>
                 )}
 
-                {/* Action */}
-                <div style={{ marginTop: 'auto', paddingTop: 10 }}>
+                <div className="menu-card__actions">
                     {soldOut ? (
-                        <button disabled style={{
-                            width:        '100%',
-                            background:   STONE_250,
-                            color:        STONE_400,
-                            border:       'none',
-                            borderRadius: 8,
-                            padding:      '8px 0',
-                            fontSize:     12,
-                            fontWeight:   700,
-                            fontFamily:   FONT_SANS,
-                            cursor:       'not-allowed',
-                        }}>
+                        <Button variant="secondary" size="sm" block disabled>
                             Stok Habis
-                        </button>
+                        </Button>
                     ) : cartItem ? (
-                        <div style={{
-                            display:        'flex',
-                            alignItems:     'center',
-                            justifyContent: 'space-between',
-                            background:     'rgba(247,245,242,0.70)',
-                            borderRadius:   8,
-                            padding:        '3px',
-                        }}>
-                            <button onClick={onDecrement} style={{
-                                width:          28, height: 28,
-                                borderRadius:   6,
-                                background:     WHITE,
-                                border:         'none',
-                                cursor:         'pointer',
-                                fontSize:       16, fontWeight: 500,
-                                color:          STONE_700,
-                                display:        'flex',
-                                alignItems:     'center',
-                                justifyContent: 'center',
-                                boxShadow:      '0 1px 3px rgba(0,0,0,0.08)',
-                            }}>−</button>
-
-                            <span style={{
-                                fontSize:   12, fontWeight: 700,
-                                color:      STONE_900,
-                                minWidth:   20,
-                                textAlign:  'center',
-                                fontFamily: FONT_SANS,
-                                padding:    '0 6px',
-                            }}>
-                                {cartItem.quantity}
-                            </span>
-
-                            <button onClick={onIncrement} style={{
-                                width:          28, height: 28,
-                                borderRadius:   6,
-                                background:     STONE_700,
-                                border:         'none',
-                                cursor:         'pointer',
-                                fontSize:       16, fontWeight: 600,
-                                color:          WHITE,
-                                display:        'flex',
-                                alignItems:     'center',
-                                justifyContent: 'center',
-                                boxShadow:      '0 1px 3px rgba(0,0,0,0.12)',
-                            }}>+</button>
+                        <div className="menu-card__stepper">
+                            <QuantityStepper
+                                value={cartItem.quantity}
+                                min={0}
+                                onIncrement={onIncrement}
+                                onDecrement={onDecrement}
+                                label={menu.name}
+                                size="sm"
+                            />
                         </div>
                     ) : (
-                        <button onClick={onAdd} className="minepos-add-btn" style={{
-                            width:         '100%',
-                            background:    STONE_700,
-                            color:         WHITE,
-                            border:        'none',
-                            borderRadius:  8,
-                            padding:       '8px 0',
-                            fontSize:      12,
-                            fontWeight:    700,
-                            fontFamily:    FONT_SANS,
-                            cursor:        'pointer',
-                            letterSpacing: '0.01em',
-                        }}>
+                        <Button size="sm" block className="menu-card__add" onClick={onAdd}>
                             + Tambah
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>
@@ -205,12 +86,13 @@ function MenuItemCard({ menu, cartItem, onAdd, onIncrement, onDecrement, priorit
     );
 }
 
-/* ── Main page ─────────────────────────────────────────────────── */
+/* ── Halaman utama ─────────────────────────────────────────────── */
 export default function CustomerMenu({ categories, table }) {
     const [activeCategory, setActiveCategory] = useState('all');
-    const [search,         setSearch]         = useState('');
-    const [customer,       setCustomer]       = useState(null);
-    const [ready,          setReady]          = useState(false);
+    const [search, setSearch] = useState('');
+    const [customer, setCustomer] = useState(null);
+    const [ready, setReady] = useState(false);
+    const [logoFailed, setLogoFailed] = useState(false);
 
     usePoll(60_000, { only: ['categories'] }, { keepAlive: false });
 
@@ -220,48 +102,59 @@ export default function CustomerMenu({ categories, table }) {
         try {
             const saved = sessionStorage.getItem('minepos_customer');
             if (!saved) {
-                const fb = table?.id ?? '';
-                router.visit(fb ? route('customer.identity', { table: fb }) : route('customer.identity'));
+                const fallback = table?.short_code ?? '';
+                router.visit(
+                    fallback
+                        ? route('customer.identity', { table: fallback })
+                        : route('customer.identity'),
+                );
                 return;
             }
             const data = JSON.parse(saved);
             if (!data.name) {
                 sessionStorage.removeItem('minepos_customer');
-                const fb = table?.id ?? '';
-                router.visit(fb ? route('customer.identity', { table: fb }) : route('customer.identity'));
+                const fallback = table?.short_code ?? '';
+                router.visit(
+                    fallback
+                        ? route('customer.identity', { table: fallback })
+                        : route('customer.identity'),
+                );
                 return;
             }
-            if (table?.id && data.tableId !== table.id) {
+            if (table?.short_code && data.tableCode !== table.short_code) {
                 sessionStorage.removeItem('minepos_customer');
-                router.visit(route('customer.identity', { table: table.id }));
+                router.visit(route('customer.identity', { table: table.short_code }));
                 return;
             }
             setCustomer(data);
-            setTable(table?.id ?? data.tableId ?? null);
+            setTable(table?.short_code ?? data.tableCode ?? null);
             setReady(true);
         } catch (_) {
             router.visit(route('customer.identity'));
         }
-    }, [table?.id]);
+    }, [table?.short_code, setTable]);
 
     const cartMap = useMemo(() => {
-        const m = {};
-        items.forEach(i => { m[i.menuId] = i; });
-        return m;
+        const map = {};
+        items.forEach((item) => {
+            map[item.menuId] = item;
+        });
+        return map;
     }, [items]);
 
     const allMenus = useMemo(
-        () => categories.flatMap(c => c.menus.map(m => ({ ...m, categoryName: c.name }))),
-        [categories]
+        () => categories.flatMap((category) => category.menus.map((menu) => ({ ...menu, categoryName: category.name }))),
+        [categories],
     );
 
     const filtered = useMemo(() => {
-        let list = activeCategory === 'all'
-            ? allMenus
-            : allMenus.filter(m => m.categoryName === activeCategory);
+        let list =
+            activeCategory === 'all'
+                ? allMenus
+                : allMenus.filter((menu) => menu.categoryName === activeCategory);
         if (search.trim()) {
-            const q = search.toLowerCase();
-            list = list.filter(m => m.name.toLowerCase().includes(q));
+            const query = search.toLowerCase();
+            list = list.filter((menu) => menu.name.toLowerCase().includes(query));
         }
         return list;
     }, [allMenus, activeCategory, search]);
@@ -269,14 +162,29 @@ export default function CustomerMenu({ categories, table }) {
     const grouped = useMemo(() => {
         if (activeCategory !== 'all') return [{ label: activeCategory, menus: filtered }];
         const map = {};
-        filtered.forEach(m => {
-            if (!map[m.categoryName]) map[m.categoryName] = [];
-            map[m.categoryName].push(m);
+        filtered.forEach((menu) => {
+            if (!map[menu.categoryName]) map[menu.categoryName] = [];
+            map[menu.categoryName].push(menu);
         });
         return Object.entries(map).map(([label, menus]) => ({ label, menus }));
     }, [filtered, activeCategory]);
 
     if (!ready) return null;
+
+    function renderCard(menu, index) {
+        return (
+            <MenuItemCard
+                key={menu.id}
+                menu={menu}
+                priority={index < 4}
+                cartItem={cartMap[menu.id]}
+                hasDiscountAccess={!!customer?.hasDiscountAccess}
+                onAdd={() => addItem(menu)}
+                onIncrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) + 1)}
+                onDecrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) - 1)}
+            />
+        );
+    }
 
     return (
         <CustomerLayout activeTab="menu">
@@ -284,259 +192,195 @@ export default function CustomerMenu({ categories, table }) {
                 <title>Menu - MinePOS</title>
                 <link rel="preconnect" href="https://fonts.googleapis.com" />
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-                <style>{`
-                    html, body { background: ${STONE_50}; }
-                    .minepos-card { transition: box-shadow 0.2s ease, transform 0.2s ease; }
-                    .minepos-card:hover { box-shadow: ${SHADOW_CARD_LIFT} !important; transform: translateY(-2px); }
-                    .minepos-add-btn { transition: background 0.15s ease; }
-                    .minepos-add-btn:hover { background: ${STONE_900} !important; }
-                    .minepos-chip { transition: background 0.15s, color 0.15s; }
-                    .minepos-search:focus { outline: none; box-shadow: 0 0 0 2px rgba(68,64,60,0.20) !important; }
-                    .minepos-chips::-webkit-scrollbar { display: none; }
-                    .minepos-scroll::-webkit-scrollbar { display: none; }
-                `}</style>
+                <link
+                    rel="stylesheet"
+                    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+                />
             </Head>
 
-            {/* Fixed flex-column container */}
-            <div style={{
-                position: 'fixed', top: 0, left: '50%', transform: 'translateX(-50%)',
-                width: '100%', maxWidth: 430, height: '100dvh',
-                display: 'flex', flexDirection: 'column', zIndex: 1,
-            }}>
-
-                {/* ── Header ── */}
-                <header style={{ padding: '24px 20px 14px', flexShrink: 0, background: 'transparent' }}>
-
-                    {/* Logo + greeting row */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-
-                        {/* Logo: rounded-xl dark bg sesuai Stitch */}
-                        <div style={{
-                            width: 48, height: 48, borderRadius: 14,
-                            background: STONE_700,
-                            overflow: 'hidden', flexShrink: 0,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            boxShadow: '0 2px 8px rgba(68,64,60,0.25)',
-                        }}>
-                            <img
-                                src="/images/logo.jpg" alt="MinePOS"
-                                fetchPriority="high" loading="eager"
-                                style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.90 }}
-                                onError={e => {
-                                    e.target.style.display = 'none';
-                                    e.target.parentElement.innerHTML = `<span style="color:${WHITE};font-size:16px;font-style:italic;font-weight:700">MinePOS</span>`;
-                                }}
-                            />
+            <div className="menu-page">
+                <header className="menu-page__header">
+                    <div className="menu-hero">
+                        <div className="menu-hero__logo">
+                            {logoFailed ? (
+                                <span className="menu-hero__logo-fallback" aria-hidden="true">
+                                    MinePOS
+                                </span>
+                            ) : (
+                                <img
+                                    src="/images/logo.jpg"
+                                    alt="MinePOS"
+                                    fetchPriority="high"
+                                    loading="eager"
+                                    onError={() => setLogoFailed(true)}
+                                />
+                            )}
                         </div>
 
-                        {/* Greeting + name inline */}
-                        <div style={{ flex: 1 }}>
-                            <p style={{
-                                fontSize: 10, fontWeight: 500, color: STONE_500,
-                                fontFamily: FONT_SANS, textTransform: 'uppercase',
-                                letterSpacing: '0.10em', margin: '0 0 3px',
-                            }}>
-                                Selamat datang,
-                            </p>
-                            <h1 style={{
-                                fontSize: 19, fontWeight: 700, color: STONE_900,
-                                fontFamily: FONT_SANS, letterSpacing: '-0.02em',
-                                margin: 0, lineHeight: 1.2,
-                            }}>
+                        <div className="menu-hero__text">
+                            <p className="menu-hero__greeting">Selamat datang,</p>
+                            <h1 className="menu-hero__name">
                                 {customer?.name ?? 'Pelanggan'}
-                                <span style={{
-                                    fontSize: 13, fontWeight: 400, color: STONE_400,
-                                    marginLeft: 6, letterSpacing: 0,
-                                }}>
+                                <span className="menu-hero__table">
                                     • Meja {table?.table_number ?? customer?.tableNumber ?? '-'}
                                 </span>
                             </h1>
                         </div>
-
                     </div>
 
-                    {/* Search: no border, rounded-12, backdrop-blur sesuai Stitch */}
-                    <div style={{ position: 'relative' }}>
-                        <Search size={18} color={STONE_400} strokeWidth={2}
-                            style={{
-                                position: 'absolute', left: 14,
-                                top: '50%', transform: 'translateY(-50%)',
-                                pointerEvents: 'none',
-                            }}
+                    <div className="menu-search">
+                        <Search
+                            size={18}
+                            strokeWidth={2}
+                            className="menu-search__icon"
+                            aria-hidden="true"
                         />
+                        <label className="visually-hidden" htmlFor="menu-search">
+                            Cari menu
+                        </label>
                         <input
-                            type="text"
+                            id="menu-search"
+                            type="search"
                             value={search}
-                            onChange={e => setSearch(e.target.value)}
+                            onChange={(event) => setSearch(event.target.value)}
                             placeholder="Cari menu favoritmu..."
-                            className="minepos-search"
-                            style={{
-                                width: '100%', height: 46,
-                                background: 'rgba(255,255,255,0.90)',
-                                backdropFilter: 'blur(6px)',
-                                border: 'none',
-                                borderRadius: 12,
-                                padding: '0 16px 0 42px',
-                                fontSize: 14, fontWeight: 400,
-                                color: STONE_900, fontFamily: FONT_SANS,
-                                outline: 'none', boxSizing: 'border-box',
-                                boxShadow: SHADOW_CARD,
-                            }}
+                            className="menu-search__input"
+                            autoComplete="off"
                         />
                     </div>
                 </header>
 
-                {/* ── Category chips: rounded-12 sesuai Stitch ── */}
-                <div style={{ flexShrink: 0 }}>
-                    <div className="minepos-chips" style={{
-                        display: 'flex', gap: 8, overflowX: 'auto',
-                        scrollbarWidth: 'none', padding: '4px 20px 14px',
-                    }}>
-                        {[{ id: 'all', name: 'Semua' }, ...categories].map(c => {
-                            const active = activeCategory === (c.id === 'all' ? 'all' : c.name);
-                            return (
-                                <button
-                                    key={c.id}
-                                    onClick={() => setActiveCategory(c.id === 'all' ? 'all' : c.name)}
-                                    className="minepos-chip"
-                                    style={{
-                                        flexShrink:     0,
-                                        background:     active ? STONE_700 : 'rgba(255,255,255,0.90)',
-                                        backdropFilter: active ? 'none' : 'blur(6px)',
-                                        borderRadius:   12,
-                                        border:         active ? 'none' : '1px solid rgba(255,255,255,0.20)',
-                                        padding:        '8px 20px',
-                                        fontSize:       13,
-                                        fontWeight:     active ? 600 : 500,
-                                        color:          active ? WHITE : STONE_500,
-                                        fontFamily:     FONT_SANS,
-                                        cursor:         'pointer',
-                                        whiteSpace:     'nowrap',
-                                        boxShadow:      active ? '0 2px 8px rgba(68,64,60,0.25)' : SHADOW_CARD,
-                                    }}
-                                >
-                                    {c.name}
-                                </button>
-                            );
-                        })}
-                    </div>
+                <div className="chips" role="group" aria-label="Kategori menu">
+                    {[{ id: 'all', name: 'Semua' }, ...categories].map((category) => {
+                        const categoryName = category.id === 'all' ? 'all' : category.name;
+                        const active = activeCategory === categoryName;
+                        return (
+                            <button
+                                key={category.id}
+                                type="button"
+                                className="chip"
+                                aria-pressed={active}
+                                onClick={() => setActiveCategory(categoryName)}
+                            >
+                                {category.name}
+                            </button>
+                        );
+                    })}
                 </div>
 
-                {/* ── Menu scroll area ── */}
-                <div className="minepos-scroll" style={{
-                    flex: 1, overflowY: 'auto',
-                    padding: '4px 16px',
-                    paddingBottom: count > 0 ? 140 : 80,
-                    scrollbarWidth: 'none',
-                    WebkitOverflowScrolling: 'touch',
-                }}>
-                    {filtered.length === 0 ? (
-                        <div style={{
-                            textAlign: 'center', color: STONE_400,
-                            padding: '64px 0', fontSize: 14,
-                            fontFamily: FONT_SANS, lineHeight: 1.6,
-                        }}>
-                            Tidak ada menu ditemukan
-                        </div>
-
-                    ) : activeCategory === 'all' ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                            {filtered.map((menu, idx) => (
-                                <MenuItemCard
-                                    key={menu.id} menu={menu} priority={idx < 4}
-                                    cartItem={cartMap[menu.id]}
-                                    isStudent={!!customer?.isMahasiswa}
-                                    onAdd={() => addItem(menu)}
-                                    onIncrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) + 1)}
-                                    onDecrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) - 1)}
-                                />
-                            ))}
-                        </div>
-
-                    ) : (
-                        grouped.map(group => (
-                            <div key={group.label} style={{ marginBottom: 24 }}>
-                                <div style={{
-                                    display: 'flex', justifyContent: 'space-between',
-                                    alignItems: 'center', marginBottom: 12,
-                                }}>
-                                    <span style={{
-                                        fontSize: 11, fontWeight: 600, color: STONE_400,
-                                        fontFamily: FONT_SANS, textTransform: 'uppercase', letterSpacing: '0.08em',
-                                    }}>
-                                        {group.label}
-                                    </span>
-                                    <span style={{ fontSize: 11, color: STONE_400, fontFamily: FONT_SANS }}>
-                                        {group.menus.length} menu
-                                    </span>
+                <div className="menu-page__layout">
+                    <div className="menu-page__main">
+                        {filtered.length === 0 ? (
+                            <EmptyState
+                                icon={<Coffee size={28} strokeWidth={1.5} />}
+                                title="Tidak ada menu ditemukan"
+                                description="Coba kata kunci atau kategori lain."
+                            />
+                        ) : activeCategory === 'all' ? (
+                            <div className="menu-grid">{filtered.map(renderCard)}</div>
+                        ) : (
+                            grouped.map((group) => (
+                                <div key={group.label} className="menu-group">
+                                    <div className="menu-group__head">
+                                        <span className="menu-group__label">{group.label}</span>
+                                        <span className="menu-group__count">
+                                            {group.menus.length} menu
+                                        </span>
+                                    </div>
+                                    <div className="menu-grid">
+                                        {group.menus.map((menu, index) => renderCard(menu, index))}
+                                    </div>
                                 </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                                    {group.menus.map(menu => (
-                                        <MenuItemCard
-                                            key={menu.id} menu={menu}
-                                            cartItem={cartMap[menu.id]}
-                                            isStudent={!!customer?.isMahasiswa}
-                                            onAdd={() => addItem(menu)}
-                                            onIncrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) + 1)}
-                                            onDecrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) - 1)}
-                                        />
+                            ))
+                        )}
+                    </div>
+
+                    {/* Dua kolom di tablet/desktop: ringkasan keranjang sticky */}
+                    <aside className="cart-aside" aria-label="Ringkasan keranjang">
+                        <Card className="cart-aside__inner" padding="none">
+                            <h2 className="cart-aside__title">
+                                <span>Keranjang</span>
+                                <Badge tone="brand">{count} item</Badge>
+                            </h2>
+
+                            {items.length === 0 ? (
+                                <p className="cart-aside__empty">
+                                    Belum ada item. Tambahkan menu untuk melihat ringkasan di sini.
+                                </p>
+                            ) : (
+                                <div className="cart-aside__items">
+                                    {items.map((item) => (
+                                        <div className="cart-aside__item" key={item.menuId}>
+                                            <span className="cart-aside__item-name">
+                                                <span className="cart-aside__item-qty">
+                                                    {item.quantity}×
+                                                </span>{' '}
+                                                {item.name}
+                                            </span>
+                                            <span className="cart-aside__item-price">
+                                                <MoneyText
+                                                    value={
+                                                        (customer?.hasDiscountAccess &&
+                                                        item.discountedPrice != null &&
+                                                        item.discountedPrice > 0 &&
+                                                        item.discountedPrice < item.price
+                                                            ? item.discountedPrice
+                                                            : item.price) * item.quantity
+                                                    }
+                                                />
+                                            </span>
+                                        </div>
                                     ))}
                                 </div>
+                            )}
+
+                            <div className="cart-aside__total">
+                                <span>Total</span>
+                                <MoneyText value={total} />
                             </div>
-                        ))
-                    )}
+
+                            <Button
+                                block
+                                disabled={items.length === 0}
+                                onClick={() => router.visit(route('customer.cart'))}
+                            >
+                                Lihat Keranjang
+                            </Button>
+                        </Card>
+                    </aside>
                 </div>
+            </div>
 
-            </div>{/* end fixed container */}
-
-            {/* ── Cart bar ── */}
+            {/* ── Cart bar (mobile) ── */}
             {count > 0 && (
-                <div style={{
-                    position: 'fixed', bottom: 64, left: '50%', transform: 'translateX(-50%)',
-                    width: '100%', maxWidth: 430,
-                    background: STONE_900,
-                    padding: '12px 16px',
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    zIndex: 100,
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <div style={{ position: 'relative', flexShrink: 0 }}>
-                            <ShoppingBag size={22} color={WHITE} />
-                            <span style={{
-                                position: 'absolute', top: -6, right: -6,
-                                background: AMBER_400, color: STONE_900,
-                                borderRadius: '50%', width: 18, height: 18,
-                                fontSize: 10, fontWeight: 700, fontFamily: FONT_SANS,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            }}>
-                                {count}
+                <div className="cart-bar">
+                    <div className="cart-bar__inner">
+                        <div className="cart-bar__summary">
+                            <span className="cart-bar__icon">
+                                <ShoppingBag size={22} aria-hidden="true" />
+                                <span className="cart-bar__badge" aria-hidden="true">
+                                    {count}
+                                </span>
+                            </span>
+                            <span className="cart-bar__text">
+                                <span className="cart-bar__count">{count} item di keranjang</span>
+                                <span className="cart-bar__total">
+                                    <MoneyText value={total} />
+                                </span>
                             </span>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                            <span style={{ fontSize: 11, color: STONE_500, fontFamily: FONT_SANS }}>
-                                {count} item di keranjang
-                            </span>
-                            <span style={{ fontSize: 15, fontWeight: 700, color: WHITE, fontFamily: FONT_SANS, letterSpacing: '-0.02em' }}>
-                                {formatRupiah(total)}
-                            </span>
-                        </div>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="cart-bar__cta"
+                            onClick={() => router.visit(route('customer.cart'))}
+                            aria-label="Lihat keranjang"
+                        >
+                            Lihat Keranjang →
+                        </Button>
                     </div>
-                    <button
-                        onClick={() => router.visit(route('customer.cart'))}
-                        style={{
-                            background: WHITE, color: STONE_900,
-                            border: 'none', borderRadius: 8,
-                            padding: '9px 16px', fontSize: 13, fontWeight: 600,
-                            fontFamily: FONT_SANS, cursor: 'pointer', whiteSpace: 'nowrap',
-                            letterSpacing: '-0.01em',
-                        }}
-                    >
-                        Lihat Keranjang →
-                    </button>
                 </div>
             )}
-
         </CustomerLayout>
     );
 }
