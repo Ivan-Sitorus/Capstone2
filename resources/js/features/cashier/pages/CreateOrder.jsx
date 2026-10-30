@@ -6,7 +6,7 @@
  */
 import { useState, useMemo, useEffect } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
-import { Search, X, Banknote, Lock, User, CircleCheck, Clock, PanelRightClose, PanelRightOpen, RefreshCw, ShoppingCart } from 'lucide-react';
+import { Search, X, Banknote, QrCode, User, CircleCheck, Clock, PanelRightClose, PanelRightOpen, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Drawer } from '@base-ui/react/drawer';
 import { useCashierSidebar } from '@/Layouts/CashierLayout';
 import MenuGridItem from '@/features/cashier/components/MenuGridItem';
@@ -540,7 +540,7 @@ export default function CreateOrder({ categories }) {
                                     aria-pressed={payMethod === 'qris'}
                                 >
                                     <span className="pay-option__icon" aria-hidden="true">
-                                        <img src="/images/logo-qris.png" alt="" />
+                                        <QrCode size={22} />
                                     </span>
                                     <span className="pay-option__text">
                                         <span className="pay-option__title">QRIS</span>
@@ -570,12 +570,6 @@ export default function CreateOrder({ categories }) {
                                         {payMethod === 'pay_later' && <span className="pay-option__radio-dot" />}
                                     </span>
                                 </button>
-                            </div>
-
-                            {/* Security note */}
-                            <div className="pay-modal__note">
-                                <Lock size={11} aria-hidden="true" />
-                                <span />
                             </div>
                         </div>
 

@@ -144,15 +144,11 @@ export default function PaymentChoose({ order, items, table_number }) {
                                         onClick={() => setSelected(key)}
                                     >
                                         <span className="method__icon">
-                                            {key === 'qris' ? (
-                                                <img src="/images/logo-qris.png" alt="QRIS" />
-                                            ) : (
-                                                <Icon
-                                                    size={20}
-                                                    strokeWidth={2}
-                                                    aria-hidden="true"
-                                                />
-                                            )}
+                                            <Icon
+                                                size={20}
+                                                strokeWidth={2}
+                                                aria-hidden="true"
+                                            />
                                         </span>
 
                                         <span className="method__body">

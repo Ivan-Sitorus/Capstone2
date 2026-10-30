@@ -60,13 +60,9 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                     <span className="order-card__code">{order.order_code}</span>
                     {order.payment_method && order.payment_method !== 'pay_later' && (() => {
                         const meta = METHOD_META[order.payment_method] ?? METHOD_META.cash;
-                        const isQris = order.payment_method === 'qris';
                         return (
                             <span className="order-card__method" data-method={order.payment_method}>
-                                {isQris
-                                    ? <img src="/images/logo-qris.png" alt="QRIS" className="order-card__method-img" />
-                                    : <><meta.Icon size={11} aria-hidden="true" />{meta.label}</>
-                                }
+                                <meta.Icon size={11} aria-hidden="true" />{meta.label}
                             </span>
                         );
                     })()}

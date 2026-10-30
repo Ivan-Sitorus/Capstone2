@@ -1096,15 +1096,6 @@
     color: var(--c-blue);
 }
 
-.order-card__method[data-method='qris'] {
-    padding: 2px 7px 2px 5px;
-}
-
-.order-card__method-img {
-    height: 14px;
-    object-fit: contain;
-}
-
 .order-card__right {
     display: flex;
     align-items: center;
@@ -2794,8 +2785,6 @@
 
 .pay-modal__field:first-child {
     margin-top: 4px;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--c-border-cool);
 }
 
 .pay-modal__label {
@@ -2858,9 +2847,9 @@
 }
 
 .pay-option[data-selected='true'] {
-    border: 2px solid var(--c-blue);
+    border-color: var(--c-blue);
     background: var(--c-blue-50);
-    box-shadow: 0 2px 10px rgba(59, 111, 212, 0.1);
+    box-shadow: inset 0 0 0 1px var(--c-blue);
 }
 
 .pay-option__icon {
@@ -2878,12 +2867,6 @@
 .pay-option[data-selected='true'] .pay-option__icon {
     background: var(--c-blue-100);
     color: var(--c-blue);
-}
-
-.pay-option__icon img {
-    width: 28px;
-    height: 28px;
-    object-fit: contain;
 }
 
 .pay-option__text {
@@ -2917,7 +2900,7 @@
 }
 
 .pay-option[data-selected='true'] .pay-option__radio {
-    border: 2px solid var(--c-blue);
+    border-color: var(--c-blue);
 }
 
 .pay-option__radio-dot {
@@ -2925,16 +2908,6 @@
     height: 12px;
     border-radius: 50%;
     background: var(--c-blue);
-}
-
-.pay-modal__note {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    padding-bottom: var(--space-1);
-    color: var(--c-text-subtle);
-    font-size: var(--text-xs);
 }
 
 .pay-modal__cta {

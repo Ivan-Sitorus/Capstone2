@@ -1613,12 +1613,6 @@ body {
     flex-shrink: 0;
 }
 
-.method__icon img {
-    width: 24px;
-    height: 24px;
-    object-fit: contain;
-}
-
 .method__body {
     flex: 1;
     min-width: 0;
