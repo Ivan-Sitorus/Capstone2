@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Support\CafeProfilePreview;
 use App\Models\Setting;
 use App\Services\CafeProfileService;
 use BackedEnum;
@@ -14,6 +15,8 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -37,9 +40,20 @@ class CafeProfileSettingsPage extends Page implements HasForms
 
     public ?array $data = [];
 
-    public function getView(): string
+    public function content(Schema $schema): Schema
     {
-        return 'filament.pages.cafe-profile-settings';
+        $preview = new CafeProfilePreview(
+            logoUrl: fn (): ?string => $this->previewUrl($this->data['logo_path'] ?? null),
+            heroUrl: fn (): ?string => $this->previewUrl($this->data['hero_path'] ?? null),
+            name: fn (): string => ((string) ($this->data['name'] ?? '')) ?: CafeProfileService::DEFAULT_NAME,
+        );
+
+        return $schema->components([
+            Grid::make(['default' => 1, 'xl' => 2])->schema([
+                EmbeddedSchema::make('form'),
+                Grid::make(1)->schema($preview->components()),
+            ])->columnSpanFull(),
+        ]);
     }
 
     public function getBreadcrumbs(): array
