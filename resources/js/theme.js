@@ -21,7 +21,7 @@ export const BLUE = '#3B6FD4';
 export const BLUE_400 = '#60A5FA';
 export const BLUE_50 = '#EFF6FF';
 
-export const ORANGE = '#E8692A';
+export const ORANGE = '#C4531C';
 export const ORANGE_50 = '#FFF0E8';
 
 export const RED = '#EF4444';

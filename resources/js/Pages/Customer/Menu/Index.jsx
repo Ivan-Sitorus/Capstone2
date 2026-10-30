@@ -382,7 +382,7 @@ export default function CustomerMenu({ categories, table }) {
                             </span>
                         </div>
                         <Button
-                            variant="secondary"
+                            variant="accent"
                             size="sm"
                             className="cart-bar__cta"
                             onClick={() => router.visit(route('customer.cart'))}
