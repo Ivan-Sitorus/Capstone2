@@ -72,8 +72,10 @@
     height: 90dvh;
     display: flex;
     flex-direction: column;
+    border: 1px solid var(--c-border-cool);
     border-top-left-radius: 20px;
     border-top-right-radius: 20px;
+    background: var(--c-surface);
     box-shadow: 0 -8px 40px rgba(15, 23, 42, 0.18);
     outline: none;
     touch-action: none;

@@ -655,9 +655,12 @@
 
 .cashier-input-wrap__icon {
     position: absolute;
+    top: 50%;
     left: 14px;
+    display: flex;
     color: var(--c-text-subtle);
     pointer-events: none;
+    transform: translateY(-50%);
 }
 
 .cashier-input-wrap__suffix {
