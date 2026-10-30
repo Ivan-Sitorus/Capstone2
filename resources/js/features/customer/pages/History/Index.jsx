@@ -92,7 +92,7 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
             </Head>
 
             <div className="history-page">
-                <header className="page-header page-header--center history-header">
+                <header className="page-header page-header--center page-header--flush">
                     <div className="page-header__text">
                         <h1 className="page-header__title">Riwayat</h1>
                         <p className="page-header__subtitle">Total Pesanan: {totalOrders}</p>
@@ -145,15 +145,6 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                     }
                 >
                     <div className="receipt__head">
-                        <div className="receipt__logo">
-                            <img
-                                src="/images/logo.jpg"
-                                alt="MinePOS"
-                                onError={(event) => {
-                                    event.currentTarget.style.display = 'none';
-                                }}
-                            />
-                        </div>
                         <span className="receipt__title">MinePOS</span>
                     </div>
 

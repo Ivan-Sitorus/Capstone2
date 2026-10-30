@@ -1,4 +1,3 @@
-import { Coffee } from 'lucide-react';
 import { Badge, Card, MoneyText } from '@/Components/ui/ds';
 
 const STATUS_MAP = {
@@ -30,13 +29,8 @@ export default function HistoryCard({ order, onDetail }) {
         <Card as="article" className="history-card" padding="none">
             <div className="history-card__top">
                 <div className="history-card__identity">
-                    <div className="history-card__icon" aria-hidden="true">
-                        <Coffee size={18} strokeWidth={1.75} />
-                    </div>
-                    <div>
-                        <h3 className="history-card__code">{order.order_code}</h3>
-                        <p className="history-card__meta">{subtitle}</p>
-                    </div>
+                    <h3 className="history-card__code">{order.order_code}</h3>
+                    <p className="history-card__meta">{subtitle}</p>
                 </div>
 
                 <Badge tone={status.tone}>{status.label}</Badge>

@@ -17,12 +17,12 @@ export default function About() {
             <Head title={`Tentang - ${cafe?.name || appName}`} />
 
             <div className="about-page">
-                <div className="about-header">
-                    <div>
-                        <h1 className="about-header__title">Tentang</h1>
-                        <p className="about-header__subtitle">{cafe?.name || appName}</p>
+                <header className="page-header page-header--center page-header--flush">
+                    <div className="page-header__text">
+                        <h1 className="page-header__title">Tentang</h1>
+                        <p className="page-header__subtitle">{cafe?.name || appName}</p>
                     </div>
-                </div>
+                </header>
 
                 {(cafe?.hero_url || cafe?.logo_url) && (
                     <Card className="about-hero" padding="none">

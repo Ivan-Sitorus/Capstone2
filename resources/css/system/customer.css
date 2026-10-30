@@ -193,6 +193,10 @@ body {
     text-align: center;
 }
 
+.page-header--flush {
+    padding: var(--space-4) 0;
+}
+
 .page-header__text {
     flex: 1;
     min-width: 0;
@@ -977,10 +981,6 @@ body {
     padding: var(--space-6) var(--shell-gutter) var(--space-6);
 }
 
-.history-header {
-    padding: var(--space-4) 0;
-}
-
 .history-tabs {
     margin-bottom: var(--space-5);
 }
@@ -1018,22 +1018,7 @@ body {
 }
 
 .history-card__identity {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
     min-width: 0;
-}
-
-.history-card__icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--surface-page);
-    color: var(--text-secondary);
-    flex-shrink: 0;
 }
 
 .history-card__code {
@@ -1377,26 +1362,6 @@ body {
     flex-direction: column;
     gap: var(--space-3);
     padding: var(--space-5) var(--shell-gutter) var(--space-6);
-}
-
-.about-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-1);
-}
-
-.about-header__title {
-    margin: 0;
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-}
-
-.about-header__subtitle {
-    margin: 2px 0 0;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
 }
 
 .about-hero {
