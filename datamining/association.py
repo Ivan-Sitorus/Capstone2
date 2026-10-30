@@ -20,7 +20,7 @@ MIN_SUPPORT    = 0.002
 MIN_CONFIDENCE = 0.03
 
 
-# ── Preprocessing ──────────────────────────────────────────────────────────────
+# ── Prapemrosesan ──────────────────────────────────────────────────────────────
 def preprocess(df: pd.DataFrame):
     logs = []
     df = df.copy()
@@ -38,7 +38,7 @@ def preprocess(df: pd.DataFrame):
     return df, logs
 
 
-# ── Main Pipeline ──────────────────────────────────────────────────────────────
+# ── Pipeline Utama ─────────────────────────────────────────────────────────────
 def run_association_pipeline(df: pd.DataFrame) -> dict:
     if "Order_id" in df.columns and "ID Pesanan" not in df.columns:
         df = df.rename(columns={"Order_id": "ID Pesanan"})
@@ -59,6 +59,11 @@ def run_association_pipeline(df: pd.DataFrame) -> dict:
         .unstack(fill_value=0)
     ) > 0
 
+    # Matriks basket sangat jarang (mayoritas sel False). SparseDtype menjaga
+    # nilai boolean yang sama persis, tetapi memori turun drastis pada katalog
+    # besar; FP-Growth mlxtend menerima DataFrame sparse tanpa mengubah hasil.
+    df_encoded = df_encoded.astype(pd.SparseDtype("bool", fill_value=False))
+
     total_transaksi = df_encoded.shape[0]
 
     logs.append({
@@ -78,10 +83,10 @@ def run_association_pipeline(df: pd.DataFrame) -> dict:
         ),
     })
 
-    # ── FP-Growth: Frequent Itemsets ───────────────────────────────────────
+    # ── FP-Growth: Itemset Sering ──────────────────────────────────────────
     frequent_itemsets = fpgrowth(df_encoded, min_support=MIN_SUPPORT, use_colnames=True, max_len=2)
 
-    # Frequent 1-itemsets
+    # Itemset sering 1-item
     freq1_df = frequent_itemsets[
         frequent_itemsets["itemsets"].apply(lambda x: len(x) == 1)
     ].copy()
@@ -100,7 +105,7 @@ def run_association_pipeline(df: pd.DataFrame) -> dict:
         "detail": f"Ditemukan {len(freq1_list)} item dengan min_support ≥ {MIN_SUPPORT * 100:g}%.",
     })
 
-    # Frequent 2-itemsets (pasangan tidak berurutan)
+    # Itemset sering 2-item (pasangan tidak berurutan)
     freq2_df = frequent_itemsets[
         frequent_itemsets["itemsets"].apply(lambda x: len(x) == 2)
     ].copy()
@@ -122,15 +127,15 @@ def run_association_pipeline(df: pd.DataFrame) -> dict:
         ),
     })
 
-    # ── Association Rules (dua arah) ───────────────────────────────────────
-    # mlxtend otomatis generate A→B dan B→A sebagai rule terpisah
+    # ── Aturan Asosiasi (dua arah) ─────────────────────────────────────────
+    # mlxtend otomatis menghasilkan A→B dan B→A sebagai aturan terpisah
     rules_df = mlxtend_rules(
         frequent_itemsets,
         metric="confidence",
         min_threshold=MIN_CONFIDENCE,
     )
 
-    # Filter hanya 1→1 rules
+    # Saring hanya aturan 1→1
     rules_2_items = rules_df[
         (rules_df["antecedents"].apply(len) == 1) &
         (rules_df["consequents"].apply(len) == 1)
@@ -142,8 +147,12 @@ def run_association_pipeline(df: pd.DataFrame) -> dict:
     rules_2_items["jumlah_menu_kedua"]   = (rules_2_items["consequent support"]  * total_transaksi).round().astype(int)
     rules_2_items["jumlah_bersamaan"]    = (rules_2_items["support"] * total_transaksi).round().astype(int)
 
-    # Urutkan berdasarkan lift tertinggi, ambil TOP 8
-    rules_final = rules_2_items.sort_values("lift", ascending=False).head(8)
+    # Urutkan berdasarkan lift tertinggi, ambil TOP 8. Tie-breaker eksplisit
+    # membuat urutan stabil antar-run saat beberapa rule punya lift sama.
+    rules_final = rules_2_items.sort_values(
+        ["lift", "support", "menu_pertama", "menu_kedua"],
+        ascending=[False, False, True, True],
+    ).head(8)
 
     rules_top = []
     for _, row in rules_final.iterrows():

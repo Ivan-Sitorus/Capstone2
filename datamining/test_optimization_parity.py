@@ -374,10 +374,22 @@ def test_bahanbaku_fill_cap_parity():
     assert old_n == new_n
 
 
+def _canonical_association(result):
+    """Rules with equal lift may be emitted in any order; compare as sets."""
+    result = dict(result)
+    result["rules"] = sorted(
+        result["rules"],
+        key=lambda row: (row["menu_pertama"], row["menu_kedua"]),
+    )
+    result["freq_1_itemsets"] = sorted(result["freq_1_itemsets"], key=lambda row: row["item"])
+    result["freq_2_itemsets"] = sorted(result["freq_2_itemsets"], key=lambda row: row["items"])
+    return result
+
+
 def test_association_parity():
     df = make_order_df(seed=3, n_items=7, n_days=25, orders_per_day=8)
-    old = old_association_result(df.copy())
-    new = association.run_association_pipeline(df.copy())
+    old = _canonical_association(old_association_result(df.copy()))
+    new = _canonical_association(association.run_association_pipeline(df.copy()))
     assert old["total_transactions"] == new["total_transactions"]
     assert old["freq_1_itemsets"] == new["freq_1_itemsets"]
     assert old["freq_2_itemsets"] == new["freq_2_itemsets"]
@@ -385,7 +397,7 @@ def test_association_parity():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Micro-benchmarks (old vs new)
+# Benchmark mikro (lama vs baru)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def benchmark():

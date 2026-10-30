@@ -13,6 +13,16 @@ RUN apt-get update \
 
 COPY datamining/ ./datamining/
 
+# Jalankan sebagai non-root. Service ini hanya membaca kode dan menulis ke DB
+# jaringan (PostgreSQL/TiDB); profil SQLite memberi direktori DB lewat volume.
+RUN useradd --create-home --uid 10001 appuser \
+    && chown -R appuser:appuser /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    HOME=/tmp
+
+USER appuser
+
 EXPOSE 8001
 
 CMD ["uvicorn", "datamining.api:app", "--host", "0.0.0.0", "--port", "8001"]

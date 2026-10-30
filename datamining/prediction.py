@@ -12,9 +12,10 @@ Mengikuti notebook: 1 Model Menu Prophet preprocessing_prediction.ipynb
 - Evaluasi 2×2 bar chart (cell 31)
 - Visualisasi per item dengan data training (cell 32)
 - Prediksi 2 hari ke depan + nama hari Indonesia (cell 33)
+- Agregat horizon bisnis 7 dan 30 hari (aditif; field 2 hari tetap)
 """
 
-import os, warnings, math
+import warnings
 import numpy as np
 import pandas as pd
 from prophet import Prophet
@@ -45,9 +46,14 @@ PROPHET_COMMON_PARAMS = {
 
 PROPHET_UNCERTAINTY_SAMPLES = 100
 
+# Horizon bisnis untuk ringkasan "7 hari" dan "30 hari". Nilai 2 hari pertama
+# tetap menjadi kontrak lama (forecast_range / forecast_days=2); horizon
+# tambahan hanya menambah agregat baru, bukan mengubah titik prediksi lama.
+FORECAST_HORIZON_DAYS = 30
+
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Helper
+# Pembantu
 # ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -77,11 +83,21 @@ def get_day_type(date) -> str:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TAHAP 1 — PREPROCESSING  (cell 3–21)
+# TAHAP 1 — PRAPEMROSESAN  (cell 3–21)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _fill_missing_dates(df_agg: pd.DataFrame, item_col: str, value_col: str) -> pd.DataFrame:
-    """Lengkapi tanggal yang hilang per item (isi 0) secara vektorisasi."""
+def _fill_missing_dates(
+    df_agg: pd.DataFrame,
+    item_col: str,
+    value_col: str | list[str],
+) -> pd.DataFrame:
+    """Lengkapi tanggal yang hilang per item (isi 0) secara vektorisasi.
+
+    ``value_col`` boleh berupa satu nama kolom atau daftar kolom. Versi daftar
+    dipakai pipeline clustering menu supaya kolom Jumlah dan Keuntungan diisi
+    dalam satu operasi, bukan dua loop terpisah.
+    """
+    value_cols = [value_col] if isinstance(value_col, str) else list(value_col)
     bounds = df_agg.groupby(item_col)["Tanggal"].agg(["min", "max"])
     starts = bounds["min"].to_numpy().astype("datetime64[ns]")
     ends   = bounds["max"].to_numpy().astype("datetime64[ns]")
@@ -92,7 +108,7 @@ def _fill_missing_dates(df_agg: pd.DataFrame, item_col: str, value_col: str) -> 
 
     df_full = pd.DataFrame({"Tanggal": dates, item_col: keys})
     df_full = df_full.merge(df_agg, on=["Tanggal", item_col], how="left")
-    df_full[value_col] = df_full[value_col].fillna(0)
+    df_full[value_cols] = df_full[value_cols].fillna(0)
     return df_full.sort_values([item_col, "Tanggal"]).reset_index(drop=True)
 
 
@@ -195,7 +211,7 @@ def preprocess(df: pd.DataFrame):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TAHAP 2 — SPLIT 75:25 PER MENU  (cell 28)
+# TAHAP 2 — PEMBAGIAN 75:25 PER MENU  (cell 28)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def prepare_menu_data(df_item: pd.DataFrame, menu_name: str = None):
@@ -221,7 +237,7 @@ def prepare_menu_data(df_item: pd.DataFrame, menu_name: str = None):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TAHAP 3 — INISIALISASI & FIT MODEL PROPHET  (cell 29 — konfigurasi tetap)
+# TAHAP 3 — INISIALISASI & PELATIHAN MODEL PROPHET  (cell 29 — konfigurasi tetap)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def build_prophet_model(df_train: pd.DataFrame) -> Prophet:
@@ -243,17 +259,32 @@ def build_prophet_model(df_train: pd.DataFrame) -> Prophet:
 # TAHAP 4 — EVALUASI MODEL  (cell 29)
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _predict_point_forecast(model: Prophet, dataframe: pd.DataFrame) -> pd.DataFrame:
+    """Run predict() without Monte-Carlo intervals (point forecast only)."""
+    previous_uncertainty = model.uncertainty_samples
+    model.uncertainty_samples = 0
+    try:
+        return model.predict(dataframe)
+    finally:
+        model.uncertainty_samples = previous_uncertainty
+
+
 def evaluate_model(model: Prophet, df_test: pd.DataFrame):
-    """Prediksi pada test set, hitung MAE / RMSE / MAPE / SMAPE."""
+    """Prediksi pada test set, hitung MAE / RMSE / MAPE / SMAPE.
+
+    Interval kepercayaan test tidak pernah dikirim ke UI, jadi sampling
+    uncertainty dimatikan khusus untuk prediksi test. Nilai ``yhat`` (point
+    forecast) tidak terpengaruh — hanya ``yhat_lower``/``yhat_upper`` yang
+    dihilangkan — sehingga hasil bisnis tetap identik dan proses lebih cepat.
+    Prediksi masa depan tetap memakai interval (lihat ``run_prediction_pipeline``).
+    """
     future_test   = df_test[["ds", "is_weekend"]].copy()
-    forecast_test = model.predict(future_test)
+    forecast_test = _predict_point_forecast(model, future_test)
 
     result = df_test[["ds", "y", "Day_Type"]].merge(
-        forecast_test[["ds", "yhat", "yhat_lower", "yhat_upper"]], on="ds"
+        forecast_test[["ds", "yhat"]], on="ds"
     )
-    result["yhat"]       = result["yhat"].clip(lower=0).round()
-    result["yhat_lower"] = result["yhat_lower"].clip(lower=0).round()
-    result["yhat_upper"] = result["yhat_upper"].clip(lower=0).round()
+    result["yhat"] = result["yhat"].clip(lower=0).round()
 
     y_true = result["y"].values
     y_pred = result["yhat"].values
@@ -267,7 +298,7 @@ def evaluate_model(model: Prophet, df_test: pd.DataFrame):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# VISUALISASI 1 — FEATURE IMPORTANCE: Weekday vs Weekend  (cell 30)
+# VISUALISASI 1 — KEPENTINGAN FITUR: Hari Kerja vs Akhir Pekan  (cell 30)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def build_feature_importance(df_capped: pd.DataFrame, items: list) -> list:
@@ -295,7 +326,7 @@ def build_feature_importance(df_capped: pd.DataFrame, items: list) -> list:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# MAIN PIPELINE
+# PIPELINE UTAMA
 # ─────────────────────────────────────────────────────────────────────────────
 
 def run_prediction_pipeline(df: pd.DataFrame) -> dict:
@@ -311,7 +342,7 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
     max_date = df_capped["Tanggal"].max()
     items    = list(df_capped["Nama Item"].unique())
 
-    # ── Tahap 2: Split 75:25 per menu (cell 28) ───────────────────────────
+    # ── Tahap 2: Pembagian 75:25 per menu (cell 28) ───────────────────────
     # B3: pisahkan slice per menu sekali via groupby, lalu pakai ulang.
     menu_groups = {name: group for name, group in df_capped.groupby("Nama Item")}
     item_data = {}
@@ -339,53 +370,53 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
         ),
     })
 
-    # ── Tahap 3 & 4: Training + Evaluasi (cell 29) ───────────────────────
-    models       = {}
-    eval_results = {}
-    forecasts    = {}
+    # ── Tahap 3 & 4: Pelatihan + Evaluasi + Prediksi (streaming) ─────────
+    # Model di-fit, dievaluasi, dan dipakai untuk forecast satu menu pada satu
+    # waktu, lalu dilepas. Ini menahan puncak memori pada satu model Prophet,
+    # bukan 44 model sekaligus.
+    eval_results    = {}
+    predictions_out = []
+    summary_table   = []
+    forecast_test   = []
+
+    future_dates_2 = [
+        max_date + pd.Timedelta(days=i) for i in range(1, 3)
+    ]
+    future_df_2 = pd.DataFrame({
+        "ds":         future_dates_2,
+        "is_weekend": [1 if d.dayofweek >= 5 else 0 for d in future_dates_2],
+    })
+
+    horizon_dates = [
+        max_date + pd.Timedelta(days=i)
+        for i in range(1, FORECAST_HORIZON_DAYS + 1)
+    ]
+    horizon_df = pd.DataFrame({
+        "ds":         horizon_dates,
+        "is_weekend": [1 if d.dayofweek >= 5 else 0 for d in horizon_dates],
+    })
 
     for item in items:
         model = build_prophet_model(item_data[item]["train"])
-        models[item] = model
 
         result, mae_v, rmse_v, mape_v, smape_v = evaluate_model(
             model, item_data[item]["test"]
         )
-        eval_results[item] = {
+        ev = {
             "MAE":   round(mae_v,   2),
             "RMSE":  round(rmse_v,  2),
             "MAPE":  round(mape_v,  2),
             "SMAPE": round(smape_v, 2),
         }
-        forecasts[item] = result
+        eval_results[item] = ev
 
-    logs.append({
-        "tahap":  "Training Model Prophet & Evaluasi",
-        "detail": (
-            f"1 model Prophet per menu, difit pada data train (75%), "
-            f"dievaluasi pada test (25%). "
-            + " | ".join(
-                f"{m}: MAPE {eval_results[m]['MAPE']:.1f}%  SMAPE {eval_results[m]['SMAPE']:.1f}%"
-                for m in items
-            )
-        ),
-    })
-
-    # ── Feature importance (data saja; grafik dirender native) ─────────────
-    feature_importance = build_feature_importance(df_capped, items)
-
-    # ── Tahap 5: Prediksi 2 hari ke depan (cell 33) ───────────────────────
-    future_dates = [max_date + pd.Timedelta(days=i) for i in range(1, 3)]
-    future_df    = pd.DataFrame({
-        "ds":         future_dates,
-        "is_weekend": [1 if d.dayofweek >= 5 else 0 for d in future_dates],
-    })
-
-    predictions_out = []
-    summary_table   = []
-
-    for item in items:
-        forecast_future = models[item].predict(future_df)
+        # 2 hari pertama tetap memakai interval (kontrak lama + UI lama).
+        forecast_future = model.predict(future_df_2)
+        # Horizon 7/30 hari hanya butuh titik prediksi, jadi tanpa sampling.
+        horizon_future = _predict_point_forecast(model, horizon_df)
+        horizon_preds = [
+            max(0, round(float(value))) for value in horizon_future["yhat"]
+        ]
 
         forecast_days_list = []
         for _, row in forecast_future.iterrows():
@@ -405,8 +436,9 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
                 "batas_atas":  upper,
             })
 
-        total_forecast = sum(f["prediksi"] for f in forecast_days_list)
-        ev = eval_results[item]
+        total_forecast     = sum(f["prediksi"] for f in forecast_days_list)
+        total_forecast_7d  = sum(horizon_preds[:7])
+        total_forecast_30d = sum(horizon_preds)
 
         predictions_out.append({
             "nama_menu":      item,
@@ -416,43 +448,65 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
             "mape":           ev["MAPE"],
             "smape":          ev["SMAPE"],
             "total_forecast": float(total_forecast),
-            "forecast":       forecast_days_list,
+            "forecast_7d":    float(total_forecast_7d),
+            "forecast_30d":   float(total_forecast_30d),
+            "forecast":       forecast_days_list[:2],
         })
         summary_table.append({
-            "nama_menu":      item,
-            "total_forecast": float(total_forecast),
-            "avg_per_day":    round(total_forecast / 2, 2),
-            "mae":            ev["MAE"],
-            "rmse":           ev["RMSE"],
-            "mape":           ev["MAPE"],
-            "smape":          ev["SMAPE"],
-            "model":          "Prophet",
+            "nama_menu":         item,
+            "total_forecast":    float(total_forecast),
+            "total_forecast_7d": float(total_forecast_7d),
+            "total_forecast_30d": float(total_forecast_30d),
+            "avg_per_day":       round(total_forecast / 2, 2),
+            "mae":               ev["MAE"],
+            "rmse":              ev["RMSE"],
+            "mape":              ev["MAPE"],
+            "smape":             ev["SMAPE"],
+            "model":             "Prophet",
         })
-
-    summary_table.sort(key=lambda x: x["total_forecast"], reverse=True)
-
-    forecast_test = []
-    for item in items:
-        res = forecasts[item]
         forecast_test.append({
             "nama": item,
-            "ds": [str(d.date()) for d in res["ds"]],
-            "actual": [float(v) for v in res["y"]],
-            "predicted": [float(v) for v in res["yhat"]],
+            "ds": [str(d.date()) for d in result["ds"]],
+            "actual": [float(v) for v in result["y"]],
+            "predicted": [float(v) for v in result["yhat"]],
         })
+
+        del model
+
+    logs.append({
+        "tahap":  "Training Model Prophet & Evaluasi",
+        "detail": (
+            f"1 model Prophet per menu, difit pada data train (75%), "
+            f"dievaluasi pada test (25%). "
+            + " | ".join(
+                f"{m}: MAPE {eval_results[m]['MAPE']:.1f}%  SMAPE {eval_results[m]['SMAPE']:.1f}%"
+                for m in items
+            )
+        ),
+    })
+
+    # ── Feature importance (data saja; grafik dirender native) ─────────────
+    feature_importance = build_feature_importance(df_capped, items)
+
+    summary_table.sort(key=lambda x: x["total_forecast"], reverse=True)
 
     # ── Output akhir ───────────────────────────────────────────────────────
     return {
         "status":             "success",
         "total_menu":         int(len(items)),
         "forecast_days":      2,
+        "forecast_horizon_days": FORECAST_HORIZON_DAYS,
         "date_range":         {
             "from": str(min_date.date()),
             "to":   str(max_date.date()),
         },
         "forecast_range":     {
-            "from": str(future_dates[0].date()),
-            "to":   str(future_dates[1].date()),
+            "from": str(future_dates_2[0].date()),
+            "to":   str(future_dates_2[1].date()),
+        },
+        "forecast_range_30d": {
+            "from": str(horizon_dates[0].date()),
+            "to":   str(horizon_dates[-1].date()),
         },
         "preprocessing_logs": logs,
         "predictions":        predictions_out,

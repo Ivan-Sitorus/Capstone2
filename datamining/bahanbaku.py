@@ -5,7 +5,7 @@ MinePOS | Capstone STIE Totalwin
 Pipeline mengikuti notebook: Revisi_Bahan_Baku_FIX_KMEANS_Preprocessing_Clustering_(Stok_Bahan_Baku).ipynb
 """
 
-import math, warnings
+import warnings
 import numpy as np
 import pandas as pd
 
@@ -78,7 +78,7 @@ def run_bahan_baku_pipeline(df: pd.DataFrame) -> dict:
         "detail": f"Tanggal hilang diisi Jumlah_Digunakan=0. Total baris: {len(df_final)}.",
     })
 
-    # ── Cell 18: IQR Capping per bahan baku ───────────────────────────
+    # ── Sel 18: IQR Capping per bahan baku ───────────────────────────
     # C2: groupby.quantile + np.where menggantikan loop per bahan baku.
     df_capped, outlier_total = _cap_iqr(df_final, "Bahan_Baku", "Jumlah_Digunakan")
     logs.append({

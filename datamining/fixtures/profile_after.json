@@ -1,0 +1,367 @@
+[
+  {
+    "pipeline": "clustering",
+    "warmup_s": 0.542,
+    "wall_s": 0.295,
+    "runs_s": [
+      0.295,
+      0.279,
+      0.307
+    ],
+    "prophet_or_model_share_pct": 68.2,
+    "top_functions": [
+      {
+        "function": "_run_clustering (/app/datamining/profile_pipeline.py:57)",
+        "calls": 1,
+        "cumulative_s": 0.6121,
+        "total_s": 0.0003
+      },
+      {
+        "function": "run_pipeline (/app/datamining/api.py:202)",
+        "calls": 1,
+        "cumulative_s": 0.6107,
+        "total_s": 0.0025
+      },
+      {
+        "function": "select_kmeans (/app/datamining/kmeans_utils.py:6)",
+        "calls": 1,
+        "cumulative_s": 0.3668,
+        "total_s": 0.0003
+      },
+      {
+        "function": "wrapper (/usr/local/lib/python3.15/site-packages/sklearn/base.py:1381)",
+        "calls": 7,
+        "cumulative_s": 0.3365,
+        "total_s": 0.0004
+      },
+      {
+        "function": "fit_predict (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:1046)",
+        "calls": 6,
+        "cumulative_s": 0.3342,
+        "total_s": 0.0
+      },
+      {
+        "function": "fit (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:1431)",
+        "calls": 6,
+        "cumulative_s": 0.3279,
+        "total_s": 0.002
+      },
+      {
+        "function": "_init_centroids (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:960)",
+        "calls": 60,
+        "cumulative_s": 0.1723,
+        "total_s": 0.0006
+      },
+      {
+        "function": "_kmeans_plusplus (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:180)",
+        "calls": 60,
+        "cumulative_s": 0.1714,
+        "total_s": 0.0367
+      },
+      {
+        "function": "wrapper (/usr/local/lib/python3.15/site-packages/sklearn/utils/parallel.py:206)",
+        "calls": 60,
+        "cumulative_s": 0.1398,
+        "total_s": 0.0019
+      },
+      {
+        "function": "_kmeans_single_lloyd (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:629)",
+        "calls": 60,
+        "cumulative_s": 0.1248,
+        "total_s": 0.0983
+      }
+    ]
+  },
+  {
+    "pipeline": "prediction",
+    "warmup_s": 4.579,
+    "wall_s": 4.425,
+    "runs_s": [
+      4.404,
+      4.425,
+      4.885
+    ],
+    "prophet_or_model_share_pct": 100.0,
+    "top_functions": [
+      {
+        "function": "<lambda> (/app/datamining/profile_pipeline.py:65)",
+        "calls": 1,
+        "cumulative_s": 7.0462,
+        "total_s": 0.001
+      },
+      {
+        "function": "run_prediction_pipeline (/app/datamining/prediction.py:331)",
+        "calls": 1,
+        "cumulative_s": 7.0439,
+        "total_s": 0.0125
+      },
+      {
+        "function": "predict (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:1456)",
+        "calls": 24,
+        "cumulative_s": 3.286,
+        "total_s": 0.0079
+      },
+      {
+        "function": "build_prophet_model (/app/datamining/prediction.py:242)",
+        "calls": 8,
+        "cumulative_s": 3.1874,
+        "total_s": 0.0016
+      },
+      {
+        "function": "fit (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:1395)",
+        "calls": 8,
+        "cumulative_s": 3.1501,
+        "total_s": 0.0032
+      },
+      {
+        "function": "make_all_seasonality_features (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:960)",
+        "calls": 40,
+        "cumulative_s": 2.9041,
+        "total_s": 0.0087
+      },
+      {
+        "function": "regressor_column_matrix (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:1031)",
+        "calls": 40,
+        "cumulative_s": 2.3485,
+        "total_s": 0.0153
+      },
+      {
+        "function": "fit (/usr/local/lib/python3.15/site-packages/prophet/models.py:145)",
+        "calls": 8,
+        "cumulative_s": 2.2233,
+        "total_s": 0.0005
+      },
+      {
+        "function": "optimize (/usr/local/lib/python3.15/site-packages/cmdstanpy/model.py:471)",
+        "calls": 8,
+        "cumulative_s": 2.2142,
+        "total_s": 0.0011
+      },
+      {
+        "function": "_run_cmdstan (/usr/local/lib/python3.15/site-packages/cmdstanpy/model.py:2072)",
+        "calls": 8,
+        "cumulative_s": 2.0224,
+        "total_s": 0.0149
+      }
+    ]
+  },
+  {
+    "pipeline": "association",
+    "warmup_s": 0.09,
+    "wall_s": 0.079,
+    "runs_s": [
+      0.079,
+      0.08,
+      0.078
+    ],
+    "prophet_or_model_share_pct": 24.9,
+    "top_functions": [
+      {
+        "function": "<lambda> (/app/datamining/profile_pipeline.py:66)",
+        "calls": 1,
+        "cumulative_s": 0.1451,
+        "total_s": 0.0004
+      },
+      {
+        "function": "run_association_pipeline (/app/datamining/association.py:42)",
+        "calls": 1,
+        "cumulative_s": 0.1435,
+        "total_s": 0.0019
+      },
+      {
+        "function": "fpgrowth (/usr/local/lib/python3.15/site-packages/mlxtend/frequent_patterns/fpgrowth.py:12)",
+        "calls": 1,
+        "cumulative_s": 0.0321,
+        "total_s": 0.0001
+      },
+      {
+        "function": "__getitem__ (/usr/local/lib/python3.15/site-packages/pandas/core/frame.py:4283)",
+        "calls": 37,
+        "cumulative_s": 0.02,
+        "total_s": 0.0007
+      },
+      {
+        "function": "__setitem__ (/usr/local/lib/python3.15/site-packages/pandas/core/frame.py:4540)",
+        "calls": 23,
+        "cumulative_s": 0.02,
+        "total_s": 0.0007
+      },
+      {
+        "function": "setup_fptree (/usr/local/lib/python3.15/site-packages/mlxtend/frequent_patterns/fpcommon.py:11)",
+        "calls": 1,
+        "cumulative_s": 0.0194,
+        "total_s": 0.0055
+      },
+      {
+        "function": "_set_item (/usr/local/lib/python3.15/site-packages/pandas/core/frame.py:4871)",
+        "calls": 23,
+        "cumulative_s": 0.0161,
+        "total_s": 0.0003
+      },
+      {
+        "function": "__init__ (/usr/local/lib/python3.15/site-packages/pandas/core/series.py:360)",
+        "calls": 40,
+        "cumulative_s": 0.0144,
+        "total_s": 0.0015
+      },
+      {
+        "function": "astype (/usr/local/lib/python3.15/site-packages/pandas/core/generic.py:6591)",
+        "calls": 14,
+        "cumulative_s": 0.0137,
+        "total_s": 0.0004
+      },
+      {
+        "function": "_set_item_mgr (/usr/local/lib/python3.15/site-packages/pandas/core/frame.py:4855)",
+        "calls": 23,
+        "cumulative_s": 0.0133,
+        "total_s": 0.0006
+      }
+    ]
+  },
+  {
+    "pipeline": "clustering-bahan-baku",
+    "warmup_s": 0.563,
+    "wall_s": 0.212,
+    "runs_s": [
+      0.194,
+      0.225,
+      0.212
+    ],
+    "prophet_or_model_share_pct": 56.6,
+    "top_functions": [
+      {
+        "function": "<lambda> (/app/datamining/profile_pipeline.py:67)",
+        "calls": 1,
+        "cumulative_s": 0.4622,
+        "total_s": 0.0005
+      },
+      {
+        "function": "run_bahan_baku_pipeline (/app/datamining/bahanbaku.py:27)",
+        "calls": 1,
+        "cumulative_s": 0.461,
+        "total_s": 0.0019
+      },
+      {
+        "function": "select_kmeans (/app/datamining/kmeans_utils.py:6)",
+        "calls": 1,
+        "cumulative_s": 0.3073,
+        "total_s": 0.0002
+      },
+      {
+        "function": "wrapper (/usr/local/lib/python3.15/site-packages/sklearn/base.py:1381)",
+        "calls": 5,
+        "cumulative_s": 0.2788,
+        "total_s": 0.0011
+      },
+      {
+        "function": "fit_predict (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:1046)",
+        "calls": 4,
+        "cumulative_s": 0.277,
+        "total_s": 0.0
+      },
+      {
+        "function": "fit (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:1431)",
+        "calls": 4,
+        "cumulative_s": 0.2677,
+        "total_s": 0.0014
+      },
+      {
+        "function": "wrapper (/usr/local/lib/python3.15/site-packages/sklearn/utils/parallel.py:206)",
+        "calls": 40,
+        "cumulative_s": 0.1646,
+        "total_s": 0.0012
+      },
+      {
+        "function": "_kmeans_single_lloyd (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:629)",
+        "calls": 40,
+        "cumulative_s": 0.1544,
+        "total_s": 0.1263
+      },
+      {
+        "function": "_init_centroids (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:960)",
+        "calls": 40,
+        "cumulative_s": 0.0917,
+        "total_s": 0.0004
+      },
+      {
+        "function": "_kmeans_plusplus (/usr/local/lib/python3.15/site-packages/sklearn/cluster/_kmeans.py:180)",
+        "calls": 40,
+        "cumulative_s": 0.0911,
+        "total_s": 0.0214
+      }
+    ]
+  },
+  {
+    "pipeline": "prediction-bahan-baku",
+    "warmup_s": 3.606,
+    "wall_s": 3.63,
+    "runs_s": [
+      3.455,
+      3.813,
+      3.63
+    ],
+    "prophet_or_model_share_pct": 100.0,
+    "top_functions": [
+      {
+        "function": "<lambda> (/app/datamining/profile_pipeline.py:70)",
+        "calls": 1,
+        "cumulative_s": 5.8162,
+        "total_s": 0.0005
+      },
+      {
+        "function": "run_prediction_pipeline_bahan_baku (/app/datamining/prediksibaku.py:130)",
+        "calls": 1,
+        "cumulative_s": 5.815,
+        "total_s": 0.0161
+      },
+      {
+        "function": "fit (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:1395)",
+        "calls": 6,
+        "cumulative_s": 2.715,
+        "total_s": 0.001
+      },
+      {
+        "function": "predict (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:1456)",
+        "calls": 18,
+        "cumulative_s": 2.6765,
+        "total_s": 0.0051
+      },
+      {
+        "function": "make_all_seasonality_features (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:960)",
+        "calls": 30,
+        "cumulative_s": 2.2113,
+        "total_s": 0.0053
+      },
+      {
+        "function": "fit (/usr/local/lib/python3.15/site-packages/prophet/models.py:145)",
+        "calls": 6,
+        "cumulative_s": 2.0455,
+        "total_s": 0.0006
+      },
+      {
+        "function": "optimize (/usr/local/lib/python3.15/site-packages/cmdstanpy/model.py:471)",
+        "calls": 6,
+        "cumulative_s": 2.0424,
+        "total_s": 0.0009
+      },
+      {
+        "function": "_run_cmdstan (/usr/local/lib/python3.15/site-packages/cmdstanpy/model.py:2072)",
+        "calls": 6,
+        "cumulative_s": 1.8925,
+        "total_s": 0.0101
+      },
+      {
+        "function": "<method 'readline' of '_io.TextIOWrapper' objects> (~:0)",
+        "calls": 1395,
+        "cumulative_s": 1.802,
+        "total_s": 1.7896
+      },
+      {
+        "function": "regressor_column_matrix (/usr/local/lib/python3.15/site-packages/prophet/forecaster.py:1031)",
+        "calls": 30,
+        "cumulative_s": 1.8009,
+        "total_s": 0.0115
+      }
+    ]
+  }
+]

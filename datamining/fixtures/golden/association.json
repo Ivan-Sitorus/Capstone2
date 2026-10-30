@@ -1,0 +1,271 @@
+{
+  "date_range": {
+    "from": "2026-01-01",
+    "to": "2026-03-01"
+  },
+  "freq_1_itemsets": [
+    {
+      "item": "Menu 07",
+      "jumlah_kemunculan": 208,
+      "support": 0.288889
+    },
+    {
+      "item": "Menu 01",
+      "jumlah_kemunculan": 187,
+      "support": 0.259722
+    },
+    {
+      "item": "Menu 02",
+      "jumlah_kemunculan": 182,
+      "support": 0.252778
+    },
+    {
+      "item": "Menu 00",
+      "jumlah_kemunculan": 172,
+      "support": 0.238889
+    },
+    {
+      "item": "Menu 05",
+      "jumlah_kemunculan": 171,
+      "support": 0.2375
+    },
+    {
+      "item": "Menu 03",
+      "jumlah_kemunculan": 170,
+      "support": 0.236111
+    },
+    {
+      "item": "Menu 06",
+      "jumlah_kemunculan": 163,
+      "support": 0.226389
+    },
+    {
+      "item": "Menu 04",
+      "jumlah_kemunculan": 159,
+      "support": 0.220833
+    }
+  ],
+  "freq_2_itemsets": [
+    {
+      "items": "Menu 03 + Menu 07",
+      "jumlah_kemunculan": 46,
+      "support": 0.063889
+    },
+    {
+      "items": "Menu 01 + Menu 07",
+      "jumlah_kemunculan": 45,
+      "support": 0.0625
+    },
+    {
+      "items": "Menu 01 + Menu 02",
+      "jumlah_kemunculan": 40,
+      "support": 0.055556
+    },
+    {
+      "items": "Menu 00 + Menu 07",
+      "jumlah_kemunculan": 39,
+      "support": 0.054167
+    },
+    {
+      "items": "Menu 05 + Menu 07",
+      "jumlah_kemunculan": 38,
+      "support": 0.052778
+    },
+    {
+      "items": "Menu 00 + Menu 02",
+      "jumlah_kemunculan": 37,
+      "support": 0.051389
+    },
+    {
+      "items": "Menu 01 + Menu 04",
+      "jumlah_kemunculan": 37,
+      "support": 0.051389
+    },
+    {
+      "items": "Menu 06 + Menu 07",
+      "jumlah_kemunculan": 37,
+      "support": 0.051389
+    },
+    {
+      "items": "Menu 00 + Menu 03",
+      "jumlah_kemunculan": 36,
+      "support": 0.05
+    },
+    {
+      "items": "Menu 01 + Menu 03",
+      "jumlah_kemunculan": 35,
+      "support": 0.048611
+    },
+    {
+      "items": "Menu 04 + Menu 07",
+      "jumlah_kemunculan": 35,
+      "support": 0.048611
+    },
+    {
+      "items": "Menu 01 + Menu 05",
+      "jumlah_kemunculan": 34,
+      "support": 0.047222
+    },
+    {
+      "items": "Menu 02 + Menu 03",
+      "jumlah_kemunculan": 33,
+      "support": 0.045833
+    },
+    {
+      "items": "Menu 00 + Menu 01",
+      "jumlah_kemunculan": 33,
+      "support": 0.045833
+    },
+    {
+      "items": "Menu 02 + Menu 04",
+      "jumlah_kemunculan": 32,
+      "support": 0.044444
+    },
+    {
+      "items": "Menu 02 + Menu 06",
+      "jumlah_kemunculan": 32,
+      "support": 0.044444
+    },
+    {
+      "items": "Menu 03 + Menu 06",
+      "jumlah_kemunculan": 31,
+      "support": 0.043056
+    },
+    {
+      "items": "Menu 03 + Menu 04",
+      "jumlah_kemunculan": 30,
+      "support": 0.041667
+    },
+    {
+      "items": "Menu 00 + Menu 04",
+      "jumlah_kemunculan": 30,
+      "support": 0.041667
+    },
+    {
+      "items": "Menu 03 + Menu 05",
+      "jumlah_kemunculan": 30,
+      "support": 0.041667
+    }
+  ],
+  "min_confidence": 0.203297,
+  "min_support": 0.002,
+  "preprocessing_logs": [
+    {
+      "detail": "Berhasil memuat 1412 baris item pesanan dari 8 menu unik. Rentang: 2026-01-01 s/d 2026-03-01.",
+      "tahap": "Load Data Riwayat Pesanan"
+    },
+    {
+      "detail": "Total transaksi (order): 720. Total baris item: 1412.",
+      "tahap": "Pengelompokan Transaksi"
+    },
+    {
+      "detail": "Ditemukan 8 menu unik. Matrix transaksi: 720 transaksi \u00d7 8 menu. Urutan item dalam transaksi diabaikan \u2014 fokus pada kombinasi (dua arah).",
+      "tahap": "Encoding Transaksi (Basket Boolean)"
+    },
+    {
+      "detail": "Ditemukan 8 item dengan min_support \u2265 0.2%.",
+      "tahap": "Frequent 1-Itemsets (FP-Growth)"
+    },
+    {
+      "detail": "Ditemukan 28 pasangan menu yang sering dibeli bersamaan dengan min_support \u2265 0.2%.",
+      "tahap": "Frequent 2-Itemsets (FP-Growth)"
+    },
+    {
+      "detail": "Total rules 1\u21921 ditemukan: 56 (A\u2192B dan B\u2192A adalah rule TERPISAH dengan nilai berbeda). Diambil TOP 8 berdasarkan lift tertinggi.",
+      "tahap": "Association Rules (Dua Arah)"
+    }
+  ],
+  "rules": [
+    {
+      "confidence": 0.270588,
+      "interpretasi": "Ada sekitar 6.39% transaksi pembelian Menu 03 dan Menu 07 secara bersamaan. Dari semua yang membeli Menu 03, ada sekitar 27.06% juga yang membeli Menu 07 secara bersamaan. Selain itu, kemungkinan membeli Menu 07 menjadi 0.94 kali lebih besar jika seseorang membeli Menu 03.",
+      "jumlah_bersamaan": 46,
+      "jumlah_menu_kedua": 208,
+      "jumlah_menu_pertama": 170,
+      "lift": 0.936652,
+      "menu_kedua": "Menu 07",
+      "menu_pertama": "Menu 03",
+      "support": 0.063889
+    },
+    {
+      "confidence": 0.221154,
+      "interpretasi": "Ada sekitar 6.39% transaksi pembelian Menu 07 dan Menu 03 secara bersamaan. Dari semua yang membeli Menu 07, ada sekitar 22.12% juga yang membeli Menu 03 secara bersamaan. Selain itu, kemungkinan membeli Menu 03 menjadi 0.94 kali lebih besar jika seseorang membeli Menu 07.",
+      "jumlah_bersamaan": 46,
+      "jumlah_menu_kedua": 170,
+      "jumlah_menu_pertama": 208,
+      "lift": 0.936652,
+      "menu_kedua": "Menu 03",
+      "menu_pertama": "Menu 07",
+      "support": 0.063889
+    },
+    {
+      "confidence": 0.232704,
+      "interpretasi": "Ada sekitar 5.14% transaksi pembelian Menu 04 dan Menu 01 secara bersamaan. Dari semua yang membeli Menu 04, ada sekitar 23.27% juga yang membeli Menu 01 secara bersamaan. Selain itu, kemungkinan membeli Menu 01 menjadi 0.9 kali lebih besar jika seseorang membeli Menu 04.",
+      "jumlah_bersamaan": 37,
+      "jumlah_menu_kedua": 187,
+      "jumlah_menu_pertama": 159,
+      "lift": 0.895974,
+      "menu_kedua": "Menu 01",
+      "menu_pertama": "Menu 04",
+      "support": 0.051389
+    },
+    {
+      "confidence": 0.197861,
+      "interpretasi": "Ada sekitar 5.14% transaksi pembelian Menu 01 dan Menu 04 secara bersamaan. Dari semua yang membeli Menu 01, ada sekitar 19.79% juga yang membeli Menu 04 secara bersamaan. Selain itu, kemungkinan membeli Menu 04 menjadi 0.9 kali lebih besar jika seseorang membeli Menu 01.",
+      "jumlah_bersamaan": 37,
+      "jumlah_menu_kedua": 159,
+      "jumlah_menu_pertama": 187,
+      "lift": 0.895974,
+      "menu_kedua": "Menu 04",
+      "menu_pertama": "Menu 01",
+      "support": 0.051389
+    },
+    {
+      "confidence": 0.211765,
+      "interpretasi": "Ada sekitar 5.0% transaksi pembelian Menu 03 dan Menu 00 secara bersamaan. Dari semua yang membeli Menu 03, ada sekitar 21.18% juga yang membeli Menu 00 secara bersamaan. Selain itu, kemungkinan membeli Menu 00 menjadi 0.89 kali lebih besar jika seseorang membeli Menu 03.",
+      "jumlah_bersamaan": 36,
+      "jumlah_menu_kedua": 172,
+      "jumlah_menu_pertama": 170,
+      "lift": 0.886457,
+      "menu_kedua": "Menu 00",
+      "menu_pertama": "Menu 03",
+      "support": 0.05
+    },
+    {
+      "confidence": 0.209302,
+      "interpretasi": "Ada sekitar 5.0% transaksi pembelian Menu 00 dan Menu 03 secara bersamaan. Dari semua yang membeli Menu 00, ada sekitar 20.93% juga yang membeli Menu 03 secara bersamaan. Selain itu, kemungkinan membeli Menu 03 menjadi 0.89 kali lebih besar jika seseorang membeli Menu 00.",
+      "jumlah_bersamaan": 36,
+      "jumlah_menu_kedua": 170,
+      "jumlah_menu_pertama": 172,
+      "lift": 0.886457,
+      "menu_kedua": "Menu 03",
+      "menu_pertama": "Menu 00",
+      "support": 0.05
+    },
+    {
+      "confidence": 0.215116,
+      "interpretasi": "Ada sekitar 5.14% transaksi pembelian Menu 00 dan Menu 02 secara bersamaan. Dari semua yang membeli Menu 00, ada sekitar 21.51% juga yang membeli Menu 02 secara bersamaan. Selain itu, kemungkinan membeli Menu 02 menjadi 0.85 kali lebih besar jika seseorang membeli Menu 00.",
+      "jumlah_bersamaan": 37,
+      "jumlah_menu_kedua": 182,
+      "jumlah_menu_pertama": 172,
+      "lift": 0.851009,
+      "menu_kedua": "Menu 02",
+      "menu_pertama": "Menu 00",
+      "support": 0.051389
+    },
+    {
+      "confidence": 0.203297,
+      "interpretasi": "Ada sekitar 5.14% transaksi pembelian Menu 02 dan Menu 00 secara bersamaan. Dari semua yang membeli Menu 02, ada sekitar 20.33% juga yang membeli Menu 00 secara bersamaan. Selain itu, kemungkinan membeli Menu 00 menjadi 0.85 kali lebih besar jika seseorang membeli Menu 02.",
+      "jumlah_bersamaan": 37,
+      "jumlah_menu_kedua": 172,
+      "jumlah_menu_pertama": 182,
+      "lift": 0.851009,
+      "menu_kedua": "Menu 00",
+      "menu_pertama": "Menu 02",
+      "support": 0.051389
+    }
+  ],
+  "status": "success",
+  "total_rules": 8,
+  "total_transactions": 720
+}

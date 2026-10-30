@@ -10,7 +10,7 @@ Mengikuti notebook: 1 Model Bahan Baku Prophet preprocessing_prediction.ipynb
     changepoint_prior_scale=0.07, seasonality_prior_scale=8
   - Regressor: is_weekend (1 = Sabtu/Minggu)
   - Evaluasi: MAE, RMSE, MAPE, SMAPE pada data test (25%)
-  - Prediksi 2 hari ke depan per bahan baku
+  - Prediksi 2 hari ke depan per bahan baku + agregat 7/30 hari (aditif)
   - Visualisasi: forecast_all, feature_importance, evaluation 2×2,
     all_items grid, per_ingredient individual
 
@@ -25,9 +25,21 @@ from prophet import Prophet
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 try:
-    from .prediction import PROPHET_COMMON_PARAMS, _fill_missing_dates_global, _cap_iqr
+    from .prediction import (
+        FORECAST_HORIZON_DAYS,
+        PROPHET_COMMON_PARAMS,
+        _fill_missing_dates_global,
+        _cap_iqr,
+        _predict_point_forecast,
+    )
 except ImportError:
-    from prediction import PROPHET_COMMON_PARAMS, _fill_missing_dates_global, _cap_iqr
+    from prediction import (
+        FORECAST_HORIZON_DAYS,
+        PROPHET_COMMON_PARAMS,
+        _fill_missing_dates_global,
+        _cap_iqr,
+        _predict_point_forecast,
+    )
 
 warnings.filterwarnings("ignore")
 
@@ -147,8 +159,9 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
         model.add_regressor("is_weekend")
         model.fit(train[["ds", "y", "is_weekend"]])
 
-        # Evaluasi pada test set
-        test_fc = model.predict(test[["ds", "is_weekend"]])
+        # Evaluasi pada test set — interval test tidak dipakai UI, jadi
+        # sampling uncertainty dimatikan sementara. Point forecast (yhat) sama.
+        test_fc = _predict_point_forecast(model, test[["ds", "is_weekend"]])
         y_true  = test["y"].values
         y_pred  = test_fc["yhat"].clip(lower=0).values
 
@@ -157,12 +170,29 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
         mape_v  = _mape(y_true, y_pred)
         smape_v = _smape(y_true, y_pred)
 
-        # Prediksi 2 hari ke depan
-        last_date    = df_p["ds"].max()
-        future_dates = pd.date_range(start=last_date + pd.Timedelta(days=1), periods=2, freq="D")
-        future_df    = pd.DataFrame({"ds": future_dates})
-        future_df["is_weekend"] = (future_df["ds"].dt.dayofweek >= 5).astype(int)
-        future_fc    = model.predict(future_df)
+        # 2 hari pertama tetap memakai interval; horizon 7/30 hari hanya
+        # butuh titik prediksi sehingga sampling uncertainty dilewati.
+        last_date = df_p["ds"].max()
+        future_dates_2 = pd.date_range(
+            start=last_date + pd.Timedelta(days=1),
+            periods=2,
+            freq="D",
+        )
+        future_df_2 = pd.DataFrame({"ds": future_dates_2})
+        future_df_2["is_weekend"] = (future_df_2["ds"].dt.dayofweek >= 5).astype(int)
+        future_fc = model.predict(future_df_2)
+
+        horizon_dates = pd.date_range(
+            start=last_date + pd.Timedelta(days=1),
+            periods=FORECAST_HORIZON_DAYS,
+            freq="D",
+        )
+        horizon_df = pd.DataFrame({"ds": horizon_dates})
+        horizon_df["is_weekend"] = (horizon_df["ds"].dt.dayofweek >= 5).astype(int)
+        horizon_fc = _predict_point_forecast(model, horizon_df)
+        horizon_preds = [
+            round(float(max(0.0, value)), 1) for value in horizon_fc["yhat"]
+        ]
 
         forecast_days = []
         for _, row in future_fc.iterrows():
@@ -175,8 +205,10 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
                 "batas_atas":  round(float(max(0.0, row["yhat_upper"])), 1),
             })
 
-        total_fc = sum(d["prediksi"] for d in forecast_days)
-        satuan   = unit_map.get(bahan, "")
+        total_fc     = sum(d["prediksi"] for d in forecast_days)
+        total_fc_7d  = sum(horizon_preds[:7])
+        total_fc_30d = sum(horizon_preds)
+        satuan       = unit_map.get(bahan, "")
 
         predictions_out.append({
             "nama_bahan_baku": bahan,
@@ -186,19 +218,23 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
             "mape":            round(mape_v,  2),
             "smape":           round(smape_v, 2),
             "total_forecast":  round(total_fc, 1),
+            "forecast_7d":     round(total_fc_7d, 1),
+            "forecast_30d":    round(total_fc_30d, 1),
             "forecast":        forecast_days,
         })
 
         summary_rows.append({
-            "nama_bahan_baku": bahan,
-            "satuan":          satuan,
-            "total_forecast":  round(total_fc, 1),
-            "avg_per_day":     round(total_fc / 2, 1),
-            "mae":             round(mae_v,   2),
-            "rmse":            round(rmse_v,  2),
-            "mape":            round(mape_v,  2),
-            "smape":           round(smape_v, 2),
-            "model":           "Prophet",
+            "nama_bahan_baku":   bahan,
+            "satuan":            satuan,
+            "total_forecast":    round(total_fc, 1),
+            "total_forecast_7d": round(total_fc_7d, 1),
+            "total_forecast_30d": round(total_fc_30d, 1),
+            "avg_per_day":       round(total_fc / 2, 1),
+            "mae":               round(mae_v,   2),
+            "rmse":              round(rmse_v,  2),
+            "mape":              round(mape_v,  2),
+            "smape":             round(smape_v, 2),
+            "model":             "Prophet",
         })
 
         all_items_store.append({
@@ -209,6 +245,8 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
             "test_y":  y_true.tolist(),
             "pred_y":  y_pred.tolist(),
         })
+
+        del model
 
     # Sort summary by total_forecast desc
     summary_rows.sort(key=lambda x: x["total_forecast"], reverse=True)
