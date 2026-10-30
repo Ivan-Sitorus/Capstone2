@@ -1,66 +1,150 @@
-# T14 Speculation — Receipt Preview + Datamining Narrative
+# T16 Speculation — Forecast 1–7 days, selection, cache, backtest
 
-Speculative branch: `spec/T14-from-T13` (based on `49222fa`, same as `task/T13`).
-Do not merge until T13 lands; rebase target is `task/T13`.
+Branch: `spec/T16-from-T15` (worktree `/home/nioha/projects/wt/spec-T16`)
+Base commit: `49222fa` (same commit as `task/T15` when this work started)
+Rebase target after T15 lands: **`task/T15`**
+Merge policy: **do not merge, rebase, or push from this worktree.**
 
-## Assumptions about T13 (ExportReports Schema/live DatePicker)
+## What T16 changes
 
-1. T13 converts `app/Filament/Pages/ExportReports.php` to Filament 5
-   `Page::content(Schema)` and removes `resources/views/filament/pages/export-reports.blade.php`.
-2. T13 uses `EmbeddedSchema::make('form')` (or an equivalent embedded form schema)
-   inside `content()` rather than overriding `getView()`. T14 mirrors that pattern
-   on `ReceiptSettingsPage`.
-3. T13's DatePicker work stays inside `ExportReports.php` (or its own schema/action
-   classes) and does not introduce a shared base page, trait, or partial directory
-   that T14 must reuse.
-4. The page Blade rule is: zero custom **page** Blade. Partials are still allowed,
-   with T14 consuming the two permitted partials.
-5. Filament 5 remains the schema API in use (`Filament\Schemas\Schema`,
-   `Filament\Schemas\Components\*`, `Filament\Infolists\Components\ViewEntry`).
+- `horizon_days` accepts **1–7**; `forecast` returns one daily row per day.
+  The default stays **2**, so existing two-day payloads and the frozen golden
+  files remain unchanged.
+- `menu_ids` / `ingredient_ids` filter the SQL fetch in `datamining/api.py`.
+- At most **10** selected ids per request (after deduplication); more is a 400
+  at the API boundary and a `ValueError` when pipelines are called directly.
+- `datamining/cache_key.py` builds a key containing run type, date range,
+  selection, horizon, data fingerprint, and code version.
+- `/run` returns the key in `X-Datamining-Cache-Key` for Laravel to adopt.
+- Every forecast payload gains `horizon_days` and `backtest`; all existing
+  fields keep their names and meaning.
+- `backtest` is a seven-day holdout summary taken from the existing 75:25 test
+  split. **No extra Prophet fit is added**, so the forecast runtime stays in the
+  same range as before.
+- Selected items with too little history raise a clear Indonesian
+  data-sufficiency error. Minimum history is `max(3, horizon_days + 1)` days:
+  3 days for the legacy horizon, 8 days for a seven-day horizon.
 
-If assumption 2 changes (T13 keeps a custom page view), T14 does not break:
-`ReceiptSettingsPage` now relies on Filament's default
-`filament-panels::pages.page` view, so it is independent of T13's page shell.
+## Assumptions about T15
 
-## Files changed by T14 (conflict surface)
+1. **T15 keeps the API response schema.** T15 moves imports to function level
+   for startup/health; it does not rename `/run`, its payload fields, or the
+   `datamining_runs` response contract.
+2. **T15 keeps `run` synchronous.** T16 adds a `Response` parameter only to set
+   the cache-key header; the handler still runs in FastAPI's threadpool.
+3. **T15's lazy imports stay inside the same functions.** T16 put the new
+   `selection` / `backtest` / `cache_key` imports inside
+   `run`, `_run_pipeline_for`, `run_prediction_pipeline`, and
+   `run_prediction_pipeline_bahan_baku` to minimise the import-block diff.
+4. **T15 does not change pipeline math.** Expected outputs stay the same; T16
+   only adds parameters, selection filters, and additive payload fields.
+5. **T15 does not move `datamining/` into a `src` package.** That is T20.
 
-- `app/Filament/Pages/ReceiptSettingsPage.php`
-- `app/Filament/Widgets/DataminingBusinessNarrativeWidget.php`
-- `resources/views/filament/partials/receipt-print.blade.php` (renamed from the old page partial)
-- `resources/views/filament/partials/whatsapp-bubble.blade.php` (new)
-- deleted `resources/views/filament/pages/receipt-settings.blade.php`
-- deleted `resources/views/filament/widgets/datamining-business-narrative.blade.php`
-- `tests/Feature/Admin/ReceiptSettingsPageTest.php` (new)
-- `tests/Feature/DataminingBusinessSummaryWidgetTest.php`
+If any assumption is false, rebase against `task/T15` and re-run the Python
+parity suite before trusting this branch.
 
-T14 deliberately does **not** touch T13's files:
-`app/Filament/Pages/ExportReports.php`,
-`resources/views/filament/pages/export-reports.blade.php`,
-`tests/Feature/Admin/ExportReportsTest.php`.
+## Likely rebase conflicts
 
-## Likely conflict risks
-
-| Risk | Likelihood | Handling |
+| File | Expected conflict | Resolution |
 |---|---|---|
-| T13 also edits `resources/views/filament/pages/` | Low | Different file; Git only conflicts if T13 touches the directory manifest. Rebase and keep both deletions. |
-| T13 creates its own `resources/views/filament/partials/` files | Low | T14 adds `receipt-print` and `whatsapp-bubble`; no shared filenames. |
-| T13 introduces a shared page base/trait under `app/Filament/Pages/` | Low | T14's page is standalone; adopt the shared base only if T13 requires it. |
-| Both branches modify `tests/Feature/Admin/` | Low | T14's new test file is unique; ExportReports tests remain T13-owned. |
-| T13 fails to remove ExportReports page Blade | Medium | T14 is still valid; T23 owns the final zero-custom-page-Blade sweep. |
-| T13 changes Filament schema helper names (`content`, `EmbeddedSchema`, `ViewEntry`) | Very low | Filament 5 API is already pinned in `composer.lock`; T14 follows vendor classes. |
+| `datamining/api.py` | Import block at the top (`fastapi`, pipeline imports) if T15 lazy-loads modules; `run` signature if T15 changes it | Keep T15's lazy imports; keep T16's `Response`, option parsing, header, and filter arguments |
+| `datamining/prediction.py` | Top-level `prophet`/`sklearn` imports if T15 moves them | T16 added no top-level imports; keep new imports inside `run_prediction_pipeline` |
+| `datamining/prediksibaku.py` | Same import block as above | Keep new imports inside `run_prediction_pipeline_bahan_baku` |
+| `datamining/test_api_security.py` | New tests if T15 adds health/startup assertions | No T16 change to this file |
+| `datamining/Dockerfile`, CI workflow | None from T16 | T15 owns them |
 
-## Rebase plan
+New files (`selection.py`, `cache_key.py`, `backtest.py`, two test modules) have
+no T15 overlap and should rebase cleanly.
 
-1. Wait for T13 to finish on `task/T13`.
-2. `git rebase task/T13` while on `spec/T14-from-T13`.
-3. Resolve only the files listed above; never overwrite T13's `ExportReports` work.
-4. Re-run the focused SQLite tests and the Filament smoke tests.
-5. Do not merge or push from this spec worktree.
+## Cache contract and one real blocker
 
-## Local verification note (worktree vendor symlink)
+Python-side key shape:
 
-Worktrees share `vendor -> /home/nioha/projects/Capstone2/vendor`, so Composer's
-autoloader and `Application::inferBasePath()` point at the main checkout. To test
-T14 code in this worktree, run PHPUnit with a worktree overlay bootstrap and
-`APP_BASE_PATH` set to the worktree (see the T14 report). This is an environment
-quirk, not a T14 code change.
+```text
+legacy (no selection, horizon 2):
+datamining:<type>:<from>:<to>:<fingerprint>:<code_version>
+
+with selection / non-default horizon:
+datamining:<type>:<from>:<to>:menus=1,2:days=7:<fingerprint>:<code_version>
+```
+
+Selection ids are sorted in the key, so `menu_ids=[3,1]` and `[1,3]` hit the
+same cache entry. `fingerprint` and `code_version` can be supplied in the
+`/run` body; otherwise `DATAMINING_CODE_VERSION` (default `3a`) is used.
+
+**Blocker for full end-to-end invalidation:** the Laravel cache still uses
+`DataMiningRunner::cacheKey(type, dateFrom, dateTo)`, which contains type,
+dates, fingerprint, and code version **but not `menu_ids` / `ingredient_ids` /
+`horizon_days`**. `RunDataMiningJob` also does not forward those fields. Until
+T17 (or T20) adds them to `datamining_runs.parameters`, forwards them in the
+`/run` body, and includes them (or the returned `X-Datamining-Cache-Key`) in
+the Laravel key, a second run with a different selection on the same date range
+can be served from the old cached payload before Python is called.
+
+T16 cannot fix this without touching PHP, which the task forbids. The Python
+side is ready; the Laravel wiring is the residual conflict for T17.
+
+## Test and parity evidence
+
+Commands run inside `minepos-datamining:latest` (Python 3.15.1):
+
+```bash
+PYTHONPATH=/app/datamining:/app python -m unittest \
+  datamining.test_forecast_selection \
+  datamining.test_forecast_pipeline \
+  datamining.test_pipeline_parity
+# Ran 31 tests ... OK
+```
+
+Coverage:
+
+- horizon 1–7 and default 2; invalid 0/8/non-integer rejected;
+- daily rows are consecutive and length equals `horizon_days`;
+- menu and ingredient SQL filters on an isolated SQLite database;
+- 10-item cap, invalid ids, mixed menu+ingredient selection rejected before DB;
+- cache key changes with selection, fingerprint, code version, and horizon;
+  selection order does not change the key;
+- seven-day backtest metrics, short-test skip, aggregate counts;
+- strict data-sufficiency errors for menu and ingredient pipelines;
+- frozen-dataset parity for all five pipelines (`test_pipeline_parity`).
+
+PHP runner contract (unchanged code):
+
+```bash
+php vendor/bin/phpunit -c phpunit.sqlite.xml tests/Feature/DataminingRunnerTest.php
+# OK (12 tests, 25 assertions)
+```
+
+### Profile (frozen fixture, one repeat)
+
+| Pipeline | Before (`HEAD` archive) | After T16 |
+|---|---:|---:|
+| clustering | 0.230 s | 0.398 s |
+| prediction | 3.795 s | 3.479 s |
+| association | 0.063 s | 0.060 s |
+| clustering-bahan-baku | 0.354 s | 0.155 s |
+| prediction-bahan-baku | 2.560 s | 3.156 s |
+
+Wall-clock varies with host load; the important result is that prediction does
+not gain an extra model fit. A direct three-menu check measured
+`horizon=2 → 1.70 s` and `horizon=7 → 1.36 s`, because both horizons use the
+same model fit and the seven-day rows replace the old two-day row prediction.
+
+`test_pipeline_parity` passed after the change; no business numbers changed.
+The full `unittest discover` still hits the pre-existing
+`test_api_security` import error because the local image lacks `httpx2`
+(Starlette raises `RuntimeError`, which that module only catches as
+`ImportError`). That is unrelated to T16 and was not changed.
+
+## Out of scope / not touched
+
+- No PHP, React, security, or export files.
+- No merge, rebase, or push.
+- No algorithm or business-metric changes for the legacy two-day path.
+- Laravel UI for multi-select/horizon is T17.
+- Python package restructure (`src/` layout) is T20.
+
+## Commit
+
+- `563b22b` — `feat(datamining): add 1-7 day forecast selection and backtest`
+- This document is committed separately so the code commit stays reviewable.

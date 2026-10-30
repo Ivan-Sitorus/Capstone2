@@ -127,20 +127,69 @@ def _preprocess(df: pd.DataFrame):
 # TAHAP 2 — PROPHET MODEL + PREDIKSI  (sel 20–33 notebook)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
+def run_prediction_pipeline_bahan_baku(
+    df: pd.DataFrame,
+    horizon_days: int = 2,
+    *,
+    strict_items: bool = False,
+) -> dict:
     from prophet import Prophet
     from sklearn.metrics import mean_absolute_error, mean_squared_error
 
+    try:
+        from .selection import minimum_history_days, normalize_horizon_days
+        from .backtest import (
+            BACKTEST_HORIZON_DAYS,
+            aggregate_backtests,
+            summarize_holdout,
+        )
+    except ImportError:  # when run from inside datamining/
+        from selection import minimum_history_days, normalize_horizon_days  # type: ignore
+        from backtest import (  # type: ignore
+            BACKTEST_HORIZON_DAYS,
+            aggregate_backtests,
+            summarize_holdout,
+        )
+
+    horizon_days = normalize_horizon_days(horizon_days)
     df_capped, unit_map, min_date, max_date, logs = _preprocess(df)
 
     ingredients = df_capped["Bahan_Baku"].unique().tolist()
-    n = len(ingredients)
 
+    min_days = minimum_history_days(horizon_days)
+    day_counts = df_capped.groupby("Bahan_Baku")["Tanggal"].nunique()
+    short_items = [
+        item for item in ingredients if int(day_counts.get(item, 0)) < min_days
+    ]
+    if short_items and strict_items:
+        first = short_items[0]
+        raise ValueError(
+            f"Data bahan baku '{first}' hanya {int(day_counts.get(first, 0))} hari; "
+            f"butuh minimal {min_days} hari untuk horizon {horizon_days} hari."
+        )
+    if short_items:
+        ingredients = [item for item in ingredients if item not in short_items]
+        logs.append({
+            "tahap":  "Pemeriksaan Kecukupan Data",
+            "detail": (
+                f"{len(short_items)} bahan baku dilewati karena kurang dari "
+                f"{min_days} hari data."
+            ),
+        })
+
+    if not ingredients:
+        raise ValueError(
+            "Semua bahan baku tidak memiliki cukup data untuk diprediksi. "
+            f"Setiap bahan baku butuh minimal {min_days} hari data transaksi."
+        )
+
+    n = len(ingredients)
     groups = {name: group for name, group in df_capped.groupby("Bahan_Baku")}
 
     predictions_out       = []
     summary_rows          = []
     all_items_store = []
+    backtest_rows = []
 
     for bahan in ingredients:
         df_b = groups[bahan].sort_values("Tanggal").reset_index(drop=True)
@@ -173,17 +222,17 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
         mape_v  = _mape(y_true, y_pred)
         smape_v = _smape(y_true, y_pred)
 
-        # 2 hari pertama tetap memakai interval; horizon 7/30 hari hanya
-        # butuh titik prediksi sehingga sampling uncertainty dilewati.
+        # Daily forecast rows keep confidence intervals; the 7/30-day
+        # business aggregates only need point predictions.
         last_date = df_p["ds"].max()
-        future_dates_2 = pd.date_range(
+        future_dates = pd.date_range(
             start=last_date + pd.Timedelta(days=1),
-            periods=2,
+            periods=horizon_days,
             freq="D",
         )
-        future_df_2 = pd.DataFrame({"ds": future_dates_2})
-        future_df_2["is_weekend"] = (future_df_2["ds"].dt.dayofweek >= 5).astype(int)
-        future_fc = model.predict(future_df_2)
+        future_df = pd.DataFrame({"ds": future_dates})
+        future_df["is_weekend"] = (future_df["ds"].dt.dayofweek >= 5).astype(int)
+        future_fc = model.predict(future_df)
 
         horizon_dates = pd.date_range(
             start=last_date + pd.Timedelta(days=1),
@@ -232,7 +281,7 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
             "total_forecast":    round(total_fc, 1),
             "total_forecast_7d": round(total_fc_7d, 1),
             "total_forecast_30d": round(total_fc_30d, 1),
-            "avg_per_day":       round(total_fc / 2, 1),
+            "avg_per_day":       round(total_fc / horizon_days, 1),
             "mae":               round(mae_v,   2),
             "rmse":              round(rmse_v,  2),
             "mape":              round(mape_v,  2),
@@ -248,6 +297,9 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
             "test_y":  y_true.tolist(),
             "pred_y":  y_pred.tolist(),
         })
+        backtest_rows.append(
+            summarize_holdout(y_true, y_pred, BACKTEST_HORIZON_DAYS)
+        )
 
         del model
 
@@ -284,7 +336,8 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
     return {
         "status":             "success",
         "total_ingredients":  n,
-        "forecast_days":      2,
+        "forecast_days":      int(horizon_days),
+        "horizon_days":       int(horizon_days),
         "date_range":         {"from": str(min_date.date()), "to": str(max_date.date())},
         "forecast_range":     {"from": fc_from, "to": fc_to},
         "predictions":        predictions_out,
@@ -292,4 +345,5 @@ def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
         "preprocessing_logs": logs,
         "feature_importance": feature_importance,
         "all_items":          all_items_store,
+        "backtest":           aggregate_backtests(backtest_rows),
     }

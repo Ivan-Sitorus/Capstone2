@@ -23,7 +23,7 @@ import hmac, os, warnings, json
 import importlib
 from typing import Optional
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
@@ -128,9 +128,9 @@ def get_connection():
 
 
 def fetch_order_data(date_from: Optional[str] = None,
-                     date_to:   Optional[str] = None) -> pd.DataFrame:
+                     date_to:   Optional[str] = None,
+                     menu_ids: Optional[list[int]] = None) -> pd.DataFrame:
     import pandas as pd
-
     ph = placeholder()
     date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
@@ -142,6 +142,10 @@ def fetch_order_data(date_from: Optional[str] = None,
     if date_to and date_to.strip():
         where_clauses.append(f"o.created_at < {ph}")
         params.append(date_bound(date_to, end=True))
+    if menu_ids:
+        id_placeholders = ", ".join([ph] * len(menu_ids))
+        where_clauses.append(f"m.id IN ({id_placeholders})")
+        params.extend(menu_ids)
 
     where_sql = " AND ".join(where_clauses)
 
@@ -161,9 +165,12 @@ def fetch_order_data(date_from: Optional[str] = None,
 
     conn = get_connection()
     try:
-        with conn.cursor() as cur:
+        cur = conn.cursor()
+        try:
             cur.execute(sql, params or [])
             rows = cur.fetchall()
+        finally:
+            cur.close()
     finally:
         conn.close()
 
@@ -204,9 +211,12 @@ def fetch_association_data(date_from: Optional[str] = None,
 
     conn = get_connection()
     try:
-        with conn.cursor() as cur:
+        cur = conn.cursor()
+        try:
             cur.execute(sql, params or [])
             rows = cur.fetchall()
+        finally:
+            cur.close()
     finally:
         conn.close()
 
@@ -217,9 +227,9 @@ def fetch_association_data(date_from: Optional[str] = None,
 
 
 def fetch_ingredient_data(date_from: Optional[str] = None,
-                          date_to:   Optional[str] = None) -> pd.DataFrame:
+                          date_to:   Optional[str] = None,
+                          ingredient_ids: Optional[list[int]] = None) -> pd.DataFrame:
     import pandas as pd
-
     ph = placeholder()
     date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
@@ -231,6 +241,10 @@ def fetch_ingredient_data(date_from: Optional[str] = None,
     if date_to and date_to.strip():
         where_clauses.append(f"o.created_at < {ph}")
         params.append(date_bound(date_to, end=True))
+    if ingredient_ids:
+        id_placeholders = ", ".join([ph] * len(ingredient_ids))
+        where_clauses.append(f"i.id IN ({id_placeholders})")
+        params.extend(ingredient_ids)
 
     where_sql = " AND ".join(where_clauses)
 
@@ -251,9 +265,12 @@ def fetch_ingredient_data(date_from: Optional[str] = None,
 
     conn = get_connection()
     try:
-        with conn.cursor() as cur:
+        cur = conn.cursor()
+        try:
             cur.execute(sql, params or [])
             rows = cur.fetchall()
+        finally:
+            cur.close()
     finally:
         conn.close()
 
@@ -452,9 +469,25 @@ def health():
 
 
 # ── Jalankan pipeline berdasarkan tipe (untuk fire-and-forget) ─────────────
-def _run_pipeline_for(run_type: str, date_from, date_to) -> dict:
+def _run_pipeline_for(
+    run_type: str,
+    date_from,
+    date_to,
+    horizon_days: Optional[int] = None,
+    menu_ids: Optional[list[int]] = None,
+    ingredient_ids: Optional[list[int]] = None,
+) -> dict:
+    try:
+        from .selection import normalize_horizon_days, normalize_selection
+    except ImportError:
+        from selection import normalize_horizon_days, normalize_selection  # type: ignore
+
+    horizon_days = normalize_horizon_days(horizon_days)
+    menu_ids = normalize_selection(menu_ids, field="menu_ids")
+    ingredient_ids = normalize_selection(ingredient_ids, field="ingredient_ids")
+
     if run_type == "clustering":
-        df = fetch_order_data(date_from, date_to)
+        df = fetch_order_data(date_from, date_to, menu_ids=menu_ids or None)
         if df.empty:
             raise ValueError("Tidak ada data pesanan selesai pada rentang tanggal yang dipilih.")
         if df["Nama Item"].nunique() < 2:
@@ -462,12 +495,18 @@ def _run_pipeline_for(run_type: str, date_from, date_to) -> dict:
         return run_pipeline(df)
 
     if run_type == "prediction":
-        df = fetch_order_data(date_from, date_to)
+        df = fetch_order_data(date_from, date_to, menu_ids=menu_ids or None)
         if df.empty:
             raise ValueError("Tidak ada data pesanan selesai pada rentang tanggal yang dipilih.")
+        if menu_ids and df["Nama Item"].nunique() < len(menu_ids):
+            raise ValueError(
+                "Sebagian menu terpilih tidak memiliki data pada rentang tanggal tersebut."
+            )
         if df["Tanggal"].nunique() < 3:
             raise ValueError("Data terlalu sedikit: butuh minimal 3 hari transaksi.")
-        return _pipeline_module("prediction").run_prediction_pipeline(df)
+        return _pipeline_module("prediction").run_prediction_pipeline(
+            df, horizon_days=horizon_days, strict_items=bool(menu_ids)
+        )
 
     if run_type == "association":
         df = fetch_association_data(date_from, date_to)
@@ -476,18 +515,24 @@ def _run_pipeline_for(run_type: str, date_from, date_to) -> dict:
         return _pipeline_module("association").run_association_pipeline(df)
 
     if run_type == "clustering-bahan-baku":
-        df = fetch_ingredient_data(date_from, date_to)
+        df = fetch_ingredient_data(date_from, date_to, ingredient_ids=ingredient_ids or None)
         if df.empty:
             raise ValueError("Tidak ada data pemakaian bahan baku pada rentang tanggal yang dipilih.")
         return _pipeline_module("bahanbaku").run_bahan_baku_pipeline(df)
 
     if run_type == "prediction-bahan-baku":
-        df = fetch_ingredient_data(date_from, date_to)
+        df = fetch_ingredient_data(date_from, date_to, ingredient_ids=ingredient_ids or None)
         if df.empty:
             raise ValueError("Tidak ada data pemakaian bahan baku pada rentang tanggal yang dipilih.")
+        if ingredient_ids and df["Bahan_Baku"].nunique() < len(ingredient_ids):
+            raise ValueError(
+                "Sebagian bahan baku terpilih tidak memiliki data pada rentang tanggal tersebut."
+            )
         if df["Tanggal"].nunique() < 3:
             raise ValueError("Data terlalu sedikit: butuh minimal 3 hari data.")
-        return _pipeline_module("prediksibaku").run_prediction_pipeline_bahan_baku(df)
+        return _pipeline_module("prediksibaku").run_prediction_pipeline_bahan_baku(
+            df, horizon_days=horizon_days, strict_items=bool(ingredient_ids)
+        )
 
     raise ValueError(f"Tipe data mining tidak dikenal: {run_type}")
 
@@ -566,7 +611,7 @@ def _as_positive_int(value) -> Optional[int]:
 # Sync def: FastAPI menjalankannya di threadpool sehingga pipeline panjang
 # tidak memblokir event loop maupun endpoint /health.
 @app.post("/run", dependencies=[Depends(require_api_key)])
-def run(payload: Optional[dict] = Body(default=None)):
+def run(response: Response, payload: Optional[dict] = Body(default=None)):
     body = payload if isinstance(payload, dict) else {}
 
     run_id    = _as_positive_int(body.get("run_id"))
@@ -580,6 +625,36 @@ def run(payload: Optional[dict] = Body(default=None)):
     if run_type not in ALLOWED_RUN_TYPES:
         raise HTTPException(status_code=400, detail=f"Tipe data mining tidak dikenal: {run_type}")
 
+    try:
+        from .cache_key import build_cache_key
+        from .selection import normalize_horizon_days, normalize_selection
+    except ImportError:
+        from cache_key import build_cache_key  # type: ignore
+        from selection import normalize_horizon_days, normalize_selection  # type: ignore
+
+    try:
+        horizon_days = normalize_horizon_days(body.get("horizon_days"))
+        menu_ids = normalize_selection(body.get("menu_ids"), field="menu_ids")
+        ingredient_ids = normalize_selection(
+            body.get("ingredient_ids"), field="ingredient_ids"
+        )
+        if menu_ids and ingredient_ids:
+            raise ValueError("Pilih menu atau bahan baku, tidak keduanya.")
+        cache_key = build_cache_key(
+            run_type,
+            date_from,
+            date_to,
+            menu_ids=menu_ids,
+            ingredient_ids=ingredient_ids,
+            horizon_days=horizon_days,
+            fingerprint=_as_text(body.get("fingerprint")) or None,
+            code_version=_as_text(body.get("code_version")) or None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    response.headers["X-Datamining-Cache-Key"] = cache_key
+
     run_row = _fetch_run(run_id)
     if run_row is None:
         raise HTTPException(status_code=404, detail="Run data mining tidak ditemukan.")
@@ -592,7 +667,14 @@ def run(payload: Optional[dict] = Body(default=None)):
         raise HTTPException(status_code=409, detail="Run sudah diproses; hasil tidak boleh ditimpa.")
 
     try:
-        result = _run_pipeline_for(run_type, date_from, date_to)
+        result = _run_pipeline_for(
+            run_type,
+            date_from,
+            date_to,
+            horizon_days=horizon_days,
+            menu_ids=menu_ids,
+            ingredient_ids=ingredient_ids,
+        )
     except Exception as e:
         _update_run(run_id, "failed", error=str(e)[:2000], expected_status=RUN_STATUS_RUNNING)
         return {"status": "error", "run_id": run_id, "message": str(e)}
