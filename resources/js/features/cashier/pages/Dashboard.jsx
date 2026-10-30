@@ -8,7 +8,7 @@ import { router, Link, Head } from '@inertiajs/react';
 import { Plus, ClipboardList, Clock } from 'lucide-react';
 import LiveClock from '@/features/cashier/components/LiveClock';
 import StatBar from '@/features/cashier/components/StatBar';
-import StatusBadge from '@/Components/Common/StatusBadge';
+import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Money from '@/Components/Common/Money';
 
 export default function Dashboard({ totalSales, transactionCount, activeOrders, recentTransactions }) {
@@ -112,7 +112,7 @@ export default function Dashboard({ totalSales, transactionCount, activeOrders, 
                                                     {trx.payment_method || '-'}
                                                 </td>
                                                 <td>
-                                                    <StatusBadge status={trx.status} />
+                                                    <OrderStatusText status={trx.status} />
                                                 </td>
                                             </tr>
                                         ))

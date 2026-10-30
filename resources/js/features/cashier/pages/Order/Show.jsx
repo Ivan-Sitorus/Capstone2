@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
 import { ArrowLeft } from 'lucide-react';
-import StatusBadge from '@/Components/Common/StatusBadge';
+import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Money from '@/Components/Common/Money';
 import { formatDate, formatTime } from '@/helpers';
 
@@ -87,7 +87,7 @@ export default function OrderShow({ order }) {
                                 {processing ? 'Memproses...' : 'Tandai Selesai'}
                             </button>
                         )}
-                        <StatusBadge status={order.status} />
+                        <OrderStatusText status={order.status} />
                     </div>
                 </div>
 
@@ -210,7 +210,7 @@ export default function OrderShow({ order }) {
                                 <InfoRow label="Kasir"             value={order.cashier_name ?? '-'} />
                                 <div className="info-row">
                                     <span className="info-row__label">Status</span>
-                                    <StatusBadge status={order.status} />
+                                    <OrderStatusText status={order.status} />
                                 </div>
                             </div>
                         </div>

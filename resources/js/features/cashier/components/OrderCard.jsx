@@ -5,7 +5,8 @@
  */
 import { useState, useRef, useEffect } from 'react';
 import { MoreVertical, Banknote, QrCode, Check, Clock, Ban } from 'lucide-react';
-import StatusBadge from '@/Components/Common/StatusBadge';
+import StatusText from '@/Components/Common/StatusText';
+import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
 
 const METHOD_META = {
@@ -51,7 +52,7 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
     const statusIndex   = ALL_STATUSES.indexOf(order.status);
 
     return (
-        <div className="order-card" data-unpaid={notPaid ? 'true' : 'false'}>
+        <div className="order-card" data-status={order.status} data-unpaid={notPaid ? 'true' : 'false'}>
             {/* ── Baris atas: kode pesanan + badge pembayaran | status + elipsis ── */}
             <div className="order-card__top">
                 {/* Kiri */}
@@ -71,9 +72,9 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                     })()}
                 </div>
 
-                {/* Kanan: badge status + elipsis */}
+                {/* Kanan: status + elipsis */}
                 <div className="order-card__right">
-                    <StatusBadge status={order.status} />
+                    <OrderStatusText status={order.status} />
 
                     {order.status !== 'completed' && (
                         <div ref={menuRef} className="order-card__menu-wrap">
@@ -113,11 +114,6 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                                                 className="order-card__menu-item"
                                             >
                                                 <span className="order-card__menu-item-main">
-                                                    <span
-                                                        className="order-card__menu-dot"
-                                                        data-status={status}
-                                                        aria-hidden="true"
-                                                    />
                                                     {meta.label}
                                                 </span>
                                                 {isCurrent && (
@@ -151,7 +147,12 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                     <span>· Meja {order.table_number}</span>
                 )}
                 {notPaid && (
-                    <span className="order-card__unpaid">Belum Bayar</span>
+                    <StatusText
+                        tone="danger"
+                        style={{ fontSize: 'var(--text-xs)', fontWeight: 700 }}
+                    >
+                        Belum Bayar
+                    </StatusText>
                 )}
             </div>
 

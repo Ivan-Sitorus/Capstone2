@@ -144,7 +144,7 @@ export default function ReceivablesIndex({ orders, filters }) {
                         <span>Total</span>
                         <span>Dibayar</span>
                         <span>Sisa</span>
-                        <span>Status / Kasir</span>
+                        <span>Status/Kasir</span>
                         <span />
                     </div>
 

@@ -7,7 +7,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { router, Link, Head } from '@inertiajs/react';
 import { Search, Calendar, CreditCard, ChevronDown } from 'lucide-react';
-import StatusBadge from '@/Components/Common/StatusBadge';
+import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Money from '@/Components/Common/Money';
 import { formatDate, formatTime } from '@/helpers';
 
@@ -197,7 +197,7 @@ function OrderRow({ order }) {
                 </span>
             </td>
             <td>
-                <StatusBadge status={order.status} />
+                <OrderStatusText status={order.status} />
             </td>
             <td>
                 <Link

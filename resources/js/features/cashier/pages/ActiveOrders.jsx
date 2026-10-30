@@ -9,7 +9,7 @@ import { router, Head, usePoll } from '@inertiajs/react';
 import axios from 'axios';
 import { X, QrCode, Search, Calendar, CreditCard, ChevronDown } from 'lucide-react';
 import OrderCard from '@/features/cashier/components/OrderCard';
-import StatusBadge from '@/Components/Common/StatusBadge';
+import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Pagination from '@/Components/Common/Pagination';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
 
@@ -428,7 +428,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                             </div>
                                             <div className="qris-modal__info-row">
                                                 <span>Status</span>
-                                                <StatusBadge status={qrisOrder.status} />
+                                                <OrderStatusText status={qrisOrder.status} />
                                             </div>
                                             <div className="qris-modal__info-divider" />
                                             <div className="qris-modal__info-row">
