@@ -4,6 +4,8 @@ namespace App\Filament\Tables;
 
 use App\Enums\DataminingRunStatus;
 use App\Models\DataminingRun;
+use App\Services\DataMiningRunner;
+use App\Support\DataminingParameters;
 use App\Support\Formatter;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -38,6 +40,10 @@ class DataminingRunTable
                 TextColumn::make('jumlah')
                     ->label($countLabel)
                     ->state(fn (DataminingRun $record): string => Formatter::number(count($record->payload[$countKey] ?? []))),
+                TextColumn::make('pilihan')
+                    ->label('Item Dipilih')
+                    ->state(fn (DataminingRun $record): string => DataminingParameters::selectionLabel($record->parameters ?? [])),
+                ...self::horizonColumn($resource),
                 TextColumn::make('duration')
                     ->label('Durasi')
                     ->state(fn (DataminingRun $record): string => self::duration($record)),
@@ -69,6 +75,26 @@ class DataminingRunTable
                 return $hasRunning ? '5s' : null;
             })
             ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * Kolom horizon hanya relevan untuk pipeline Prophet; pipeline clustering
+     * dan asosiasi tidak memakai horizon sehingga kolomnya tidak ditampilkan.
+     *
+     * @param  class-string  $resource
+     * @return list<TextColumn>
+     */
+    private static function horizonColumn(string $resource): array
+    {
+        if (! in_array($resource::TYPE, DataMiningRunner::PROPHET_TYPES, true)) {
+            return [];
+        }
+
+        return [
+            TextColumn::make('horizon')
+                ->label('Horizon')
+                ->state(fn (DataminingRun $record): string => DataminingParameters::horizonLabel($record->parameters ?? [])),
+        ];
     }
 
     private static function range(DataminingRun $record): string
