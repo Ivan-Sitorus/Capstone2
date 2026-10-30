@@ -70,6 +70,26 @@ class InventoryService
                 ->get()
                 ->keyBy('id');
 
+            // Kunci bahan yang terlibat dalam urutan id yang tetap. Reservasi QR
+            // memakai lock yang sama, sehingga penghitungan availability dan
+            // pemotongan batch tidak dapat berjalan bersamaan di antara keduanya.
+            $ingredientIds = $menus
+                ->flatMap(fn (Menu $menu) => $menu->menuIngredients->pluck('ingredient_id'))
+                ->filter()
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            if ($ingredientIds !== []) {
+                Ingredient::query()
+                    ->whereIn('id', $ingredientIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get(['id']);
+            }
+
             foreach ($items as $item) {
                 $menu = $menus->get($item['menu_id']) ?? Menu::with('menuIngredients.ingredient')->findOrFail($item['menu_id']);
                 $quantity = (int) ($item['quantity'] ?? 0);
