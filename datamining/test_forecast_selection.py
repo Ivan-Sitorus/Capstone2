@@ -1,6 +1,6 @@
 """Forecast option rules, cache key, backtest, and API handler tests.
 
-Run with:  python -m unittest datamining.test_forecast_selection
+Run with:  python -m pytest datamining/test_forecast_selection.py -q
 No database or Prophet fit is used here; the API handler is called directly.
 """
 
@@ -11,26 +11,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-try:
-    from datamining import api as mining_api
-    from datamining.backtest import aggregate_backtests, summarize_holdout
-    from datamining.cache_key import build_cache_key
-    from datamining.selection import (
-        MAX_SELECTED_ITEMS,
-        minimum_history_days,
-        normalize_horizon_days,
-        normalize_selection,
-    )
-except ImportError:  # when run from inside datamining/
-    import api as mining_api  # type: ignore
-    from backtest import aggregate_backtests, summarize_holdout  # type: ignore
-    from cache_key import build_cache_key  # type: ignore
-    from selection import (  # type: ignore
-        MAX_SELECTED_ITEMS,
-        minimum_history_days,
-        normalize_horizon_days,
-        normalize_selection,
-    )
+from fastapi import HTTPException
+from minepos_mining.api.routers import run as run_router
+from minepos_mining.pipelines.backtest import aggregate_backtests, summarize_holdout
+from minepos_mining.repositories import runs as run_store
+from minepos_mining.services import runner as run_service
+from minepos_mining.services.cache_key import build_cache_key
+from minepos_mining.services.selection import (
+    MAX_SELECTED_ITEMS,
+    minimum_history_days,
+    normalize_horizon_days,
+    normalize_selection,
+)
 
 
 class SelectionRulesTest(unittest.TestCase):
@@ -176,11 +168,11 @@ class ApiOptionsTest(unittest.TestCase):
         response.headers = {}
         self.fetch = mock.Mock(return_value=dict(self.RUN_ROW))
         with (
-            mock.patch.object(mining_api, "_fetch_run", self.fetch),
-            mock.patch.object(mining_api, "_run_pipeline_for", return_value=self.RESULT) as pipeline,
-            mock.patch.object(mining_api, "_update_run", return_value=True),
+            mock.patch.object(run_store, "fetch_run", self.fetch),
+            mock.patch.object(run_service, "run_pipeline_for", return_value=self.RESULT) as pipeline,
+            mock.patch.object(run_store, "update_run", return_value=True),
         ):
-            result = mining_api.run(response, body)
+            result = run_router.run(response, body)
         return result, response, pipeline
 
     def test_handler_passes_horizon_and_deduplicated_selection_to_pipeline(self):
@@ -203,19 +195,19 @@ class ApiOptionsTest(unittest.TestCase):
         self.assertIn("fp", cache_key)
 
     def test_handler_rejects_more_than_ten_selected_items_before_db(self):
-        with self.assertRaises(mining_api.HTTPException) as raised:
+        with self.assertRaises(HTTPException) as raised:
             self._call({"menu_ids": list(range(1, 12))})
         self.assertEqual(400, raised.exception.status_code)
         self.fetch.assert_not_called()
 
     def test_handler_rejects_invalid_horizon_before_db(self):
-        with self.assertRaises(mining_api.HTTPException) as raised:
+        with self.assertRaises(HTTPException) as raised:
             self._call({"horizon_days": 8})
         self.assertEqual(400, raised.exception.status_code)
         self.fetch.assert_not_called()
 
     def test_handler_rejects_mixed_item_kinds_before_db(self):
-        with self.assertRaises(mining_api.HTTPException) as raised:
+        with self.assertRaises(HTTPException) as raised:
             self._call({"menu_ids": [1], "ingredient_ids": [2]})
         self.assertEqual(400, raised.exception.status_code)
         self.fetch.assert_not_called()

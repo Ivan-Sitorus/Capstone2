@@ -1,12 +1,11 @@
 """Import-boundary regression tests for T15 lazy imports.
 
 Every check runs in a fresh subprocess so pytest's own imports cannot hide a
-regression: if ``datamining.api`` starts importing pandas/Prophet again, the
+regression: if ``minepos_mining.api`` starts importing pandas/Prophet again, the
 new process sees it. The heavy libraries are only allowed to load when a
 function that actually needs them is called.
 
 Run:  python -m pytest datamining/test_lazy_imports.py -q
-  or: cd datamining && python -m unittest test_lazy_imports
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ import sys
 import time
 
 started = time.perf_counter()
-import datamining.api as api
+import minepos_mining.api as api
 import_seconds = time.perf_counter() - started
 
 started = time.perf_counter()
@@ -59,7 +58,7 @@ print(json.dumps({"module": module_name, "loaded": loaded}))
 
 def _run_probe(*args: str) -> dict:
     env = dict(os.environ)
-    python_path = os.pathsep.join((str(ROOT), str(ROOT / "datamining")))
+    python_path = os.pathsep.join((str(ROOT), str(ROOT / "datamining" / "src")))
     env["PYTHONPATH"] = python_path + (
         os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
     )
@@ -90,11 +89,11 @@ class LazyImportTest(unittest.TestCase):
 
     def test_pipeline_modules_do_not_import_their_heavy_dependency(self):
         cases = {
-            "datamining.prediction": ("prophet", "sklearn", "matplotlib"),
-            "datamining.prediksibaku": ("prophet", "sklearn", "matplotlib"),
-            "datamining.association": ("mlxtend",),
-            "datamining.bahanbaku": ("sklearn", "prophet", "mlxtend"),
-            "datamining.kmeans_utils": ("sklearn",),
+            "minepos_mining.pipelines.prediction": ("prophet", "sklearn", "matplotlib"),
+            "minepos_mining.pipelines.prediksibaku": ("prophet", "sklearn", "matplotlib"),
+            "minepos_mining.pipelines.association": ("mlxtend",),
+            "minepos_mining.pipelines.bahanbaku": ("sklearn", "prophet", "mlxtend"),
+            "minepos_mining.pipelines.kmeans_utils": ("sklearn",),
         }
         for module_name, forbidden in cases.items():
             with self.subTest(module=module_name):

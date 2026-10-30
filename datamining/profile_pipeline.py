@@ -28,20 +28,21 @@ from pathlib import Path
 
 import pandas as pd
 
-import association
-import bahanbaku
-import prediksibaku
-import prediction
-from make_parity_fixtures import (
+# Dev script: make the src package importable without an install step.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from datamining.make_parity_fixtures import (
     load_ingredients,
     load_orders,
     load_sales,
     make_ingredients,
     make_orders,
 )
+from minepos_mining.pipelines import association, bahanbaku, prediksibaku, prediction
 
-try:  # api.py only matters for the clustering pipeline
-    import api as mining_api
+try:  # clustering only matters for the clustering pipeline
+    from minepos_mining.pipelines import clustering as mining_api
 except Exception as exc:  # pragma: no cover - surfaced with a clear message
     mining_api = None
     API_IMPORT_ERROR = exc

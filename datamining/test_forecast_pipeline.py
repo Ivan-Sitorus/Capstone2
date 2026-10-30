@@ -1,6 +1,6 @@
 """Forecast horizon, item-filter, and data-sufficiency tests.
 
-Run with:  python -m unittest datamining.test_forecast_pipeline
+Run with:  python -m pytest datamining/test_forecast_pipeline.py -q
 The pipeline tests use the frozen parity fixtures; the filter tests use a
 throwaway SQLite database so no shared database is touched.
 """
@@ -15,15 +15,9 @@ from unittest import mock
 
 import pandas as pd
 
-try:
-    from datamining import api as mining_api
-    from datamining import prediction, prediksibaku
-    from datamining.make_parity_fixtures import load_ingredients, load_sales
-except ImportError:  # when run from inside datamining/
-    import api as mining_api  # type: ignore
-    import prediction  # type: ignore
-    import prediksibaku  # type: ignore
-    from make_parity_fixtures import load_ingredients, load_sales  # type: ignore
+from datamining.make_parity_fixtures import load_ingredients, load_sales
+from minepos_mining.pipelines import prediction, prediksibaku
+from minepos_mining.repositories import ingredients, orders
 
 
 class ForecastPipelineTest(unittest.TestCase):
@@ -141,15 +135,15 @@ class FetchFilterTest(unittest.TestCase):
             conn.close()
 
     def test_menu_filter_limits_order_rows_to_selected_ids(self):
-        frame = mining_api.fetch_order_data("2026-01-01", "2026-01-31", menu_ids=[2])
+        frame = orders.fetch_order_data("2026-01-01", "2026-01-31", menu_ids=[2])
         self.assertEqual({"Roti"}, set(frame["Nama Item"]))
 
     def test_no_filter_keeps_all_completed_menus(self):
-        frame = mining_api.fetch_order_data("2026-01-01", "2026-01-31")
+        frame = orders.fetch_order_data("2026-01-01", "2026-01-31")
         self.assertEqual({"Kopi", "Roti"}, set(frame["Nama Item"]))
 
     def test_ingredient_filter_limits_rows_to_selected_ids(self):
-        frame = mining_api.fetch_ingredient_data(
+        frame = ingredients.fetch_ingredient_data(
             "2026-01-01", "2026-01-31", ingredient_ids=[1]
         )
         self.assertEqual({"Biji Kopi"}, set(frame["Bahan_Baku"]))

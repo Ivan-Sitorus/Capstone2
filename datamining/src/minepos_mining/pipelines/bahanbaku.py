@@ -9,15 +9,8 @@ import warnings
 import numpy as np
 import pandas as pd
 
-try:
-    from .kmeans_utils import select_kmeans
-except ImportError:
-    from kmeans_utils import select_kmeans
-
-try:
-    from .prediction import _fill_missing_dates, _cap_iqr
-except ImportError:
-    from prediction import _fill_missing_dates, _cap_iqr
+from .kmeans_utils import select_kmeans
+from .prediction import _fill_missing_dates, _cap_iqr
 
 warnings.filterwarnings("ignore")
 

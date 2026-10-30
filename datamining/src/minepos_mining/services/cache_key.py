@@ -14,10 +14,7 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-try:
-    from .selection import normalize_horizon_days, normalize_selection
-except ImportError:  # when run from inside datamining/
-    from selection import normalize_horizon_days, normalize_selection  # type: ignore
+from .selection import normalize_horizon_days, normalize_selection
 
 CODE_VERSION_ENV = "DATAMINING_CODE_VERSION"
 DEFAULT_CODE_VERSION = "3a"

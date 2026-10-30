@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minepos-mining"
+version = "2.0.0"
+description = "MinePOS data-mining service (K-Means, Prophet, FP-Growth) behind FastAPI"
+requires-python = ">=3.15"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+# requirements.in owns the top-level pins; requirements.txt is the hashed lock
+# installed into the image. Keeping the pins in one file avoids drift.
+dependencies = { file = ["requirements.in"] }
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+# `src` resolves the service package; `..` resolves the `datamining` test
+# support modules (fixtures loader) when pytest runs with datamining/ as root.
+pythonpath = ["src", ".."]
+testpaths = ["."]

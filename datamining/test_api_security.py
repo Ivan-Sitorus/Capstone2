@@ -1,6 +1,7 @@
 """Security regression tests for the FastAPI data-mining service.
 
-Run with:  python -m unittest datamining.test_api_security
+Run with:  python -m pytest datamining/test_api_security.py -q
+(unittest style needs PYTHONPATH=datamining/src)
 
 The database layer and pipelines are replaced with fakes, so the tests never
 open a connection and never run K-Means/Prophet.
@@ -19,10 +20,11 @@ try:
 except ImportError:
     TestClient = None  # httpx (test-only) belum terpasang
 
-try:
-    from datamining import api as mining_api
-except ImportError:  # when run from inside datamining/
-    import api as mining_api  # type: ignore
+from minepos_mining import api as mining_api
+from minepos_mining.api.routers import run as run_router
+from minepos_mining.db import get_adapter as get_connection
+from minepos_mining.repositories import runs as run_store
+from minepos_mining.services import runner as run_service
 
 API_KEY = "test-secret-key"
 ALLOWED_ORIGIN = "https://admin.example.test"
@@ -70,14 +72,14 @@ class ApiSecurityTest(unittest.TestCase):
         return self.client.post("/run", json=RUN_BODY if body is None else body, headers=headers or {})
 
     def test_run_without_api_key_is_rejected_before_db_lookup(self):
-        with mock.patch.object(mining_api, "_fetch_run") as fetch:
+        with mock.patch.object(run_store, "fetch_run") as fetch:
             response = self._post_run()
 
         self.assertEqual(401, response.status_code)
         fetch.assert_not_called()
 
     def test_run_with_wrong_api_key_is_forbidden(self):
-        with mock.patch.object(mining_api, "_fetch_run") as fetch:
+        with mock.patch.object(run_store, "fetch_run") as fetch:
             response = self._post_run(headers={"X-API-Key": "wrong-key"})
 
         self.assertEqual(403, response.status_code)
@@ -85,9 +87,9 @@ class ApiSecurityTest(unittest.TestCase):
 
     def test_run_accepts_bearer_token(self):
         with (
-            mock.patch.object(mining_api, "_fetch_run", return_value=dict(RUNNING_ROW)),
-            mock.patch.object(mining_api, "_run_pipeline_for", return_value=MINE_RESULT),
-            mock.patch.object(mining_api, "_update_run", return_value=True) as update,
+            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
+            mock.patch.object(run_service, "run_pipeline_for", return_value=MINE_RESULT),
+            mock.patch.object(run_store, "update_run", return_value=True) as update,
         ):
             response = self._post_run(headers={"Authorization": f"Bearer {API_KEY}"})
 
@@ -99,9 +101,9 @@ class ApiSecurityTest(unittest.TestCase):
 
     def test_run_accepts_x_api_key_header(self):
         with (
-            mock.patch.object(mining_api, "_fetch_run", return_value=dict(RUNNING_ROW)),
-            mock.patch.object(mining_api, "_run_pipeline_for", return_value=MINE_RESULT),
-            mock.patch.object(mining_api, "_update_run", return_value=True),
+            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
+            mock.patch.object(run_service, "run_pipeline_for", return_value=MINE_RESULT),
+            mock.patch.object(run_store, "update_run", return_value=True),
         ):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
@@ -118,14 +120,14 @@ class ApiSecurityTest(unittest.TestCase):
         for bad_run_id in ("7", 7.0, True, None, 0, -1):
             with self.subTest(run_id=bad_run_id):
                 body = {**RUN_BODY, "run_id": bad_run_id}
-                with mock.patch.object(mining_api, "_fetch_run") as fetch:
+                with mock.patch.object(run_store, "fetch_run") as fetch:
                     response = self._post_run(body=body, headers={"X-API-Key": API_KEY})
 
                 self.assertEqual(400, response.status_code)
                 fetch.assert_not_called()
 
     def test_run_id_must_exist(self):
-        with mock.patch.object(mining_api, "_fetch_run", return_value=None):
+        with mock.patch.object(run_store, "fetch_run", return_value=None):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
         self.assertEqual(404, response.status_code)
@@ -133,8 +135,8 @@ class ApiSecurityTest(unittest.TestCase):
     def test_run_type_must_match_stored_run(self):
         stored = {**RUNNING_ROW, "type": "prediction"}
         with (
-            mock.patch.object(mining_api, "_fetch_run", return_value=stored),
-            mock.patch.object(mining_api, "_run_pipeline_for") as pipeline,
+            mock.patch.object(run_store, "fetch_run", return_value=stored),
+            mock.patch.object(run_service, "run_pipeline_for") as pipeline,
         ):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
@@ -144,9 +146,9 @@ class ApiSecurityTest(unittest.TestCase):
     def test_completed_run_cannot_be_overwritten(self):
         stored = {**RUNNING_ROW, "status": "completed"}
         with (
-            mock.patch.object(mining_api, "_fetch_run", return_value=stored),
-            mock.patch.object(mining_api, "_run_pipeline_for") as pipeline,
-            mock.patch.object(mining_api, "_update_run") as update,
+            mock.patch.object(run_store, "fetch_run", return_value=stored),
+            mock.patch.object(run_service, "run_pipeline_for") as pipeline,
+            mock.patch.object(run_store, "update_run") as update,
         ):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
@@ -156,7 +158,7 @@ class ApiSecurityTest(unittest.TestCase):
 
     def test_unknown_run_type_is_rejected_before_db_lookup(self):
         body = {**RUN_BODY, "type": "drop-table"}
-        with mock.patch.object(mining_api, "_fetch_run") as fetch:
+        with mock.patch.object(run_store, "fetch_run") as fetch:
             response = self._post_run(body=body, headers={"X-API-Key": API_KEY})
 
         self.assertEqual(400, response.status_code)
@@ -164,11 +166,11 @@ class ApiSecurityTest(unittest.TestCase):
 
     def test_pipeline_failure_marks_run_failed(self):
         with (
-            mock.patch.object(mining_api, "_fetch_run", return_value=dict(RUNNING_ROW)),
+            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
             mock.patch.object(
-                mining_api, "_run_pipeline_for", side_effect=ValueError("Tidak ada data.")
+                run_service, "run_pipeline_for", side_effect=ValueError("Tidak ada data.")
             ),
-            mock.patch.object(mining_api, "_update_run", return_value=True) as update,
+            mock.patch.object(run_store, "update_run", return_value=True) as update,
         ):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
@@ -181,9 +183,9 @@ class ApiSecurityTest(unittest.TestCase):
 
     def test_update_race_returns_conflict(self):
         with (
-            mock.patch.object(mining_api, "_fetch_run", return_value=dict(RUNNING_ROW)),
-            mock.patch.object(mining_api, "_run_pipeline_for", return_value=MINE_RESULT),
-            mock.patch.object(mining_api, "_update_run", return_value=False),
+            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
+            mock.patch.object(run_service, "run_pipeline_for", return_value=MINE_RESULT),
+            mock.patch.object(run_store, "update_run", return_value=False),
         ):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
@@ -199,7 +201,7 @@ class ApiSecurityTest(unittest.TestCase):
         self.assertLess(elapsed, 2.0)
 
     def test_run_handler_runs_in_threadpool_not_on_event_loop(self):
-        self.assertFalse(inspect.iscoroutinefunction(mining_api.run))
+        self.assertFalse(inspect.iscoroutinefunction(run_router.run))
 
     def test_cors_rejects_origin_outside_allowlist(self):
         client = self._reloaded_client(None)
@@ -254,7 +256,7 @@ class RunStoreTest(unittest.TestCase):
         self._create_schema()
 
     def _create_schema(self):
-        conn = mining_api.get_connection()
+        conn = get_connection()
         try:
             conn.execute(
                 """
@@ -276,22 +278,22 @@ class RunStoreTest(unittest.TestCase):
             conn.close()
 
     def test_fetch_run_returns_stored_row(self):
-        row = mining_api._fetch_run(7)
+        row = run_store.fetch_run(7)
 
         self.assertEqual({"id": 7, "type": "clustering", "status": "running"}, row)
-        self.assertIsNone(mining_api._fetch_run(999))
+        self.assertIsNone(run_store.fetch_run(999))
 
     def test_completed_run_is_not_overwritten_by_late_writer(self):
-        first = mining_api._update_run(
+        first = run_store.update_run(
             7, "completed", payload={"n": 1}, expected_status="running"
         )
-        second = mining_api._update_run(
+        second = run_store.update_run(
             7, "completed", payload={"n": 2}, expected_status="running"
         )
 
         self.assertTrue(first)
         self.assertFalse(second)
-        self.assertEqual("completed", mining_api._fetch_run(7)["status"])
+        self.assertEqual("completed", run_store.fetch_run(7)["status"])
 
 
 if __name__ == "__main__":

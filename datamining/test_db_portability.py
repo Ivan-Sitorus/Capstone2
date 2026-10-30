@@ -1,6 +1,7 @@
 """Non-DB portability checks for the data-mining database layer.
 
-Run with:  python -m unittest datamining.test_db_portability
+Run with:  python -m pytest datamining/test_db_portability.py -q
+(unittest style needs PYTHONPATH=datamining/src)
 The tests never open a connection; they only inspect generated SQL and the
 adapter factory, so they are safe to run while another agent uses the shared
 database.
@@ -8,38 +9,21 @@ database.
 
 import unittest
 
-try:
-    from datamining.db import (
-        MYSQL,
-        POSTGRES,
-        SQLITE,
-        MySQLAdapter,
-        PostgresAdapter,
-        SQLiteAdapter,
-        date_bound,
-        date_sql,
-        float_cast_sql,
-        get_adapter,
-        json_cast_sql,
-        placeholder,
-        resolve_driver,
-    )
-except ImportError:  # when run from inside datamining/
-    from db import (  # type: ignore
-        MYSQL,
-        POSTGRES,
-        SQLITE,
-        MySQLAdapter,
-        PostgresAdapter,
-        SQLiteAdapter,
-        date_bound,
-        date_sql,
-        float_cast_sql,
-        get_adapter,
-        json_cast_sql,
-        placeholder,
-        resolve_driver,
-    )
+from minepos_mining.db import (
+    MYSQL,
+    POSTGRES,
+    SQLITE,
+    MySQLAdapter,
+    PostgresAdapter,
+    SQLiteAdapter,
+    date_bound,
+    date_sql,
+    float_cast_sql,
+    get_adapter,
+    json_cast_sql,
+    placeholder,
+    resolve_driver,
+)
 
 
 class DialectTest(unittest.TestCase):

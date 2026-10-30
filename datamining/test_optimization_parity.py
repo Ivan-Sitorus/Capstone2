@@ -13,10 +13,7 @@ import pandas as pd
 from mlxtend.frequent_patterns import fpgrowth, association_rules as mlxtend_rules
 from mlxtend.preprocessing import TransactionEncoder
 
-import association
-import prediction
-import prediksibaku
-import bahanbaku  # noqa: F401  (ensures imports resolve)
+from minepos_mining.pipelines import association, bahanbaku, prediksibaku, prediction  # noqa: F401
 
 
 # ─────────────────────────────────────────────────────────────────────────────

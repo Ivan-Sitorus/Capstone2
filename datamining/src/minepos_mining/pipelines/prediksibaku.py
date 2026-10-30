@@ -24,22 +24,13 @@ import warnings, math
 import numpy as np
 import pandas as pd
 
-try:
-    from .prediction import (
-        FORECAST_HORIZON_DAYS,
-        PROPHET_COMMON_PARAMS,
-        _fill_missing_dates_global,
-        _cap_iqr,
-        _predict_point_forecast,
-    )
-except ImportError:
-    from prediction import (
-        FORECAST_HORIZON_DAYS,
-        PROPHET_COMMON_PARAMS,
-        _fill_missing_dates_global,
-        _cap_iqr,
-        _predict_point_forecast,
-    )
+from .prediction import (
+    FORECAST_HORIZON_DAYS,
+    PROPHET_COMMON_PARAMS,
+    _fill_missing_dates_global,
+    _cap_iqr,
+    _predict_point_forecast,
+)
 
 warnings.filterwarnings("ignore")
 
@@ -136,20 +127,12 @@ def run_prediction_pipeline_bahan_baku(
     from prophet import Prophet
     from sklearn.metrics import mean_absolute_error, mean_squared_error
 
-    try:
-        from .selection import minimum_history_days, normalize_horizon_days
-        from .backtest import (
-            BACKTEST_HORIZON_DAYS,
-            aggregate_backtests,
-            summarize_holdout,
-        )
-    except ImportError:  # when run from inside datamining/
-        from selection import minimum_history_days, normalize_horizon_days  # type: ignore
-        from backtest import (  # type: ignore
-            BACKTEST_HORIZON_DAYS,
-            aggregate_backtests,
-            summarize_holdout,
-        )
+    from ..services.selection import minimum_history_days, normalize_horizon_days
+    from .backtest import (
+        BACKTEST_HORIZON_DAYS,
+        aggregate_backtests,
+        summarize_holdout,
+    )
 
     horizon_days = normalize_horizon_days(horizon_days)
     df_capped, unit_map, min_date, max_date, logs = _preprocess(df)

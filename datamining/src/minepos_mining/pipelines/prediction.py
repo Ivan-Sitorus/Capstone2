@@ -340,27 +340,19 @@ def run_prediction_pipeline(
     strict_items: bool = False,
 ) -> dict:
     """
-    Input  : DataFrame dari fetch_order_data() (api.py)
+    Input  : DataFrame dari repositories.orders.fetch_order_data()
     Output : dict JSON untuk endpoint /prediction
 
     ``horizon_days`` is limited to 1–7 daily rows. ``strict_items`` turns a
     short selected menu into a clear error instead of silently dropping it.
     """
 
-    try:
-        from .selection import minimum_history_days, normalize_horizon_days
-        from .backtest import (
-            BACKTEST_HORIZON_DAYS,
-            aggregate_backtests,
-            summarize_holdout,
-        )
-    except ImportError:  # when run from inside datamining/
-        from selection import minimum_history_days, normalize_horizon_days  # type: ignore
-        from backtest import (  # type: ignore
-            BACKTEST_HORIZON_DAYS,
-            aggregate_backtests,
-            summarize_holdout,
-        )
+    from ..services.selection import minimum_history_days, normalize_horizon_days
+    from .backtest import (
+        BACKTEST_HORIZON_DAYS,
+        aggregate_backtests,
+        summarize_holdout,
+    )
 
     horizon_days = normalize_horizon_days(horizon_days)
 
