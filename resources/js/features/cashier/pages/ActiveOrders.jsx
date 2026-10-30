@@ -1,0 +1,417 @@
+import { useState, useEffect, useRef } from 'react';
+import { router, Link, Head, usePoll } from '@inertiajs/react';
+import axios from 'axios';
+import { X, QrCode } from 'lucide-react';
+import OrderCard from '@/features/cashier/components/OrderCard';
+import StatusBadge from '@/Components/Common/StatusBadge';
+import { formatRupiah, formatDate, formatTime } from '@/helpers';
+
+export default function ActiveOrders({ orders: initialOrders, counts }) {
+    // Backend mengirim cursor paginator Laravel: { data, next_page_url, ... }.
+    const initialRows = initialOrders?.data ?? initialOrders ?? [];
+
+    const [activeTab,    setActiveTab]    = useState('all');
+    const [qrisOrder,    setQrisOrder]    = useState(null);
+    const [rejectNote,   setRejectNote]   = useState('');
+    const [cancelTarget, setCancelTarget] = useState(null);
+    const [cancelReason, setCancelReason] = useState('');
+    const [processing,   setProcessing]   = useState(false);
+    const [localOrders,  setLocalOrders]  = useState(initialRows);
+    const pendingRemoveRef = useRef(new Set());
+    const pendingStatusRef = useRef(new Map()); // orderId → optimistic status
+
+    // Sync saat Inertia reload: jaga optimistic state agar polling tidak timpa perubahan in-flight
+    useEffect(() => {
+        setLocalOrders(
+            (initialOrders?.data ?? initialOrders ?? [])
+                .filter(o => !pendingRemoveRef.current.has(o.id))
+                .map(o => pendingStatusRef.current.has(o.id)
+                    ? { ...o, status: pendingStatusRef.current.get(o.id) }
+                    : o
+                )
+        );
+    }, [initialOrders]);
+
+    usePoll(30_000, { only: ['orders', 'counts'] }, { keepAlive: false });
+
+    // `usePoll` baru memicu reload setelah interval pertama. Muat sekali saat
+    // mount agar perilaku `immediate: true` milik usePolling lama tetap sama.
+    useEffect(() => {
+        router.reload({ only: ['orders', 'counts'] });
+    }, []);
+
+    /* ── Tabs ── */
+    const tabs = [
+        { key: 'all',        label: `Semua (${counts.all})`,                 tone: 'neutral' },
+        { key: 'pending',    label: `Pending (${counts.pending})`,           tone: 'warning' },
+        { key: 'processing', label: `Diproses (${counts.processing})`,       tone: 'info' },
+        { key: 'unpaid',     label: `Belum Bayar (${counts.belum_bayar ?? 0})`, tone: 'danger' },
+    ];
+
+    const filteredOrders = (() => {
+        switch (activeTab) {
+            case 'pending':     return localOrders.filter(o => o.status === 'pending');
+            case 'processing':  return localOrders.filter(o => o.status === 'processing');
+            case 'unpaid':      return localOrders.filter(o => o.is_paid === false);
+            default:            return localOrders;
+        }
+    })();
+
+    /* ── Actions ── */
+    async function handleConfirmQris() {
+        if (processing || !qrisOrder) return;
+        const orderId = qrisOrder.id;
+        setProcessing(true);
+
+        // Optimistic: tutup modal + langsung tampilkan sebagai diproses
+        pendingStatusRef.current.set(orderId, 'processing');
+        setLocalOrders(prev => prev.map(o =>
+            o.id === orderId ? { ...o, status: 'processing', payment_proof_url: null } : o
+        ));
+        setQrisOrder(null);
+
+        try {
+            await axios.post(route('kasir.order.qris.accept', { order: orderId }));
+            router.reload({
+                only: ['orders', 'counts'],
+                onFinish: () => pendingStatusRef.current.delete(orderId),
+            });
+        } catch (_) {
+            pendingStatusRef.current.delete(orderId);
+            router.reload({ only: ['orders', 'counts'] });
+        } finally {
+            setProcessing(false);
+        }
+    }
+
+    async function handleRejectQris() {
+        if (processing || !qrisOrder) return;
+        setProcessing(true);
+        try {
+            await axios.post(route('kasir.order.qris.reject', { order: qrisOrder.id }), { reason: rejectNote });
+            setQrisOrder(null);
+            setRejectNote('');
+            router.reload({ only: ['orders', 'counts'] });
+        } finally {
+            setProcessing(false);
+        }
+    }
+
+    async function handleMarkDone(orderId, targetStatus) {
+        if (processing) return;
+        setProcessing(true);
+
+        if (targetStatus === 'completed') {
+            pendingRemoveRef.current.add(orderId);
+            setLocalOrders(prev => prev.filter(o => o.id !== orderId));
+        } else {
+            pendingStatusRef.current.set(orderId, targetStatus);
+            setLocalOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: targetStatus } : o));
+        }
+
+        try {
+            await axios.patch(route('kasir.order.update-status', { order: orderId }), { status: targetStatus });
+            router.reload({
+                only: ['orders', 'counts'],
+                onFinish: () => {
+                    pendingRemoveRef.current.delete(orderId);
+                    pendingStatusRef.current.delete(orderId);
+                },
+            });
+        } catch (_) {
+            pendingRemoveRef.current.delete(orderId);
+            pendingStatusRef.current.delete(orderId);
+            router.reload({ only: ['orders', 'counts'] });
+        } finally {
+            setProcessing(false);
+        }
+    }
+
+    async function handleCancelOrder() {
+        if (processing || !cancelTarget) return;
+        const orderId = cancelTarget.id;
+        const reason  = cancelReason.trim();
+        setProcessing(true);
+
+        // Optimistic: hapus card dari daftar aktif
+        pendingRemoveRef.current.add(orderId);
+        setLocalOrders(prev => prev.filter(o => o.id !== orderId));
+        setCancelTarget(null);
+        setCancelReason('');
+
+        try {
+            await axios.patch(route('kasir.order.cancel', { order: orderId }), { reason: reason || null });
+            router.reload({
+                only: ['orders', 'counts'],
+                onFinish: () => pendingRemoveRef.current.delete(orderId),
+            });
+        } catch (_) {
+            pendingRemoveRef.current.delete(orderId);
+            router.reload({ only: ['orders', 'counts'] });
+        } finally {
+            setProcessing(false);
+        }
+    }
+
+    async function handleConfirmPayment(orderId, paymentMethod) {
+        if (processing) return;
+        setProcessing(true);
+        try {
+            await axios.patch(route('kasir.order.confirm-payment', { order: orderId }), { payment_method: paymentMethod });
+            router.reload({ only: ['orders', 'counts'] });
+        } finally {
+            setProcessing(false);
+        }
+    }
+
+    return (
+        <><Head title="Pesanan Aktif | MinePOS" />
+            <div className="cashier-page">
+                <div className="cashier-page__card">
+
+                    {/* ── Header ── */}
+                    <div className="cashier-page__header">
+                        <h1 className="cashier-page__title">Pesanan Aktif</h1>
+                        <p className="cashier-page__subtitle">
+                            Kelola semua pesanan yang sedang diproses
+                        </p>
+                    </div>
+
+                    {/* ── Filter Tabs ── */}
+                    <div className="cashier-tabs">
+                        {tabs.map(tab => (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setActiveTab(tab.key)}
+                                className="cashier-tab"
+                                data-tone={tab.tone}
+                                data-active={activeTab === tab.key ? 'true' : 'false'}
+                                aria-pressed={activeTab === tab.key}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* ── Order Grid ── */}
+                    {filteredOrders.length === 0 ? (
+                        <div className="active-orders__empty">Tidak ada pesanan aktif</div>
+                    ) : (
+                        <div className="active-orders__grid">
+                            {filteredOrders.map(order => (
+                                <OrderCard
+                                    key={order.id}
+                                    order={order}
+                                    onDetail={id => router.visit(route('kasir.order.show', { order: id }))}
+                                    onOpenQrisModal={o => { setQrisOrder(o); setRejectNote(''); }}
+                                    onMarkDone={handleMarkDone}
+                                    onConfirmPayment={handleConfirmPayment}
+                                    onCancel={o => { setCancelTarget(o); setCancelReason(''); }}
+                                />
+                            ))}
+                        </div>
+                    )}
+
+                    {(initialOrders?.prev_page_url || initialOrders?.next_page_url) && (
+                        <div className="cashier-pagination">
+                            <span className="cashier-pagination__info">
+                                {localOrders.length} pesanan di halaman ini
+                            </span>
+                            <div className="cashier-pagination__actions">
+                                {initialOrders.prev_page_url && (
+                                    <Link href={initialOrders.prev_page_url} className="cashier-pagination__link">
+                                        ← Sebelumnya
+                                    </Link>
+                                )}
+                                {initialOrders.next_page_url && (
+                                    <Link
+                                        href={initialOrders.next_page_url}
+                                        className="cashier-pagination__link"
+                                        data-primary="true"
+                                    >
+                                        Berikutnya →
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ── Modal Konfirmasi Pembatalan ── */}
+                    {cancelTarget && (
+                        <div className="cashier-modal">
+                            <div className="cashier-modal__dialog cancel-modal">
+                                <div className="cancel-modal__body">
+                                    <h3 className="cashier-modal__title">Batalkan Pesanan?</h3>
+                                    <p className="cancel-modal__text">
+                                        Pesanan <strong>#{cancelTarget.order_code}</strong>{cancelTarget.table_number ? ` · Meja ${cancelTarget.table_number}` : ''} akan dibatalkan. Tindakan ini tidak dapat dibatalkan kembali.
+                                    </p>
+
+                                    <label className="cancel-modal__label" htmlFor="cancel-reason">
+                                        Alasan pembatalan (opsional)
+                                    </label>
+                                    <textarea
+                                        id="cancel-reason"
+                                        value={cancelReason}
+                                        onChange={e => setCancelReason(e.target.value)}
+                                        placeholder="Mis. menu habis, pelanggan batal..."
+                                        rows={2}
+                                        maxLength={255}
+                                        className="cashier-textarea"
+                                    />
+                                </div>
+                                <div className="cashier-modal__footer">
+                                    <button
+                                        type="button"
+                                        onClick={() => { setCancelTarget(null); setCancelReason(''); }}
+                                        disabled={processing}
+                                        className="cashier-btn"
+                                        data-variant="secondary"
+                                    >
+                                        Kembali
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleCancelOrder}
+                                        disabled={processing}
+                                        className="cashier-btn"
+                                        data-variant="danger"
+                                    >
+                                        {processing ? 'Membatalkan...' : 'Ya, Batalkan'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ── QRIS Konfirmasi Modal ── */}
+                    {qrisOrder && (
+                        <div className="cashier-modal">
+                            <div className="cashier-modal__dialog" data-size="lg">
+                                {/* Header */}
+                                <div className="cashier-modal__header">
+                                    <div className="cashier-modal__heading">
+                                        <span className="cashier-modal__title">Konfirmasi Pembayaran QRIS</span>
+                                        <span className="cashier-modal__subtitle">
+                                            #{qrisOrder.order_code}{qrisOrder.table_number ? ` · Meja ${qrisOrder.table_number}` : ''}
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setQrisOrder(null)}
+                                        aria-label="Tutup modal"
+                                        className="cashier-modal__close"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+
+                                {/* Body (scrollable) */}
+                                <div className="cashier-modal__body qris-modal__body">
+
+                                    {/* LEFT: Bukti gambar */}
+                                    <div className="qris-modal__proof">
+                                        <span className="qris-modal__eyebrow">BUKTI TRANSFER</span>
+                                        <div className="qris-modal__proof-box">
+                                            {qrisOrder.payment_proof_url ? (
+                                                <>
+                                                    <img
+                                                        src={qrisOrder.payment_proof_url}
+                                                        alt="Bukti QRIS"
+                                                        className="qris-modal__proof-img"
+                                                        onClick={() => window.open(qrisOrder.payment_proof_url, '_blank')}
+                                                    />
+                                                    <span className="qris-modal__proof-hint">
+                                                        Klik untuk perbesar (tautan 5 menit)
+                                                    </span>
+                                                </>
+                                            ) : (
+                                                <span className="qris-modal__proof-empty">
+                                                    Pelanggan melewati unggah bukti
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* RIGHT: Info + items + textarea */}
+                                    <div className="qris-modal__info-col">
+
+                                        {/* Payment info */}
+                                        <div className="qris-modal__info">
+                                            <div className="qris-modal__info-row">
+                                                <span>Metode</span>
+                                                <span className="qris-modal__info-value">
+                                                    <QrCode size={12} aria-hidden="true" />
+                                                    QRIS
+                                                </span>
+                                            </div>
+                                            <div className="qris-modal__info-row">
+                                                <span>Waktu Bayar</span>
+                                                <span className="qris-modal__info-value">
+                                                    {formatTime(qrisOrder.created_at)} · {formatDate(qrisOrder.created_at)}
+                                                </span>
+                                            </div>
+                                            <div className="qris-modal__info-row">
+                                                <span>Status</span>
+                                                <StatusBadge status={qrisOrder.status} />
+                                            </div>
+                                            <div className="qris-modal__info-divider" />
+                                            <div className="qris-modal__info-row">
+                                                <span className="qris-modal__total-label">Total</span>
+                                                <span className="qris-modal__total-value">
+                                                    {formatRupiah(qrisOrder.total_amount)}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Detail pesanan */}
+                                        <div className="qris-modal__info">
+                                            <span className="qris-modal__eyebrow">DETAIL PESANAN</span>
+                                            {qrisOrder.items?.map((item, index) => (
+                                                <div key={index} className="qris-modal__item">
+                                                    <span className="qris-modal__item-main">
+                                                        <span className="qris-modal__item-qty">{item.quantity}x</span>
+                                                        <span className="qris-modal__item-name">{item.name}</span>
+                                                    </span>
+                                                    <span>{formatRupiah(item.subtotal)}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                    </div>
+                                </div>
+
+                                {/* Footer */}
+                                <div className="qris-modal__footer">
+                                    {/* Tolak hanya tersedia bila ada bukti */}
+                                    {qrisOrder.payment_proof_url && (
+                                        <button
+                                            type="button"
+                                            onClick={handleRejectQris}
+                                            disabled={processing}
+                                            className="cashier-btn"
+                                            data-variant="danger"
+                                        >
+                                            Tolak
+                                        </button>
+                                    )}
+                                    {/* Konfirmasi Pembayaran */}
+                                    <button
+                                        type="button"
+                                        onClick={handleConfirmQris}
+                                        disabled={processing}
+                                        className="cashier-btn"
+                                        data-variant="success"
+                                        data-flex="2"
+                                    >
+                                        {qrisOrder.payment_proof_url ? 'Konfirmasi Pembayaran' : 'Terima Tanpa Bukti'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </>
+    );
+}

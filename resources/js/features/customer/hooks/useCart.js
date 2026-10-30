@@ -1,4 +1,4 @@
-import useCartStore from '@/Store/cartStore';
+import useCartStore from '@/features/customer/store/cartStore';
 
 export default function useCart() {
     const items     = useCartStore(s => s.items);
