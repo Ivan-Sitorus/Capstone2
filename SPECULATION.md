@@ -1,176 +1,162 @@
-# T16 Speculation — Forecast 1–7 days, selection, cache, backtest
+# T21 Speculation — React feature folders (cashier, customer, receipt)
 
-Branch: `spec/T16-from-T15` (worktree `/home/nioha/projects/wt/spec-T16`)
-Base commit: `49222fa` (same commit as `task/T15` when this work started)
-Rebase target after T15 lands: **`task/T15`**
+Branch: `spec/T21-from-T18` (worktree `/home/nioha/projects/wt/spec-T21`)
+Base commit: `abe9f58` (same commit as `task/T18` when this work started)
+Rebase target after T18 lands: **`task/T18`**
 Merge policy: **do not merge, rebase, or push from this worktree.**
 
-## What T16 changes
+## What T21 changes
 
-- `horizon_days` accepts **1–7**; `forecast` returns one daily row per day.
-  The default stays **2**, so existing two-day payloads and the frozen golden
-  files remain unchanged.
-- `menu_ids` / `ingredient_ids` filter the SQL fetch in `datamining/api.py`.
-- At most **10** selected ids per request (after deduplication); more is a 400
-  at the API boundary and a `ValueError` when pipelines are called directly.
-- `datamining/cache_key.py` builds a key containing run type, date range,
-  selection, horizon, data fingerprint, and code version.
-- `/run` returns the key in `X-Datamining-Cache-Key` for Laravel to adopt.
-- Every forecast payload gains `horizon_days` and `backtest`; all existing
-  fields keep their names and meaning.
-- `backtest` is a seven-day holdout summary taken from the existing 75:25 test
-  split. **No extra Prophet fit is added**, so the forecast runtime stays in the
-  same range as before.
-- Selected items with too little history raise a clear Indonesian
-  data-sufficiency error. Minimum history is `max(3, horizon_days + 1)` days:
-  3 days for the legacy horizon, 8 days for a seven-day horizon.
+Domain code moves from role-bucketed `Pages/{Role}` and `Components/{Role}` into
+`features/{domain}`; `Pages` keeps one thin entrypoint per Inertia component name.
 
-## Assumptions about T15
+```text
+resources/js/
+├── Pages/                         # 18 thin wrappers + untouched Auth/Errors
+├── features/
+│   ├── cashier/{components,pages}              # 6 components, 8 pages
+│   ├── customer/{components,hooks,store,pages} # 2 components, useCart, cartStore, 9 pages
+│   └── receipt/pages                           # 1 page
+├── Components/{Common,Shared,ui}  # shared kit, unchanged
+├── Hooks/useMediaQuery.js         # shared hook, unchanged
+├── Layouts/, lib/, helpers.js, theme.js
+```
 
-1. **T15 keeps the API response schema.** T15 moves imports to function level
-   for startup/health; it does not rename `/run`, its payload fields, or the
-   `datamining_runs` response contract.
-2. **T15 keeps `run` synchronous.** T16 adds a `Response` parameter only to set
-   the cache-key header; the handler still runs in FastAPI's threadpool.
-3. **T15's lazy imports stay inside the same functions.** T16 put the new
-   `selection` / `backtest` / `cache_key` imports inside
-   `run`, `_run_pipeline_for`, `run_prediction_pipeline`, and
-   `run_prediction_pipeline_bahan_baku` to minimise the import-block diff.
-4. **T15 does not change pipeline math.** Expected outputs stay the same; T16
-   only adds parameters, selection filters, and additive payload fields.
-5. **T15 does not move `datamining/` into a `src` package.** That is T20.
+Moved (28 files, all via `git mv`, content unchanged apart from imports):
 
-If any assumption is false, rebase against `task/T15` and re-run the Python
-parity suite before trusting this branch.
+| From | To | Count |
+|---|---|---:|
+| `Components/Cashier/*` | `features/cashier/components/*` | 6 |
+| `Components/Customer/*` | `features/customer/components/*` | 2 |
+| `Hooks/useCart.js` | `features/customer/hooks/useCart.js` | 1 |
+| `Store/cartStore.js` | `features/customer/store/cartStore.js` | 1 |
+| `Pages/Cashier/**` | `features/cashier/pages/**` | 8 |
+| `Pages/Customer/**` | `features/customer/pages/**` | 9 |
+| `Pages/Receipt/Show.jsx` | `features/receipt/pages/Show.jsx` | 1 |
+
+Every wrapper is a two-line re-export, e.g.:
+
+```jsx
+// Inertia entrypoint. Implementation lives in @/features/cashier/pages/Dashboard.
+export { default } from '@/features/cashier/pages/Dashboard';
+```
+
+Only import specifiers were edited inside the moved files
+(`@/Components/{Cashier,Customer}/…` → `@/features/…`, `@/Hooks/useCart` →
+`@/features/customer/hooks/useCart`, `@/Store/cartStore` →
+`@/features/customer/store/cartStore`). `Layouts/CustomerLayout.jsx` is the only
+file outside the moved set that needed an import update. Business logic, markup,
+CSS classes, props, and route names are untouched.
+
+`Auth/Login` and `Errors/Show` stay where they are: they are not part of the
+cashier/customer/receipt domains, and the plan says not to mass-migrate screens.
+
+## Assumptions about T18
+
+1. **T18 keeps the design tokens and component APIs.** T21 moved the cashier and
+   customer components without renaming props or editing styles, so T18's floral
+   palette, `theme.js` exports, and `tokens.css` variables keep working.
+2. **T18 does not add or rename domain components.** `features/*/components` owns
+   exactly the component files that already existed at the base commit.
+3. **T18's only page edit is `Pages/Customer/Menu/Index.jsx`.** Checked against
+   the live `task/T18` worktree: it modifies that one page plus
+   `resources/css/**`, `theme.js`, `app.blade.php`, `docs/design-system.md`, and
+   `public/images/**`.
+4. **T18 does not touch Inertia component names.** Routes still render
+   `Cashier/…`, `Customer/…`, `Receipt/Show`, which is why the wrappers exist.
+5. **No TypeScript migration now**, per the plan. Everything stays `.jsx`/`.js`.
+
+If assumption 1, 2, or 4 is false, rebase against `task/T18` and re-run the
+Playwright regression before trusting this branch.
 
 ## Likely rebase conflicts
 
 | File | Expected conflict | Resolution |
 |---|---|---|
-| `datamining/api.py` | Import block at the top (`fastapi`, pipeline imports) if T15 lazy-loads modules; `run` signature if T15 changes it | Keep T15's lazy imports; keep T16's `Response`, option parsing, header, and filter arguments |
-| `datamining/prediction.py` | Top-level `prophet`/`sklearn` imports if T15 moves them | T16 added no top-level imports; keep new imports inside `run_prediction_pipeline` |
-| `datamining/prediksibaku.py` | Same import block as above | Keep new imports inside `run_prediction_pipeline_bahan_baku` |
-| `datamining/test_api_security.py` | New tests if T15 adds health/startup assertions | No T16 change to this file |
-| `datamining/Dockerfile`, CI workflow | None from T16 | T15 owns them |
+| `resources/js/Pages/Customer/Menu/Index.jsx` | **The only direct overlap.** T18 edits the customer menu page (floral wallpaper, sold-out chip); T21 replaced that path with a wrapper and moved the page to `features/customer/pages/Menu/Index.jsx` | Keep the wrapper at `Pages/Customer/Menu/Index.jsx`; replay T18's page hunks in `features/customer/pages/Menu/Index.jsx` |
+| `resources/css/system/{tokens,customer,primitives}.css`, `resources/css/app.css` | No T21 change | Take T18 as-is |
+| `resources/js/theme.js`, `resources/views/app.blade.php` | No T21 change | Take T18 as-is |
+| `docs/design-system.md` | T18 rewrites the customer section; T21 does not edit docs | Take T18. T21 leaves stale `Components/Customer/**` paths for T26 |
+| `public/images/wallpaper-*` | T18 only | Take T18 |
 
-New files (`selection.py`, `cache_key.py`, `backtest.py`, two test modules) have
-no T15 overlap and should rebase cleanly.
+Note on history: the 18 `Pages/**` files are seen by git as **modify + add**, not
+as renames, because the old path survives as a wrapper. Only the component, hook,
+and store moves are detected as renames. To follow a moved page's history use
+`git log --follow` on the `features/...` path, or `--find-copies` from the
+wrapper side.
 
-## Cache contract and one real blocker
+## Deferred / deliberately not done
 
-Python-side key shape:
+- **ESLint import boundaries are not added.** The plan makes them optional; the
+  repo has no `eslint-plugin-import` (or equivalent) dependency, and adding a
+  resolver plus a new dependency is more churn than T21 needs. A later task can
+  add `no-restricted-imports` once path resolution is available.
+- **Docs path references are not updated.** `docs/design-system.md`,
+  `docs/design-system-cashier.md`, `docs/cafe-profile.md`, `docs/receipt.md`, and
+  `CLAUDE.md` still name `Pages/**`/`Components/**` paths. `Pages/**` references
+  remain valid (wrappers exist); `Components/{Cashier,Customer}` references are
+  stale. T26 owns architecture/comment docs and depends on T21, so it is the right
+  place to fix them; editing `docs/design-system.md` here would collide with T18.
+- **No TypeScript, no new abstractions, no barrel `index.js` files.**
+- **No PHP, route, backend, or receipt-template changes.**
+- No merge, rebase, or push from this worktree.
 
-```text
-legacy (no selection, horizon 2):
-datamining:<type>:<from>:<to>:<fingerprint>:<code_version>
+## Verification evidence
 
-with selection / non-default horizon:
-datamining:<type>:<from>:<to>:menus=1,2:days=7:<fingerprint>:<code_version>
-```
+Environment: WSL, Node 24, built assets served by `php artisan serve` on
+`127.0.0.1:8011` against a throwaway SQLite database
+(`/tmp/t21-playwright.sqlite`, migrated + seeded) so the shared dev Postgres and
+the other worktrees' databases were not touched.
 
-Selection ids are sorted in the key, so `menu_ids=[3,1]` and `[1,3]` hit the
-same cache entry. `fingerprint` and `code_version` can be supplied in the
-`/run` body; otherwise `DATAMINING_CODE_VERSION` (default `3a`) is used.
-
-**Blocker for full end-to-end invalidation (resolved in T17):** at T16 the
-Laravel cache still used `DataMiningRunner::cacheKey(type, dateFrom, dateTo)`,
-which contained type, dates, fingerprint, and code version **but not
-`menu_ids` / `ingredient_ids` / `horizon_days`**, and `RunDataMiningJob` did not
-forward those fields. T17 closes that gap; see *T17 resolution* below.
-
-## T17 resolution — Laravel wiring and cache contract
-
-The PHP side now mirrors the Python key builder one-for-one:
-
-| Layer | Change |
-|---|---|
-| `App\Support\DataminingSelection` | Boundary validation (max 10 items, horizon 1-7, menu XOR ingredient); serialises to `menu_ids` / `ingredient_ids` / `horizon_days` |
-| `App\Support\DataminingCacheKey` | Builds `datamining:<type>:<from>:<to>[:menus=...][:ingredients=...][:days=N]:<fingerprint>:<code_version>` |
-| `DataMiningRunner::dispatch` | Stores the validated selection in `datamining_runs.parameters`, computes the selection-aware key once, and reuses it for lookup and for the queued job |
-| `RunDataMiningJob` | Sends `menu_ids`, `ingredient_ids`, `horizon_days`, `fingerprint`, `code_version` in the `/run` body; caches the payload under `X-Datamining-Cache-Key` when present |
-| Filament action | Shared `DataminingRunAction` adds multi-select items (max 10) and horizon 1-7 for Prophet pipelines |
-
-Contract rules:
-
-- Selection ids are sorted inside the key, so `[3,1]` and `[1,3]` share an
-  entry.
-- The `days=` segment appears only when the horizon is not the legacy `2`.
-- An empty fingerprint renders as `-`; an empty code version falls back to
-  `3a` on both sides.
-- `datamining/fixtures/cache_key_vectors.json` is read by
-  `datamining/test_forecast_selection.py` **and**
-  `tests/Feature/DataminingForecastSelectionTest.php`, so a format change on
-  either side fails a test instead of silently poisoning the cache.
-- Adopting the Python header makes Python the source of truth for the key; the
-  local builder is only used for the pre-run lookup, and the shared vectors keep
-  the two builders identical.
-
-Residual risk: a queued job that was serialised before T17 has no selection in
-`datamining_runs.parameters`; it runs with the legacy no-selection, two-day
-semantics, which is exactly what it was created for. No stale selection can be
-served to a new request because every new request computes its own key.
-
-## Test and parity evidence
-
-Commands run inside `minepos-datamining:latest` (Python 3.15.1):
+### Static
 
 ```bash
-PYTHONPATH=/app/datamining:/app python -m unittest \
-  datamining.test_forecast_selection \
-  datamining.test_forecast_pipeline \
-  datamining.test_pipeline_parity
-# Ran 31 tests ... OK
+npm run build
+# ✓ built in 35.52s — all 28 moved modules and 18 wrappers resolve
+
+npm run lint
+# ✖ 11 problems (0 errors, 11 warnings) — all pre-existing
+#   react-hooks/set-state-in-effect in unchanged logic (CreateOrder, Cart,
+#   Menu, Layouts, ui demo files). Baseline unchanged; no new warnings.
+
+npx prettier --check "resources/js/features/**/*.{js,jsx}" ...
+# 28 files warn — baseline only: untouched files such as Pages/Errors/Show.jsx
+# fail the same check, so formatting is repo-wide debt, not introduced here.
 ```
 
-Coverage:
+Content identity check: `git show HEAD:resources/js/Pages/…` diffed against each
+moved file shows only the intended import-line changes.
 
-- horizon 1–7 and default 2; invalid 0/8/non-integer rejected;
-- daily rows are consecutive and length equals `horizon_days`;
-- menu and ingredient SQL filters on an isolated SQLite database;
-- 10-item cap, invalid ids, mixed menu+ingredient selection rejected before DB;
-- cache key changes with selection, fingerprint, code version, and horizon;
-  selection order does not change the key;
-- seven-day backtest metrics, short-test skip, aggregate counts;
-- strict data-sufficiency errors for menu and ingredient pipelines;
-- frozen-dataset parity for all five pipelines (`test_pipeline_parity`).
-
-PHP runner contract (unchanged code):
+### Playwright (Chromium)
 
 ```bash
-php vendor/bin/phpunit -c phpunit.sqlite.xml tests/Feature/DataminingRunnerTest.php
-# OK (12 tests, 25 assertions)
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:8011 npx playwright test \
+  tests/playwright/smoke.spec.ts --project=chromium
+# 6 passed — cashier login, 360/768 layout, customer identity, customer menu,
+#   admin login
+
+# Targeted T21 regression (temporary spec, not committed):
+# 3 passed — every moved screen renders through its Pages wrapper with zero
+#   client errors:
+#   /kasir/dashboard, /kasir/pesanan-baru, /kasir/pesanan-aktif,
+#   /kasir/riwayat-pesanan, /kasir/piutang, /kasir/pesanan/76474,
+#   /kasir/profil, /kasir/tentang, /pelanggan/tentang, /pelanggan/keranjang,
+#   /struk-pesanan/<receipt-token>
 ```
 
-### Profile (frozen fixture, one repeat)
+The only browser console errors were the pre-existing CSP warnings about
+`http://[::1]:*` / `ws://[::1]:*` sources; they come from the security config,
+appear on untouched pages too, and are unrelated to T21.
 
-| Pipeline | Before (`HEAD` archive) | After T16 |
-|---|---:|---:|
-| clustering | 0.230 s | 0.398 s |
-| prediction | 3.795 s | 3.479 s |
-| association | 0.063 s | 0.060 s |
-| clustering-bahan-baku | 0.354 s | 0.155 s |
-| prediction-bahan-baku | 2.560 s | 3.156 s |
+The cashier run also confirms the `areaLayouts` path in `app.jsx` still works:
+`page.layout = CashierLayout` is assigned on the re-exported component function,
+so the persistent cashier shell renders after the move.
 
-Wall-clock varies with host load; the important result is that prediction does
-not gain an extra model fit. A direct three-menu check measured
-`horizon=2 → 1.70 s` and `horizon=7 → 1.36 s`, because both horizons use the
-same model fit and the seven-day rows replace the old two-day row prediction.
+PHPUnit was not run: T21 changes no PHP file. Backend routes and Inertia
+component names are unchanged, which the Playwright run exercises end to end.
 
-`test_pipeline_parity` passed after the change; no business numbers changed.
-The full `unittest discover` still hits the pre-existing
-`test_api_security` import error because the local image lacks `httpx2`
-(Starlette raises `RuntimeError`, which that module only catches as
-`ImportError`). That is unrelated to T16 and was not changed.
+## Commits
 
-## Out of scope / not touched
-
-- No PHP, React, security, or export files.
-- No merge, rebase, or push.
-- No algorithm or business-metric changes for the legacy two-day path.
-- Laravel UI for multi-select/horizon is T17.
-- Python package restructure (`src/` layout) is T20.
-
-## Commit
-
-- `563b22b` — `feat(datamining): add 1-7 day forecast selection and backtest`
-- This document is committed separately so the code commit stays reviewable.
+- `refactor(react): move cashier, customer, and receipt code into features`
+  (28 moves, 18 wrappers, import updates, `CustomerLayout` import)
+- This document, committed separately so the code commit stays reviewable.
