@@ -33,6 +33,7 @@ Thumbs.db
 /datamining/*.pyc
 /tests/playwright/auth/
 /tests/playwright/report/
+/.omo/
 /datamining/.venv/
 /supervisord.pid
 .vercel
