@@ -6,7 +6,9 @@ No database or Prophet fit is used here; the API handler is called directly.
 
 from __future__ import annotations
 
+import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 try:
@@ -109,6 +111,27 @@ class CacheKeyTest(unittest.TestCase):
                 "prediction", "2026-01-01", "2026-01-31",
                 menu_ids=[1], ingredient_ids=[2],
             )
+
+    def test_matches_the_shared_laravel_cache_key_vectors(self):
+        """The PHP runner reads the same fixture, so key formats cannot drift."""
+        vectors = json.loads(
+            (Path(__file__).parent / "fixtures" / "cache_key_vectors.json").read_text()
+        )
+        for vector in vectors:
+            with self.subTest(vector["name"]):
+                self.assertEqual(
+                    vector["expected"],
+                    build_cache_key(
+                        vector["type"],
+                        vector["date_from"],
+                        vector["date_to"],
+                        menu_ids=vector["menu_ids"],
+                        ingredient_ids=vector["ingredient_ids"],
+                        horizon_days=vector["horizon_days"],
+                        fingerprint=vector["fingerprint"],
+                        code_version=vector["code_version"],
+                    ),
+                )
 
 
 class BacktestTest(unittest.TestCase):

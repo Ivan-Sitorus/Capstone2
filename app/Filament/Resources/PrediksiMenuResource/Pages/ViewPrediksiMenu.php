@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PrediksiMenuResource\Pages;
 use App\Enums\DataminingRunStatus;
 use App\Filament\Resources\PrediksiMenuResource;
 use App\Models\DataminingRun;
+use App\Support\DataminingParameters;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Section;
@@ -39,6 +40,12 @@ class ViewPrediksiMenu extends ViewRecord
                     TextEntry::make('rentang')
                         ->label('Rentang Data')
                         ->state(fn (): string => self::range($this->record)),
+                    TextEntry::make('pilihan')
+                        ->label('Item Dipilih')
+                        ->state(fn (): string => DataminingParameters::selectionLabel($this->record->parameters ?? [])),
+                    TextEntry::make('horizon')
+                        ->label('Horizon')
+                        ->state(fn (): string => DataminingParameters::horizonLabel($this->record->parameters ?? [])),
                     TextEntry::make('error')
                         ->label('Error')
                         ->default('-')

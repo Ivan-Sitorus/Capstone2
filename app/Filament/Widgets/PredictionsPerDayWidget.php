@@ -19,7 +19,16 @@ class PredictionsPerDayWidget extends TableWidget
 
     protected function getTableHeading(): ?string
     {
-        return 'Prediksi 2 Hari ke Depan';
+        $payload = DataminingPayload::payload($this->runId);
+        $days = (int) ($payload['horizon_days'] ?? 0);
+
+        if ($days < 1) {
+            $first = $payload['predictions'][0]['forecast'] ?? [];
+
+            $days = is_array($first) ? count($first) : 0;
+        }
+
+        return $days > 0 ? "Prediksi {$days} Hari ke Depan" : 'Prediksi Harian';
     }
 
     public function table(Table $table): Table

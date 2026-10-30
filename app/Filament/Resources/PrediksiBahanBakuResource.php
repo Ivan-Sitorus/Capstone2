@@ -11,6 +11,7 @@ use App\Filament\Widgets\DataminingPreprocessingLogsWidget;
 use App\Filament\Widgets\DataminingRunStatsWidget;
 use App\Filament\Widgets\FeatureImportanceChartWidget;
 use App\Filament\Widgets\ForecastVsActualChartWidget;
+use App\Filament\Widgets\PredictionBacktestWidget;
 use App\Filament\Widgets\PredictionBahanBakuChartWidget;
 use App\Filament\Widgets\PredictionBahanBakuSummaryWidget;
 use App\Filament\Widgets\PredictionsPerDayWidget;
@@ -85,6 +86,7 @@ class PrediksiBahanBakuResource extends Resource
             DataminingRunStatsWidget::class,
             PredictionBahanBakuChartWidget::class,
             PredictionsPerDayWidget::class,
+            PredictionBacktestWidget::class,
             FeatureImportanceChartWidget::class,
             ForecastVsActualChartWidget::class,
             PredictionBahanBakuSummaryWidget::class,

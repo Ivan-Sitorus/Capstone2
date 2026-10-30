@@ -20,10 +20,18 @@ class RunDataMiningJob implements ShouldQueue
 
     public int $tries = 1;
 
+    public string $fingerprint = '-';
+
+    public string $codeVersion = '3a';
+
     public function __construct(
         public int $runId,
         public string $cacheKey,
+        string $fingerprint = '-',
+        string $codeVersion = '3a',
     ) {
+        $this->fingerprint = $fingerprint;
+        $this->codeVersion = $codeVersion;
         $this->timeout = (int) config('datamining.timeout', 900);
         $this->onQueue((string) config('datamining.queue', 'datamining'));
     }
@@ -62,6 +70,11 @@ class RunDataMiningJob implements ShouldQueue
                     'type' => $run->type,
                     'date_from' => $parameters['date_from'] ?? null,
                     'date_to' => $parameters['date_to'] ?? null,
+                    'menu_ids' => array_values((array) ($parameters['menu_ids'] ?? [])),
+                    'ingredient_ids' => array_values((array) ($parameters['ingredient_ids'] ?? [])),
+                    'horizon_days' => (int) ($parameters['horizon_days'] ?? 2),
+                    'fingerprint' => $this->fingerprint,
+                    'code_version' => $this->codeVersion,
                 ]);
 
             $run->refresh();
@@ -74,8 +87,13 @@ class RunDataMiningJob implements ShouldQueue
             }
 
             if ($run->status === DataminingRunStatus::Completed->value && is_array($run->payload)) {
+                // Python adalah sumber kebenaran format key (termasuk selection
+                // dan horizon); pakai header bila tersedia agar put dan lookup
+                // Laravel tidak menyimpang dari kontrak T16.
+                $adoptedKey = trim((string) $response->header('X-Datamining-Cache-Key'));
+
                 Cache::put(
-                    $this->cacheKey,
+                    $adoptedKey !== '' ? $adoptedKey : $this->cacheKey,
                     $run->payload,
                     now()->addSeconds((int) config('datamining.cache_ttl', 3600)),
                 );

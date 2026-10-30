@@ -6,6 +6,8 @@ use App\Enums\DataminingRunStatus;
 use App\Exceptions\QueryTooLargeException;
 use App\Jobs\RunDataMiningJob;
 use App\Models\DataminingRun;
+use App\Support\DataminingCacheKey;
+use App\Support\DataminingSelection;
 use App\Support\Feature;
 use App\Support\LimitGuard;
 use App\Support\QueryGuard;
@@ -42,8 +44,14 @@ class DataMiningRunner
         return $key === '' ? [] : ['X-API-Key' => $key];
     }
 
-    public function dispatch(string $type, ?string $dateFrom = null, ?string $dateTo = null): DataminingRun
-    {
+    public function dispatch(
+        string $type,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?DataminingSelection $selection = null,
+    ): DataminingRun {
+        $selection ??= DataminingSelection::none();
+
         $this->assertAllowed($type, $dateFrom, $dateTo);
 
         $run = DataminingRun::create([
@@ -52,11 +60,15 @@ class DataMiningRunner
             'parameters' => [
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
+                ...$selection->toArray(),
             ],
         ]);
 
-        $cacheKey = $this->cacheKey($type, $dateFrom, $dateTo);
-        $cached = Cache::get($cacheKey);
+        // Fingerprint dihitung sekali dan dipakai ulang oleh job, sehingga key
+        // cache lokal dan key yang dikembalikan Python selalu identik.
+        $cacheKey = $this->cacheKeyObject($type, $dateFrom, $dateTo, $selection);
+
+        $cached = Cache::get($cacheKey->toString());
 
         if (is_array($cached)) {
             $run->forceFill([
@@ -68,7 +80,12 @@ class DataMiningRunner
             return $run->refresh();
         }
 
-        RunDataMiningJob::dispatch($run->id, $cacheKey);
+        RunDataMiningJob::dispatch(
+            $run->id,
+            $cacheKey->toString(),
+            $cacheKey->fingerprint,
+            $cacheKey->codeVersion,
+        );
 
         return $run;
     }
@@ -103,15 +120,28 @@ class DataMiningRunner
         QueryGuard::assertDateRange($dateFrom, $dateTo, $maxDays);
     }
 
-    public function cacheKey(string $type, ?string $dateFrom = null, ?string $dateTo = null): string
-    {
-        return sprintf(
-            'datamining:%s:%s:%s:%s:%s',
+    public function cacheKey(
+        string $type,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?DataminingSelection $selection = null,
+    ): string {
+        return $this->cacheKeyObject($type, $dateFrom, $dateTo, $selection)->toString();
+    }
+
+    private function cacheKeyObject(
+        string $type,
+        ?string $dateFrom,
+        ?string $dateTo,
+        ?DataminingSelection $selection,
+    ): DataminingCacheKey {
+        return new DataminingCacheKey(
             $type,
-            $dateFrom ?: '-',
-            $dateTo ?: '-',
-            $this->fingerprints->for($type),
-            (string) config('datamining.code_version', '3a'),
+            $dateFrom,
+            $dateTo,
+            $selection ?? DataminingSelection::none(),
+            trim($this->fingerprints->for($type)),
+            trim((string) config('datamining.code_version', '3a')) ?: '3a',
         );
     }
 }

@@ -11,6 +11,7 @@ use App\Filament\Widgets\DataminingPreprocessingLogsWidget;
 use App\Filament\Widgets\DataminingRunStatsWidget;
 use App\Filament\Widgets\FeatureImportanceChartWidget;
 use App\Filament\Widgets\ForecastVsActualChartWidget;
+use App\Filament\Widgets\PredictionBacktestWidget;
 use App\Filament\Widgets\PredictionChartWidget;
 use App\Filament\Widgets\PredictionsPerDayWidget;
 use App\Filament\Widgets\PredictionSummaryWidget;
@@ -85,6 +86,7 @@ class PrediksiMenuResource extends Resource
             DataminingRunStatsWidget::class,
             PredictionChartWidget::class,
             PredictionsPerDayWidget::class,
+            PredictionBacktestWidget::class,
             FeatureImportanceChartWidget::class,
             ForecastVsActualChartWidget::class,
             PredictionSummaryWidget::class,
