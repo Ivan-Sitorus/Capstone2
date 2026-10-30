@@ -316,3 +316,29 @@ Focused PostgreSQL selection before the full run:
 - Filament writes must check `LimitGuard::allowsWrites()` in the action closure
   as well as hiding the button, because a page can stay open while the mode
   changes.
+
+## Forecast selection UI and cache invalidation — T17 (2026-10-30)
+
+Scope: Filament multi-select/horizon controls, selection + horizon in
+`datamining_runs.parameters` and the `/run` body, and a Laravel cache key that
+can no longer serve a previous selection's payload. Python pipeline math is
+unchanged (T16 owns it).
+
+### New tests
+
+| File | Coverage |
+|---|---|
+| `tests/Feature/DataminingForecastSelectionTest.php` | Legacy/selected/horizon cache-key shape; shared Python vectors; selection stored in parameters and forwarded to the job; changing the selection never reuses the cached payload; job sends `menu_ids`/`ingredient_ids`/`horizon_days` and adopts `X-Datamining-Cache-Key`; >10 items, mixed item kinds, and horizon 8 are rejected |
+| `tests/Feature/DataminingResourceTest.php` | Prediction/clustering actions forward selection + horizon; clustering list omits the horizon column; 11 items and horizon 8 show form errors and create no run; detail page shows selection/horizon; daily 7-day table and backtest widget render |
+| `tests/Unit/DataminingParametersTest.php` | Parameter labels: menu/ingredient counts, legacy runs default to 2 days, out-of-range horizon falls back to 2 |
+| `datamining/test_forecast_selection.py` | Cache-key vectors shared with PHP (fixture `datamining/fixtures/cache_key_vectors.json`) |
+
+### Commands and results
+
+| Command | Result |
+|---|---|
+| `vendor/bin/phpunit -c phpunit.sqlite.xml` on the Datamining feature suite + `PredictionSummaryWidgetTest` + `DataminingParametersTest` | **PASS — 51 tests, 144 assertions** (SQLite in-memory) |
+| `docker run -w /app/datamining minepos-datamining:latest python -m unittest test_pipeline_parity test_forecast_selection test_forecast_pipeline` | **PASS — 32 tests** (Python 3.15.1; frozen-dataset parity unchanged) |
+| `php -l` / `vendor/bin/pint --test` on every changed PHP file | PASS |
+| `profile_pipeline.py --dataset synthetic --menus 15 --days 180 --type prediction --repeat 1` | wall **4.455 s** (warm-up 11.776 s; model share 100%) |
+| Direct 15-menu/180-day run, horizon 2 vs 7 | prediction **4.6 s** for 7 days after warm-up (2-day cold run 9.9 s includes Stan compilation); bahan baku **~4.4-4.8 s** either horizon, so a longer horizon adds rows, not another model fit |

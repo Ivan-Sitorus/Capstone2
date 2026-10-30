@@ -72,17 +72,43 @@ Selection ids are sorted in the key, so `menu_ids=[3,1]` and `[1,3]` hit the
 same cache entry. `fingerprint` and `code_version` can be supplied in the
 `/run` body; otherwise `DATAMINING_CODE_VERSION` (default `3a`) is used.
 
-**Blocker for full end-to-end invalidation:** the Laravel cache still uses
-`DataMiningRunner::cacheKey(type, dateFrom, dateTo)`, which contains type,
-dates, fingerprint, and code version **but not `menu_ids` / `ingredient_ids` /
-`horizon_days`**. `RunDataMiningJob` also does not forward those fields. Until
-T17 (or T20) adds them to `datamining_runs.parameters`, forwards them in the
-`/run` body, and includes them (or the returned `X-Datamining-Cache-Key`) in
-the Laravel key, a second run with a different selection on the same date range
-can be served from the old cached payload before Python is called.
+**Blocker for full end-to-end invalidation (resolved in T17):** at T16 the
+Laravel cache still used `DataMiningRunner::cacheKey(type, dateFrom, dateTo)`,
+which contained type, dates, fingerprint, and code version **but not
+`menu_ids` / `ingredient_ids` / `horizon_days`**, and `RunDataMiningJob` did not
+forward those fields. T17 closes that gap; see *T17 resolution* below.
 
-T16 cannot fix this without touching PHP, which the task forbids. The Python
-side is ready; the Laravel wiring is the residual conflict for T17.
+## T17 resolution — Laravel wiring and cache contract
+
+The PHP side now mirrors the Python key builder one-for-one:
+
+| Layer | Change |
+|---|---|
+| `App\Support\DataminingSelection` | Boundary validation (max 10 items, horizon 1-7, menu XOR ingredient); serialises to `menu_ids` / `ingredient_ids` / `horizon_days` |
+| `App\Support\DataminingCacheKey` | Builds `datamining:<type>:<from>:<to>[:menus=...][:ingredients=...][:days=N]:<fingerprint>:<code_version>` |
+| `DataMiningRunner::dispatch` | Stores the validated selection in `datamining_runs.parameters`, computes the selection-aware key once, and reuses it for lookup and for the queued job |
+| `RunDataMiningJob` | Sends `menu_ids`, `ingredient_ids`, `horizon_days`, `fingerprint`, `code_version` in the `/run` body; caches the payload under `X-Datamining-Cache-Key` when present |
+| Filament action | Shared `DataminingRunAction` adds multi-select items (max 10) and horizon 1-7 for Prophet pipelines |
+
+Contract rules:
+
+- Selection ids are sorted inside the key, so `[3,1]` and `[1,3]` share an
+  entry.
+- The `days=` segment appears only when the horizon is not the legacy `2`.
+- An empty fingerprint renders as `-`; an empty code version falls back to
+  `3a` on both sides.
+- `datamining/fixtures/cache_key_vectors.json` is read by
+  `datamining/test_forecast_selection.py` **and**
+  `tests/Feature/DataminingForecastSelectionTest.php`, so a format change on
+  either side fails a test instead of silently poisoning the cache.
+- Adopting the Python header makes Python the source of truth for the key; the
+  local builder is only used for the pre-run lookup, and the shared vectors keep
+  the two builders identical.
+
+Residual risk: a queued job that was serialised before T17 has no selection in
+`datamining_runs.parameters`; it runs with the legacy no-selection, two-day
+semantics, which is exactly what it was created for. No stale selection can be
+served to a new request because every new request computes its own key.
 
 ## Test and parity evidence
 
