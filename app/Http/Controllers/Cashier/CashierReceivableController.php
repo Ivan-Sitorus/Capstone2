@@ -16,7 +16,7 @@ use Inertia\Response;
 
 class CashierReceivableController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, ReceivableService $receivableService): Response
     {
         $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -38,11 +38,9 @@ class CashierReceivableController extends Controller
                     ->orWhere('phone', 'like', $term);
             }));
 
-        // paid_amount adalah agregat, jadi filter memakai subquery portabel.
-        $paidSubquery = '(SELECT COALESCE(SUM(op.amount), 0) FROM order_payments op WHERE op.order_id = orders.id AND op.voided_at IS NULL)';
-
-        $query->when($request->status === 'unpaid', fn ($q) => $q->whereRaw($paidSubquery.' < orders.total_amount'))
-            ->when($request->status === 'paid', fn ($q) => $q->whereRaw($paidSubquery.' >= orders.total_amount'));
+        // paid_amount adalah agregat, jadi filter memakai subquery portabel
+        // yang sama dengan hitungan pesanan aktif.
+        $receivableService->applyStatusFilter($query, $request->status);
 
         $perPage = max(1, (int) config('limits.per_page', 25));
 

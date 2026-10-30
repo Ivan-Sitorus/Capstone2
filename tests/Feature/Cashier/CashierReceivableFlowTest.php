@@ -353,6 +353,46 @@ class CashierReceivableFlowTest extends TestCase
         ]);
     }
 
+    public function test_receivable_list_filters_by_paid_status_using_the_shared_ledger_sql(): void
+    {
+        $cashier = $this->cashier();
+
+        $unpaid = Order::factory()->payLater()->create([
+            'status' => 'unpaid',
+            'total_amount' => 50000,
+        ]);
+
+        $paid = Order::factory()->payLater()->create([
+            'status' => 'unpaid',
+            'total_amount' => 30000,
+        ]);
+
+        $paid->orderPayments()->create([
+            'amount' => 30000,
+            'payment_date' => now(),
+            'payment_method' => 'cash',
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $this->actingAs($cashier, 'web')
+            ->get(route('kasir.receivables.index', ['status' => 'unpaid']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Cashier/Receivables/Index')
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', $unpaid->id)
+            );
+
+        $this->actingAs($cashier, 'web')
+            ->get(route('kasir.receivables.index', ['status' => 'paid']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Cashier/Receivables/Index')
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', $paid->id)
+            );
+    }
+
     public function test_cashier_overpayment_through_http_route_returns_422(): void
     {
         $cashier = $this->cashier();

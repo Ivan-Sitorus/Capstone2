@@ -2,19 +2,19 @@
 
 namespace App\Services;
 
-use App\Enums\MenuStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\UserRole;
-use App\Exceptions\MenuUnavailableException;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderPayment;
 use App\Models\User;
+use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\StockReservationService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -29,7 +29,31 @@ class ReceivableService
     public function __construct(
         protected InventoryService $inventoryService,
         protected StockReservationService $stockReservations,
+        protected OrderLineBuilder $lineBuilder,
     ) {}
+
+    /**
+     * Subquery SQL nominal pembayaran aktif untuk satu baris `orders`.
+     *
+     * Dipakai daftar piutang, filter status, dan hitungan pesanan aktif agar
+     * definisi "lunas" tidak berbeda antar-layar.
+     */
+    public static function paidAmountSql(): string
+    {
+        return '(SELECT COALESCE(SUM(op.amount), 0) FROM order_payments op WHERE op.order_id = orders.id AND op.voided_at IS NULL)';
+    }
+
+    /**
+     * Terapkan filter status piutang pada query `orders`.
+     */
+    public function applyStatusFilter(Builder $query, ?string $status): Builder
+    {
+        return match ($status) {
+            'unpaid' => $query->whereRaw(self::paidAmountSql().' < orders.total_amount'),
+            'paid' => $query->whereRaw(self::paidAmountSql().' >= orders.total_amount'),
+            default => $query,
+        };
+    }
 
     /**
      * Catat pembayaran piutang. Nominal divalidasi terhadap sisa hutang di
@@ -144,9 +168,6 @@ class ReceivableService
                 ]);
             }
 
-            $menuIds = collect($items)->pluck('menu_id')->unique()->all();
-            $menus = Menu::query()->whereIn('id', $menuIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
             $order = Order::create([
                 'cashier_id' => $data['cashier_id'] ?? $actor->id,
                 'customer_name' => $data['customer_name'] ?? null,
@@ -157,59 +178,28 @@ class ReceivableService
                 'total_amount' => 0,
             ]);
 
-            $total = 0;
-            $rows = [];
-            $quantities = [];
+            $lines = $this->lineBuilder->build(
+                $order,
+                $items,
+                function (Menu $menu, array $item): int {
+                    $useDiscount = ($item['price_type'] ?? 'normal') === 'discount'
+                        && $menu->discounted_price !== null;
 
-            foreach (array_values($items) as $position => $item) {
-                $menu = $menus->get($item['menu_id']);
-
-                if (! $menu || $menu->status !== MenuStatus::Active) {
-                    throw new MenuUnavailableException(
-                        'Menu '.($menu?->name ?? "#{$item['menu_id']}").' tidak tersedia.'
-                    );
-                }
-
-                $quantity = (int) $item['quantity'];
-
-                if ($quantity <= 0) {
-                    throw ValidationException::withMessages([
-                        'items' => 'Jumlah item minimal 1.',
-                    ]);
-                }
-
-                $menuId = (int) $menu->id;
-                $quantities[$menuId] = ($quantities[$menuId] ?? 0) + $quantity;
-
-                $useDiscount = ($item['price_type'] ?? 'normal') === 'discount' && $menu->discounted_price !== null;
-                $unitPrice = (int) ($useDiscount ? $menu->discounted_price : $menu->price);
-                $subtotal = $unitPrice * $quantity;
-
-                $rows[] = [
-                    'order_id' => $order->id,
-                    'menu_id' => $menu->id,
-                    'item_position' => $position,
-                    'quantity' => $quantity,
-                    'unit_price' => $unitPrice,
-                    'cost_price' => (int) $menu->cost_price,
-                    'subtotal' => $subtotal,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
-
-                $total += $subtotal;
-            }
+                    return (int) ($useDiscount ? $menu->discounted_price : $menu->price);
+                },
+                requirePositiveQuantity: true,
+            );
 
             // Piutang juga memotong stok langsung; pakai availability yang sama
             // dengan pesanan QR/kasir agar hold QR tidak dijual dua kali.
-            $this->stockReservations->ensureAvailable($quantities);
+            $this->stockReservations->ensureAvailable($lines['quantities']);
 
-            OrderItem::insert($rows);
-            $order->update(['total_amount' => $total]);
+            OrderItem::insert($lines['rows']);
+            $order->update(['total_amount' => $lines['total']]);
 
             $paidAmount = (int) ($data['paid_amount'] ?? 0);
 
-            if ($paidAmount < 0 || $paidAmount > $total) {
+            if ($paidAmount < 0 || $paidAmount > $lines['total']) {
                 throw ValidationException::withMessages([
                     'paid_amount' => 'Nominal dibayar harus antara 0 dan total pesanan.',
                 ]);
