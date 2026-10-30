@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\ReportExportStatus;
 use App\Exports\ReportType;
 use App\Models\ReportExport;
-use Illuminate\Support\Facades\URL;
 
 /**
  * Menyiapkan baris riwayat ekspor untuk halaman Filament.
@@ -15,6 +14,10 @@ use Illuminate\Support\Facades\URL;
  */
 final class ReportExportHistory
 {
+    public function __construct(
+        private readonly ReportExportService $exportService,
+    ) {}
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -43,13 +46,7 @@ final class ReportExportHistory
             'range' => $export->date_from->format('d M Y').' s/d '.$export->date_to->format('d M Y'),
             'status' => $export->status->value,
             'progress' => $this->progressLabel($export),
-            'download' => $export->isDownloadable()
-                ? URL::temporarySignedRoute(
-                    'filament.admin.exports.download',
-                    now()->addMinutes(30),
-                    ['reportExport' => $export->getKey()],
-                )
-                : null,
+            'download' => $this->exportService->temporaryDownloadUrl($export),
         ];
     }
 

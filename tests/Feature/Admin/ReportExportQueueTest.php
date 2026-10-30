@@ -9,6 +9,7 @@ use App\Filament\Pages\ExportReports;
 use App\Jobs\GenerateReportExportJob;
 use App\Models\ReportExport;
 use App\Models\User;
+use App\Services\ReportExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -113,6 +114,23 @@ class ReportExportQueueTest extends TestCase
         $this->assertSame(ReportExportStatus::Failed, $export->status);
         $this->assertSame('Worker timed out.', $export->error);
         $this->assertNotNull($export->finished_at);
+    }
+
+    public function test_export_service_issues_download_urls_only_for_downloadable_records(): void
+    {
+        Storage::fake('exports');
+
+        $admin = $this->admin();
+        $export = $this->completedExport($admin, 'penjualan_url.xlsx');
+        Storage::disk('exports')->put((string) $export->path, 'xlsx');
+
+        $service = app(ReportExportService::class);
+
+        $this->assertNotNull($service->temporaryDownloadUrl($export));
+
+        $export->forceFill(['expires_at' => now()->subDay()])->save();
+
+        $this->assertNull($service->temporaryDownloadUrl($export->fresh()));
     }
 
     public function test_signed_url_downloads_only_for_the_export_owner(): void
