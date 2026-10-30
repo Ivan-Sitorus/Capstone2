@@ -13,6 +13,7 @@ use App\Models\OrderPayment;
 use App\Models\User;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\StockReservationService;
+use App\Support\Formatter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -90,7 +91,7 @@ class ReceivableService
 
             if ($amount > $remaining) {
                 throw ValidationException::withMessages([
-                    'amount' => 'Jumlah pembayaran melebihi sisa hutang (Rp '.number_format($remaining, 0, ',', '.').').',
+                    'amount' => 'Jumlah pembayaran melebihi sisa hutang ('.Formatter::rupiah($remaining).').',
                 ]);
             }
 

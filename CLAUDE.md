@@ -119,7 +119,7 @@ Badge status:   50px
 ### Helper Functions (gunakan di semua komponen)
 
 ```js
-// Format Rupiah: "Rp 45.000"
+// Format Rupiah: "Rp45.000"
 export const formatRupiah = (amount) =>
   new Intl.NumberFormat('id-ID', {
     style: 'currency', currency: 'IDR', minimumFractionDigits: 0
@@ -353,7 +353,7 @@ Per card:
 │ 10:25 - 22 Feb 2026              │  ← gray 12px
 │ 2x Kopi Robusta, 1x Roti Bakar   │  ← items summary 14px, truncate
 │                                  │
-│ Rp 45.000          [Detail]      │  ← harga bold kiri, tombol kanan
+│ Rp45.000           [Detail]      │  ← harga bold kiri, tombol kanan
 └──────────────────────────────────┘
 ```
 - Card: bg white, border 1px `#E9ECEF`, border-radius 12px, padding 16px, margin-bottom 12px

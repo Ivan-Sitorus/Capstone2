@@ -5,18 +5,20 @@ namespace App\Support;
 /**
  * Pemformatan angka dan mata uang id-ID yang terpusat.
  *
- * Output rupiah kanonis adalah "Rp 45.000": prefiks "Rp " (dengan spasi),
- * nol desimal, dan pemisah ribuan titik, cocok dengan output UI admin yang ada
- * dan resources/js formatRupiah().
+ * Output rupiah kanonis adalah "Rp45.000": prefiks "Rp" tanpa spasi,
+ * nol desimal, dan pemisah ribuan titik, cocok dengan resources/js formatRupiah().
+ * Nominal negatif ditulis "-Rp45.000".
  */
 final class Formatter
 {
     /**
-     * Format jumlah sebagai rupiah Indonesia, mis. 45000 => "Rp 45.000".
+     * Format jumlah sebagai rupiah Indonesia, mis. 45000 => "Rp45.000".
      */
     public static function rupiah(int|float $amount): string
     {
-        return 'Rp '.number_format($amount, 0, ',', '.');
+        $absolute = number_format(abs($amount), 0, ',', '.');
+
+        return ($amount < 0 ? '-' : '').'Rp'.$absolute;
     }
 
     /**

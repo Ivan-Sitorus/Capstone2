@@ -51,7 +51,7 @@ Dokumen ini merangkum sampai mana pekerjaan overhaul di branch `MinePOS`, apa ya
 ## Keterbatasan dan penyimpangan dari plan
 
 - Layout persisten hanya untuk kasir; flicker sisi pelanggan belum ditangani.
-- Format rupiah belum seragam sepenuhnya: sebagian admin memakai `Rp100.000` (tanpa spasi) karena test mengunci format itu, sisi pelanggan memakai `Rp 45.000`.
+- Format rupiah kanonis: `Rp100.000` (tanpa spasi); nominal negatif `-Rp45.000`.
 - Escape drawer perlu handler eksplisit.
 - `usePoll` `keepAlive:false` hanya men-throttle saat tab tidak aktif, bukan berhenti total.
 - Hanya 1 dari 6 kandidat `nullable` migration yang aman dihapus.
