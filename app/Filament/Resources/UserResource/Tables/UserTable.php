@@ -6,6 +6,9 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Filament\Resources\UserResource\UserLockGuard;
 use App\Models\User;
+use App\Services\Auth\PasswordResetService;
+use App\Services\Auth\RecoveryCodeService;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
@@ -75,6 +78,42 @@ class UserTable
                     ),
             ])
             ->recordActions([
+                Action::make('reset_password')
+                    ->label('Reset Kata Sandi')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reset kata sandi pengguna?')
+                    ->modalDescription('Kata sandi sementara dibuat sekali. Pengguna wajib menggantinya saat login dan semua sesi lama diputus.')
+                    ->action(function (User $record): void {
+                        $actor = Filament::auth()->user();
+                        $temporaryPassword = app(PasswordResetService::class)
+                            ->resetToTemporaryPassword($record, $actor instanceof User ? $actor : null);
+
+                        Notification::make()
+                            ->warning()
+                            ->persistent()
+                            ->title('Kata sandi sementara')
+                            ->body("Sampaikan sekali kepada {$record->email}: {$temporaryPassword}")
+                            ->send();
+                    }),
+                Action::make('recovery_codes')
+                    ->label('Kode Pemulihan')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Buat ulang kode pemulihan?')
+                    ->modalDescription('Semua kode lama langsung tidak berlaku. Kode baru hanya ditampilkan sekali.')
+                    ->action(function (User $record): void {
+                        $actor = Filament::auth()->user();
+                        $codes = app(RecoveryCodeService::class)
+                            ->generate($record, $actor instanceof User ? $actor : null);
+
+                        Notification::make()
+                            ->success()
+                            ->persistent()
+                            ->title('Kode pemulihan baru')
+                            ->body(implode('  ', $codes))
+                            ->send();
+                    }),
                 EditAction::make()->modal()
                     ->before(function (EditAction $action, User $record): void {
                         $actor = Filament::auth()->user();

@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\PasswordChangeController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\RecoveryLoginController;
 use App\Http\Controllers\Cashier\CashierActiveOrdersController;
 use App\Http\Controllers\Cashier\CashierDashboardController;
 use App\Http\Controllers\Cashier\CashierOrderController;
@@ -20,8 +23,33 @@ Route::get('/kasir/login', [AuthController::class, 'showLogin'])->name('kasir.lo
 Route::post('/kasir/login', [AuthController::class, 'login'])->name('kasir.login.attempt');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
+// Pemulihan kata sandi kasir. Respons permintaan selalu generik agar tidak
+// membocorkan email mana yang terdaftar.
+Route::get('/kasir/lupa-sandi', [PasswordResetController::class, 'showForgot'])->name('kasir.forgot');
+Route::post('/kasir/lupa-sandi', [PasswordResetController::class, 'sendForgot'])
+    ->middleware('throttle:5,1')
+    ->name('kasir.forgot.send');
+Route::get('/kasir/reset-sandi/{token}', [PasswordResetController::class, 'showReset'])->name('kasir.reset.form');
+Route::post('/kasir/reset-sandi', [PasswordResetController::class, 'reset'])
+    ->middleware('throttle:5,1')
+    ->name('kasir.reset.submit');
+
+// Login dengan kode pemulihan sekali pakai (offline/LAN).
+Route::get('/kasir/pemulihan', [RecoveryLoginController::class, 'show'])->name('kasir.login.recovery');
+Route::post('/kasir/pemulihan', [RecoveryLoginController::class, 'login'])
+    ->middleware('throttle:5,1')
+    ->name('kasir.login.recovery.attempt');
+
+// Wajib ganti kata sandi setelah reset admin. Mendukung guard web dan admin.
+Route::get('/ubah-sandi', [PasswordChangeController::class, 'show'])
+    ->middleware('auth:web,admin')
+    ->name('password.change');
+Route::post('/ubah-sandi', [PasswordChangeController::class, 'update'])
+    ->middleware(['auth:web,admin', 'throttle:10,1'])
+    ->name('password.change.update');
+
 // Kasir pages
-Route::prefix('kasir')->middleware(['auth:web', 'role:cashier'])->group(function () {
+Route::prefix('kasir')->middleware(['auth:web', 'role:cashier', 'password.changed'])->group(function () {
     Route::get('/pesanan-baru', [CashierOrderCreateController::class, 'index'])->name('kasir.order.create');
     Route::post('/pesanan-baru', [CashierOrderCreateController::class, 'store'])
         ->middleware('system.writable')
