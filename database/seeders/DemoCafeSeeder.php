@@ -8,23 +8,28 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-class CafeSeeder extends Seeder
+class DemoCafeSeeder extends Seeder
 {
     /**
-     * Default tuning for the seeded dataset.
+     * Penyetelan default untuk dataset yang di-seed.
      *
-     * Only SEED_START_DATE, SEED_END_DATE and SEED_ORDERS_PER_DAY are
-     * overridable at runtime (the test suite sets them via phpunit.xml);
-     * every other value is fixed so the seeded data stays reproducible.
+     * Hanya SEED_START_DATE, SEED_END_DATE, dan SEED_ORDERS_PER_DAY yang
+     * dapat diubah saat runtime (test suite mengaturnya via phpunit.xml);
+     * nilai lain tetap agar data seed dapat direproduksi.
      */
     private const SEED_START_DATE = '2025-01-01';
+
     private const SEED_END_DATE = null;
+
     private const ORDERS_PER_DAY = 100;
 
     private const DAILY_JITTER = 0.15;
+
     private const WEEKEND_MULTIPLIER = 1.4;
+
     private const MONTHLY_SEASONALITY = [
         1 => 1.00,
         2 => 1.00,
@@ -41,241 +46,247 @@ class CafeSeeder extends Seeder
     ];
 
     private const ITEMS_MIN = 2;
+
     private const ITEMS_MAX = 6;
+
     private const QTY_MIN = 1;
+
     private const QTY_MAX = 3;
 
-    private const STUDENT_DISCOUNT_RATE = 0.25;
+    private const DISCOUNT_RATE = 0.25;
 
     private const PAYMENT_MIX = [
         'cash' => 55,
         'qris' => 35,
         'pay_later' => 10,
     ];
+
     private const PAY_LATER_FULLY_PAID_RATIO = 0.60;
+
     private const PAY_LATER_PARTIAL_RATIO = 0.25;
+
     private const PAYABLE_UNPAID_RATIO = 0.30;
 
     private const INSERT_CHUNK = 1000;
 
     private const MENUS = [
         'Espresso' => [
-            'category' => 'kopi', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'kopi', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Espresso murni dari biji kopi Arabika pilihan',
             'ingredients' => ['biji_kopi_arabika' => 0.015],
         ],
         'Americano Panas' => [
-            'category' => 'kopi', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'kopi', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Espresso dengan tambahan air panas',
             'ingredients' => ['biji_kopi_arabika' => 0.015],
         ],
         'Kopi Susu' => [
-            'category' => 'kopi', 'price' => 16000, 'cashback' => 3000,
+            'category' => 'kopi', 'price' => 16000, 'discount' => 3000,
             'desc' => 'Kopi Robusta dengan susu UHT dan krimer',
             'ingredients' => ['biji_kopi_robusta' => 0.015, 'susu_uht' => 0.1, 'krimer_kental_manis' => 1],
         ],
         'Es Kopi Susu' => [
-            'category' => 'kopi', 'price' => 18000, 'cashback' => 3000,
+            'category' => 'kopi', 'price' => 18000, 'discount' => 3000,
             'desc' => 'Kopi Susu dingin dengan es batu',
             'ingredients' => ['biji_kopi_robusta' => 0.015, 'susu_uht' => 0.1, 'krimer_kental_manis' => 1],
         ],
         'Teh Tawar' => [
-            'category' => 'teh', 'price' => 4000, 'cashback' => 1000,
+            'category' => 'teh', 'price' => 4000, 'discount' => 1000,
             'desc' => 'Teh celup seduh tanpa gula',
             'ingredients' => ['teh_celup' => 1],
         ],
         'Teh Manis' => [
-            'category' => 'teh', 'price' => 5000, 'cashback' => 1000,
+            'category' => 'teh', 'price' => 5000, 'discount' => 1000,
             'desc' => 'Teh celup seduh dengan gula pasir',
             'ingredients' => ['teh_celup' => 1, 'gula_pasir' => 0.015],
         ],
         'Teh Susu' => [
-            'category' => 'teh', 'price' => 8000, 'cashback' => 2000,
+            'category' => 'teh', 'price' => 8000, 'discount' => 2000,
             'desc' => 'Teh celup dengan susu UHT dan gula',
             'ingredients' => ['teh_celup' => 1, 'susu_uht' => 0.1, 'gula_pasir' => 0.01],
         ],
         'Susu Segar' => [
-            'category' => 'minuman_susu', 'price' => 10000, 'cashback' => 2000,
+            'category' => 'minuman_susu', 'price' => 10000, 'discount' => 2000,
             'desc' => 'Susu UHT segar dengan sedikit gula',
             'ingredients' => ['susu_uht' => 0.25, 'gula_pasir' => 0.01],
         ],
         'Matcha Latte' => [
-            'category' => 'minuman_susu', 'price' => 15000, 'cashback' => 3000,
+            'category' => 'minuman_susu', 'price' => 15000, 'discount' => 3000,
             'desc' => 'Bubuk matcha Jepang dengan susu UHT',
             'ingredients' => ['bubuk_matcha' => 1, 'susu_uht' => 0.2, 'gula_pasir' => 0.01],
         ],
         'Red Velvet' => [
-            'category' => 'minuman_susu', 'price' => 16000, 'cashback' => 3000,
+            'category' => 'minuman_susu', 'price' => 16000, 'discount' => 3000,
             'desc' => 'Sirup vanilla dengan susu UHT creamy',
             'ingredients' => ['sirup_vanilla' => 0.03, 'susu_uht' => 0.2, 'gula_pasir' => 0.01],
         ],
         'Coklat Panas' => [
-            'category' => 'coklat', 'price' => 10000, 'cashback' => 2000,
+            'category' => 'coklat', 'price' => 10000, 'discount' => 2000,
             'desc' => 'Bubuk coklat premium dengan susu hangat',
             'ingredients' => ['bubuk_coklat' => 0.03, 'susu_uht' => 0.15, 'gula_pasir' => 0.01],
         ],
         'Coklat Susu' => [
-            'category' => 'coklat', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'coklat', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Coklat creamy dengan susu UHT ekstra',
             'ingredients' => ['bubuk_coklat' => 0.03, 'susu_uht' => 0.2, 'gula_pasir' => 0.01],
         ],
         'Moccacino' => [
-            'category' => 'coklat', 'price' => 15000, 'cashback' => 3000,
+            'category' => 'coklat', 'price' => 15000, 'discount' => 3000,
             'desc' => 'Perpaduan coklat dan espresso Arabika',
             'ingredients' => ['bubuk_coklat' => 0.02, 'biji_kopi_arabika' => 0.01, 'susu_uht' => 0.15, 'gula_pasir' => 0.01],
         ],
         'Jeruk Nipis Peras' => [
-            'category' => 'jus_segar', 'price' => 7000, 'cashback' => 2000,
+            'category' => 'jus_segar', 'price' => 7000, 'discount' => 2000,
             'desc' => 'Perasan jeruk nipis segar dengan gula',
             'ingredients' => ['jeruk_nipis' => 0.1, 'gula_pasir' => 0.015],
         ],
         'Es Jeruk Nipis' => [
-            'category' => 'jus_segar', 'price' => 8000, 'cashback' => 2000,
+            'category' => 'jus_segar', 'price' => 8000, 'discount' => 2000,
             'desc' => 'Jeruk nipis peras dingin menyegarkan',
             'ingredients' => ['jeruk_nipis' => 0.1, 'gula_pasir' => 0.015],
         ],
         'Nasi Goreng Telur' => [
-            'category' => 'makanan_berat', 'price' => 15000, 'cashback' => 2000,
+            'category' => 'makanan_berat', 'price' => 15000, 'discount' => 2000,
             'desc' => 'Nasi goreng dengan telur dan kecap manis',
             'ingredients' => ['beras' => 0.15, 'telur' => 1, 'minyak_goreng' => 0.02, 'kecap_manis' => 0.01],
         ],
         'Mie Goreng Telur' => [
-            'category' => 'makanan_berat', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'makanan_berat', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Indomie goreng dengan telur ceplok',
             'ingredients' => ['indomie_goreng' => 1, 'telur' => 1, 'minyak_goreng' => 0.01, 'kecap_manis' => 0.005],
         ],
         'Nasi Ayam Geprek' => [
-            'category' => 'makanan_berat', 'price' => 18000, 'cashback' => 3000,
+            'category' => 'makanan_berat', 'price' => 18000, 'discount' => 3000,
             'desc' => 'Ayam geprek crispy dengan nasi dan sambal',
             'ingredients' => ['beras' => 0.15, 'dada_ayam' => 0.2, 'tepung_bumbu' => 0.05, 'minyak_goreng' => 0.03, 'saus_sambal' => 0.01],
         ],
         'Pisang Coklat Keju' => [
-            'category' => 'makanan_ringan', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'makanan_ringan', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Pisang goreng crispy dengan keju parut',
             'ingredients' => ['pisang' => 1, 'keju_parut' => 0.03, 'tepung_terigu' => 0.02, 'minyak_goreng' => 0.015],
         ],
         'Tempe Mendoan' => [
-            'category' => 'makanan_ringan', 'price' => 8000, 'cashback' => 2000,
+            'category' => 'makanan_ringan', 'price' => 8000, 'discount' => 2000,
             'desc' => 'Tempe goreng tepung khas Banyumas',
             'ingredients' => ['tempe' => 2, 'tepung_terigu' => 0.03, 'minyak_goreng' => 0.02],
         ],
         'Kentang Goreng' => [
-            'category' => 'makanan_ringan', 'price' => 14000, 'cashback' => 2000,
+            'category' => 'makanan_ringan', 'price' => 14000, 'discount' => 2000,
             'desc' => 'Kentang goreng renyah ala French Fries',
             'ingredients' => ['kentang' => 0.2, 'minyak_goreng' => 0.02],
         ],
         'Air Mineral Botol' => [
-            'category' => 'minuman_kemasan', 'price' => 5000, 'cashback' => 1000,
+            'category' => 'minuman_kemasan', 'price' => 5000, 'discount' => 1000,
             'desc' => 'Air mineral kemasan botol 600ml',
             'ingredients' => ['air_mineral_gelas' => 1],
         ],
         'Cappuccino' => [
-            'category' => 'kopi', 'price' => 18000, 'cashback' => 3000,
+            'category' => 'kopi', 'price' => 18000, 'discount' => 3000,
             'desc' => 'Espresso dengan busa susu lembut',
             'ingredients' => ['biji_kopi_arabika' => 0.015, 'susu_uht' => 0.15, 'krimer_kental_manis' => 1],
         ],
         'Cafe Latte' => [
-            'category' => 'kopi', 'price' => 18000, 'cashback' => 3000,
+            'category' => 'kopi', 'price' => 18000, 'discount' => 3000,
             'desc' => 'Espresso dengan susu UHT steamed',
             'ingredients' => ['biji_kopi_arabika' => 0.015, 'susu_uht' => 0.2],
         ],
         'Kopi Tubruk' => [
-            'category' => 'kopi', 'price' => 10000, 'cashback' => 2000,
+            'category' => 'kopi', 'price' => 10000, 'discount' => 2000,
             'desc' => 'Kopi robusta seduh tradisional',
             'ingredients' => ['biji_kopi_robusta' => 0.02],
         ],
         'Caramel Macchiato' => [
-            'category' => 'kopi', 'price' => 20000, 'cashback' => 3000,
+            'category' => 'kopi', 'price' => 20000, 'discount' => 3000,
             'desc' => 'Espresso dengan susu dan sirup vanilla',
             'ingredients' => ['biji_kopi_arabika' => 0.015, 'susu_uht' => 0.2, 'sirup_vanilla' => 0.02],
         ],
         'Lemon Tea' => [
-            'category' => 'teh', 'price' => 8000, 'cashback' => 2000,
+            'category' => 'teh', 'price' => 8000, 'discount' => 2000,
             'desc' => 'Teh dengan perasan jeruk nipis',
             'ingredients' => ['teh_celup' => 1, 'gula_pasir' => 0.015, 'jeruk_nipis' => 0.05],
         ],
         'Teh Melati' => [
-            'category' => 'teh', 'price' => 5000, 'cashback' => 1000,
+            'category' => 'teh', 'price' => 5000, 'discount' => 1000,
             'desc' => 'Teh melati seduh hangat',
             'ingredients' => ['teh_celup' => 1],
         ],
         'Green Tea' => [
-            'category' => 'teh', 'price' => 7000, 'cashback' => 1000,
+            'category' => 'teh', 'price' => 7000, 'discount' => 1000,
             'desc' => 'Teh hijau dengan sedikit gula',
             'ingredients' => ['teh_celup' => 1, 'gula_pasir' => 0.01],
         ],
         'Milk Tea' => [
-            'category' => 'minuman_susu', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'minuman_susu', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Teh susu dengan krimer',
             'ingredients' => ['teh_celup' => 1, 'susu_uht' => 0.15, 'krimer_kental_manis' => 1, 'gula_pasir' => 0.01],
         ],
         'Strawberry Milk' => [
-            'category' => 'minuman_susu', 'price' => 15000, 'cashback' => 3000,
+            'category' => 'minuman_susu', 'price' => 15000, 'discount' => 3000,
             'desc' => 'Susu UHT dengan sirup stroberi',
             'ingredients' => ['susu_uht' => 0.2, 'sirup_strawberry' => 0.03, 'gula_pasir' => 0.01],
         ],
         'Vanilla Latte' => [
-            'category' => 'minuman_susu', 'price' => 18000, 'cashback' => 3000,
+            'category' => 'minuman_susu', 'price' => 18000, 'discount' => 3000,
             'desc' => 'Espresso, susu, dan sirup vanilla',
             'ingredients' => ['biji_kopi_arabika' => 0.015, 'susu_uht' => 0.2, 'sirup_vanilla' => 0.02],
         ],
         'Chocolate Latte' => [
-            'category' => 'coklat', 'price' => 18000, 'cashback' => 3000,
+            'category' => 'coklat', 'price' => 18000, 'discount' => 3000,
             'desc' => 'Coklat dengan espresso dan susu',
             'ingredients' => ['bubuk_coklat' => 0.03, 'biji_kopi_arabika' => 0.01, 'susu_uht' => 0.2, 'gula_pasir' => 0.01],
         ],
         'Dark Chocolate' => [
-            'category' => 'coklat', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'coklat', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Coklat pekat dengan sedikit gula',
             'ingredients' => ['bubuk_coklat' => 0.04, 'gula_pasir' => 0.015],
         ],
         'Es Lemon Tea' => [
-            'category' => 'jus_segar', 'price' => 9000, 'cashback' => 2000,
+            'category' => 'jus_segar', 'price' => 9000, 'discount' => 2000,
             'desc' => 'Teh dingin dengan jeruk nipis',
             'ingredients' => ['teh_celup' => 1, 'jeruk_nipis' => 0.08, 'gula_pasir' => 0.015],
         ],
         'Es Jeruk Peras' => [
-            'category' => 'jus_segar', 'price' => 8000, 'cashback' => 2000,
+            'category' => 'jus_segar', 'price' => 8000, 'discount' => 2000,
             'desc' => 'Es perasan jeruk dengan gula',
             'ingredients' => ['jeruk_nipis' => 0.12, 'gula_pasir' => 0.02],
         ],
         'Nasi Goreng Ayam' => [
-            'category' => 'makanan_berat', 'price' => 18000, 'cashback' => 3000,
+            'category' => 'makanan_berat', 'price' => 18000, 'discount' => 3000,
             'desc' => 'Nasi goreng dengan ayam dan telur',
             'ingredients' => ['beras' => 0.15, 'telur' => 1, 'dada_ayam' => 0.1, 'minyak_goreng' => 0.02, 'kecap_manis' => 0.01],
         ],
         'Mie Goreng Spesial' => [
-            'category' => 'makanan_berat', 'price' => 15000, 'cashback' => 2000,
+            'category' => 'makanan_berat', 'price' => 15000, 'discount' => 2000,
             'desc' => 'Mie goreng dengan telur dan ayam',
             'ingredients' => ['indomie_goreng' => 1, 'telur' => 1, 'dada_ayam' => 0.08, 'minyak_goreng' => 0.01, 'kecap_manis' => 0.005],
         ],
         'Nasi Telur Kecap' => [
-            'category' => 'makanan_berat', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'makanan_berat', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Nasi dengan telur kecap manis',
             'ingredients' => ['beras' => 0.15, 'telur' => 1, 'kecap_manis' => 0.01, 'minyak_goreng' => 0.02],
         ],
         'Pisang Goreng' => [
-            'category' => 'makanan_ringan', 'price' => 8000, 'cashback' => 2000,
+            'category' => 'makanan_ringan', 'price' => 8000, 'discount' => 2000,
             'desc' => 'Pisang goreng renyah',
             'ingredients' => ['pisang' => 1, 'tepung_terigu' => 0.02, 'minyak_goreng' => 0.015],
         ],
         'Tahu Crispy' => [
-            'category' => 'makanan_ringan', 'price' => 8000, 'cashback' => 2000,
+            'category' => 'makanan_ringan', 'price' => 8000, 'discount' => 2000,
             'desc' => 'Tahu goreng tepung crispy',
             'ingredients' => ['tahu' => 3, 'tepung_bumbu' => 0.03, 'minyak_goreng' => 0.02],
         ],
         'Singkong Goreng' => [
-            'category' => 'makanan_ringan', 'price' => 9000, 'cashback' => 2000,
+            'category' => 'makanan_ringan', 'price' => 9000, 'discount' => 2000,
             'desc' => 'Singkong goreng gurih',
             'ingredients' => ['singkong' => 0.2, 'minyak_goreng' => 0.02],
         ],
         'Roti Bakar' => [
-            'category' => 'makanan_ringan', 'price' => 12000, 'cashback' => 2000,
+            'category' => 'makanan_ringan', 'price' => 12000, 'discount' => 2000,
             'desc' => 'Roti bakar keju dengan gula',
             'ingredients' => ['roti_tawar' => 2, 'keju_parut' => 0.03, 'gula_pasir' => 0.01],
         ],
         'Teh Kemasan' => [
-            'category' => 'minuman_kemasan', 'price' => 6000, 'cashback' => 1000,
+            'category' => 'minuman_kemasan', 'price' => 6000, 'discount' => 1000,
             'desc' => 'Teh kemasan botol dingin',
             'ingredients' => ['teh_kemasan' => 1],
         ],
@@ -293,12 +304,12 @@ class CafeSeeder extends Seeder
     ];
 
     /**
-     * Unit vocabulary mapping (request #12):
-     * - `buah` is reserved for discrete fruit/produce (e.g. Pisang).
-     * - `pcs` stays for packaged/processed countable items (tea bags, eggs,
-     *   tofu, instant noodles, bottled drinks, etc.).
-     * Separating the two only changes the label stored for fresh seeds;
-     * existing rows keep their `pcs` value unchanged (free-string column).
+     * Pemetaan kosakata satuan (request #12):
+     * - `buah` khusus untuk buah/produk segar diskret (mis. Pisang).
+     * - `pcs` untuk barang terkemas/terproses yang dapat dihitung (teh celup, telur,
+     *   tahu, mi instan, minuman botol, dll.).
+     * Pemisahan ini hanya mengubah label yang disimpan untuk seed baru;
+     * baris lama tetap memakai nilai `pcs` (kolom string bebas).
      */
     private const INGREDIENTS = [
         'biji_kopi_arabika' => ['Biji Kopi Arabika', 'kg', 2],
@@ -381,43 +392,81 @@ class CafeSeeder extends Seeder
     ];
 
     private array $categoryIds = [];
+
     private array $ingredientIds = [];
+
     private array $ingredientKeys = [];
+
     private array $ingredientUnits = [];
+
     private array $ingredientModes = [];
+
     private array $menuIds = [];
+
     private array $menuNormalPrice = [];
-    private array $menuStudentPrice = [];
+
+    private array $menuDiscountedPrice = [];
+
     private array $menuCostPrice = [];
+
     private array $menuIngredientsByName = [];
+
     private array $batchCache = [];
+
     private array $batchPos = [];
+
     private array $dailyUsageEma = [];
+
     private array $cashierIds = [];
+
     private int $adminId = 1;
+
     private array $shiftIndex = [];
+
     private int $batchSeq = 0;
+
     private int $adjustmentSeq = 0;
+
     private object $rng;
+
     private Carbon $start;
+
     private Carbon $end;
+
     private int $ordersPerDay;
+
     private float $dailyJitter;
+
     private float $weekendMultiplier;
+
     private array $monthlySeasonality;
+
     private int $itemsMin;
+
     private int $itemsMax;
+
     private int $qtyMin;
+
     private int $qtyMax;
-    private float $studentRate;
+
+    private float $discountRate;
+
     private array $paymentMix;
+
     private float $payLaterFullRatio;
+
     private float $payLaterPartialRatio;
+
     private float $payableUnpaidRatio;
+
     private int $insertChunk;
 
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('Demo seeding is only allowed in the local/testing environments.');
+        }
+
         $this->loadConfig();
         $this->rng = $this->makeRng(20220101);
         $this->resolveUserIds();
@@ -433,7 +482,7 @@ class CafeSeeder extends Seeder
         $this->seedOrdersAndStock();
         $this->finalizeBatchesAndPayments();
 
-        $this->command?->info('CafeSeeder selesai: data ' . $this->start->toDateString() . ' s/d ' . $this->end->toDateString() . '.');
+        $this->command?->info('DemoCafeSeeder selesai: data '.$this->start->toDateString().' s/d '.$this->end->toDateString().'.');
     }
 
     private function loadConfig(): void
@@ -453,7 +502,7 @@ class CafeSeeder extends Seeder
         $this->itemsMax = max($this->itemsMin, self::ITEMS_MAX);
         $this->qtyMin = max(1, self::QTY_MIN);
         $this->qtyMax = max($this->qtyMin, self::QTY_MAX);
-        $this->studentRate = self::STUDENT_DISCOUNT_RATE;
+        $this->discountRate = (float) env('SEED_DISCOUNT_RATE', self::DISCOUNT_RATE);
         $this->paymentMix = self::PAYMENT_MIX;
         $this->payLaterFullRatio = self::PAY_LATER_FULLY_PAID_RATIO;
         $this->payLaterPartialRatio = self::PAY_LATER_PARTIAL_RATIO;
@@ -472,18 +521,38 @@ class CafeSeeder extends Seeder
 
     private function truncateTables(): void
     {
-        DB::statement('SET session_replication_role = replica');
-
-        foreach ([
-            'stock_movements', 'stock_adjustments', 'order_payments', 'batch_payments',
-            'order_items', 'orders', 'menu_ingredients', 'menus',
-            'ingredient_batches', 'ingredients', 'menu_categories', 'cafe_tables',
-            'cashier_histories',
-        ] as $table) {
-            DB::table($table)->truncate();
+        // Pertahanan berlapis: bahkan `db:seed --class=DemoCafeSeeder` langsung
+        // tidak boleh mengosongkan database non-demo.
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('Refusing to truncate tables outside local/testing.');
         }
 
-        DB::statement('SET session_replication_role = DEFAULT');
+        $driver = DB::getDriverName();
+
+        match ($driver) {
+            'pgsql' => DB::statement('SET session_replication_role = replica'),
+            'mysql', 'mariadb' => DB::statement('SET FOREIGN_KEY_CHECKS=0'),
+            'sqlite' => Schema::disableForeignKeyConstraints(),
+            default => null,
+        };
+
+        try {
+            foreach ([
+                'stock_movements', 'stock_adjustments', 'order_payments', 'batch_payments',
+                'order_items', 'orders', 'menu_ingredients', 'menus',
+                'ingredient_batches', 'ingredients', 'menu_categories', 'cafe_tables',
+                'cashier_histories',
+            ] as $table) {
+                DB::table($table)->truncate();
+            }
+        } finally {
+            match ($driver) {
+                'pgsql' => DB::statement('SET session_replication_role = DEFAULT'),
+                'mysql', 'mariadb' => DB::statement('SET FOREIGN_KEY_CHECKS=1'),
+                'sqlite' => Schema::enableForeignKeyConstraints(),
+                default => null,
+            };
+        }
     }
 
     private function seedCategories(): void
@@ -536,11 +605,11 @@ class CafeSeeder extends Seeder
                 'price' => $def['price'],
                 'cost_price' => (int) round($def['price'] * 0.6),
                 'status' => 'active',
-                'discounted_price' => $def['price'] - $def['cashback'],
+                'discounted_price' => $def['price'] - $def['discount'],
             ]);
             $this->menuIds[$name] = $menu->id;
             $this->menuNormalPrice[$name] = $def['price'];
-            $this->menuStudentPrice[$name] = $def['price'] - $def['cashback'];
+            $this->menuDiscountedPrice[$name] = $def['price'] - $def['discount'];
             $this->menuCostPrice[$name] = (int) round($def['price'] * 0.6);
             $this->menuIngredientsByName[$name] = $def['ingredients'];
         }
@@ -665,7 +734,7 @@ class CafeSeeder extends Seeder
 
                 $rows[] = [
                     'user_id' => $cashierId,
-                    'session_id' => 'shift-' . $date->format('Ymd') . '-' . ($n + 1),
+                    'session_id' => 'shift-'.$date->format('Ymd').'-'.($n + 1),
                     'started_at' => $startedAt->toDateTimeString(),
                     'ended_at' => $endedAt->toDateTimeString(),
                     'last_activity_at' => $endedAt->toDateTimeString(),
@@ -722,7 +791,7 @@ class CafeSeeder extends Seeder
             }
 
             $menus = $this->pickMenus();
-            $isStudent = $this->rng->int(1, 10000) <= (int) round($this->studentRate * 10000);
+            $hasDiscountAccess = $this->rng->int(1, 10000) <= (int) round($this->discountRate * 10000);
             $paymentMethod = $this->pickPaymentMethod();
             $outcome = $paymentMethod === 'pay_later' ? $this->pickPayLaterOutcome() : null;
             $status = $paymentMethod === 'pay_later'
@@ -732,7 +801,7 @@ class CafeSeeder extends Seeder
             $items = [];
             $total = 0;
             foreach ($menus as $menuName => $qty) {
-                $unitPrice = $isStudent ? $this->menuStudentPrice[$menuName] : $this->menuNormalPrice[$menuName];
+                $unitPrice = $hasDiscountAccess ? $this->menuDiscountedPrice[$menuName] : $this->menuNormalPrice[$menuName];
                 $subtotal = $unitPrice * $qty;
                 $total += $subtotal;
                 $items[] = [
@@ -883,6 +952,7 @@ class CafeSeeder extends Seeder
 
             if ($quantity <= 0) {
                 $index++;
+
                 continue;
             }
 
@@ -1209,19 +1279,43 @@ class CafeSeeder extends Seeder
 
     private function updateBatchRows(array $rows): void
     {
-        $values = [];
-        $bindings = [];
-        foreach ($rows as $row) {
-            $values[] = '(?::bigint, ?::numeric, ?)';
-            $bindings[] = $row['id'];
-            $bindings[] = $row['quantity'];
-            $bindings[] = $row['payment_status'];
+        // Update dalam batch kecil agar jumlah parameter terikat tetap di bawah
+        // batas setiap driver (SQLite default ~999). Ekspresi CASE portabel
+        // di PostgreSQL, MySQL, dan SQLite; bentuk `UPDATE ... FROM (VALUES ...)`
+        // sebelumnya membutuhkan cast khusus PostgreSQL.
+        foreach (array_chunk($rows, 100) as $chunk) {
+            $quantityCases = [];
+            $statusCases = [];
+            $idPlaceholders = [];
+            $bindings = [];
+
+            foreach ($chunk as $row) {
+                // PostgreSQL mengikat parameter CASE sebagai text, sedangkan
+                // kolom quantity bertipe numeric. CAST eksplisit portabel di
+                // PostgreSQL, MySQL, dan SQLite.
+                $quantityCases[] = 'WHEN ? THEN CAST(? AS DECIMAL(10,3))';
+                $bindings[] = $row['id'];
+                $bindings[] = $row['quantity'];
+            }
+
+            foreach ($chunk as $row) {
+                $statusCases[] = 'WHEN ? THEN ?';
+                $bindings[] = $row['id'];
+                $bindings[] = $row['payment_status'];
+            }
+
+            foreach ($chunk as $row) {
+                $idPlaceholders[] = '?';
+                $bindings[] = $row['id'];
+            }
+
+            $sql = 'UPDATE ingredient_batches SET '
+                .'quantity = CASE id '.implode(' ', $quantityCases).' END, '
+                .'payment_status = CASE id '.implode(' ', $statusCases).' END '
+                .'WHERE id IN ('.implode(', ', $idPlaceholders).')';
+
+            DB::update($sql, $bindings);
         }
-
-        $sql = 'UPDATE ingredient_batches AS ib SET quantity = v.quantity, payment_status = v.payment_status '
-            . 'FROM (VALUES ' . implode(', ', $values) . ') AS v(id, quantity, payment_status) WHERE ib.id = v.id';
-
-        DB::update($sql, $bindings);
     }
 
     private function batchPaymentRow(int $batchId, int $amount, string $receivedAt): array

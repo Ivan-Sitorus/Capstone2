@@ -41,8 +41,8 @@ class ViewStockPurchaseDetailAction extends Action
                         TextEntry::make('ingredientBatch.total_cost')
                             ->label('Harga Total')
                             ->formatStateUsing(fn ($state, $record) => Formatter::rupiah((float) $state)
-                                . ' / ' . Formatter::number((float) ($record->ingredientBatch?->initial_quantity ?? $record->ingredientBatch?->quantity ?? 0), 2)
-                                . ' ' . ($record->ingredientBatch?->ingredient?->unit?->value ?? '')),
+                                .' / '.Formatter::number((float) ($record->ingredientBatch?->initial_quantity ?? $record->ingredientBatch?->quantity ?? 0), 2)
+                                .' '.($record->ingredientBatch?->ingredient?->unit?->value ?? '')),
                         TextEntry::make('ingredientBatch.allow_expired_usage')
                             ->label('Bisa Kedaluwarsa')
                             ->formatStateUsing(fn ($state): string => $state ? 'Ya' : 'Tidak'),

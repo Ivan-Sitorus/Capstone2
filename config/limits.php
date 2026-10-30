@@ -1,0 +1,45 @@
+<?php
+
+/*
+ | Batas query dan mode degradasi.
+ |
+ | Semua nilai bisa ditimpa lewat environment variable agar profil
+ | prod-postgres, prod-tidb, dan lite-sqlite memakai angka yang berbeda
+ | tanpa mengubah kode. Angka di bawah adalah default awal dari plan
+ | (bagian 19.2) dan boleh disesuaikan setelah benchmark Gate T0.
+ */
+return [
+    // Batas rentang tanggal per fitur (hari kalender, inklusif).
+    'dashboard_max_days' => (int) env('LIMIT_DASHBOARD_MAX_DAYS', 30),
+    'report_max_days' => (int) env('LIMIT_REPORT_MAX_DAYS', 366),
+    'stock_usage_max_days' => (int) env('LIMIT_STOCK_USAGE_MAX_DAYS', 90),
+    'customer_history_max_days' => (int) env('LIMIT_CUSTOMER_HISTORY_MAX_DAYS', 90),
+    'datamining_training_max_days' => (int) env('LIMIT_DATAMINING_TRAINING_MAX_DAYS', 365),
+    'datamining_forecast_max_days' => (int) env('LIMIT_DATAMINING_FORECAST_MAX_DAYS', 90),
+
+    // Batas jumlah baris: export di-queue dan dipecah per chunk,
+    // tabel interaktif memakai pagination/LIMIT.
+    'export_max_rows' => (int) env('LIMIT_EXPORT_MAX_ROWS', 100000),
+    'interactive_max_rows' => (int) env('LIMIT_INTERACTIVE_MAX_ROWS', 5000),
+
+    // File export di disk privat dibersihkan setelah N hari.
+    'export_retention_days' => (int) env('LIMIT_EXPORT_RETENTION_DAYS', 7),
+
+    /*
+     | Mode degradasi.
+     |
+     | LIMIT_MODE menimpa perhitungan RU (mis. saat maintenance manual).
+     | LIMIT_RU_PERCENT diisi health check/monitoring; 0 berarti belum ada
+     | data sehingga mode tetap NORMAL.
+     */
+    'mode' => env('LIMIT_MODE'),
+    'ru_percent' => (float) env('LIMIT_RU_PERCENT', 0),
+
+    // Ambang batas RU dalam persen. 70/90/100 sesuai plan bagian 19.5.
+    'conserve_ru_percent' => (float) env('LIMIT_CONSERVE_RU_PERCENT', 70),
+    'read_only_ru_percent' => (float) env('LIMIT_READ_ONLY_RU_PERCENT', 90),
+    'maintenance_ru_percent' => (float) env('LIMIT_MAINTENANCE_RU_PERCENT', 100),
+
+    // Query yang lebih lambat dari ini harus pindah ke queue.
+    'max_query_seconds' => (float) env('LIMIT_MAX_QUERY_SECONDS', 5),
+];

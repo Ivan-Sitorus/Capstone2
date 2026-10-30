@@ -3,13 +3,16 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Support\ChartPalette;
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Support\RawJs;
 use Filament\Widgets\BarChartWidget;
 
 class FeatureImportanceChartWidget extends BarChartWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
@@ -20,7 +23,7 @@ class FeatureImportanceChartWidget extends BarChartWidget
 
     protected function getData(): array
     {
-        $run = DataminingRun::find($this->runId);
+        $run = DataminingPayload::run($this->runId);
         $rows = $run?->payload['feature_importance'] ?? [];
 
         $labels = array_map(fn (array $r): string => (string) ($r['item'] ?? $r['bahan'] ?? ''), $rows);
@@ -44,7 +47,7 @@ class FeatureImportanceChartWidget extends BarChartWidget
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 

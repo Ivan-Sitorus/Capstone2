@@ -19,6 +19,7 @@ class AuthController extends Controller
     public function __construct(
         protected CashierHistoryService $cashierHistoryService
     ) {}
+
     public function showLogin(): Response
     {
         return Inertia::render('Auth/Login');
@@ -86,7 +87,7 @@ class AuthController extends Controller
             return redirect()->to('/admin');
         }
 
-        return redirect()->route('kasir.new-order');
+        return redirect()->route('kasir.order.create');
     }
 
     public function logout(Request $request): RedirectResponse

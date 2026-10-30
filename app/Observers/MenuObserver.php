@@ -14,8 +14,8 @@ class MenuObserver
 
     public function deleted(Menu $menu): void
     {
-        // Soft deletes also fire `deleted`; without this the cached model would
-        // keep an orderable menu alive after it was removed from the catalog.
+        // Soft delete juga memicu `deleted`; tanpa ini model di cache akan
+        // tetap menganggap menu bisa dipesan setelah dihapus dari katalog.
         $this->forgetCachedMenu($menu);
     }
 
@@ -23,7 +23,6 @@ class MenuObserver
     {
         Cache::forget('customer_menu');
         Cache::forget('menu_categories_cashier');
-        Cache::forget('menu_categories_cashier_v2');
         Cache::forget("menu_{$menu->id}");
     }
 }

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\MenuStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
+use App\Enums\PaymentMethod;
 use App\Exceptions\MenuUnavailableException;
 use App\Http\Requests\StoreOrderRequest;
 use App\Models\Menu;
@@ -30,18 +31,21 @@ class PlaceCashierOrderAction
                 'order_type' => OrderType::Cashier->value,
                 'payment_method' => $request->payment_method,
                 'customer_name' => $request->customer_name,
-                'status' => OrderStatus::Pending->value,
+                'phone' => $request->phone,
+                'status' => $request->payment_method === PaymentMethod::PayLater->value
+                    ? OrderStatus::Unpaid->value
+                    : OrderStatus::Pending->value,
                 'total_amount' => 0,
             ]);
 
-            $isMahasiswa = (bool) $request->input('is_mahasiswa', false);
+            $hasDiscountAccess = (bool) $request->input('has_discount_access', false);
             $total = 0;
             $itemsToInsert = [];
 
             $menuIds = collect($request->items)->pluck('menu_id')->unique()->all();
-            // Lock the referenced menus for the duration of the transaction and
-            // re-check the status from fresh rows: the POS grid/cache may still
-            // show a menu that was deactivated between page load and submit.
+            // Kunci menu yang dirujuk selama transaksi dan periksa ulang
+            // statusnya dari baris terbaru: grid/cache POS bisa saja masih
+            // menampilkan menu yang dinonaktifkan antara muat halaman dan kirim.
             $menus = Menu::whereIn('id', $menuIds)->lockForUpdate()->get()->keyBy('id');
 
             foreach ($request->items as $position => $item) {
@@ -53,9 +57,7 @@ class PlaceCashierOrderAction
                     );
                 }
 
-                $unitPrice = ($isMahasiswa && $menu->is_student_discount && $menu->student_price !== null)
-                    ? $menu->student_price
-                    : $menu->price;
+                $unitPrice = $menu->priceFor($hasDiscountAccess);
                 $subtotal = $unitPrice * (int) $item['quantity'];
 
                 $itemsToInsert[] = [

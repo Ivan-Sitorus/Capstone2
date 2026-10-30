@@ -14,22 +14,22 @@ use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class CashierNewOrderController extends Controller
+class CashierOrderCreateController extends Controller
 {
     public function index(): Response
     {
-        // Cache 5 minutes: menu rarely changes, admin can clear cache when
-        // updating menu.
+        // Cache 5 menit: menu jarang berubah, admin dapat membersihkan cache saat
+        // memperbarui menu.
         //
-        // Only the columns the POS grid actually reads are selected. The cashier
-        // page has no use for cost_price or the ingredient/batch graph (which
-        // carries supplier names, batch costs and payment status), so none of
-        // that ever leaves the server.
-        $categories = Cache::remember('menu_categories_cashier_v2', 300, fn () => Category::query()
+        // Hanya kolom yang benar-benar dibaca grid POS yang dipilih. Halaman
+        // kasir tidak membutuhkan cost_price atau graf bahan/batch (yang
+        // membawa nama pemasok, biaya batch, dan status pembayaran), sehingga
+        // tidak ada data itu yang keluar dari server.
+        $categories = Cache::remember('menu_categories_cashier', 300, fn () => Category::query()
             ->select(['id', 'name'])
             ->with([
                 'menus' => fn ($q) => $q
-                    ->select(['id', 'category_id', 'name', 'price'])
+                    ->select(['id', 'category_id', 'name', 'price', 'discounted_price'])
                     ->where('status', MenuStatus::Active->value)
                     ->orderBy('name'),
             ])
@@ -37,7 +37,7 @@ class CashierNewOrderController extends Controller
             ->get()
         );
 
-        return Inertia::render('Cashier/NewOrder', ['categories' => $categories]);
+        return Inertia::render('Cashier/CreateOrder', ['categories' => $categories]);
     }
 
     public function store(StoreOrderRequest $request, PlaceCashierOrderAction $action): RedirectResponse
@@ -50,7 +50,7 @@ class CashierNewOrderController extends Controller
                 ->with('order_id', $result['order_id'])
                 ->with('order_total', $result['order_total'])
                 ->with('order_code', $result['order_code']);
-        } catch (MenuUnavailableException | InsufficientStockException $e) {
+        } catch (MenuUnavailableException|InsufficientStockException $e) {
             return back()
                 ->with('error', $e->getMessage());
         } catch (\RuntimeException $e) {

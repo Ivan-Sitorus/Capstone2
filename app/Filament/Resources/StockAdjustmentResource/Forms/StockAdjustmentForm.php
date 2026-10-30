@@ -39,7 +39,7 @@ class StockAdjustmentForm
                 ->required()
                 ->prefix(fn (Get $get) => $get('adjustment_type') === AdjustmentType::Decrease->value ? '-' : '+')
                 ->suffix(fn (Get $get) => $get('ingredient_id')
-                    ? ' ' . (Ingredient::find($get('ingredient_id'))?->unit?->value ?? '')
+                    ? ' '.(Ingredient::find($get('ingredient_id'))?->unit?->value ?? '')
                     : ''
                 ),
             Textarea::make('reason')

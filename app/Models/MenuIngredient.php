@@ -11,17 +11,17 @@ class MenuIngredient extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        "menu_id",
-        "ingredient_id",
-        "quantity_used",
-        "unit",
+        'menu_id',
+        'ingredient_id',
+        'quantity_used',
+        'unit',
     ];
 
     protected function casts(): array
     {
         return [
-            "quantity_used" => "decimal:3",
-            "unit" => Unit::class,
+            'quantity_used' => 'decimal:3',
+            'unit' => Unit::class,
         ];
     }
 

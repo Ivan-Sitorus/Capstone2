@@ -21,11 +21,10 @@ class IngredientBatch extends Model
         $query->where('quantity', '>', 0)
             ->where(function (Builder $q) {
                 $q->whereNull('expiry_date')
-                  ->orWhereDate('expiry_date', '>', now())
-                  ->orWhere('allow_expired_usage', true);
+                    ->orWhereDate('expiry_date', '>', now())
+                    ->orWhere('allow_expired_usage', true);
             });
     }
-
 
     protected static function booted(): void
     {

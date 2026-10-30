@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Actions\UploadQrisProofAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
@@ -27,18 +28,18 @@ class OrderProcessingService
         }
 
         $order->load('items.menu');
-        $items = $order->items->map(fn($i) => ['menu_id' => $i->menu_id, 'quantity' => $i->quantity])->toArray();
+        $items = $order->items->map(fn ($i) => ['menu_id' => $i->menu_id, 'quantity' => $i->quantity])->toArray();
         $fulfillment = $this->inventoryService->canFulfillOrder($items);
-        if (!$fulfillment['can_fulfill']) {
+        if (! $fulfillment['can_fulfill']) {
             $first = $fulfillment['insufficient_ingredients'][0];
             $name = $first['ingredient_name'] ?? $first['menu_name'] ?? 'item';
             throw new InsufficientStockException("Stok '{$name}' tidak mencukupi.");
         }
 
         $updated = DB::transaction(function () use ($order) {
-            // Conditional update: only the cashier whose read still matches the
-            // stored status may move the order to processing. A concurrent
-            // cashier gets 0 affected rows and is rejected by the caller.
+            // Update bersyarat: hanya kasir yang bacaannya masih cocok dengan
+            // status tersimpan yang boleh memindahkan pesanan ke diproses. Kasir
+            // bersamaan mendapat 0 baris terpengaruh dan ditolak oleh pemanggil.
             $affected = Order::whereKey($order->id)
                 ->where('status', OrderStatus::Pending->value)
                 ->update([
@@ -68,17 +69,17 @@ class OrderProcessingService
         return $this->processOrder($order, PaymentMethod::Cash);
     }
 
-    public function confirmQris(Order $order): array
-    {
-        return $this->processOrder($order, PaymentMethod::Qris);
-    }
-
+    /**
+     * Tolak bukti QRIS. Status berakhir di Rejected; pelanggan boleh mengunggah
+     * ulang sampai batas 3 kali, lalu kasir memutuskan lagi.
+     */
     public function rejectQrisProof(Order $order, ?string $reason): void
     {
         $proofPath = $order->payment_proof;
 
         DB::transaction(function () use ($order, $reason) {
             $affected = Order::whereKey($order->id)
+                ->where('status', OrderStatus::Pending->value)
                 ->where('qris_status', QrisStatus::ProofSubmitted->value)
                 ->update([
                     'qris_status' => QrisStatus::Rejected->value,
@@ -92,16 +93,20 @@ class OrderProcessingService
         });
 
         if ($proofPath) {
-            Storage::disk('public')->delete($proofPath);
+            Storage::disk(UploadQrisProofAction::DISK)->delete($proofPath);
         }
     }
 
+    /**
+     * Terima bukti yang sudah diunggah dan lanjutkan pesanan ke dapur.
+     */
     public function acceptQrisProof(Order $order): void
     {
         $proofPath = $order->payment_proof;
 
         DB::transaction(function () use ($order) {
             $affected = Order::whereKey($order->id)
+                ->where('status', OrderStatus::Pending->value)
                 ->where('qris_status', QrisStatus::ProofSubmitted->value)
                 ->update([
                     'qris_status' => QrisStatus::Accepted->value,
@@ -119,30 +124,34 @@ class OrderProcessingService
         });
 
         if ($proofPath) {
-            Storage::disk('public')->delete($proofPath);
+            Storage::disk(UploadQrisProofAction::DISK)->delete($proofPath);
         }
     }
 
-    public function requestQrisResubmit(Order $order, ?string $reason): void
+    /**
+     * Terima pembayaran QRIS tanpa bukti (pelanggan memilih melewati unggahan)
+     * dan simpan catatan audit yang eksplisit.
+     */
+    public function acceptQrisWithoutProof(Order $order): void
     {
-        $proofPath = $order->payment_proof;
-
-        DB::transaction(function () use ($order, $reason) {
+        DB::transaction(function () use ($order) {
             $affected = Order::whereKey($order->id)
-                ->where('qris_status', QrisStatus::ProofSubmitted->value)
+                ->where('status', OrderStatus::Pending->value)
+                ->where('payment_method', PaymentMethod::Qris->value)
+                ->whereNull('payment_proof')
                 ->update([
-                    'qris_status' => QrisStatus::ResubmitRequested->value,
-                    'payment_proof' => null,
-                    'rejection_note' => $reason,
+                    'qris_status' => QrisStatus::Accepted->value,
+                    'status' => OrderStatus::Processing->value,
+                    'cashier_id' => Auth::id(),
+                    'qris_note' => 'diterima tanpa bukti',
+                    'processed_at' => now(),
                 ]);
 
             if ($affected === 0) {
-                throw new \RuntimeException('Bukti QRIS sudah diproses oleh kasir lain.');
+                throw new \RuntimeException('Pesanan sudah diproses oleh kasir lain.');
             }
-        });
 
-        if ($proofPath) {
-            Storage::disk('public')->delete($proofPath);
-        }
+            $this->inventoryService->processSaleForOrder($order->refresh());
+        });
     }
 }

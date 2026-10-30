@@ -8,8 +8,8 @@ use App\Support\Formatter;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -17,25 +17,25 @@ use Filament\Tables\Table;
 
 class IngredientsRelationManager extends RelationManager
 {
-    protected static string $relationship = "menuIngredients";
+    protected static string $relationship = 'menuIngredients';
 
-    protected static ?string $title = "Resep (Bahan)";
+    protected static ?string $title = 'Resep (Bahan)';
 
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make("ingredient_id")
-                ->label("Bahan")
-                ->relationship("ingredient", "name")
+            Select::make('ingredient_id')
+                ->label('Bahan')
+                ->relationship('ingredient', 'name')
                 ->required()
                 ->searchable()
                 ->preload()
                 ->native(false)
                 ->live()
                 ->distinct()
-                ->getOptionLabelFromRecordUsing(fn ($record) => $record->name." (".($record->unit?->value ?? '').")"),
-            NumericInput::quantity("quantity_used")
-                ->label("Jumlah per Porsi")
+                ->getOptionLabelFromRecordUsing(fn ($record) => $record->name.' ('.($record->unit?->value ?? '').')'),
+            NumericInput::quantity('quantity_used')
+                ->label('Jumlah per Porsi')
                 ->required()
                 ->minValue(0.001)
                 ->step(0.001),
@@ -47,26 +47,28 @@ class IngredientsRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with('ingredient.batches'))
             ->columns([
-                TextColumn::make("ingredient.name")
-                    ->label("Bahan")
+                TextColumn::make('ingredient.name')
+                    ->label('Bahan')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make("quantity_used")
-                    ->label("Jumlah/Porsi")
+                TextColumn::make('quantity_used')
+                    ->label('Jumlah/Porsi')
                     ->sortable()
-                    ->formatStateUsing(fn ($state, $record) => $state . " " . ($record->ingredient?->unit?->value ?? "")),
-                TextColumn::make("ingredient.total_stock")
-                    ->label("Stok Tersedia")
+                    ->formatStateUsing(fn ($state, $record) => $state.' '.($record->ingredient?->unit?->value ?? '')),
+                TextColumn::make('ingredient.total_stock')
+                    ->label('Stok Tersedia')
                     ->getStateUsing(function ($record) {
                         $stock = $record->ingredient->batches->sum('quantity');
+
                         return Formatter::number((float) $stock, 2);
                     })
-                    ->suffix(fn ($record) => " ".($record->ingredient->unit?->value ?? ""))
+                    ->suffix(fn ($record) => ' '.($record->ingredient->unit?->value ?? ''))
                     ->badge()
                     ->color(function ($record) {
                         $stock = $record->ingredient->batches->sum('quantity');
+
                         return $stock < (float) ($record->ingredient->low_stock_threshold ?? 0)
-                            ? "danger" : "success";
+                            ? 'danger' : 'success';
                     }),
             ])
             ->headerActions([
@@ -81,8 +83,8 @@ class IngredientsRelationManager extends RelationManager
                         if ($menu->menuIngredients()->count() <= 1) {
                             Notification::make()
                                 ->danger()
-                                ->title("Bahan terakhir tidak dapat dihapus")
-                                ->body("Setiap menu minimal harus memiliki satu bahan baku.")
+                                ->title('Bahan terakhir tidak dapat dihapus')
+                                ->body('Setiap menu minimal harus memiliki satu bahan baku.')
                                 ->send();
                             $action->cancel();
                         }

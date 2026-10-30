@@ -2,20 +2,21 @@
 
 namespace App\Support;
 
+use App\Models\CafeTable;
 use App\Models\Order;
 
 /**
- * Anonymous customer identity bound to the Laravel session.
+ * Identitas pelanggan anonim yang terikat ke sesi Laravel.
  *
- * The customer (mahasiswa) flow has no real authentication: the identity form
- * and the order-placement endpoint bind the submitted name/phone to the
- * session, and any order created by that session is recorded. Every
- * customer-facing read/write is then authorised against this session state so
- * that one browser session can never read or mutate another customer's order.
+ * Alur pelanggan tidak memiliki autentikasi sesungguhnya: form identitas
+ * dan endpoint pembuatan pesanan mengikat nama/telepon yang dikirim ke
+ * sesi, dan setiap pesanan yang dibuat sesi tersebut dicatat. Setiap
+ * baca/tulis sisi pelanggan kemudian diotorisasi terhadap state sesi ini agar
+ * satu sesi browser tidak pernah bisa membaca atau mengubah pesanan pelanggan lain.
  *
- * Phone matching is the identity control; the recorded order-id list is the
- * precise ownership control that also covers phone-less orders. Both live in
- * the server-side session, which the client cannot forge.
+ * Pencocokan telepon adalah kontrol identitas; daftar id pesanan yang dicatat
+ * adalah kontrol kepemilikan yang presisi dan juga mencakup pesanan tanpa
+ * telepon. Keduanya berada di sesi sisi server, yang tidak dapat dipalsukan klien.
  */
 final class CustomerSession
 {
@@ -25,11 +26,13 @@ final class CustomerSession
 
     public const ORDERS_KEY = 'customer_orders';
 
+    public const TABLE_KEY = 'customer_table_id';
+
     /**
-     * Bind the submitted customer identity to the current session.
+     * Ikat identitas pelanggan yang dikirim ke sesi saat ini.
      *
-     * Empty values never overwrite a previously bound identity, so a later
-     * phone-less submission cannot silently widen access.
+     * Nilai kosong tidak pernah menimpa identitas yang sudah terikat, sehingga
+     * pengiriman tanpa telepon berikutnya tidak dapat diam-diam memperluas akses.
      */
     public static function bind(?string $name, ?string $phone): void
     {
@@ -46,7 +49,27 @@ final class CustomerSession
     }
 
     /**
-     * Record that this session created the given order.
+     * Ikat meja hasil pindai ke sesi. Pembuatan pesanan membaca meja
+     * dari sini, bukan dari id numerik yang dikirim klien.
+     */
+    public static function bindTable(CafeTable $table): void
+    {
+        session([self::TABLE_KEY => $table->getKey()]);
+    }
+
+    public static function table(): ?CafeTable
+    {
+        $id = session(self::TABLE_KEY);
+
+        if (! is_int($id) && ! (is_string($id) && ctype_digit($id))) {
+            return null;
+        }
+
+        return CafeTable::find((int) $id);
+    }
+
+    /**
+     * Catat bahwa sesi ini membuat pesanan yang diberikan.
      */
     public static function rememberOrder(Order $order): void
     {
@@ -73,11 +96,11 @@ final class CustomerSession
     }
 
     /**
-     * Determine whether the current session owns the given order.
+     * Tentukan apakah sesi saat ini memiliki pesanan yang diberikan.
      *
-     * Ownership is true when the order was created in this session, or when
-     * both the session and the order carry the same non-empty phone (compared
-     * in constant time). Two phone-less orders never match each other.
+     * Kepemilikan benar bila pesanan dibuat di sesi ini, atau bila sesi dan
+     * pesanan membawa nomor telepon non-kosong yang sama (dibandingkan dalam
+     * waktu konstan). Dua pesanan tanpa telepon tidak pernah cocok satu sama lain.
      */
     public static function owns(Order $order): bool
     {

@@ -14,23 +14,19 @@ class CashierActiveOrdersController extends Controller
 {
     public function index(): Response
     {
-        $orders = Order::with(['items.menu', 'cafeTable', 'cashier'])
+        $orders = Order::with(['items.menu', 'cafeTable', 'cashier', 'orderPayments'])
             ->whereNotIn('status', [OrderStatus::Completed->value, OrderStatus::Cancelled->value])
-            ->where('status', '!=', OrderStatus::Unpaid->value)
             ->where(function ($q) {
-                // Orders from cashier: always shown
+                // Pesanan dari kasir: selalu ditampilkan
                 $q->where('order_type', OrderType::Cashier->value)
-                  // Orders from customer via QR:
+                  // Pesanan dari pelanggan via QR:
                     ->orWhere(fn ($q2) => $q2->where('order_type', OrderType::Qr->value)
                         ->where(fn ($q3) =>
-                            // Cash: shown as soon as selected
+                            // Tunai: ditampilkan begitu dipilih.
                             $q3->where('payment_method', PaymentMethod::Cash->value)
-                               // QRIS: shown when proof is submitted (pending) OR confirmed (processing, proof removed)
-                                ->orWhere(fn ($q4) => $q4->where('payment_method', PaymentMethod::Qris->value)
-                                    ->where(fn ($q5) => $q5->whereNotNull('payment_proof')
-                                        ->orWhere('status', OrderStatus::Processing->value)
-                                    )
-                                )
+                               // QRIS: bukti opsional, jadi semua QRIS yang belum
+                               // selesai harus terlihat kasir untuk diterima.
+                                ->orWhere('payment_method', PaymentMethod::Qris->value)
                         )
                     );
             })
@@ -39,9 +35,9 @@ class CashierActiveOrdersController extends Controller
 
         $counts = [
             'all' => $orders->count(),
-'pending' => $orders->where('status', OrderStatus::Pending)->count(),
-                'processing' => $orders->where('status', OrderStatus::Processing)->count(),
-            'belum_bayar' => $orders->where('payment_method', PaymentMethod::PayLater)->count(),
+            'pending' => $orders->where('status', OrderStatus::Pending)->count(),
+            'processing' => $orders->where('status', OrderStatus::Processing)->count(),
+            'belum_bayar' => $orders->filter(fn ($o) => ! $o->is_paid)->count(),
         ];
 
         $ordersData = $orders->map(fn ($o) => [
@@ -54,8 +50,18 @@ class CashierActiveOrdersController extends Controller
             'created_at' => $o->created_at->toISOString(),
             'itemsSummary' => $o->items->map(fn ($i) => $i->quantity.'x '.($i->menu?->name ?? 'Menu dihapus'))->join(', '),
             'total_amount' => $o->total_amount,
-            'payment_proof' => $o->payment_proof ? asset('storage/'.$o->payment_proof) : null,
+            'paid_amount' => $o->paid_amount,
+            'remaining_amount' => $o->remaining_amount,
+            'is_paid' => $o->is_paid,
+            'phone' => $o->phone,
+            'last_payment_date' => $o->orderPayments
+                ->whereNull('voided_at')
+                ->sortByDesc('payment_date')
+                ->first()?->payment_date?->toISOString(),
+            'payment_proof_url' => $o->payment_proof_url,
             'rejection_note' => $o->rejection_note,
+            'qris_note' => $o->qris_note,
+            'qris_status' => $o->qris_status,
             'items' => $o->items->map(fn ($i) => [
                 'name' => $i->menu?->name ?? 'Menu dihapus',
                 'quantity' => $i->quantity,

@@ -2,14 +2,18 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Support\Carbon;
 
 class PredictionsPerDayWidget extends TableWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
@@ -21,8 +25,9 @@ class PredictionsPerDayWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
+            ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
-                $run = DataminingRun::find($this->runId);
+                $run = DataminingPayload::run($this->runId);
                 $predictions = $run?->payload['predictions'] ?? [];
 
                 $rows = [];
@@ -56,7 +61,7 @@ class PredictionsPerDayWidget extends TableWidget
                         }
 
                         try {
-                            return \Illuminate\Support\Carbon::parse($state)->translatedFormat('d M Y');
+                            return Carbon::parse($state)->translatedFormat('d M Y');
                         } catch (\Throwable) {
                             return (string) $state;
                         }

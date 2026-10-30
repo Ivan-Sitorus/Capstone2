@@ -5,14 +5,17 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\PrediksiMenuResource\Pages\ListPrediksiMenu;
 use App\Filament\Resources\PrediksiMenuResource\Pages\ViewPrediksiMenu;
 use App\Filament\Resources\PrediksiMenuResource\Tables\PrediksiMenuTable;
+use App\Filament\Widgets\DataminingBusinessNarrativeWidget;
+use App\Filament\Widgets\DataminingBusinessSummaryWidget;
 use App\Filament\Widgets\DataminingPreprocessingLogsWidget;
 use App\Filament\Widgets\DataminingRunStatsWidget;
 use App\Filament\Widgets\FeatureImportanceChartWidget;
 use App\Filament\Widgets\ForecastVsActualChartWidget;
 use App\Filament\Widgets\PredictionChartWidget;
-use App\Filament\Widgets\PredictionSummaryWidget;
 use App\Filament\Widgets\PredictionsPerDayWidget;
+use App\Filament\Widgets\PredictionSummaryWidget;
 use App\Models\DataminingRun;
+use App\Support\Feature;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables\Table;
@@ -25,9 +28,9 @@ class PrediksiMenuResource extends Resource
 
     protected static ?string $model = DataminingRun::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar-square';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar-square';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Analitik';
+    protected static string|UnitEnum|null $navigationGroup = 'Analitik';
 
     protected static ?string $navigationLabel = 'Prediksi Menu';
 
@@ -38,6 +41,15 @@ class PrediksiMenuResource extends Resource
     protected static ?string $slug = 'prediksi-menu';
 
     protected static ?int $navigationSort = 14;
+
+    public static function canViewAny(): bool
+    {
+        // Halaman analitik mengikuti feature flag profil deployment; Prophet
+        // hanya tersedia bila flag datamining dan prophet sama-sama aktif.
+        return Feature::enabled('datamining')
+            && Feature::enabled('prophet')
+            && parent::canViewAny();
+    }
 
     public static function getEloquentQuery(): Builder
     {
@@ -57,6 +69,14 @@ class PrediksiMenuResource extends Resource
     public static function canDelete($record): bool
     {
         return true;
+    }
+
+    public static function getBusinessWidgets(): array
+    {
+        return [
+            DataminingBusinessSummaryWidget::class,
+            DataminingBusinessNarrativeWidget::class,
+        ];
     }
 
     public static function getResultWidgets(): array

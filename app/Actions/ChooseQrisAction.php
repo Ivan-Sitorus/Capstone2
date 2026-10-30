@@ -18,14 +18,14 @@ class ChooseQrisAction
         }
         $order->update(['payment_method' => PaymentMethod::Qris->value]);
 
-        [$qrisImage, $qrisName] = Cache::remember('qris_settings', 600, fn() => [
-            asset('storage/' . (Setting::get('qris_image') ?? '')),
+        [$qrisImage, $qrisName] = Cache::remember('qris_settings', 600, fn () => [
+            asset('storage/'.(Setting::get('qris_image') ?? '')),
             Setting::get('qris_name') ?? '',
         ]);
 
         return response()->json([
-            'qris_image'   => $qrisImage,
-            'qris_name'    => $qrisName,
+            'qris_image' => $qrisImage,
+            'qris_name' => $qrisName,
             'total_amount' => $order->total_amount,
         ]);
     }

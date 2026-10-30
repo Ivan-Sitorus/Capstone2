@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 
 class Setting extends Model
 {
-    protected $table = 'receipt_and_whatsapp_settings';
+    protected $table = 'app_settings';
 
     protected $fillable = ['key', 'value'];
 
@@ -20,7 +20,7 @@ class Setting extends Model
 
     public static function set(string $key, mixed $value): void
     {
-        // Normalize: DB column is NOT NULL, so null → empty string
+        // Normalkan: kolom DB NOT NULL, jadi null → string kosong
         if ($value === null) {
             $value = '';
         }

@@ -24,7 +24,7 @@ class ViewStockHistory extends ListRecords
 
     public function getTitle(): string
     {
-        return 'Riwayat Stok: ' . ($this->ingredient?->name ?? '');
+        return 'Riwayat Stok: '.($this->ingredient?->name ?? '');
     }
 
     public function table(Table $table): Table

@@ -16,10 +16,12 @@ class StockReconciliationService
     public function __construct(
         protected InventoryService $inventoryService
     ) {}
+
     public static function generateAdjustmentCode(): string
     {
         $dateKey = now()->format('dmy');
         $todayCount = StockAdjustment::whereDate('created_at', today())->count();
+
         return sprintf('ADJ-%s-%d', $dateKey, $todayCount + 1);
     }
 

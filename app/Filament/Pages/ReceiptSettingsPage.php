@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -11,26 +12,30 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
-use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class ReceiptSettingsPage extends Page implements HasForms
 {
     use InteractsWithForms;
 
-    protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedReceiptPercent;
-    protected static string | UnitEnum | null $navigationGroup = 'Transaksi';
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptPercent;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Transaksi';
 
     protected static ?string $navigationLabel = 'Struk & WhatsApp';
 
     protected static ?int $navigationSort = 5;
+
     protected static ?string $title = 'Pengaturan Struk & WhatsApp';
+
     protected static ?string $slug = 'pengaturan-struk-dan-whatsapp';
 
     public ?array $data = [];
+
     public ?array $previewData = [];
+
     public ?string $whatsappPreview = null;
 
     public function getView(): string
@@ -85,7 +90,7 @@ class ReceiptSettingsPage extends Page implements HasForms
                     ->label('Template WhatsApp')
                     ->rows(3)
                     ->maxLength(255)
-                    ->helperText(new \Illuminate\Support\HtmlString('Bisa diisi multi baris (Enter untuk baris baru).<br>Gunakan "(link)" untuk menempatkan tautan struk.')),
+                    ->helperText(new HtmlString('Bisa diisi multi baris (Enter untuk baris baru).<br>Gunakan "(link)" untuk menempatkan tautan struk.')),
             ])
             ->statePath('data');
     }
@@ -97,8 +102,6 @@ class ReceiptSettingsPage extends Page implements HasForms
         foreach ($state as $field => $value) {
             Setting::set($field, $value);
         }
-
-        Cache::flush();
 
         Notification::make()
             ->title('Pengaturan berhasil disimpan')

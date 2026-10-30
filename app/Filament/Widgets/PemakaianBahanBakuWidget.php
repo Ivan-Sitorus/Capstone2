@@ -5,6 +5,8 @@ namespace App\Filament\Widgets;
 use App\Enums\MovementType;
 use App\Filament\Support\ChartPalette;
 use App\Models\Ingredient;
+use App\Support\DbDialect;
+use Carbon\CarbonInterface;
 use Filament\Support\RawJs;
 use Filament\Widgets\LineChartWidget;
 use Illuminate\Support\Carbon;
@@ -13,9 +15,10 @@ use Livewire\Attributes\On;
 
 class PemakaianBahanBakuWidget extends LineChartWidget
 {
-    protected int | string | array $columnSpan = 2;
+    protected int|string|array $columnSpan = 2;
 
     public ?string $from = null;
+
     public ?string $until = null;
 
     private function rangeFrom(): string
@@ -78,7 +81,7 @@ class PemakaianBahanBakuWidget extends LineChartWidget
         return $options ?: null;
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 
@@ -121,6 +124,7 @@ class PemakaianBahanBakuWidget extends LineChartWidget
         $until = Carbon::parse($this->rangeUntil())->translatedFormat('d M Y');
         $ingredient = $this->selectedIngredient();
         $prefix = $ingredient ? "Pemakaian {$ingredient}" : 'Pemakaian Bahan Baku';
+
         return "{$prefix} ({$from} - {$until})";
     }
 
@@ -149,7 +153,7 @@ class PemakaianBahanBakuWidget extends LineChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => $fromDate->translatedFormat('d M Y') . ' - ' . $untilDate->translatedFormat('d M Y'),
+                    'label' => $fromDate->translatedFormat('d M Y').' - '.$untilDate->translatedFormat('d M Y'),
                     'data' => $current,
                     'borderColor' => '#28A745',
                     'backgroundColor' => 'rgba(40, 167, 69, 0.1)',
@@ -157,7 +161,7 @@ class PemakaianBahanBakuWidget extends LineChartWidget
                     'unit' => $unit,
                 ],
                 [
-                    'label' => $previousFrom->translatedFormat('d M Y') . ' - ' . $previousUntil->translatedFormat('d M Y'),
+                    'label' => $previousFrom->translatedFormat('d M Y').' - '.$previousUntil->translatedFormat('d M Y'),
                     'data' => $previous,
                     'borderColor' => '#E8692A',
                     'backgroundColor' => 'rgba(232, 105, 42, 0.1)',
@@ -188,16 +192,16 @@ class PemakaianBahanBakuWidget extends LineChartWidget
             ->where('m.movement_type', MovementType::Sale->value)
             ->whereDate('m.created_at', '>=', $from)
             ->whereDate('m.created_at', '<=', $to)
-            ->selectRaw('m.created_at::date as day, SUM(-m.quantity_change) as total');
+            ->selectRaw(DbDialect::date('m.created_at').' as day, SUM(-m.quantity_change) as total');
 
         if ($ingredient) {
             $query->where('i.name', $ingredient);
         }
 
-        $query->groupByRaw('m.created_at::date')
+        $query->groupByRaw(DbDialect::date('m.created_at'))
             ->get()
             ->each(function ($row) use (&$days) {
-                $day = $row->day instanceof \Carbon\CarbonInterface ? $row->day->toDateString() : substr((string) $row->day, 0, 10);
+                $day = $row->day instanceof CarbonInterface ? $row->day->toDateString() : substr((string) $row->day, 0, 10);
                 if (array_key_exists($day, $days)) {
                     $days[$day] = (float) $row->total;
                 }

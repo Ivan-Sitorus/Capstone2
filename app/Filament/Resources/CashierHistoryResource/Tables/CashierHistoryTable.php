@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CashierHistoryResource\Tables;
 use App\Filament\Resources\CashierHistoryResource;
 use App\Models\CashierHistory;
 use App\Services\CashierHistoryService;
+use App\Support\DbDialect;
 use App\Support\Formatter;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -58,7 +59,7 @@ class CashierHistoryTable
                         ->when(
                             $data['email'] ?? null,
                             fn (Builder $query, string $email): Builder => $query
-                                ->whereHas('user', fn (Builder $q) => $q->where('email', 'ilike', "%{$email}%"))
+                                ->whereHas('user', fn (Builder $q) => $q->whereRaw(DbDialect::likeInsensitive('email'), ["%{$email}%"]))
                         )),
                 Filter::make('started_at')
                     ->schema([

@@ -8,29 +8,29 @@ use App\Models\Setting;
 class WhatsAppReceiptService
 {
     /**
-     * Normalize an Indonesian phone number to international format (62-prefix).
+     * Normalkan nomor telepon Indonesia ke format internasional (prefiks 62).
      *
-     * Rules:
-     *  - Strip all non-digit characters
-     *  - Leading "0" → replace with "62"
-     *  - Leading "8" (without "62" prefix) → prepend "62"
-     *  - Already starts with "62" → keep as-is
+     * Aturan:
+     *  - Buang semua karakter non-digit
+     *  - Awalan "0" → ganti dengan "62"
+     *  - Awalan "8" (tanpa prefiks "62") → tambahkan "62" di depan
+     *  - Sudah diawali "62" → biarkan apa adanya
      */
     public function normalizePhone(string $raw): string
     {
         $digits = preg_replace('/[^0-9]/', '', $raw);
 
         if (str_starts_with($digits, '0')) {
-            $digits = '62' . substr($digits, 1);
+            $digits = '62'.substr($digits, 1);
         } elseif (str_starts_with($digits, '8') && ! str_starts_with($digits, '62')) {
-            $digits = '62' . $digits;
+            $digits = '62'.$digits;
         }
 
         return $digits;
     }
 
     /**
-     * Validate a normalized phone number: must be 10-15 digits, all numeric.
+     * Validasi nomor telepon yang sudah dinormalkan: harus 10-15 digit, semuanya angka.
      */
     public function validatePhone(string $phone): bool
     {
@@ -38,10 +38,10 @@ class WhatsAppReceiptService
     }
 
     /**
-     * Generate a WhatsApp message for the given order.
+     * Buat pesan WhatsApp untuk pesanan yang diberikan.
      *
-     * Reads the `receipt_whatsapp_template` setting and replaces the `(link)`
-     * placeholder with the receipt URL.
+     * Membaca setting `receipt_whatsapp_template` dan mengganti placeholder
+     * `(link)` dengan URL struk.
      */
     public function generateMessage(Order $order): string
     {
@@ -51,10 +51,10 @@ class WhatsAppReceiptService
     }
 
     /**
-     * Build a wa.me click-to-chat link for the given order and phone number.
+     * Bangun tautan click-to-chat wa.me untuk pesanan dan nomor telepon yang diberikan.
      *
-     * Normalizes the phone, generates the message, URL-encodes it,
-     * and returns the full wa.me link.
+     * Menormalkan nomor telepon, membuat pesan, melakukan URL-encode,
+     * dan mengembalikan tautan wa.me lengkap.
      */
     public function buildWaMeLink(Order $order, string $phone): string
     {

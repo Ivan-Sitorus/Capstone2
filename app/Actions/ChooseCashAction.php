@@ -19,10 +19,11 @@ class ChooseCashAction
             DB::transaction(function () use ($order) {
                 $order->update([
                     'payment_method' => PaymentMethod::Cash->value,
-                    'order_code'     => Order::generateCode(),
+                    'order_code' => Order::generateCode(),
                 ]);
             });
         });
+
         return response()->json(['message' => 'ok', 'order_code' => $order->fresh()->order_code]);
     }
 }

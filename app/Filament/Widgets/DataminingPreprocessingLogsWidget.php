@@ -2,14 +2,17 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 
 class DataminingPreprocessingLogsWidget extends TableWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
@@ -21,8 +24,9 @@ class DataminingPreprocessingLogsWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
+            ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
-                $run = DataminingRun::find($this->runId);
+                $run = DataminingPayload::run($this->runId);
                 $logs = $run?->payload['preprocessing_logs'] ?? [];
 
                 return collect($logs)

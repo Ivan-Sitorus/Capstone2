@@ -19,6 +19,7 @@ class StoreOrderRequest extends FormRequest
     ) {
         parent::__construct($query, $request, $attributes, $cookies, $files, $server, $content);
     }
+
     public function authorize(): bool
     {
         return true;
@@ -32,6 +33,8 @@ class StoreOrderRequest extends FormRequest
             'items.*.quantity' => 'required|integer|min:1|max:999999',
             'payment_method' => 'required|in:cash,qris,pay_later',
             'customer_name' => 'nullable|string|max:100',
+            'phone' => 'nullable|string|max:20',
+            'has_discount_access' => 'boolean',
         ];
     }
 
@@ -51,7 +54,7 @@ class StoreOrderRequest extends FormRequest
             $result = $this->inventoryService
                 ->canFulfillOrder($this->input('items'));
 
-            if (!$result['can_fulfill']) {
+            if (! $result['can_fulfill']) {
                 foreach ($result['insufficient_ingredients'] as $item) {
                     $name = $item['menu_name'] ?? $item['ingredient_name'] ?? 'Unknown';
                     $message = "Stok '{$name}' tidak mencukupi. Dibutuhkan: {$item['required']}, Tersedia: {$item['available']}";

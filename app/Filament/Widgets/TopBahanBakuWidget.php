@@ -12,9 +12,10 @@ use Livewire\Attributes\On;
 
 class TopBahanBakuWidget extends BarChartWidget
 {
-    protected int | string | array $columnSpan = 2;
+    protected int|string|array $columnSpan = 2;
 
     public ?string $from = null;
+
     public ?string $until = null;
 
     private function rangeFrom(): string
@@ -39,6 +40,7 @@ class TopBahanBakuWidget extends BarChartWidget
     {
         $from = Carbon::parse($this->rangeFrom())->translatedFormat('d M Y');
         $until = Carbon::parse($this->rangeUntil())->translatedFormat('d M Y');
+
         return "Top 10 Bahan Baku Berdasarkan Biaya Pemakaian ({$from} - {$until})";
     }
 
@@ -71,11 +73,11 @@ class TopBahanBakuWidget extends BarChartWidget
                     'borderWidth' => 0,
                 ],
             ],
-            'labels' => $rows->map(fn ($r) => $r->ingredient_name . ($r->unit ? ' (' . $r->unit . ')' : ''))->values()->all(),
+            'labels' => $rows->map(fn ($r) => $r->ingredient_name.($r->unit ? ' ('.$r->unit.')' : ''))->values()->all(),
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 

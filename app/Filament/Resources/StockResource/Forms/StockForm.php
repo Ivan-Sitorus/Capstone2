@@ -42,7 +42,7 @@ class StockForm
                     ->default(BatchMode::Fefo->value)
                     ->required()
                     ->native(false)
-                    ->helperText(new HtmlString("FEFO: Batch stok dengan kedaluwarsa terdekat dipakai lebih dulu<br>FIFO: Batch stok dengan waktu diterima paling awal dipakai lebih dulu")),
+                    ->helperText(new HtmlString('FEFO: Batch stok dengan kedaluwarsa terdekat dipakai lebih dulu<br>FIFO: Batch stok dengan waktu diterima paling awal dipakai lebih dulu')),
                 Repeater::make('batches')
                     ->relationship('batches')
                     ->label('Stok Awal (Batch)')

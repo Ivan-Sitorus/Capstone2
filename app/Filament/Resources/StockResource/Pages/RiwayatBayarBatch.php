@@ -171,8 +171,9 @@ class RiwayatBayarBatch extends Page implements HasTable
                         Notification::make()
                             ->danger()
                             ->title('Pembayaran melebihi sisa utang')
-                            ->body("Sisa utang: " . Formatter::rupiah(max(0, $remaining)))
+                            ->body('Sisa utang: '.Formatter::rupiah(max(0, $remaining)))
                             ->send();
+
                         return;
                     }
 

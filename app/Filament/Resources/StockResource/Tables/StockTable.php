@@ -7,6 +7,7 @@ use App\Filament\Resources\StockResource;
 use App\Filament\Tables\Components\ColumnInfoTooltip;
 use App\Models\Ingredient;
 use App\Support\Formatter;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -35,22 +36,19 @@ class StockTable
                     ->sortable(),
                 TextColumn::make('nearest_expiry')
                     ->label('Kedaluwarsa Terdekat')
-                    ->getStateUsing(fn (Ingredient $record) =>
-                        $record->batches()
-                            ->where('quantity', '>', 0)
-                            ->whereNotNull('expiry_date')
-                            ->min('expiry_date')
+                    ->getStateUsing(fn (Ingredient $record) => $record->batches()
+                        ->where('quantity', '>', 0)
+                        ->whereNotNull('expiry_date')
+                        ->min('expiry_date')
                     )
                     ->date('d M Y')
-                    ->color(fn ($state) => $state && \Carbon\Carbon::parse($state)->isPast() ? 'danger' : null)
-                    ->sortable(query: fn ($query, string $direction) =>
-                        $query->orderByRaw('(SELECT MIN(expiry_date) FROM ingredient_batches WHERE ingredient_id = ingredients.id AND quantity > 0 AND expiry_date IS NOT NULL) '.$direction)
+                    ->color(fn ($state) => $state && Carbon::parse($state)->isPast() ? 'danger' : null)
+                    ->sortable(query: fn ($query, string $direction) => $query->orderByRaw('(SELECT MIN(expiry_date) FROM ingredient_batches WHERE ingredient_id = ingredients.id AND quantity > 0 AND expiry_date IS NOT NULL) '.$direction)
                     ),
                 TextColumn::make('low_stock_threshold')
                     ->label('Peringatan Stok Rendah')
-                    ->formatStateUsing(fn ($state) => 
-                        $state === null || $state === '' 
-                            ? '' 
+                    ->formatStateUsing(fn ($state) => $state === null || $state === ''
+                            ? ''
                             : number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.')
                     )
                     ->suffix(fn (Ingredient $record) => ' '.($record->unit?->value ?? ''))
@@ -102,7 +100,7 @@ class StockTable
                             }
                         }),
                 ])
-                ->icon(Heroicon::OutlinedEllipsisVertical),
+                    ->icon(Heroicon::OutlinedEllipsisVertical),
             ])
             ->defaultSort('nearest_expiry', 'asc');
     }

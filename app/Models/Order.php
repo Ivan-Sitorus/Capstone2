@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
+use App\Support\DbDialect;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -21,14 +23,14 @@ class Order extends Model
     use HasFactory, HasUuids;
 
     /**
-     * Unique constraints that are safe to recover from by regenerating the
-     * order code on the next attempt.
+     * Unique constraint yang aman dipulihkan dengan membuat ulang
+     * kode pesanan pada percobaan berikutnya.
      *
      * @var list<string>
      */
     protected const RETRYABLE_UNIQUE_COLUMNS = ['order_code', 'receipt_token'];
 
-    /** Maximum number of attempts to persist an order with a usable code. */
+    /** Jumlah maksimum percobaan menyimpan pesanan dengan kode yang dapat dipakai. */
     protected const MAX_CODE_ATTEMPTS = 5;
 
     protected static function boot(): void
@@ -41,10 +43,10 @@ class Order extends Model
     }
 
     /**
-     * Create a new order, retrying only when the generated order code (or the
-     * receipt token) hits its unique constraint. Any other failure bubbles up
-     * untouched, and the retry is capped so a permanently stuck code cannot
-     * spin forever.
+     * Buat pesanan baru, ulangi hanya saat kode pesanan yang dihasilkan (atau
+     * token struk) menabrak unique constraint. Kegagalan lain dibiarkan naik
+     * tanpa diubah, dan percobaan ulang dibatasi agar kode yang macet permanen
+     * tidak berputar selamanya.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -58,10 +60,10 @@ class Order extends Model
     }
 
     /**
-     * Run the given callback, retrying it only when a unique-constraint
-     * violation points at the order code or receipt token. The callback must
-     * persist a fresh code on every invocation (the model's creating hook
-     * regenerates it for a new instance).
+     * Jalankan callback yang diberikan, ulangi hanya saat pelanggaran
+     * unique constraint menunjuk kode pesanan atau token struk. Callback harus
+     * menyimpan kode baru pada setiap pemanggilan (hook creating model
+     * membuat ulang kode untuk instance baru).
      *
      * @template TReturn
      *
@@ -90,8 +92,8 @@ class Order extends Model
     }
 
     /**
-     * Determine whether the unique violation was caused by a retryable
-     * order-code / receipt-token constraint rather than another column.
+     * Tentukan apakah pelanggaran unik disebabkan constraint kode pesanan /
+     * token struk yang dapat dicoba ulang, bukan kolom lain.
      */
     protected static function isRetryableCodeViolation(UniqueConstraintViolationException $e): bool
     {
@@ -125,13 +127,13 @@ class Order extends Model
     }
 
     /**
-     * Build the next human-readable order code (e.g. "ORD-270926-0001").
+     * Bangun kode pesanan berikutnya yang mudah dibaca (mis. "ORD-270926-0001").
      *
-     * The sequence is derived from the highest numeric suffix already stored
-     * for today, not from a row count, so gaps left by deletions do not cause
-     * a previously used code to be handed out again. Uniqueness under
-     * concurrent inserts is guaranteed by the order_code unique index plus the
-     * retry loop in create()/retryOnCodeCollision().
+     * Urutan diturunkan dari sufiks numerik tertinggi yang sudah tersimpan
+     * untuk hari ini, bukan dari jumlah baris, sehingga celah akibat penghapusan
+     * tidak membuat kode yang pernah dipakai diberikan lagi. Keunikan pada
+     * penyisipan bersamaan dijamin oleh indeks unik order_code ditambah loop
+     * percobaan ulang di create()/retryOnCodeCollision().
      */
     public static function generateCode(): string
     {
@@ -141,7 +143,7 @@ class Order extends Model
 
         $row = static::query()
             ->where('order_code', 'like', $prefix.'%')
-            ->selectRaw("COALESCE(MAX(CAST(SUBSTR(order_code, {$offset}) AS INTEGER)), 0) AS max_suffix")
+            ->selectRaw('COALESCE(MAX('.DbDialect::integerCast("SUBSTR(order_code, {$offset})").'), 0) AS max_suffix')
             ->first();
 
         $next = (int) ($row?->max_suffix ?? 0) + 1;
@@ -160,6 +162,7 @@ class Order extends Model
         'payment_method',
         'payment_proof',
         'rejection_note',
+        'qris_note',
         'total_amount',
         'processed_by',
         'processed_at',
@@ -221,8 +224,8 @@ class Order extends Model
     }
 
     /**
-     * Number of pending orders that need cashier attention.
-     * Single source of truth: used by sidebar badge and count endpoint.
+     * Jumlah pesanan pending yang perlu perhatian kasir.
+     * Sumber kebenaran tunggal: dipakai badge sidebar dan endpoint hitung.
      */
     public static function cashierPendingCount(): int
     {
@@ -230,7 +233,7 @@ class Order extends Model
             ->where(fn ($q) => $q->where('order_type', OrderType::Cashier)
                 ->orWhere(fn ($q2) => $q2->where('order_type', OrderType::Qr)
                     ->where(fn ($q3) => $q3->where('payment_method', PaymentMethod::Cash)
-                        ->orWhere(fn ($q4) => $q4->where('payment_method', PaymentMethod::Qris)->whereNotNull('payment_proof'))
+                        ->orWhere('payment_method', PaymentMethod::Qris)
                     )
                 )
             )->count();
@@ -243,7 +246,7 @@ class Order extends Model
 
     public function isQrisResubmitable(): bool
     {
-        return $this->qris_resubmit_attempts < 3 && $this->qris_status === QrisStatus::ResubmitRequested;
+        return $this->qris_resubmit_attempts < 3 && $this->qris_status === QrisStatus::Rejected;
     }
 
     public function orderPayments(): HasMany
@@ -251,18 +254,51 @@ class Order extends Model
         return $this->hasMany(OrderPayment::class);
     }
 
+    /**
+     * Total pembayaran yang masih berlaku (baris void tidak dihitung).
+     * Pesanan non-utang dianggap lunas karena uang sudah diterima di kasir.
+     */
+    public function getPaidAmountAttribute(): int
+    {
+        if ($this->payment_method !== PaymentMethod::PayLater) {
+            return (int) $this->total_amount;
+        }
+
+        if ($this->relationLoaded('orderPayments')) {
+            return (int) $this->orderPayments->whereNull('voided_at')->sum('amount');
+        }
+
+        return (int) $this->orderPayments()->whereNull('voided_at')->sum('amount');
+    }
+
+    public function getRemainingAmountAttribute(): int
+    {
+        return max(0, (int) $this->total_amount - $this->paid_amount);
+    }
+
+    public function getIsPaidAttribute(): bool
+    {
+        return $this->remaining_amount === 0;
+    }
+
     public function recalculatePaymentStatus(): void
     {
-        $this->load('orderPayments');
-
         if ($this->payment_method !== PaymentMethod::PayLater) {
             return;
         }
 
-        $totalPaid = (float) $this->orderPayments->sum('amount');
+        // Pesanan batal tidak boleh berubah menjadi lunas hanya karena ada
+        // pembayaran lama yang belum di-void.
+        if ($this->status === OrderStatus::Cancelled) {
+            return;
+        }
+
+        $this->load('orderPayments');
+
+        $totalPaid = (float) $this->orderPayments->whereNull('voided_at')->sum('amount');
 
         if ($totalPaid > (float) $this->total_amount) {
-            throw new \RuntimeException('Total pembayaran melebihi harga pesanan.');
+            throw new RuntimeException('Total pembayaran melebihi harga pesanan.');
         }
 
         $this->status = $totalPaid >= (float) $this->total_amount
@@ -274,6 +310,23 @@ class Order extends Model
 
     public function getReceiptUrlAttribute(): string
     {
-        return url('/struk-pesanan/' . $this->receipt_token);
+        return url('/struk-pesanan/'.$this->receipt_token);
+    }
+
+    /**
+     * URL sementara untuk melihat bukti QRIS di disk privat. Ditandatangani dan
+     * hanya berlaku 5 menit agar path file tidak pernah menjadi URL publik.
+     */
+    public function getPaymentProofUrlAttribute(): ?string
+    {
+        if (! $this->payment_proof) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute(
+            'kasir.order.qris.proof',
+            now()->addMinutes(5),
+            ['order' => $this->id],
+        );
     }
 }

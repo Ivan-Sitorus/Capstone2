@@ -12,7 +12,6 @@ use App\Models\Menu;
 use App\Models\Order;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class InventoryService
 {
@@ -64,7 +63,7 @@ class InventoryService
         return DB::transaction(function () use ($items) {
             $stockChanges = [];
 
-            // Pre-load all menus in one query to avoid N+1
+            // Muat semua menu dalam satu query untuk menghindari N+1
             $menuIds = array_unique(array_column($items, 'menu_id'));
             $menus = Menu::with(['menuIngredients.ingredient'])
                 ->whereIn('id', $menuIds)
@@ -124,6 +123,7 @@ class InventoryService
     public function decreaseStockForIngredient(int $ingredientId, float $quantity, array $context = []): array
     {
         $ingredient = Ingredient::findOrFail($ingredientId);
+
         return DB::transaction(function () use ($ingredient, $quantity, $context) {
             return $this->deductIngredientStock($ingredient, $quantity, $context);
         });
@@ -174,8 +174,8 @@ class InventoryService
             ->where('quantity', '>', 0)
             ->where(function ($q) {
                 $q->whereNull('expiry_date')
-                  ->orWhereDate('expiry_date', '>', now())
-                  ->orWhere('allow_expired_usage', true);
+                    ->orWhereDate('expiry_date', '>', now())
+                    ->orWhere('allow_expired_usage', true);
             })
             ->lockForUpdate();
 

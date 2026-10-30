@@ -4,7 +4,9 @@ namespace App\Filament\Resources\StockAdjustmentResource\Pages;
 
 use App\Filament\Resources\StockAdjustmentResource;
 use App\Services\StockReconciliationService;
+use App\Support\LimitGuard;
 use Filament\Actions\CreateAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,7 +18,20 @@ class ListStockAdjustments extends ListRecords
     {
         return [
             CreateAction::make()
+                ->visible(fn (): bool => LimitGuard::allowsWrites())
                 ->using(function (array $data): ?Model {
+                    if (! LimitGuard::allowsWrites()) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Mode baca-saja')
+                            ->body('Sistem sedang dalam mode '.LimitGuard::label().'. Penyesuaian stok tidak dapat disimpan.')
+                            ->send();
+
+                        $this->halt();
+
+                        return null;
+                    }
+
                     try {
                         $rawQuantity = (string) $data['quantity'];
                         $parsedQuantity = (float) str_replace(',', '.', str_replace('.', '', $rawQuantity));
@@ -33,12 +48,13 @@ class ListStockAdjustments extends ListRecords
                             adjustedAt: $data['adjusted_at'] ?? null,
                         );
                     } catch (\RuntimeException $e) {
-                        \Filament\Notifications\Notification::make()
+                        Notification::make()
                             ->title('Gagal membuat penyesuaian')
                             ->body($e->getMessage())
                             ->danger()
                             ->send();
                         $this->halt();
+
                         return null;
                     }
                 }),

@@ -34,24 +34,21 @@ class MovementsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('quantity_change')
                     ->label('Perubahan')
-                    ->formatStateUsing(fn ($state, StockMovement $record) =>
-                        ($state >= 0 ? '+ ' : '- ')
-                        . number_format(abs((float) $state), 0, ',', '.')
-                        . ' ' . ($record->ingredient?->unit?->value ?? '')
+                    ->formatStateUsing(fn ($state, StockMovement $record) => ($state >= 0 ? '+ ' : '- ')
+                        .number_format(abs((float) $state), 0, ',', '.')
+                        .' '.($record->ingredient?->unit?->value ?? '')
                     )
                     ->sortable(),
                 TextColumn::make('quantity_before')
                     ->label('Sebelum')
-                    ->formatStateUsing(fn ($state, StockMovement $record) =>
-                        number_format((float) $state, 0, ',', '.')
-                        . ' ' . ($record->ingredient?->unit?->value ?? '')
+                    ->formatStateUsing(fn ($state, StockMovement $record) => number_format((float) $state, 0, ',', '.')
+                        .' '.($record->ingredient?->unit?->value ?? '')
                     )
                     ->sortable(),
                 TextColumn::make('quantity_after')
                     ->label('Sesudah')
-                    ->formatStateUsing(fn ($state, StockMovement $record) =>
-                        number_format((float) $state, 0, ',', '.')
-                        . ' ' . ($record->ingredient?->unit?->value ?? '')
+                    ->formatStateUsing(fn ($state, StockMovement $record) => number_format((float) $state, 0, ',', '.')
+                        .' '.($record->ingredient?->unit?->value ?? '')
                     )
                     ->sortable(),
                 TextColumn::make('ingredient_batch_id')

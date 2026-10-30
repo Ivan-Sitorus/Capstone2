@@ -90,7 +90,7 @@ class StockHistoryTable
                         $record->movement_type === MovementType::Sale && $record->order => $record->order->order_code,
                         $record->movement_type === MovementType::Purchase && $record->ingredientBatch => $record->ingredientBatch->batch_code,
                         (bool) $record->stock_adjustment_id => StockAdjustment::find($record->stock_adjustment_id)?->code
-                            ?? ('ADJ-' . str_pad($record->stock_adjustment_id, 3, '0', STR_PAD_LEFT)),
+                            ?? ('ADJ-'.str_pad($record->stock_adjustment_id, 3, '0', STR_PAD_LEFT)),
                         default => '-',
                     }),
                 TextColumn::make('ingredient_batch_id')
@@ -98,19 +98,19 @@ class StockHistoryTable
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query
                         ->orWhereHas('ingredientBatch', fn (Builder $q): Builder => $q->where('batch_code', 'like', "%{$search}%"))
                     )
-                    ->formatStateUsing(fn (StockMovement $record): string => $record->ingredientBatch?->batch_code ?? '#' . ($record->ingredient_batch_id ?? '-')),
+                    ->formatStateUsing(fn (StockMovement $record): string => $record->ingredientBatch?->batch_code ?? '#'.($record->ingredient_batch_id ?? '-')),
                 TextColumn::make('quantity_change')
                     ->label('Perubahan')
-                    ->formatStateUsing(fn ($state) => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.') . ' ' . ($ingredient->unit?->value ?? ''))
+                    ->formatStateUsing(fn ($state) => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.').' '.($ingredient->unit?->value ?? ''))
                     ->color(fn (StockMovement $record): string => $record->quantity_change < 0 ? 'danger' : 'success')
                     ->sortable(),
                 TextColumn::make('quantity_before')
                     ->label('Sebelum')
-                    ->formatStateUsing(fn ($state) => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.') . ' ' . ($ingredient->unit?->value ?? ''))
+                    ->formatStateUsing(fn ($state) => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.').' '.($ingredient->unit?->value ?? ''))
                     ->sortable(),
                 TextColumn::make('quantity_after')
                     ->label('Sesudah')
-                    ->formatStateUsing(fn ($state) => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.') . ' ' . ($ingredient->unit?->value ?? ''))
+                    ->formatStateUsing(fn ($state) => number_format((float) $state, (float) $state != (int) $state ? 2 : 0, ',', '.').' '.($ingredient->unit?->value ?? ''))
                     ->sortable(),
             ])
             ->recordActions([

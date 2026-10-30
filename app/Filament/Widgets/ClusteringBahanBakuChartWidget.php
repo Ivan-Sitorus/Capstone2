@@ -3,13 +3,17 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Support\ChartPalette;
+use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
 use App\Models\DataminingRun;
+use App\Support\DataminingPayload;
 use Filament\Support\RawJs;
 use Filament\Widgets\BarChartWidget;
 
 class ClusteringBahanBakuChartWidget extends BarChartWidget
 {
-    protected int | string | array $columnSpan = 'full';
+    use PollsActiveDataminingRun;
+
+    protected int|string|array $columnSpan = 'full';
 
     public ?int $runId = null;
 
@@ -18,14 +22,9 @@ class ClusteringBahanBakuChartWidget extends BarChartWidget
         return 'Rata-rata Jumlah Penggunaan per Klaster';
     }
 
-    protected function getPollingInterval(): ?string
-    {
-        return '5s';
-    }
-
     protected function getData(): array
     {
-        $run = DataminingRun::find($this->runId) ?? DataminingRun::latestCompleted('clustering-bahan-baku');
+        $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('clustering-bahan-baku');
         $summary = $run?->payload['rata_rata_table'] ?? [];
 
         return [
@@ -38,11 +37,11 @@ class ClusteringBahanBakuChartWidget extends BarChartWidget
                     'borderWidth' => 0,
                 ],
             ],
-            'labels' => array_map(fn ($c) => 'Klaster ' . ($c['Klaster'] ?? ''), $summary),
+            'labels' => array_map(fn ($c) => 'Klaster '.($c['Klaster'] ?? ''), $summary),
         ];
     }
 
-    protected function getOptions(): array | RawJs | null
+    protected function getOptions(): array|RawJs|null
     {
         $nf = ChartPalette::idNumberFormat();
 

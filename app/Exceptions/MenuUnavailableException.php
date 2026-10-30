@@ -5,9 +5,7 @@ namespace App\Exceptions;
 use RuntimeException;
 
 /**
- * Thrown when an order references a menu that is missing or no longer active
- * at the moment the order is persisted inside its transaction.
+ * Dilempar saat pesanan merujuk menu yang hilang atau sudah tidak aktif
+ * pada saat pesanan disimpan di dalam transaksinya.
  */
-class MenuUnavailableException extends RuntimeException
-{
-}
+class MenuUnavailableException extends RuntimeException {}

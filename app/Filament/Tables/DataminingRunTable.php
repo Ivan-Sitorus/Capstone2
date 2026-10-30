@@ -10,6 +10,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Carbon;
 use Throwable;
 
 class DataminingRunTable
@@ -54,7 +55,19 @@ class DataminingRunTable
                     ->url(fn (DataminingRun $record): string => $resource::getUrl('view', ['record' => $record])),
                 DeleteAction::make()->label('Hapus'),
             ])
-            ->poll('5s')
+            ->poll(function () use ($table): ?string {
+                $query = $table->getQuery();
+
+                if (! $query) {
+                    return null;
+                }
+
+                $hasRunning = (clone $query)
+                    ->where('status', DataminingRunStatus::Running->value)
+                    ->exists();
+
+                return $hasRunning ? '5s' : null;
+            })
             ->defaultSort('created_at', 'desc');
     }
 
@@ -67,7 +80,7 @@ class DataminingRunTable
             return '-';
         }
 
-        return ($from ?? '-') . ' s/d ' . ($to ?? '-');
+        return ($from ?? '-').' s/d '.($to ?? '-');
     }
 
     private static function formatDate(mixed $value): ?string
@@ -77,7 +90,7 @@ class DataminingRunTable
         }
 
         try {
-            $date = \Illuminate\Support\Carbon::parse($value);
+            $date = Carbon::parse($value);
         } catch (Throwable) {
             return (string) $value;
         }
@@ -97,6 +110,6 @@ class DataminingRunTable
             return '-';
         }
 
-        return (int) $seconds . ' detik';
+        return (int) $seconds.' detik';
     }
 }

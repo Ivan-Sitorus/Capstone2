@@ -16,6 +16,11 @@ class UploadQrisProofAction
     /** Batas jumlah pengunggahan ulang bukti QRIS. */
     public const MAX_RESUBMIT_ATTEMPTS = 3;
 
+    /** Disk privat: bukti tidak boleh bisa diakses lewat URL publik. */
+    public const DISK = 'local';
+
+    public const DIRECTORY = 'qris-proofs';
+
     public function handle(Request $request, Order $order): JsonResponse
     {
         $request->validate([
@@ -26,10 +31,9 @@ class UploadQrisProofAction
             return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
         }
 
-        // A re-upload only counts as a "resubmit" when the cashier explicitly
-        // asked for one. Enforce the cap before touching the stored proof so a
-        // customer cannot loop forever after the limit is reached.
-        $isResubmit = $order->qris_status === QrisStatus::ResubmitRequested;
+        // Unggahan setelah bukti pertama adalah pengunggahan ulang, baik ketika
+        // kasir menolak maupun ketika pelanggan mengganti bukti sendiri.
+        $isResubmit = $order->qris_status !== null;
 
         if ($isResubmit && $order->qris_resubmit_attempts >= self::MAX_RESUBMIT_ATTEMPTS) {
             return response()->json([
@@ -37,35 +41,43 @@ class UploadQrisProofAction
             ], 409);
         }
 
-        if ($order->payment_proof) {
-            Storage::disk('public')->delete($order->payment_proof);
-        }
+        $oldProof = $order->payment_proof;
+        $path = $request->file('proof')->store(self::DIRECTORY, self::DISK);
 
-        $path = $request->file('proof')->store('proofs', 'public');
-
-        Order::retryOnCodeCollision(function () use ($order, $path, $isResubmit) {
+        try {
             DB::transaction(function () use ($order, $path, $isResubmit) {
+                $fresh = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+                if ($fresh->status !== OrderStatus::Pending) {
+                    throw new \RuntimeException('Status pesanan sudah berubah.');
+                }
+
                 $updates = [
-                    'payment_proof'  => $path,
+                    'payment_proof' => $path,
                     'payment_method' => PaymentMethod::Qris->value,
                     'rejection_note' => null,
-                    'qris_status'    => QrisStatus::ProofSubmitted->value,
+                    'qris_note' => null,
+                    'qris_status' => QrisStatus::ProofSubmitted->value,
                 ];
 
                 if ($isResubmit) {
-                    $updates['qris_resubmit_attempts'] = $order->qris_resubmit_attempts + 1;
+                    $updates['qris_resubmit_attempts'] = $fresh->qris_resubmit_attempts + 1;
                 }
 
-                if (!$order->order_code) {
-                    $updates['order_code'] = Order::generateCode();
-                }
-
-                $order->update($updates);
+                $fresh->update($updates);
             });
-        });
+        } catch (\Throwable $e) {
+            Storage::disk(self::DISK)->delete($path);
+
+            throw $e;
+        }
+
+        if ($oldProof) {
+            Storage::disk(self::DISK)->delete($oldProof);
+        }
 
         return response()->json([
-            'message'    => 'Bukti berhasil dikirim',
+            'message' => 'Bukti berhasil dikirim',
             'order_code' => $order->fresh()->order_code,
         ]);
     }

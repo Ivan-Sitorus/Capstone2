@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Cashier;
 
+use App\Actions\UploadQrisProofAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
@@ -10,12 +11,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\InventoryService;
 use App\Services\OrderProcessingService;
+use App\Services\ReceivableService;
+use App\Support\Feature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,8 +42,10 @@ class CashierOrderController extends Controller
                 'customer_name' => $order->customer_name,
                 'phone' => $order->phone,
                 'payment_method' => $order->payment_method,
-                'payment_proof' => $order->payment_proof,
+                'payment_proof_url' => $order->payment_proof_url,
                 'rejection_note' => $order->rejection_note,
+                'qris_note' => $order->qris_note,
+                'qris_status' => $order->qris_status,
                 'created_at' => $order->created_at->toISOString(),
                 'cashier_name' => $order->cashier?->name,
                 'table_number' => $order->cafeTable?->table_number,
@@ -62,16 +68,24 @@ class CashierOrderController extends Controller
 
         $request->validate(['reason' => 'nullable|string|max:255']);
 
-        // Conditional update keyed on the status we just read: if another
-        // cashier processed the order in between, this affects 0 rows and we
-        // refuse to cancel an order that is already being prepared.
+        // Pesanan utang yang sudah menerima pembayaran tidak boleh dibatalkan
+        // kasir: uang sudah masuk dan hanya admin yang dapat melakukan void.
+        if ($order->payment_method === PaymentMethod::PayLater && $order->paid_amount > 0) {
+            return response()->json([
+                'message' => 'Piutang ini sudah memiliki pembayaran. Hubungi admin untuk void pembayaran.',
+            ], 409);
+        }
+
+        // Update bersyarat berdasarkan status yang baru dibaca: jika kasir lain
+        // memproses pesanan di antaranya, update ini mengenai 0 baris dan kita
+        // menolak membatalkan pesanan yang sudah mulai disiapkan.
         $affected = Order::whereKey($order->id)
             ->where('status', $order->status->value)
             ->update([
-                'status'         => OrderStatus::Cancelled->value,
+                'status' => OrderStatus::Cancelled->value,
                 'rejection_note' => $request->reason,
-                'cashier_id'     => Auth::id(),
-                'cancelled_at'   => now(),
+                'cashier_id' => Auth::id(),
+                'cancelled_at' => now(),
             ]);
 
         if ($affected === 0) {
@@ -103,12 +117,13 @@ class CashierOrderController extends Controller
 
         if ($request->status === OrderStatus::Processing->value) {
             $order->load('items.menu');
-            $items = $order->items->map(fn($i) => ['menu_id' => $i->menu_id, 'quantity' => $i->quantity])->toArray();
+            $items = $order->items->map(fn ($i) => ['menu_id' => $i->menu_id, 'quantity' => $i->quantity])->toArray();
             $fulfillment = $inventoryService->canFulfillOrder($items);
 
             if (! $fulfillment['can_fulfill']) {
                 $first = $fulfillment['insufficient_ingredients'][0];
                 $name = $first['ingredient_name'] ?? $first['menu_name'] ?? 'item';
+
                 return response()->json(['message' => "Stok '{$name}' tidak mencukupi."], 409);
             }
         }
@@ -123,9 +138,9 @@ class CashierOrderController extends Controller
                     $data['completed_at'] = now();
                 }
 
-                // Guarded transition: only update when the stored status still
-                // equals the one this cashier read. A second cashier racing the
-                // same pending order gets 0 rows and is rejected below.
+                // Transisi terjaga: hanya update bila status tersimpan masih
+                // sama dengan yang dibaca kasir ini. Kasir kedua yang berlomba
+                // pada pesanan pending yang sama mendapat 0 baris dan ditolak di bawah.
                 $affected = Order::whereKey($order->id)
                     ->where('status', $currentStatus)
                     ->update($data);
@@ -153,18 +168,30 @@ class CashierOrderController extends Controller
         return response()->json(['message' => 'Status diperbarui.']);
     }
 
-    public function confirmPayment(Request $request, Order $order): JsonResponse
+    public function confirmPayment(Request $request, Order $order, ReceivableService $receivableService): JsonResponse
     {
         if ($order->payment_method !== PaymentMethod::PayLater) {
-            return response()->json(['message' => 'Sudah lunas.'], 409);
+            return response()->json(['message' => 'Pesanan ini bukan piutang.'], 409);
         }
-        $request->validate(['payment_method' => 'required|in:cash,qris']);
 
-        $order->update([
-            'payment_method' => $request->payment_method,
-            'cashier_id' => Auth::id(),
-        ]);
-        
+        if ($order->is_paid) {
+            return response()->json(['message' => 'Piutang ini sudah lunas.'], 409);
+        }
+
+        $request->validate(['payment_method' => 'required|in:cash,qris,transfer']);
+
+        try {
+            $receivableService->recordPayment($order, [
+                'amount' => $order->remaining_amount,
+                'payment_method' => $request->payment_method,
+                'payment_date' => now(),
+                'note' => 'Pelunasan dari Pesanan Aktif',
+            ], $request->user());
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => collect($e->errors())->flatten()->first(),
+            ], 422);
+        }
 
         return response()->json(['message' => 'Pembayaran dikonfirmasi.']);
     }
@@ -184,53 +211,37 @@ class CashierOrderController extends Controller
         }
     }
 
-    public function confirmQris(Order $order): JsonResponse|RedirectResponse
-    {
-        if ($order->status !== OrderStatus::Pending || $order->payment_method !== PaymentMethod::Qris) {
-            return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
-        }
-
-        try {
-            return response()->json($this->orderProcessingService->confirmQris($order));
-        } catch (InsufficientStockException $e) {
-            return response()->json(['message' => $e->getMessage()], 409);
-        } catch (\RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function rejectQris(Request $request, Order $order): JsonResponse
-    {
-        if ($order->status !== OrderStatus::Pending || $order->payment_method !== PaymentMethod::Qris) {
-            return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
-        }
-        $request->validate(['note' => 'nullable|string|max:255']);
-
-        if ($order->payment_proof) {
-            Storage::disk('public')->delete($order->payment_proof);
-        }
-
-        $order->update([
-            'payment_proof' => null,
-            'rejection_note' => $request->note,
-        ]);
-
-        return response()->json(['message' => 'Bukti QRIS ditolak.']);
-    }
-
+    /**
+     * Satu pintu penerimaan QRIS:
+     * - bukti sudah diunggah -> terima bukti, hapus file privat;
+     * - belum ada bukti (pelanggan melewati) -> terima dengan catatan audit.
+     */
     public function acceptQrisProof(Order $order): JsonResponse|RedirectResponse
     {
-        if ($order->qris_status !== QrisStatus::ProofSubmitted) {
-            return response()->json(['message' => 'Bukti QRIS tidak dalam status review.'], 409);
+        if ($order->status !== OrderStatus::Pending || $order->payment_method !== PaymentMethod::Qris) {
+            return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
+        }
+
+        // Saat fitur bukti QRIS dimatikan, penerimaan bukti ditutup. Penerimaan
+        // tanpa bukti tetap dibuka agar pembayaran QRIS tidak ikut mati.
+        if ($order->qris_status === QrisStatus::ProofSubmitted && ! Feature::enabled('qris_proof')) {
+            abort(404);
         }
 
         try {
-            $this->orderProcessingService->acceptQrisProof($order);
-            return response()->json(['message' => 'Bukti QRIS diterima. Pesanan diproses.']);
+            if ($order->qris_status === QrisStatus::ProofSubmitted) {
+                $this->orderProcessingService->acceptQrisProof($order);
+            } elseif ($order->qris_status === null && $order->payment_proof === null) {
+                $this->orderProcessingService->acceptQrisWithoutProof($order);
+            } else {
+                return response()->json(['message' => 'Bukti QRIS tidak dalam status review.'], 409);
+            }
+
+            return response()->json(['message' => 'Pembayaran QRIS diterima. Pesanan diproses.']);
         } catch (InsufficientStockException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         } catch (\RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
+            return response()->json(['message' => $e->getMessage()], 409);
         }
     }
 
@@ -244,26 +255,29 @@ class CashierOrderController extends Controller
 
         try {
             $this->orderProcessingService->rejectQrisProof($order, $request->reason);
+
             return response()->json(['message' => 'Bukti QRIS ditolak.']);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         }
     }
 
-    public function requestQrisResubmit(Request $request, Order $order): JsonResponse
+    /**
+     * Sajikan bukti dari disk privat lewat URL bertanda tangan berumur pendek.
+     */
+    public function showQrisProof(Order $order)
     {
-        if ($order->qris_status !== QrisStatus::ProofSubmitted) {
-            return response()->json(['message' => 'Bukti QRIS tidak dalam status review.'], 409);
+        if (! $order->payment_proof) {
+            abort(404);
         }
 
-        $request->validate(['reason' => 'required|string|max:500']);
+        $disk = Storage::disk(UploadQrisProofAction::DISK);
 
-        try {
-            $this->orderProcessingService->requestQrisResubmit($order, $request->reason);
-            return response()->json(['message' => 'Pengunggahan ulang bukti QRIS diminta.']);
-        } catch (\RuntimeException $e) {
-            return response()->json(['message' => $e->getMessage()], 409);
+        if (! $disk->exists($order->payment_proof)) {
+            abort(404);
         }
+
+        return response()->file($disk->path($order->payment_proof));
     }
 
     public function whatsappLink(Request $request, Order $order, WhatsAppReceiptService $waService): JsonResponse

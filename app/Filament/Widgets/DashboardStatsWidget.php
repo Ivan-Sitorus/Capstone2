@@ -13,9 +13,10 @@ use Livewire\Attributes\On;
 
 class DashboardStatsWidget extends StatsOverviewWidget
 {
-    protected int | array | null $columns = 4;
+    protected int|array|null $columns = 4;
 
     public ?string $from = null;
+
     public ?string $until = null;
 
     private function rangeFrom(): string
@@ -39,7 +40,7 @@ class DashboardStatsWidget extends StatsOverviewWidget
     {
         $today = today();
 
-        // Penjualan & Transaksi use filter range
+        // Penjualan & Transaksi memakai filter rentang
         $fromDate = $this->rangeFrom();
         $untilDate = Carbon::parse($this->rangeUntil())->endOfDay();
         $totalRange = (float) Order::whereBetween('created_at', [$fromDate, $untilDate])->sum('total_amount');
@@ -57,8 +58,8 @@ class DashboardStatsWidget extends StatsOverviewWidget
             ->distinct('ingredient_id')
             ->count('ingredient_id');
 
-        $desc = 'Periode ' . Carbon::parse($this->rangeFrom())->translatedFormat('d M Y')
-              . ' - ' . Carbon::parse($this->rangeUntil())->translatedFormat('d M Y');
+        $desc = 'Periode '.Carbon::parse($this->rangeFrom())->translatedFormat('d M Y')
+              .' - '.Carbon::parse($this->rangeUntil())->translatedFormat('d M Y');
 
         return [
             Stat::make('Penjualan', Formatter::rupiah($totalRange))

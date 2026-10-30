@@ -24,8 +24,8 @@ use Filament\Tables\Table;
 
 class ViewCashierHistory extends Page implements HasTable
 {
-    use InteractsWithTable;
     use HasOrderStatusBadge;
+    use InteractsWithTable;
 
     protected static string $resource = CashierHistoryResource::class;
 

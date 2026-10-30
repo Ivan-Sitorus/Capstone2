@@ -20,11 +20,11 @@ class CashierDashboardController extends Controller
         $recentTransactions = $this->dashboardService->getRecentTransactions();
 
         return Inertia::render('Cashier/Dashboard', [
-            'totalSales'        => (float) ($stats->total_penjualan ?? 0),
-            'transactionCount'  => (int)   ($stats->jumlah_transaksi ?? 0),
-            'activeOrders'      => $activeOrders,
-            'cashPending'       => (int)   ($stats->cash_pending ?? 0),
-            'qrisPending'       => (int)   ($stats->qris_pending ?? 0),
+            'totalSales' => (float) ($stats->total_penjualan ?? 0),
+            'transactionCount' => (int) ($stats->jumlah_transaksi ?? 0),
+            'activeOrders' => $activeOrders,
+            'cashPending' => (int) ($stats->cash_pending ?? 0),
+            'qrisPending' => (int) ($stats->qris_pending ?? 0),
             'recentTransactions' => $recentTransactions,
         ]);
     }
@@ -33,14 +33,14 @@ class CashierDashboardController extends Controller
     {
         $user = auth()->user();
 
-        // Pass only the fields the profile page renders; the raw user model
-        // would otherwise expose status, verification and token metadata.
+        // Kirim hanya field yang dirender halaman profil; model user mentah
+        // jika tidak akan membocorkan status, verifikasi, dan metadata token.
         return Inertia::render('Cashier/Profile', [
             'user' => [
-                'id'         => $user->id,
-                'name'       => $user->name,
-                'email'      => $user->email,
-                'role'       => $user->role,
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
                 'created_at' => $user->created_at,
             ],
         ]);
