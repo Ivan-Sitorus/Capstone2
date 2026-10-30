@@ -8,8 +8,9 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 - Kolom `cafe_tables.qr_token` (UUID) dihapus dan diganti `cafe_tables.short_code`
   (`string(8)`, unik, base62 `0-9A-Za-z`).
 - Kode dibuat otomatis oleh `CafeTable::create()`; bila bentrok unik, pembuatan
-  diulang maksimal 5 kali. Baris lama di-backfill oleh migrasi
-  `2026_10_29_000003_replace_cafe_tables_qr_token_with_short_code`.
+  diulang maksimal 5 kali. Kolom dibuat langsung oleh baseline
+  `2026_06_28_000004_create_cafe_tables_table` (lihat
+  `docs/migrations-baseline.md`).
 - Hanya short code yang valid. UUID, id numerik, dan URL `/order?table=...`
   sengaja tidak didukung lagi. QR yang sudah tercetak menjadi tidak valid dan
   harus dicetak ulang.
