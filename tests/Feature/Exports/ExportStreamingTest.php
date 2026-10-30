@@ -502,11 +502,23 @@ class ExportStreamingTest extends TestCase
         $bound = $this->interpolateBindings($sql, $bindings);
         $driver = DB::connection()->getDriverName();
 
-        $rows = match ($driver) {
-            'sqlite' => DB::select('EXPLAIN QUERY PLAN '.$bound),
-            'pgsql' => DB::select('EXPLAIN '.$bound),
-            default => DB::select('EXPLAIN '.$bound),
-        };
+        if ($driver === 'pgsql') {
+            // Dengan tabel kecil, planner PostgreSQL memilih Seq Scan.
+            // Matikan seq scan agar test menguji ketersediaan index, bukan
+            // ukuran tabel statistik.
+            DB::statement('SET enable_seqscan = off');
+
+            try {
+                $rows = DB::select('EXPLAIN '.$bound);
+            } finally {
+                DB::statement('SET enable_seqscan = on');
+            }
+        } else {
+            $rows = match ($driver) {
+                'sqlite' => DB::select('EXPLAIN QUERY PLAN '.$bound),
+                default => DB::select('EXPLAIN '.$bound),
+            };
+        }
 
         return implode("\n", array_map(
             fn ($row): string => implode(' ', array_map('strval', (array) $row)),
