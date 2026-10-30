@@ -9,8 +9,6 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from sklearn.preprocessing import MinMaxScaler
-
 try:
     from .kmeans_utils import select_kmeans
 except ImportError:
@@ -30,6 +28,8 @@ def run_bahan_baku_pipeline(df: pd.DataFrame) -> dict:
     Input : DataFrame dengan kolom: Tanggal, Bahan_Baku, Unit, Jumlah_Digunakan
     Output: dict JSON-serializable
     """
+    from sklearn.preprocessing import MinMaxScaler
+
     logs = []
 
     # ── Cell 3: pilih kolom yang dibutuhkan ───────────────────────────

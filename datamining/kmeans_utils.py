@@ -1,9 +1,10 @@
 import numpy as np
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
 
 
 def select_kmeans(x_train, k_max: int = 10) -> dict:
+    from sklearn.cluster import KMeans
+    from sklearn.metrics import silhouette_score
+
     sil_scores = []
     inertias = []
     labels_by_k = {}

@@ -37,7 +37,9 @@ pembaruan dokumen ini. Yang diperiksa hanya versi terpasang dan
 | Node (engines) | `>=24.22.1` | `package.json` |
 | Node (CI) | 24 | `ci.yml` `NODE_VERSION` |
 | Python (lokal) | 3.12.3 | `python3 --version` |
-| Python (CI) | 3.13 | `ci.yml` `PYTHON_VERSION` |
+| Python (runtime Docker) | 3.15.1 | `datamining/Dockerfile` (`python:3.15.1-slim`) |
+| Python (CI parity) | 3.15.1 | container `python:3.15.1-slim` di `ci.yml` |
+| Python (CI security scan) | 3.13 | `ci.yml` `PYTHON_SECURITY_VERSION` (`pip-audit`, `semgrep`) |
 
 Selisih yang perlu diketahui: mesin pengembangan lokal belum memenuhi
 `config.platform.php` (8.5.5 lawan 8.5.12) dan belum memenuhi
@@ -146,6 +148,13 @@ Hasil 29 Oktober 2026: FastAPI 0.162.0, Starlette 1.9.0, Pydantic 2.14.1;
 image `mining` sebelum deploy. Versi Python lain yang ikut terkunci:
 `uvicorn` 0.54.0, `pandas` 3.1.0, `numpy` 2.5.4, `scikit-learn` 1.9.1,
 `prophet` 1.5.0, `mlxtend` 0.25.0, `pymysql` 1.1.2.
+
+Sejak 30 Oktober 2026, CI parity berjalan di container `python:3.15.1-slim`
+(sama dengan image runtime). Probe wheel `python:3.15.2-slim` menunjukkan
+pandas, scikit-learn, Prophet, mlxtend, numpy, dan scipy sudah punya wheel
+`cp315`; runtime tetap 3.15.1 sampai ada task upgrade tersendiri. Lazy import,
+angka import/RSS, dan perintah reproduksi ada di
+[`datamining/runtime-lazy-imports.md`](datamining/runtime-lazy-imports.md).
 
 ## 6. Yang ditunda dan alasannya
 

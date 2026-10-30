@@ -18,11 +18,11 @@ Input DataFrame kolom: Tanggal, Bahan_Baku, Unit, Jumlah_Digunakan
 Output: dict JSON sesuai kontrak PrediksiBahanBaku.php + prediksi-bahan-baku.blade.php
 """
 
+from __future__ import annotations
+
 import warnings, math
 import numpy as np
 import pandas as pd
-from prophet import Prophet
-from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 try:
     from .prediction import (
@@ -128,6 +128,9 @@ def _preprocess(df: pd.DataFrame):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def run_prediction_pipeline_bahan_baku(df: pd.DataFrame) -> dict:
+    from prophet import Prophet
+    from sklearn.metrics import mean_absolute_error, mean_squared_error
+
     df_capped, unit_map, min_date, max_date, logs = _preprocess(df)
 
     ingredients = df_capped["Bahan_Baku"].unique().tolist()

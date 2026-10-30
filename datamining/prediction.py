@@ -15,11 +15,11 @@ Mengikuti notebook: 1 Model Menu Prophet preprocessing_prediction.ipynb
 - Agregat horizon bisnis 7 dan 30 hari (aditif; field 2 hari tetap)
 """
 
+from __future__ import annotations
+
 import warnings
 import numpy as np
 import pandas as pd
-from prophet import Prophet
-from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 warnings.filterwarnings("ignore")
 
@@ -246,6 +246,8 @@ def build_prophet_model(df_train: pd.DataFrame) -> Prophet:
     Model di-fit hanya pada data train (75%).
     uncertainty_samples=100 (lebih cepat dari default 1000, tetap ada CI).
     """
+    from prophet import Prophet
+
     model = Prophet(
         **PROPHET_COMMON_PARAMS,
         uncertainty_samples=PROPHET_UNCERTAINTY_SAMPLES,
@@ -278,6 +280,8 @@ def evaluate_model(model: Prophet, df_test: pd.DataFrame):
     dihilangkan — sehingga hasil bisnis tetap identik dan proses lebih cepat.
     Prediksi masa depan tetap memakai interval (lihat ``run_prediction_pipeline``).
     """
+    from sklearn.metrics import mean_absolute_error, mean_squared_error
+
     future_test   = df_test[["ds", "is_weekend"]].copy()
     forecast_test = _predict_point_forecast(model, future_test)
 

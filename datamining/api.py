@@ -11,34 +11,42 @@ Keamanan:
   header ``X-API-Key`` atau ``Authorization: Bearer <secret>``. Bila server
   tidak dikonfigurasi, endpoint menolak semua permintaan (fail-closed).
   CORS hanya mengizinkan origin dari env DATAMINING_ALLOWED_ORIGINS.
+
+Import berat (pandas, scikit-learn, Prophet, mlxtend) sengaja ditunda sampai
+fungsi yang memakainya dipanggil. ``GET /health`` dan startup uvicorn cukup
+memuat FastAPI; pipeline hanya membayar biaya import saat benar-benar jalan.
 """
 
+from __future__ import annotations
+
 import hmac, os, warnings, json
+import importlib
 from typing import Optional
-import pandas as pd
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-from sklearn.preprocessing import MinMaxScaler
 
 try:
-    from .prediction    import run_prediction_pipeline, _fill_missing_dates, _cap_iqr
-    from .association   import run_association_pipeline
-    from .bahanbaku     import run_bahan_baku_pipeline
-    from .prediksibaku  import run_prediction_pipeline_bahan_baku
-    from .kmeans_utils  import select_kmeans
-    from .db            import date_bound, date_sql, float_cast_sql, get_adapter, placeholder
+    from .db import date_bound, date_sql, float_cast_sql, get_adapter, placeholder
 except ImportError:
-    from prediction    import run_prediction_pipeline, _fill_missing_dates, _cap_iqr
-    from association   import run_association_pipeline
-    from bahanbaku     import run_bahan_baku_pipeline
-    from prediksibaku  import run_prediction_pipeline_bahan_baku
-    from kmeans_utils  import select_kmeans
-    from db            import date_bound, date_sql, float_cast_sql, get_adapter, placeholder
+    from db import date_bound, date_sql, float_cast_sql, get_adapter, placeholder
 
 warnings.filterwarnings("ignore")
 load_dotenv()
+
+
+def _pipeline_module(name: str):
+    """Import modul pipeline saat dipakai, bukan saat aplikasi diimpor.
+
+    Mendukung dua cara pemuatan yang sudah dipakai repo/test:
+    ``import datamining.api`` (paket) dan ``import api`` dari dalam
+    ``datamining/`` (flat).
+    """
+    if __package__:
+        return importlib.import_module(f".{name}", __package__)
+    return importlib.import_module(name)
+
 
 API_KEY_ENV = "DATAMINING_API_KEY"
 CORS_ORIGINS_ENV = "DATAMINING_ALLOWED_ORIGINS"
@@ -121,6 +129,8 @@ def get_connection():
 
 def fetch_order_data(date_from: Optional[str] = None,
                      date_to:   Optional[str] = None) -> pd.DataFrame:
+    import pandas as pd
+
     ph = placeholder()
     date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
@@ -165,6 +175,8 @@ def fetch_order_data(date_from: Optional[str] = None,
 
 def fetch_association_data(date_from: Optional[str] = None,
                            date_to:   Optional[str] = None) -> pd.DataFrame:
+    import pandas as pd
+
     ph = placeholder()
     date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
@@ -206,6 +218,8 @@ def fetch_association_data(date_from: Optional[str] = None,
 
 def fetch_ingredient_data(date_from: Optional[str] = None,
                           date_to:   Optional[str] = None) -> pd.DataFrame:
+    import pandas as pd
+
     ph = placeholder()
     date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
@@ -251,6 +265,14 @@ def fetch_ingredient_data(date_from: Optional[str] = None,
 
 # ── PIPELINE (mengikuti 2REV_K_Means_REV_Pesanan.ipynb sel per sel) ────────
 def run_pipeline(df: pd.DataFrame) -> dict:
+    import pandas as pd
+    from sklearn.preprocessing import MinMaxScaler
+
+    prediction = _pipeline_module("prediction")
+    select_kmeans = _pipeline_module("kmeans_utils").select_kmeans
+    _fill_missing_dates = prediction._fill_missing_dates
+    _cap_iqr = prediction._cap_iqr
+
     logs = []
 
     # ── Parsing tanggal ───────────────────────────────────────────────────
@@ -445,19 +467,19 @@ def _run_pipeline_for(run_type: str, date_from, date_to) -> dict:
             raise ValueError("Tidak ada data pesanan selesai pada rentang tanggal yang dipilih.")
         if df["Tanggal"].nunique() < 3:
             raise ValueError("Data terlalu sedikit: butuh minimal 3 hari transaksi.")
-        return run_prediction_pipeline(df)
+        return _pipeline_module("prediction").run_prediction_pipeline(df)
 
     if run_type == "association":
         df = fetch_association_data(date_from, date_to)
         if df.empty:
             raise ValueError("Tidak ada data pesanan pada rentang tanggal tersebut.")
-        return run_association_pipeline(df)
+        return _pipeline_module("association").run_association_pipeline(df)
 
     if run_type == "clustering-bahan-baku":
         df = fetch_ingredient_data(date_from, date_to)
         if df.empty:
             raise ValueError("Tidak ada data pemakaian bahan baku pada rentang tanggal yang dipilih.")
-        return run_bahan_baku_pipeline(df)
+        return _pipeline_module("bahanbaku").run_bahan_baku_pipeline(df)
 
     if run_type == "prediction-bahan-baku":
         df = fetch_ingredient_data(date_from, date_to)
@@ -465,7 +487,7 @@ def _run_pipeline_for(run_type: str, date_from, date_to) -> dict:
             raise ValueError("Tidak ada data pemakaian bahan baku pada rentang tanggal yang dipilih.")
         if df["Tanggal"].nunique() < 3:
             raise ValueError("Data terlalu sedikit: butuh minimal 3 hari data.")
-        return run_prediction_pipeline_bahan_baku(df)
+        return _pipeline_module("prediksibaku").run_prediction_pipeline_bahan_baku(df)
 
     raise ValueError(f"Tipe data mining tidak dikenal: {run_type}")
 

@@ -12,7 +12,6 @@ Diurutkan berdasarkan lift tertinggi, diambil TOP 8.
 
 import warnings
 import pandas as pd
-from mlxtend.frequent_patterns import fpgrowth, association_rules as mlxtend_rules
 
 warnings.filterwarnings("ignore")
 
@@ -40,6 +39,8 @@ def preprocess(df: pd.DataFrame):
 
 # ── Pipeline Utama ─────────────────────────────────────────────────────────────
 def run_association_pipeline(df: pd.DataFrame) -> dict:
+    from mlxtend.frequent_patterns import fpgrowth, association_rules as mlxtend_rules
+
     if "Order_id" in df.columns and "ID Pesanan" not in df.columns:
         df = df.rename(columns={"Order_id": "ID Pesanan"})
 

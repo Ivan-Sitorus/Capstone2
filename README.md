@@ -17,7 +17,7 @@ Sistem POS berbasis web PWA untuk kafe (studi kasus MinePOS STIE Totalwin Semara
 | Database | PostgreSQL 18 |
 | Auth | Session-based multi-guard (web/admin) |
 | State (cart) | Zustand + IndexedDB (offline) |
-| Data Mining | Python 3.13 + FastAPI + scikit-learn + Prophet |
+| Data Mining | Python 3.15.1 + FastAPI + scikit-learn + Prophet |
 | Payment | Manual (Cash / QRIS) |
 | Deployment | Docker (FrankenPHP/NGINX) + Vercel (opsional) |
 
