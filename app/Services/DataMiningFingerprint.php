@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class DataMiningFingerprint
@@ -28,6 +29,12 @@ class DataMiningFingerprint
 
     private function maxUpdatedAt(string $table): string
     {
+        // Jangan jalankan query ke kolom yang tidak ada: PostgreSQL menandai
+        // transaksi aborted walaupun exception ditangkap.
+        if (! Schema::hasColumn($table, 'updated_at')) {
+            return '';
+        }
+
         try {
             $value = DB::table($table)->max('updated_at');
         } catch (Throwable) {
