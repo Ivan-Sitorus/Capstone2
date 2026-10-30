@@ -10,7 +10,6 @@ export default function MenuGridItem({ menu, onAdd }) {
         <button
             type="button"
             className="menu-tile"
-            data-sold-out={soldOut ? 'true' : undefined}
             onClick={() => {
                 if (!soldOut) onAdd(menu);
             }}
@@ -20,7 +19,7 @@ export default function MenuGridItem({ menu, onAdd }) {
             <span className="menu-tile__name">{menu.name}</span>
             <span className="menu-tile__price">{formatRupiah(menu.price)}</span>
             {availability.label && (
-                <span className="menu-tile__stock" data-tone={soldOut ? 'danger' : 'warning'}>
+                <span className="menu-tile__stock" data-tone={soldOut ? 'danger' : undefined}>
                     {soldOut ? (
                         <PackageX size={12} strokeWidth={2.25} aria-hidden="true" />
                     ) : (

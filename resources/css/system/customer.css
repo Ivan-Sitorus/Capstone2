@@ -537,27 +537,13 @@ body {
     min-height: 24px;
     padding: 0 var(--space-2);
     border-radius: var(--radius-pill);
-    background: var(--status-warning-bg);
-    color: var(--status-warning-fg);
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg);
     font-size: var(--text-2xs);
     font-weight: var(--weight-bold);
     letter-spacing: 0.01em;
     line-height: 1;
     box-shadow: var(--shadow-xs);
-}
-
-.menu-card__stock[data-tone='danger'] {
-    background: var(--status-danger-bg);
-    color: var(--status-danger-fg);
-}
-
-/*
- * Sold-out is a state, not a transparency trick. Keep the card opaque and let
- * the readable "Habis" chip + disabled control carry the state, so the card
- * and its price never fall below AA contrast.
- */
-.menu-card[data-sold-out='true'] {
-    border-color: var(--border-strong);
 }
 
 .menu-card__body {
@@ -623,6 +609,20 @@ body {
 .menu-card__stepper .ds-stepper {
     justify-content: space-between;
     width: 100%;
+}
+
+.menu-page__more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) 0 var(--space-4);
+}
+
+.menu-page__more-count {
+    margin: 0;
+    font-size: var(--text-md);
+    color: var(--text-muted);
 }
 
 /* ── Cart bar (mobile) ──────────────────────────────────────── */

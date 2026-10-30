@@ -2295,7 +2295,6 @@
 }
 
 .menu-tile:disabled {
-    border-color: var(--c-border-strong);
     background: var(--c-surface-sunken);
     cursor: not-allowed;
 }
@@ -2338,8 +2337,8 @@
     min-height: 24px;
     padding: 0 var(--space-2);
     border-radius: var(--radius-pill);
-    background: var(--c-warning-50);
-    color: var(--c-warning);
+    background: var(--c-blue-50);
+    color: var(--c-text-strong);
     font-size: var(--text-2xs);
     font-weight: var(--weight-bold);
     line-height: 1;

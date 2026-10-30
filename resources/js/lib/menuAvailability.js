@@ -5,6 +5,9 @@
  * dilacak, jadi menu tetap tersedia. Angka 0 berarti habis. `is_available`
  * adalah sumber kebenaran bila server mengirimnya; menu yang hilang dari peta
  * ketersediaan juga dianggap habis.
+ *
+ * `label` is the cashier-facing copy ("Sisa n" / "Habis"). Customer surfaces
+ * only render it while sold out, so they never show a remaining count.
  */
 export function getMenuAvailability(menu) {
     const raw = menu?.available_servings;

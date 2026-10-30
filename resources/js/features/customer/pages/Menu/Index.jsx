@@ -6,11 +6,17 @@
  */
 import { useState, useEffect, useMemo } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
-import { Search, ShoppingBag, Coffee, Package, PackageX } from 'lucide-react';
+import { Search, ShoppingBag, Coffee, PackageX } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/features/customer/hooks/useCart';
 import { Badge, Button, Card, EmptyState, MoneyText, QuantityStepper } from '@/Components/ui/ds';
 import { getMenuAvailability } from '@/lib/menuAvailability';
+
+/*
+ * The catalog ships as one payload, so the DOM is bounded client-side: cards
+ * render in chunks of this size behind "Muat lebih banyak" (U01).
+ */
+const CHUNK_SIZE = 30;
 
 /* ── Menu card ─────────────────────────────────────────────────── */
 function MenuItemCard({
@@ -34,7 +40,7 @@ function MenuItemCard({
     const soldOut = !availability.available;
 
     return (
-        <article className="menu-card" data-sold-out={soldOut ? 'true' : undefined}>
+        <article className="menu-card">
             <div className="menu-card__media">
                 {menu.image ? (
                     <img
@@ -46,16 +52,9 @@ function MenuItemCard({
                 ) : (
                     <Coffee size={28} color="rgba(193,154,107,0.70)" strokeWidth={1.5} aria-hidden="true" />
                 )}
-                {availability.label && (
-                    <span
-                        className="menu-card__stock"
-                        data-tone={soldOut ? 'danger' : 'warning'}
-                    >
-                        {soldOut ? (
-                            <PackageX size={12} strokeWidth={2.25} aria-hidden="true" />
-                        ) : (
-                            <Package size={12} strokeWidth={2.25} aria-hidden="true" />
-                        )}
+                {soldOut && (
+                    <span className="menu-card__stock">
+                        <PackageX size={12} strokeWidth={2.25} aria-hidden="true" />
                         {availability.label}
                     </span>
                 )}
@@ -177,15 +176,11 @@ export default function CustomerMenu({ categories, table }) {
         return list;
     }, [allMenus, activeCategory, search]);
 
-    const grouped = useMemo(() => {
-        if (activeCategory !== 'all') return [{ label: activeCategory, menus: filtered }];
-        const map = {};
-        filtered.forEach((menu) => {
-            if (!map[menu.categoryName]) map[menu.categoryName] = [];
-            map[menu.categoryName].push(menu);
-        });
-        return Object.entries(map).map(([label, menus]) => ({ label, menus }));
-    }, [filtered, activeCategory]);
+    const filterKey = `${activeCategory}|${search}`;
+    const [chunk, setChunk] = useState({ filterKey, count: CHUNK_SIZE });
+    const visibleCount = chunk.filterKey === filterKey ? chunk.count : CHUNK_SIZE;
+    const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+    const hasMore = visible.length < filtered.length;
 
     if (!ready) return null;
 
@@ -295,21 +290,37 @@ export default function CustomerMenu({ categories, table }) {
                                 description="Coba kata kunci atau kategori lain."
                             />
                         ) : activeCategory === 'all' ? (
-                            <div className="menu-grid">{filtered.map(renderCard)}</div>
+                            <div className="menu-grid">{visible.map(renderCard)}</div>
                         ) : (
-                            grouped.map((group) => (
-                                <div key={group.label} className="menu-group">
-                                    <div className="menu-group__head">
-                                        <span className="menu-group__label">{group.label}</span>
-                                        <span className="menu-group__count">
-                                            {group.menus.length} menu
-                                        </span>
-                                    </div>
-                                    <div className="menu-grid">
-                                        {group.menus.map((menu, index) => renderCard(menu, index))}
-                                    </div>
+                            <div className="menu-group">
+                                <div className="menu-group__head">
+                                    <span className="menu-group__label">{activeCategory}</span>
+                                    <span className="menu-group__count">
+                                        {filtered.length} menu
+                                    </span>
                                 </div>
-                            ))
+                                <div className="menu-grid">{visible.map(renderCard)}</div>
+                            </div>
+                        )}
+
+                        {filtered.length > CHUNK_SIZE && (
+                            <div className="menu-page__more">
+                                <p className="menu-page__more-count" aria-live="polite">
+                                    {hasMore
+                                        ? `Menampilkan ${visible.length} dari ${filtered.length} menu`
+                                        : `Semua ${filtered.length} menu ditampilkan`}
+                                </p>
+                                {hasMore && (
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() =>
+                                            setChunk({ filterKey, count: visibleCount + CHUNK_SIZE })
+                                        }
+                                    >
+                                        Muat lebih banyak
+                                    </Button>
+                                )}
+                            </div>
                         )}
                     </div>
 
