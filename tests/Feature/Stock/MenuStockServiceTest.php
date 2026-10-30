@@ -1,0 +1,279 @@
+<?php
+
+namespace Tests\Feature\Stock;
+
+use App\Models\Category;
+use App\Models\Ingredient;
+use App\Models\IngredientBatch;
+use App\Models\Menu;
+use App\Models\MenuIngredient;
+use App\Services\Stock\MenuStockService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class MenuStockServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private MenuStockService $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->service = new MenuStockService;
+    }
+
+    public function test_menu_with_zero_stock_has_zero_available_servings(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 0);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $this->assertSame(
+            [$menu->id => 0],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_zero_and_negative_batches_do_not_produce_servings(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, -5);
+        $this->makeBatch($ingredient, 0);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $this->assertSame(
+            [$menu->id => 0],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_negative_batches_do_not_reduce_positive_stock(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 10);
+        $this->makeBatch($ingredient, -4);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $this->assertSame(
+            [$menu->id => 5],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_menu_without_recipe_is_not_limited(): void
+    {
+        $menu = $this->makeMenu();
+
+        $this->assertSame(
+            [$menu->id => null],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_recipe_rows_without_ingredient_are_ignored(): void
+    {
+        $menu = $this->makeMenu();
+
+        MenuIngredient::create([
+            'menu_id' => $menu->id,
+            'ingredient_id' => null,
+            'quantity_used' => 2,
+            'unit' => 'gram',
+        ]);
+
+        $this->assertSame(
+            [$menu->id => null],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_expired_batch_is_excluded(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 10, ['expiry_date' => now()->subDay()->toDateString()]);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $this->assertSame(
+            [$menu->id => 0],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_expired_batch_counts_when_expired_usage_is_allowed(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 10, [
+            'expiry_date' => now()->subDay()->toDateString(),
+            'allow_expired_usage' => true,
+        ]);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $this->assertSame(
+            [$menu->id => 5],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_soft_deleted_menu_is_missing_from_availability(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 10);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $menu->delete();
+
+        $this->assertSame(
+            [],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_soft_deleted_batch_is_excluded(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 10)->delete();
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $this->assertSame(
+            [$menu->id => 0],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_soft_deleted_ingredient_contributes_no_stock(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 10);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $ingredient->delete();
+
+        $this->assertSame(
+            [$menu->id => 0],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_partial_ingredient_stock_limits_availability(): void
+    {
+        $menu = $this->makeMenu();
+        $beans = $this->makeIngredient('Kopi Bubuk');
+        $milk = $this->makeIngredient('Susu Cair');
+        $this->makeBatch($beans, 10);
+        $this->makeBatch($milk, 6);
+        $this->attachRecipe($menu, $beans, 2);
+        $this->attachRecipe($menu, $milk, 3);
+
+        $this->assertSame(
+            [$menu->id => 2],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_available_servings_are_floored(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 7);
+        $this->attachRecipe($menu, $ingredient, 2);
+
+        $this->assertSame(
+            [$menu->id => 3],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_fifty_menu_lookup_uses_one_query(): void
+    {
+        $menuIds = [];
+
+        for ($i = 0; $i < 50; $i++) {
+            $menu = $this->makeMenu('Menu '.$i);
+            $ingredient = $this->makeIngredient('Bahan '.$i);
+            $this->makeBatch($ingredient, 20);
+            $this->attachRecipe($menu, $ingredient, 4);
+            $menuIds[] = $menu->id;
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $availability = $this->service->availableServingsForMenus($menuIds);
+
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertCount(50, $availability);
+        $this->assertSame(5, $availability[$menuIds[0]]);
+        $this->assertSame(1, $queryCount);
+    }
+
+    public function test_empty_menu_list_makes_no_query(): void
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $availability = $this->service->availableServingsForMenus([]);
+
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertSame([], $availability);
+        $this->assertSame(0, $queryCount);
+    }
+
+    private function makeMenu(string $name = 'Kopi Susu'): Menu
+    {
+        return Menu::create([
+            'category_id' => Category::create(['name' => 'Kopi'])->id,
+            'name' => $name,
+            'price' => 12000,
+            'cost_price' => 7000,
+            'status' => 'active',
+        ]);
+    }
+
+    private function makeIngredient(string $name = 'Kopi Bubuk'): Ingredient
+    {
+        return Ingredient::factory()->create([
+            'name' => $name,
+            'unit' => 'gram',
+            'batch_mode' => 'fefo',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function makeBatch(Ingredient $ingredient, float $quantity, array $attributes = []): IngredientBatch
+    {
+        return IngredientBatch::factory()->create([
+            'ingredient_id' => $ingredient->id,
+            'quantity' => $quantity,
+            'expiry_date' => null,
+            'payment_status' => 'unpaid',
+            ...$attributes,
+        ]);
+    }
+
+    private function attachRecipe(Menu $menu, Ingredient $ingredient, float $quantityUsed): void
+    {
+        MenuIngredient::create([
+            'menu_id' => $menu->id,
+            'ingredient_id' => $ingredient->id,
+            'quantity_used' => $quantityUsed,
+            'unit' => 'gram',
+        ]);
+    }
+}
