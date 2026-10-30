@@ -43,13 +43,13 @@ class SecurityHeaders
     {
         $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval'";
         $styleSrc = "'self' 'unsafe-inline' https://fonts.googleapis.com";
-        $connectSrc = "'self'";
+        $connectSrc = "'self' https://fonts.googleapis.com https://fonts.gstatic.com";
 
         // Vite dev server memakai port lokal dan WebSocket HMR. Hanya aktif di
         // APP_ENV=local; produksi tetap terbatas pada origin aplikasi sendiri.
         if (app()->environment('local')) {
-            $devServer = 'http://localhost:* http://127.0.0.1:* http://[::1]:* '
-                .'ws://localhost:* ws://127.0.0.1:* ws://[::1]:*';
+            $devServer = 'http://localhost:* http://127.0.0.1:* '
+                .'ws://localhost:* ws://127.0.0.1:*';
 
             $scriptSrc .= ' '.$devServer;
             $styleSrc .= ' '.$devServer;

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Security;
 
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use ReflectionMethod;
 use Tests\TestCase;
 
 class SecurityHeadersTest extends TestCase
@@ -25,6 +27,20 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", $csp);
         $this->assertStringContainsString("form-action 'self'", $csp);
         $this->assertStringNotContainsString('localhost', $csp);
+    }
+
+    public function test_local_development_csp_omits_invalid_ipv6_wildcard_sources(): void
+    {
+        $this->app['env'] = 'local';
+
+        $method = new ReflectionMethod(SecurityHeaders::class, 'contentSecurityPolicy');
+        $method->setAccessible(true);
+
+        $csp = $method->invoke(null);
+
+        $this->assertStringContainsString('http://localhost:*', $csp);
+        $this->assertStringContainsString('http://127.0.0.1:*', $csp);
+        $this->assertStringNotContainsString('[::1]', $csp);
     }
 
     public function test_filament_login_response_includes_security_headers(): void
