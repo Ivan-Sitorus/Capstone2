@@ -56,13 +56,6 @@ class CafeProfileSettingsPage extends Page implements HasForms
         ]);
     }
 
-    public function getBreadcrumbs(): array
-    {
-        return [
-            'Identitas Cafe',
-        ];
-    }
-
     public function mount(): void
     {
         $this->form->fill($this->currentState());

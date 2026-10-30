@@ -95,13 +95,6 @@ class AboutSettingsPage extends Page implements HasForms
         ]);
     }
 
-    public function getBreadcrumbs(): array
-    {
-        return [
-            'Tentang Aplikasi',
-        ];
-    }
-
     public function mount(): void
     {
         $service = app(AboutService::class);

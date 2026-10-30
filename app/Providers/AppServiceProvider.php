@@ -13,8 +13,10 @@ use App\Observers\OrderPaymentObserver;
 use App\Services\MenuImageService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Panel;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Http\Request;
@@ -27,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(MenuImageService::class);
+
+        // Filament builds panels during package boot, so the panel-level breadcrumb
+        // configuration has to be registered here instead of boot().
+        Panel::configureUsing(
+            fn (Panel $panel): Panel => $panel->breadcrumbs(hasNavigationHierarchy: true),
+        );
     }
 
     public function boot(): void
@@ -52,5 +60,8 @@ class AppServiceProvider extends ServiceProvider
         // Seragamkan seluruh date picker admin ke gaya bawaan Filament (bukan native browser).
         DatePicker::configureUsing(fn (DatePicker $picker): DatePicker => $picker->native(false));
         DateTimePicker::configureUsing(fn (DateTimePicker $picker): DateTimePicker => $picker->native(false));
+
+        // Filter tabel memakai dropdown kustom yang konsisten dengan select form.
+        SelectFilter::configureUsing(fn (SelectFilter $filter): SelectFilter => $filter->native(false));
     }
 }

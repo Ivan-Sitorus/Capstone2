@@ -87,13 +87,6 @@ class ReceiptSettingsPage extends Page implements HasForms
         ]);
     }
 
-    public function getBreadcrumbs(): array
-    {
-        return [
-            'Pengaturan Struk & WhatsApp',
-        ];
-    }
-
     public function mount(): void
     {
         $this->form->fill([
