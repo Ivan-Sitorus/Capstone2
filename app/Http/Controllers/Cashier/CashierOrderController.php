@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Services\InventoryService;
 use App\Services\OrderProcessingService;
 use App\Services\ReceivableService;
+use App\Services\Stock\StockReservationService;
 use App\Support\Feature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,8 @@ use Inertia\Response;
 class CashierOrderController extends Controller
 {
     public function __construct(
-        protected OrderProcessingService $orderProcessingService
+        protected OrderProcessingService $orderProcessingService,
+        protected StockReservationService $stockReservations,
     ) {}
 
     public function show(Order $order): Response
@@ -78,17 +80,28 @@ class CashierOrderController extends Controller
 
         // Update bersyarat berdasarkan status yang baru dibaca: jika kasir lain
         // memproses pesanan di antaranya, update ini mengenai 0 baris dan kita
-        // menolak membatalkan pesanan yang sudah mulai disiapkan.
-        $affected = Order::whereKey($order->id)
-            ->where('status', $order->status->value)
-            ->update([
-                'status' => OrderStatus::Cancelled->value,
-                'rejection_note' => $request->reason,
-                'cashier_id' => Auth::id(),
-                'cancelled_at' => now(),
-            ]);
+        // menolak membatalkan pesanan yang sudah mulai disiapkan. Reservation
+        // aktif dilepas di transaksi yang sama agar stok langsung bisa dijual.
+        $updated = DB::transaction(function () use ($request, $order) {
+            $affected = Order::whereKey($order->id)
+                ->where('status', $order->status->value)
+                ->update([
+                    'status' => OrderStatus::Cancelled->value,
+                    'rejection_note' => $request->reason,
+                    'cashier_id' => Auth::id(),
+                    'cancelled_at' => now(),
+                ]);
 
-        if ($affected === 0) {
+            if ($affected === 0) {
+                return false;
+            }
+
+            $this->stockReservations->releaseForOrder($order, 'cancelled');
+
+            return true;
+        });
+
+        if (! $updated) {
             return response()->json(['message' => 'Pesanan sudah diproses oleh kasir lain.'], 409);
         }
 
@@ -115,19 +128,6 @@ class CashierOrderController extends Controller
             return response()->json(['message' => 'Pesanan belum lunas. Konfirmasi pembayaran terlebih dahulu.'], 409);
         }
 
-        if ($request->status === OrderStatus::Processing->value) {
-            $order->load('items.menu');
-            $items = $order->items->map(fn ($i) => ['menu_id' => $i->menu_id, 'quantity' => $i->quantity])->toArray();
-            $fulfillment = $inventoryService->canFulfillOrder($items);
-
-            if (! $fulfillment['can_fulfill']) {
-                $first = $fulfillment['insufficient_ingredients'][0];
-                $name = $first['ingredient_name'] ?? $first['menu_name'] ?? 'item';
-
-                return response()->json(['message' => "Stok '{$name}' tidak mencukupi."], 409);
-            }
-        }
-
         try {
             $updated = DB::transaction(function () use ($request, $order, $inventoryService, $currentStatus) {
                 $data = ['status' => $request->status, 'cashier_id' => Auth::id()];
@@ -151,6 +151,7 @@ class CashierOrderController extends Controller
 
                 if ($request->status === OrderStatus::Processing->value) {
                     $inventoryService->processSaleForOrder($order->refresh());
+                    $this->stockReservations->consumeForOrder($order);
                 }
 
                 return true;
