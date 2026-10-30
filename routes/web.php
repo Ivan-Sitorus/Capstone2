@@ -100,8 +100,11 @@ Route::prefix('pelanggan')->middleware('feature:customer_web')->group(function (
     Route::get('/login', [AuthController::class, 'showCustomerLogin'])->name('customer.login');
     Route::post('/login', [AuthController::class, 'customerLogin'])->name('customer.login.attempt');
 
+    // Titik masuk kanonik hasil pindai QR: /pelanggan?meja=<short_code>.
+    Route::get('/', [CustomerMenuController::class, 'showIdentity'])->name('customer.entry');
+    // Tautan QR lama tetap dipertahankan sebagai 302 ke URL kanonik di atas.
+    Route::get('/identitas', [CustomerMenuController::class, 'redirectLegacyIdentity'])->name('customer.identity');
     Route::get('/menu', [CustomerMenuController::class, 'index'])->name('customer.menu');
-    Route::get('/identitas', [CustomerMenuController::class, 'showIdentity'])->name('customer.identity');
     Route::post('/identitas', [CustomerMenuController::class, 'submitIdentity'])->name('customer.identity.submit');
     Route::get('/keranjang', fn () => Inertia::render('Customer/Cart/Index', []))->name('customer.cart');
     Route::get('/riwayat', [CustomerOrderController::class, 'history'])->name('customer.history');

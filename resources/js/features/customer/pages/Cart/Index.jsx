@@ -61,7 +61,7 @@ export default function CustomerCart() {
             customer = null;
         }
         if (!customer?.name) {
-            router.visit(route('customer.menu', tableCode ? { table: tableCode } : {}));
+            router.visit(route('customer.menu', tableCode ? { meja: tableCode } : {}));
             return;
         }
         setLoading(true);
@@ -116,7 +116,7 @@ export default function CustomerCart() {
                                     router.visit(
                                         route(
                                             'customer.menu',
-                                            tableCode ? { table: tableCode } : {},
+                                            tableCode ? { meja: tableCode } : {},
                                         ),
                                     )
                                 }

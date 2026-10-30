@@ -38,7 +38,7 @@ class CafeTable extends Model
 
     public function getQrUrlAttribute(): string
     {
-        return route('customer.identity', ['table' => $this->short_code]);
+        return route('customer.entry', ['meja' => $this->short_code]);
     }
 
     public function getQrSvgAttribute(): string

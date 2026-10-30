@@ -44,13 +44,16 @@ class CustomerMenuController extends Controller
         ];
     }
 
-    public function showIdentity(Request $request): Response
+    /**
+     * Resolve token meja sekaligus mengikatnya ke sesi.
+     *
+     * Token ada tapi tidak valid/tidak ditemukan -> 404, bukan 500.
+     */
+    private function resolveTable(mixed $token): ?CafeTable
     {
-        $tableParam = $request->query('table');
-        $table = $this->findTable($tableParam);
+        $table = $this->findTable($token);
 
-        // Token ada tapi tidak valid/tidak ditemukan -> 404, bukan 500.
-        if ($tableParam !== null && ! $table) {
+        if ($token !== null && ! $table) {
             abort(404);
         }
 
@@ -60,7 +63,28 @@ class CustomerMenuController extends Controller
             CustomerSession::bindTable($table);
         }
 
+        return $table;
+    }
+
+    public function showIdentity(Request $request): Response
+    {
+        $table = $this->resolveTable($request->query('meja'));
+
         return Inertia::render('Customer/Identity', ['table' => $this->tablePayload($table)]);
+    }
+
+    /**
+     * URL QR lama: /pelanggan/identitas?table=<short_code>.
+     * Kode meja yang sama dibawa ke titik masuk kanonik /pelanggan?meja=<short_code>.
+     */
+    public function redirectLegacyIdentity(Request $request): RedirectResponse
+    {
+        $table = $this->resolveTable($request->query('table'));
+
+        return redirect()->route(
+            'customer.entry',
+            $table ? ['meja' => $table->short_code] : [],
+        );
     }
 
     public function submitIdentity(Request $request): RedirectResponse
@@ -68,6 +92,7 @@ class CustomerMenuController extends Controller
         $validated = $request->validate([
             'customer_name' => 'required|string|max:255',
             'phone' => 'required|string|max:20',
+            'meja' => 'nullable|string|size:8|exists:cafe_tables,short_code',
             'table_code' => 'nullable|string|size:8|exists:cafe_tables,short_code',
         ]);
 
@@ -75,14 +100,13 @@ class CustomerMenuController extends Controller
         // mengotorisasi terhadapnya, bukan terhadap nomor telepon dari klien.
         CustomerSession::bind($validated['customer_name'], $validated['phone']);
 
-        $table = $this->findTable($validated['table_code'] ?? null);
-
-        if ($table) {
-            CustomerSession::bindTable($table);
-        }
+        // `meja` adalah nama baru; `table_code` tetap didukung untuk klien lama.
+        $table = $this->resolveTable(
+            $validated['meja'] ?? $validated['table_code'] ?? null,
+        );
 
         return $table
-            ? redirect()->route('customer.menu', ['table' => $table->short_code])
+            ? redirect()->route('customer.menu', ['meja' => $table->short_code])
             : redirect()->route('customer.menu');
     }
 
@@ -102,16 +126,7 @@ class CustomerMenuController extends Controller
 
         $categories = $menuStock->decorateCategoriesWithAvailability($categories);
 
-        $tableParam = $request->query('table');
-        $table = $this->findTable($tableParam);
-
-        if ($tableParam !== null && ! $table) {
-            abort(404);
-        }
-
-        if ($table) {
-            CustomerSession::bindTable($table);
-        }
+        $table = $this->resolveTable($request->query('meja') ?? $request->query('table'));
 
         return Inertia::render('Customer/Menu/Index', [
             'categories' => $categories,

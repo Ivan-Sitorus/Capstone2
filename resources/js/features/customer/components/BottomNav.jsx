@@ -2,26 +2,13 @@ import { Link } from '@inertiajs/react';
 import { Home, ShoppingCart, Clock, Info } from 'lucide-react';
 import useCart from '@/features/customer/hooks/useCart';
 
-function getHistoryHref() {
-    try {
-        const saved = sessionStorage.getItem('minepos_customer');
-        if (saved) {
-            const data = JSON.parse(saved);
-            if (data?.phone) return route('customer.history', { phone: data.phone });
-        }
-    } catch (_) {
-        /* sessionStorage tidak tersedia: jatuh ke riwayat tanpa filter */
-    }
-    return route('customer.history');
-}
-
 export default function BottomNav({ activeTab }) {
     const { count } = useCart();
 
     const TABS = [
         { key: 'menu', label: 'Menu', Icon: Home, href: route('customer.menu') },
         { key: 'cart', label: 'Keranjang', Icon: ShoppingCart, href: route('customer.cart') },
-        { key: 'riwayat', label: 'Riwayat', Icon: Clock, href: getHistoryHref() },
+        { key: 'riwayat', label: 'Riwayat', Icon: Clock, href: route('customer.history') },
         { key: 'lainnya', label: 'Lainnya', Icon: Info, href: route('customer.about') },
     ];
 

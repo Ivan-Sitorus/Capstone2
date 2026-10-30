@@ -65,7 +65,7 @@ export default function PaymentChoose({ order, items, table_number }) {
         } catch (_) {
             tableCode = null;
         }
-        router.visit(tableCode ? route('customer.menu', { table: tableCode }) : route('customer.menu'));
+        router.visit(tableCode ? route('customer.menu', { meja: tableCode }) : route('customer.menu'));
     }
 
     return (

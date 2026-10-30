@@ -15,7 +15,7 @@ async function expectHealthyPage(page: Page, path: string): Promise<Response> {
 
 /**
  * Halaman menu dijaga di sisi klien oleh `sessionStorage.minepos_customer`
- * dan dialihkan ke /pelanggan/identitas tanpanya. Seed identitas agar
+ * dan dialihkan ke /pelanggan tanpanya. Seed identitas agar
  * shell katalog itu sendiri yang diuji (tanpa perlu baris DB hasil seed).
  */
 async function seedCustomerIdentity(page: Page): Promise<void> {
@@ -60,7 +60,7 @@ test.describe('cashier', () => {
 
 test.describe('customer', () => {
   test('identity entry point renders the QR scan state', async ({ page }) => {
-    await expectHealthyPage(page, '/pelanggan/identitas');
+    await expectHealthyPage(page, '/pelanggan');
 
     await expect(page.getByText('Scan QR Meja')).toBeVisible();
   });

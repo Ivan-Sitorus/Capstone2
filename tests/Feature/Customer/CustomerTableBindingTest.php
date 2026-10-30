@@ -103,7 +103,20 @@ class CustomerTableBindingTest extends TestCase
             'customer_name' => 'Budi',
             'phone' => '081200000001',
             'table_code' => $table->short_code,
-        ])->assertRedirect(route('customer.menu', ['table' => $table->short_code]));
+        ])->assertRedirect(route('customer.menu', ['meja' => $table->short_code]));
+
+        $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
+    }
+
+    public function test_identity_submit_accepts_the_meja_alias(): void
+    {
+        $table = CafeTable::create(['table_number' => 4]);
+
+        $this->post(route('customer.identity.submit'), [
+            'customer_name' => 'Budi',
+            'phone' => '081200000001',
+            'meja' => $table->short_code,
+        ])->assertRedirect(route('customer.menu', ['meja' => $table->short_code]));
 
         $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
     }

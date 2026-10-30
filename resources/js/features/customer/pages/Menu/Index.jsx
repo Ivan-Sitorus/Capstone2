@@ -123,8 +123,8 @@ export default function CustomerMenu({ categories, table }) {
                 const fallback = table?.short_code ?? '';
                 router.visit(
                     fallback
-                        ? route('customer.identity', { table: fallback })
-                        : route('customer.identity'),
+                        ? route('customer.entry', { meja: fallback })
+                        : route('customer.entry'),
                 );
                 return;
             }
@@ -134,21 +134,21 @@ export default function CustomerMenu({ categories, table }) {
                 const fallback = table?.short_code ?? '';
                 router.visit(
                     fallback
-                        ? route('customer.identity', { table: fallback })
-                        : route('customer.identity'),
+                        ? route('customer.entry', { meja: fallback })
+                        : route('customer.entry'),
                 );
                 return;
             }
             if (table?.short_code && data.tableCode !== table.short_code) {
                 sessionStorage.removeItem('minepos_customer');
-                router.visit(route('customer.identity', { table: table.short_code }));
+                router.visit(route('customer.entry', { meja: table.short_code }));
                 return;
             }
             setCustomer(data);
             setTable(table?.short_code ?? data.tableCode ?? null);
             setReady(true);
         } catch (_) {
-            router.visit(route('customer.identity'));
+            router.visit(route('customer.entry'));
         }
     }, [table?.short_code, setTable]);
 

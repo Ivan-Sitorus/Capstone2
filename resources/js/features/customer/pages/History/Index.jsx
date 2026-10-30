@@ -1,11 +1,10 @@
 /**
- * Riwayat pesanan pelanggan dengan pencarian nomor telepon dan polling status.
+ * Riwayat pesanan pelanggan dengan polling status.
  *
  * Data: props Inertia + poll 30 detik + sessionStorage.
- * Side effects: query string Inertia (router.visit).
  */
 import { useState, useEffect } from 'react';
-import { router, Head, usePoll } from '@inertiajs/react';
+import { Head, usePoll } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
@@ -58,26 +57,6 @@ export default function CustomerRiwayat({ orders = [] }) {
             return null;
         }
     })();
-
-    useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        if (!params.get('phone')) {
-            try {
-                const saved = sessionStorage.getItem('minepos_customer');
-                if (saved) {
-                    const data = JSON.parse(saved);
-                    if (data?.phone) {
-                        router.visit(route('customer.history', { phone: data.phone }), {
-                            preserveState: true,
-                            replace: true,
-                        });
-                    }
-                }
-            } catch (_) {
-                /* sesi tidak terbaca: tetap tampilkan riwayat */
-            }
-        }
-    }, []);
 
     const shouldPoll = orders.some((order) => order.status !== 'completed');
     const { start, stop } = usePoll(

@@ -25,7 +25,7 @@ export default function Identitas({ table }) {
             if (saved) {
                 const data = JSON.parse(saved);
                 if (data.name && data.tableCode === table.short_code) {
-                    router.visit(route('customer.menu', { table: table.short_code }));
+                    router.visit(route('customer.menu', { meja: table.short_code }));
                 }
             }
         } catch (_) {
@@ -66,7 +66,7 @@ export default function Identitas({ table }) {
 
         router.visit(
             table
-                ? route('customer.menu', { table: table.short_code })
+                ? route('customer.menu', { meja: table.short_code })
                 : route('customer.menu'),
         );
     }
