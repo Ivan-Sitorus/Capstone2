@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\DB;
  * Menghapus sesi aktif milik pengguna setelah kredensial berubah. Sesi saat
  * ini dapat dipertahankan agar pengguna yang sedang mengganti kata sandi tidak
  * ikut keluar.
+ *
+ * Transaction: no (satu DELETE).
+ * Side effects: sessions table.
+ * Caller: PasswordResetService, InvalidateSessionsOnPasswordReset.
  */
 class AuthSessionInvalidator
 {

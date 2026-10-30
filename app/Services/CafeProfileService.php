@@ -14,6 +14,10 @@ use Intervention\Image\Laravel\Facades\Image;
  * sumber yang dapat diedit. Gambar selalu dikonversi ke WebP di disk publik
  * dan disimpan dengan hash konten pada nama berkas agar penggantian berkas
  * merusak cache browser tanpa perlu flush cache global.
+ *
+ * Transaction: no.
+ * Side effects: app_settings, cache `cafe_profile`, public disk images.
+ * Caller: CafeProfileSettingsPage, HandleInertiaRequests, ReceiptController.
  */
 class CafeProfileService
 {

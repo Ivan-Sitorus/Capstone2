@@ -1,3 +1,8 @@
+/**
+ * Kartu pesanan kasir dengan menu aksi dan popover pembayaran.
+ *
+ * Side effects: document mousedown listeners while a popover is open.
+ */
 import { useState, useRef, useEffect } from 'react';
 import { MoreVertical, Banknote, QrCode, Check, Clock, Ban } from 'lucide-react';
 import StatusBadge from '@/Components/Common/StatusBadge';

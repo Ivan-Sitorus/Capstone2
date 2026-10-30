@@ -11,6 +11,10 @@ use App\Models\ReportExport;
  *
  * Hanya ekspor milik pengguna aktif yang dikembalikan; tautan unduh tetap
  * berupa signed URL agar kepemilikan diverifikasi lagi oleh controller.
+ *
+ * Transaction: no (read-only).
+ * Side effects: none (read-only).
+ * Caller: ExportReports page.
  */
 final class ReportExportHistory
 {

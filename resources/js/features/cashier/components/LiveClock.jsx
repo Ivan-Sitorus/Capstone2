@@ -1,3 +1,8 @@
+/**
+ * Jam kasir yang diperbarui tiap detik dan dijeda saat tab tidak aktif.
+ *
+ * Side effects: interval timer + visibilitychange listener.
+ */
 import { useState, useEffect } from 'react';
 import { Calendar } from 'lucide-react';
 import { formatDate, formatTime } from '@/helpers';

@@ -9,6 +9,13 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Mencatat sesi kasir per perangkat: mulai, aktivitas, selesai, dan sesi idle.
+ *
+ * Transaction: no.
+ * Side effects: cashier_histories.
+ * Caller: TrackCashierHistory middleware, AuthController, RecoveryLoginController, Filament CashierHistory pages.
+ */
 class CashierHistoryService
 {
     /**

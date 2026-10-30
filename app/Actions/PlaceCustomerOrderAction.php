@@ -17,6 +17,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Use case: membuat pesanan QR pelanggan dan menahan stok selama TTL reservasi.
+ *
+ * Transaction: yes (order, item, reservasi stok, dan sesi pelanggan).
+ * Side effects: orders, order_items, stock_reservations, customer session.
+ * Caller: CustomerOrderController.
+ */
 class PlaceCustomerOrderAction
 {
     public function __construct(

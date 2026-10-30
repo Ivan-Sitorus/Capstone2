@@ -9,6 +9,13 @@ use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 
+/**
+ * Use case: memilih pembayaran QRIS dan mengembalikan gambar QR dari setting.
+ *
+ * Transaction: no (satu update order).
+ * Side effects: orders (payment_method); cache `qris_settings`.
+ * Caller: CustomerPaymentController.
+ */
 class ChooseQrisAction
 {
     public function handle(Order $order): JsonResponse

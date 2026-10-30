@@ -1,3 +1,8 @@
+"""Pemilihan jumlah cluster K-Means untuk pipeline clustering.
+
+Side effects: none (pure computation; scikit-learn imported on demand).
+"""
+
 import numpy as np
 
 

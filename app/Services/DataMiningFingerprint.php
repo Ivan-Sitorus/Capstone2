@@ -6,6 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
+/**
+ * Sidik jari isi tabel sumber untuk cache key data mining.
+ *
+ * Transaction: no (read-only).
+ * Side effects: none (read-only).
+ * Caller: DataMiningRunner.
+ */
 class DataMiningFingerprint
 {
     private const SOURCE_TABLES = [

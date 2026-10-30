@@ -1,3 +1,9 @@
+/**
+ * Dashboard kasir: ringkasan penjualan hari ini, pesanan aktif, dan transaksi terakhir.
+ *
+ * Data: props Inertia.
+ * Side effects: navigasi Inertia (router.visit).
+ */
 import { router, Link, Head } from '@inertiajs/react';
 import { Plus, ClipboardList, Clock } from 'lucide-react';
 import LiveClock from '@/features/cashier/components/LiveClock';

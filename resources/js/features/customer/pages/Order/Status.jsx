@@ -1,3 +1,9 @@
+/**
+ * Status pesanan pelanggan dengan polling sampai selesai atau dibatalkan.
+ *
+ * Data: props Inertia (order) + poll 30 detik.
+ * Side effects: Inertia polling (reload props order).
+ */
 import { useEffect } from 'react';
 import { router, usePoll } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';

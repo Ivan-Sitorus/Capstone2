@@ -1,3 +1,9 @@
+/**
+ * Halaman pembuatan pesanan kasir: grid menu, keranjang, dan modal pembayaran.
+ *
+ * Data: props Inertia (categories) + poll 60 detik.
+ * Side effects: POST order kasir, reload props menu.
+ */
 import { useState, useMemo, useEffect } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
 import { Search, X, Banknote, Lock, User, CircleCheck, Clock, PanelRightClose, PanelRightOpen, RefreshCw, ShoppingCart } from 'lucide-react';

@@ -12,6 +12,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Transisi status pesanan kasir: proses, selesai, batal, dan keputusan bukti QRIS.
+ *
+ * Transaction: yes (setiap method penulisan membuka transaksi sendiri).
+ * Side effects: orders, stock_movements, ingredient_batches, stock_reservations, local disk qris-proofs.
+ * Caller: CashierOrderController.
+ */
 class OrderProcessingService
 {
     public function __construct(

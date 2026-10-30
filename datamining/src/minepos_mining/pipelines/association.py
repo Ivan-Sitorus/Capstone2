@@ -8,6 +8,8 @@ Basket transaksi dibangun vektorisasi via `pd.crosstab` (bukan
 A→B dan B→A di-generate sebagai rule TERPISAH dengan nilai support/confidence/lift berbeda.
 Filter: hanya rule 1-itemset → 1-itemset.
 Diurutkan berdasarkan lift tertinggi, diambil TOP 8.
+
+Side effects: none (pure computation on rows supplied by the caller).
 """
 
 import warnings

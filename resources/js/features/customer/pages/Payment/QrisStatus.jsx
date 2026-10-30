@@ -1,3 +1,9 @@
+/**
+ * Status pembayaran QRIS pelanggan dengan polling sampai diterima atau ditolak.
+ *
+ * Data: props Inertia (order) + poll 15 detik.
+ * Side effects: Inertia polling (reload props order).
+ */
 import { useEffect } from 'react';
 import { router, usePoll } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';

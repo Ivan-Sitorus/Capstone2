@@ -1,3 +1,8 @@
+/**
+ * Modal untuk membuat tautan WhatsApp struk pesanan.
+ *
+ * Side effects: POST WhatsApp link, open a new browser tab.
+ */
 import { useState } from 'react';
 import axios from 'axios';
 import { Send } from 'lucide-react';

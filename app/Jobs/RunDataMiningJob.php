@@ -12,6 +12,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
+/**
+ * Menjalankan pipeline Python untuk satu datamining run dan menyimpan payload.
+ *
+ * Transaction: no.
+ * Side effects: HTTP POST to the Python service, datamining_runs, cache.
+ * Caller: DataMiningRunner (queue `datamining`).
+ */
 class RunDataMiningJob implements ShouldQueue
 {
     use Queueable;

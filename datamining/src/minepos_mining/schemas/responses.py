@@ -2,6 +2,8 @@
 
 ``TypedDict`` is erased at runtime, so these declarations document the payload
 without filtering fields out of the JSON that Laravel already consumes.
+
+Side effects: none.
 """
 
 from __future__ import annotations

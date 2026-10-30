@@ -1,3 +1,9 @@
+/**
+ * Halaman struk publik untuk pesanan pelanggan.
+ *
+ * Data: props Inertia (order, cafe, receiptUrl).
+ * Side effects: none (render-only).
+ */
 import { Head } from '@inertiajs/react';
 import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';

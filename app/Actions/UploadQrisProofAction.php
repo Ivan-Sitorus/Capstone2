@@ -11,6 +11,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Use case: menyimpan bukti QRIS dan menandai status bukti terkirim.
+ *
+ * Transaction: yes (update order); file disk ditulis dan dihapus di luar transaksi.
+ * Side effects: orders, local disk `qris-proofs`.
+ * Caller: CustomerPaymentController, CashierOrderController.
+ */
 class UploadQrisProofAction
 {
     /** Batas jumlah pengunggahan ulang bukti QRIS. */

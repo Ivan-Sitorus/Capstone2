@@ -16,6 +16,8 @@ Mengikuti notebook: 1 Model Bahan Baku Prophet preprocessing_prediction.ipynb
 
 Input DataFrame kolom: Tanggal, Bahan_Baku, Unit, Jumlah_Digunakan
 Output: dict JSON sesuai kontrak PrediksiBahanBaku.php + prediksi-bahan-baku.blade.php
+
+Side effects: none (pure computation on rows supplied by the caller).
 """
 
 from __future__ import annotations

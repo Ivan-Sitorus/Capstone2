@@ -13,6 +13,8 @@ Mengikuti notebook: 1 Model Menu Prophet preprocessing_prediction.ipynb
 - Visualisasi per item dengan data training (cell 32)
 - Prediksi 2 hari ke depan + nama hari Indonesia (cell 33)
 - Agregat horizon bisnis 7 dan 30 hari (aditif; field 2 hari tetap)
+
+Side effects: none (pure computation on rows supplied by the caller).
 """
 
 from __future__ import annotations

@@ -1,3 +1,9 @@
+/**
+ * Riwayat pesanan pelanggan dengan pencarian nomor telepon dan polling status.
+ *
+ * Data: props Inertia + poll 30 detik + sessionStorage.
+ * Side effects: query string Inertia (router.visit).
+ */
 import { useState, useEffect } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';

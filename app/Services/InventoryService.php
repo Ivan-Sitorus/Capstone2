@@ -13,6 +13,13 @@ use App\Models\Order;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Pemotongan dan penyesuaian stok bahan dari batch, plus pengecekan ketersediaan.
+ *
+ * Transaction: yes (processSaleForOrder, decreaseStockForOrder, decreaseStockForIngredient).
+ * Side effects: ingredients, ingredient_batches, stock_movements.
+ * Caller: order actions, OrderProcessingService, ReceivableService, StockReconciliationService.
+ */
 class InventoryService
 {
     public function processSaleForOrder(Order $order): array

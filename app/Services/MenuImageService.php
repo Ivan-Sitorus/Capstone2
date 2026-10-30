@@ -7,6 +7,13 @@ use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Format;
 use Intervention\Image\Laravel\Facades\Image;
 
+/**
+ * Konversi gambar menu ke WebP di disk publik, termasuk penggantian dan penghapusan berkas lama.
+ *
+ * Transaction: no.
+ * Side effects: public disk `menus/*.webp`.
+ * Caller: Menu model, MenuForm, AppServiceProvider.
+ */
 class MenuImageService
 {
     public function convertAndStore(UploadedFile $file, ?string $oldPath = null): ?string
