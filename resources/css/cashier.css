@@ -186,9 +186,9 @@
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: var(--space-3);
+    gap: var(--space-2);
     min-height: var(--c-tap);
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-3);
     border-radius: var(--radius-sm);
     color: var(--c-navy-muted);
     font-size: var(--text-md);

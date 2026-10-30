@@ -2437,6 +2437,11 @@ body {
         padding-inline: var(--shell-gutter-lg);
     }
 
+    .chips {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+
     .cart-aside {
         display: block;
         position: relative;
