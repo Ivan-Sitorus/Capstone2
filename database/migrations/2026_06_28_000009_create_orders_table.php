@@ -25,6 +25,7 @@ return new class extends Migration
             $table->string('payment_method')->nullable();
             $table->string('payment_proof')->nullable();
             $table->string('rejection_note')->nullable();
+            $table->string('qris_note', 255)->nullable();
             $table->timestamp('processed_at')->nullable();
             $table->timestamp('completed_at')->nullable();
             $table->timestamp('cancelled_at')->nullable();
@@ -37,6 +38,14 @@ return new class extends Migration
             $table->index('payment_method');
             $table->index(['status', 'created_at']);
             $table->index(['status', 'order_type']);
+            $table->index(
+                ['status', 'order_type', 'created_at'],
+                'orders_status_order_type_created_at_index',
+            );
+            $table->index(
+                ['payment_method', 'status', 'created_at'],
+                'orders_payment_method_status_created_at_index',
+            );
         });
     }
 
