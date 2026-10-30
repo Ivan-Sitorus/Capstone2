@@ -1,7 +1,9 @@
 # Piutang (Receivable) — Ledger dan Hak Akses
 
 Dokumen ini menjelaskan model data, aturan status, dan hak akses modul piutang
-setelah migrasi `2026_10_29_000002_add_cashier_and_void_columns_to_order_payments_table`.
+dengan kolom ledger yang dibuat langsung oleh baseline
+`2026_06_28_000011_create_order_payments_table` (lihat
+`docs/migrations-baseline.md`).
 
 ## Model data
 
