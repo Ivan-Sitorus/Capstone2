@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ExportDownloadController;
 use App\Http\Controllers\Auth\FilamentLogoutController;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\SecurityHeaders;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -70,7 +71,11 @@ class AdminPanelProvider extends PanelProvider
                 Dashboard::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
-            ->font('Sans-Serif')
+            ->font(
+                'Inter Variable',
+                asset('fonts/filament/filament/inter/index.css'),
+                LocalFontProvider::class,
+            )
             ->spa()
             ->spaUrlExceptions([])
             ->sidebarCollapsibleOnDesktop()
