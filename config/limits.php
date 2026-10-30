@@ -25,6 +25,9 @@ return [
     // File export di disk privat dibersihkan setelah N hari.
     'export_retention_days' => (int) env('LIMIT_EXPORT_RETENTION_DAYS', 7),
 
+    // Hold yang dibuat pesanan QR sebelum dibayar/dikonfirmasi kasir.
+    'stock_reservation_ttl_minutes' => (int) env('LIMIT_STOCK_RESERVATION_TTL_MINUTES', 30),
+
     /*
      | Mode degradasi.
      |
