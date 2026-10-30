@@ -333,11 +333,36 @@ def build_feature_importance(df_capped: pd.DataFrame, items: list) -> list:
 # PIPELINE UTAMA
 # ─────────────────────────────────────────────────────────────────────────────
 
-def run_prediction_pipeline(df: pd.DataFrame) -> dict:
+def run_prediction_pipeline(
+    df: pd.DataFrame,
+    horizon_days: int = 2,
+    *,
+    strict_items: bool = False,
+) -> dict:
     """
     Input  : DataFrame dari fetch_order_data() (api.py)
     Output : dict JSON untuk endpoint /prediction
+
+    ``horizon_days`` is limited to 1–7 daily rows. ``strict_items`` turns a
+    short selected menu into a clear error instead of silently dropping it.
     """
+
+    try:
+        from .selection import minimum_history_days, normalize_horizon_days
+        from .backtest import (
+            BACKTEST_HORIZON_DAYS,
+            aggregate_backtests,
+            summarize_holdout,
+        )
+    except ImportError:  # when run from inside datamining/
+        from selection import minimum_history_days, normalize_horizon_days  # type: ignore
+        from backtest import (  # type: ignore
+            BACKTEST_HORIZON_DAYS,
+            aggregate_backtests,
+            summarize_holdout,
+        )
+
+    horizon_days = normalize_horizon_days(horizon_days)
 
     # ── Tahap 1: Preprocessing ────────────────────────────────────────────
     df_capped, logs = preprocess(df)
@@ -346,11 +371,33 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
     max_date = df_capped["Tanggal"].max()
     items    = list(df_capped["Nama Item"].unique())
 
+    # ── Data sufficiency (same rule as the API layer) ─────────────────────
+    min_days = minimum_history_days(horizon_days)
+    day_counts = df_capped.groupby("Nama Item")["Tanggal"].nunique()
+    short_items = [
+        item for item in items if int(day_counts.get(item, 0)) < min_days
+    ]
+    if short_items and strict_items:
+        first = short_items[0]
+        raise ValueError(
+            f"Data menu '{first}' hanya {int(day_counts.get(first, 0))} hari; "
+            f"butuh minimal {min_days} hari untuk horizon {horizon_days} hari."
+        )
+
+    skipped_items = list(short_items)
+    if short_items:
+        items = [item for item in items if item not in short_items]
+
+    if not items:
+        raise ValueError(
+            "Semua menu tidak memiliki cukup data untuk diprediksi. "
+            f"Setiap menu butuh minimal {min_days} hari data transaksi."
+        )
+
     # ── Tahap 2: Pembagian 75:25 per menu (cell 28) ───────────────────────
     # B3: pisahkan slice per menu sekali via groupby, lalu pakai ulang.
     menu_groups = {name: group for name, group in df_capped.groupby("Nama Item")}
     item_data = {}
-    skipped_items = []
     for item in items:
         df_full, df_train, df_test = prepare_menu_data(menu_groups[item])
         if len(df_train) < 2 or len(df_test) < 1:
@@ -363,7 +410,7 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
     if not items:
         raise ValueError(
             "Semua menu tidak memiliki cukup data untuk diprediksi. "
-            "Setiap menu butuh minimal 3 hari data transaksi."
+            f"Setiap menu butuh minimal {min_days} hari data transaksi."
         )
 
     logs.append({
@@ -382,13 +429,14 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
     predictions_out = []
     summary_table   = []
     forecast_test   = []
+    backtest_rows   = []
 
-    future_dates_2 = [
-        max_date + pd.Timedelta(days=i) for i in range(1, 3)
+    future_dates = [
+        max_date + pd.Timedelta(days=i) for i in range(1, horizon_days + 1)
     ]
-    future_df_2 = pd.DataFrame({
-        "ds":         future_dates_2,
-        "is_weekend": [1 if d.dayofweek >= 5 else 0 for d in future_dates_2],
+    future_df = pd.DataFrame({
+        "ds":         future_dates,
+        "is_weekend": [1 if d.dayofweek >= 5 else 0 for d in future_dates],
     })
 
     horizon_dates = [
@@ -414,9 +462,9 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
         }
         eval_results[item] = ev
 
-        # 2 hari pertama tetap memakai interval (kontrak lama + UI lama).
-        forecast_future = model.predict(future_df_2)
-        # Horizon 7/30 hari hanya butuh titik prediksi, jadi tanpa sampling.
+        # Daily forecast rows keep confidence intervals; the 7/30-day
+        # business aggregates only need point predictions.
+        forecast_future = model.predict(future_df)
         horizon_future = _predict_point_forecast(model, horizon_df)
         horizon_preds = [
             max(0, round(float(value))) for value in horizon_future["yhat"]
@@ -454,14 +502,14 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
             "total_forecast": float(total_forecast),
             "forecast_7d":    float(total_forecast_7d),
             "forecast_30d":   float(total_forecast_30d),
-            "forecast":       forecast_days_list[:2],
+            "forecast":       forecast_days_list,
         })
         summary_table.append({
             "nama_menu":         item,
             "total_forecast":    float(total_forecast),
             "total_forecast_7d": float(total_forecast_7d),
             "total_forecast_30d": float(total_forecast_30d),
-            "avg_per_day":       round(total_forecast / 2, 2),
+            "avg_per_day":       round(total_forecast / horizon_days, 2),
             "mae":               ev["MAE"],
             "rmse":              ev["RMSE"],
             "mape":              ev["MAPE"],
@@ -474,6 +522,13 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
             "actual": [float(v) for v in result["y"]],
             "predicted": [float(v) for v in result["yhat"]],
         })
+        backtest_rows.append(
+            summarize_holdout(
+                result["y"].to_numpy(),
+                result["yhat"].to_numpy(),
+                BACKTEST_HORIZON_DAYS,
+            )
+        )
 
         del model
 
@@ -498,15 +553,16 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
     return {
         "status":             "success",
         "total_menu":         int(len(items)),
-        "forecast_days":      2,
+        "forecast_days":      int(horizon_days),
+        "horizon_days":       int(horizon_days),
         "forecast_horizon_days": FORECAST_HORIZON_DAYS,
         "date_range":         {
             "from": str(min_date.date()),
             "to":   str(max_date.date()),
         },
         "forecast_range":     {
-            "from": str(future_dates_2[0].date()),
-            "to":   str(future_dates_2[1].date()),
+            "from": str(future_dates[0].date()),
+            "to":   str(future_dates[-1].date()),
         },
         "forecast_range_30d": {
             "from": str(horizon_dates[0].date()),
@@ -517,4 +573,5 @@ def run_prediction_pipeline(df: pd.DataFrame) -> dict:
         "summary_table":      summary_table,
         "feature_importance": feature_importance,
         "forecast_test":      forecast_test,
+        "backtest":           aggregate_backtests(backtest_rows),
     }
