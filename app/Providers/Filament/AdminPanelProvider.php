@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Auth\RequestPasswordReset;
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Pages\Dashboard;
 use App\Http\Controllers\Admin\ExportDownloadController;
 use App\Http\Controllers\Auth\FilamentLogoutController;
@@ -76,6 +77,7 @@ class AdminPanelProvider extends PanelProvider
                 asset('fonts/filament/filament/inter/index.css'),
                 LocalFontProvider::class,
             )
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->spa()
             ->spaUrlExceptions([])
             ->sidebarCollapsibleOnDesktop()
