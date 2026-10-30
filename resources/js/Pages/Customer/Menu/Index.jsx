@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
-import { Search, ShoppingBag, Coffee } from 'lucide-react';
+import { Search, ShoppingBag, Coffee, Package, PackageX } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/Hooks/useCart';
 import { Badge, Button, Card, EmptyState, MoneyText, QuantityStepper } from '@/Components/ui/ds';
+import { getMenuAvailability } from '@/lib/menuAvailability';
 
 /* ── Menu card ─────────────────────────────────────────────────── */
 function MenuItemCard({
@@ -23,7 +24,8 @@ function MenuItemCard({
         discountedPrice > 0 &&
         discountedPrice < normalPrice;
     const effectivePrice = hasDiscount ? discountedPrice : normalPrice;
-    const soldOut = menu.is_available === false;
+    const availability = getMenuAvailability(menu);
+    const soldOut = !availability.available;
 
     return (
         <article className="menu-card" data-sold-out={soldOut ? 'true' : undefined}>
@@ -38,10 +40,18 @@ function MenuItemCard({
                 ) : (
                     <Coffee size={28} color="rgba(193,154,107,0.70)" strokeWidth={1.5} aria-hidden="true" />
                 )}
-                {soldOut && (
-                    <div className="menu-card__sold-out">
-                        <span>Stok Habis</span>
-                    </div>
+                {availability.label && (
+                    <span
+                        className="menu-card__stock"
+                        data-tone={soldOut ? 'danger' : 'warning'}
+                    >
+                        {soldOut ? (
+                            <PackageX size={12} strokeWidth={2.25} aria-hidden="true" />
+                        ) : (
+                            <Package size={12} strokeWidth={2.25} aria-hidden="true" />
+                        )}
+                        {availability.label}
+                    </span>
                 )}
             </div>
 
@@ -60,21 +70,23 @@ function MenuItemCard({
                 )}
 
                 <div className="menu-card__actions">
-                    {soldOut ? (
-                        <Button variant="secondary" size="sm" block disabled>
-                            Stok Habis
-                        </Button>
-                    ) : cartItem ? (
+                    {cartItem ? (
                         <div className="menu-card__stepper">
                             <QuantityStepper
                                 value={cartItem.quantity}
                                 min={0}
+                                max={soldOut ? 0 : (availability.servings ?? undefined)}
+                                disabled={soldOut}
                                 onIncrement={onIncrement}
                                 onDecrement={onDecrement}
                                 label={menu.name}
                                 size="sm"
                             />
                         </div>
+                    ) : soldOut ? (
+                        <Button variant="secondary" size="sm" block disabled>
+                            Habis
+                        </Button>
                     ) : (
                         <Button size="sm" block className="menu-card__add" onClick={onAdd}>
                             + Tambah

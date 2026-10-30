@@ -7,6 +7,7 @@ import MenuGridItem from '@/Components/Cashier/MenuGridItem';
 import CartItem from '@/Components/Cashier/CartItem';
 import { formatRupiah, formatTime } from '@/helpers';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
+import { getMenuAvailability } from '@/lib/menuAvailability';
 
 const CART_SNAP_POINTS = [0.5, 0.9];
 
@@ -59,6 +60,17 @@ export default function CreateOrder({ categories }) {
         [categories]
     );
 
+    const availabilityByMenuId = useMemo(() => {
+        const map = {};
+        allMenus.forEach(menu => {
+            map[menu.id] = getMenuAvailability(menu);
+        });
+        return map;
+    }, [allMenus]);
+
+    const availabilityFor = (menuId) => availabilityByMenuId[menuId]
+        ?? { available: false, servings: 0, label: 'Habis' };
+
     const filteredMenus = useMemo(() => {
         let menus = activeCategory === 'Semua'
             ? allMenus
@@ -110,13 +122,25 @@ export default function CreateOrder({ categories }) {
 
     /* ── Cart actions ── */
     function addToCart(menu) {
+        const availability = getMenuAvailability(menu);
+        if (!availability.available) return;
+
         setCartItems(prev => {
             const existing = prev.find(i => i.menuId === menu.id);
-            if (existing) return prev.map(i => i.menuId === menu.id ? { ...i, quantity: i.quantity + 1 } : i);
+            if (existing) {
+                if (availability.servings !== null && existing.quantity >= availability.servings) return prev;
+                return prev.map(i => i.menuId === menu.id ? { ...i, quantity: i.quantity + 1 } : i);
+            }
             return [...prev, { menuId: menu.id, name: menu.name, price: Number(menu.price), discountedPrice: menu.discounted_price != null ? Number(menu.discounted_price) : null, quantity: 1 }];
         });
     }
-    const increment = (menuId) => setCartItems(prev => prev.map(i => i.menuId === menuId ? { ...i, quantity: i.quantity + 1 } : i));
+    const increment = (menuId) => setCartItems(prev => prev.map(i => {
+        if (i.menuId !== menuId) return i;
+        const availability = availabilityFor(menuId);
+        if (!availability.available) return i;
+        if (availability.servings !== null && i.quantity >= availability.servings) return i;
+        return { ...i, quantity: i.quantity + 1 };
+    }));
     const decrement = (menuId) => setCartItems(prev => prev.map(i => i.menuId === menuId ? { ...i, quantity: i.quantity - 1 } : i).filter(i => i.quantity > 0));
 
     /* ── Modal open/close ── */
@@ -183,7 +207,19 @@ export default function CreateOrder({ categories }) {
             {cartItems.length === 0 ? (
                 <p className="pos__cart-empty">Keranjang kosong</p>
             ) : (
-                cartItems.map(item => <CartItem key={item.menuId} item={item} hasDiscountAccess={hasDiscountAccess} onIncrement={increment} onDecrement={decrement} />)
+                cartItems.map(item => {
+                    const availability = availabilityFor(item.menuId);
+                    return (
+                        <CartItem
+                            key={item.menuId}
+                            item={item}
+                            hasDiscountAccess={hasDiscountAccess}
+                            max={availability.available ? (availability.servings ?? undefined) : 0}
+                            onIncrement={increment}
+                            onDecrement={decrement}
+                        />
+                    );
+                })
             )}
         </div>
     );

@@ -21,6 +21,19 @@ class MenuTable
 {
     public static function configure(Table $table): Table
     {
+        // Hitung sekali per baris: kolom angka dan badge ketersediaan membaca
+        // hasil yang sama tanpa menggandakan query stok.
+        $servingsCache = [];
+        $servingsFor = function (Menu $record) use (&$servingsCache): ?float {
+            $id = (int) $record->getKey();
+
+            if (! array_key_exists($id, $servingsCache)) {
+                $servingsCache[$id] = $record->computeAvailableServings();
+            }
+
+            return $servingsCache[$id];
+        };
+
         return $table
             ->modifyQueryUsing(fn ($query) => $query
                 ->with('menuIngredients.ingredient.batches')
@@ -48,10 +61,26 @@ class MenuTable
                 TextColumn::make('discounted_price')
                     ->label('Harga Diskon')
                     ->formatStateUsing(fn ($state) => $state ? Formatter::rupiah($state) : '-')
+                    ->disabledClick()
                     ->sortable(),
+                TextColumn::make('stock_status')
+                    ->label(ColumnInfoTooltip::label('Ketersediaan', "Status jual dari sisa porsi stok.\nHabis: tidak bisa dipesan sampai stok bahan ditambah.\nStok menipis: sisa 1-10 porsi.\nTersedia: stok aman atau menu tanpa resep."))
+                    ->getStateUsing(fn (Menu $record) => self::stockStatus($servingsFor($record)))
+                    ->badge()
+                    ->color(fn (string $state) => match ($state) {
+                        'Habis' => 'danger',
+                        'Stok menipis' => 'warning',
+                        default => 'success',
+                    })
+                    ->icon(fn (string $state) => match ($state) {
+                        'Habis' => Heroicon::OutlinedExclamationTriangle,
+                        'Stok menipis' => Heroicon::OutlinedExclamationCircle,
+                        default => Heroicon::OutlinedCheckCircle,
+                    }),
                 TextColumn::make('available_servings')
                     ->label(ColumnInfoTooltip::label('Sisa Jual', "Sisa porsi yang bisa dibuat dari stok tersedia.\nMenu dengan bahan baku yang sama bisa saling mengurangi sisa jual."))
-                    ->getStateUsing(fn ($record) => $record->computeAvailableServings())
+                    ->getStateUsing(fn (Menu $record) => $servingsFor($record))
+                    ->disabledClick()
                     ->formatStateUsing(fn ($state) => $state === null ? '-' : number_format($state, 0, ',', '.'))
                     ->color(fn ($state) => match (true) {
                         $state === null || $state > 10 => 'success',
@@ -91,12 +120,20 @@ class MenuTable
             ->recordActions([
                 ActionGroup::make([
                     EditAction::make()->modal()
-                        ->before(function (EditAction $action, Menu $record) {
+                        ->before(function (EditAction $action, Menu $record) use ($servingsFor) {
                             if (! $record->menuIngredients()->exists()) {
                                 Notification::make()
                                     ->warning()
                                     ->title('Belum ada bahan baku')
                                     ->body("Menu \"{$record->name}\" belum memiliki bahan baku. Tambahkan bahan baku terlebih dahulu agar stok dapat terdeduksi saat menu terjual.")
+                                    ->send();
+                            }
+
+                            if ((float) $servingsFor($record) === 0.0) {
+                                Notification::make()
+                                    ->warning()
+                                    ->title('Stok menu habis')
+                                    ->body("Menu \"{$record->name}\" tidak bisa dipesan sampai stok bahan ditambah.")
                                     ->send();
                             }
                         }),
@@ -106,6 +143,12 @@ class MenuTable
                                 ? Heroicon::OutlinedArchiveBox
                                 : Heroicon::OutlinedCheckCircle)
                         ->color(fn (Menu $record) => $record->status === MenuStatus::Active ? 'warning' : 'success')
+                        ->disabled(fn (Menu $record) => $record->status === MenuStatus::Inactive
+                            && (float) $servingsFor($record) === 0.0)
+                        ->tooltip(fn (Menu $record) => $record->status === MenuStatus::Inactive
+                            && (float) $servingsFor($record) === 0.0
+                                ? 'Stok habis. Tambah stok bahan sebelum mengaktifkan menu.'
+                                : null)
                         ->requiresConfirmation()
                         ->modalHeading(fn (Menu $record) => $record->status === MenuStatus::Active ? 'Nonaktifkan Menu' : 'Aktifkan Menu')
                         ->modalDescription(fn (Menu $record) => $record->status === MenuStatus::Active
@@ -123,5 +166,15 @@ class MenuTable
                 ])
                     ->icon(Heroicon::OutlinedEllipsisVertical),
             ]);
+    }
+
+    private static function stockStatus(?float $servings): string
+    {
+        return match (true) {
+            $servings === null => 'Tersedia',
+            $servings <= 0 => 'Habis',
+            $servings <= 10 => 'Stok menipis',
+            default => 'Tersedia',
+        };
     }
 }
