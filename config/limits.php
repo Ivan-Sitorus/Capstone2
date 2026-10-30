@@ -25,6 +25,10 @@ return [
     'export_max_rows' => (int) env('LIMIT_EXPORT_MAX_ROWS', 100000),
     'interactive_max_rows' => (int) env('LIMIT_INTERACTIVE_MAX_ROWS', 5000),
 
+    // Ukuran halaman daftar interaktif kasir/pelanggan (pesanan aktif,
+    // riwayat, piutang, riwayat pelanggan).
+    'per_page' => (int) env('LIMIT_PER_PAGE', 25),
+
     /*
      | Batas ekspor berlembar (plan P3). Laporan berentang tanggal ditulis
      | ke beberapa worksheet bulanan supaya Excel tetap valid dan memori

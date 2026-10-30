@@ -125,11 +125,11 @@ class CashierReceivableFlowTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Cashier/ActiveOrders')
-                ->has('orders', 1)
-                ->where('orders.0.id', $debt->id)
-                ->where('orders.0.is_paid', false)
-                ->where('orders.0.paid_amount', 0)
-                ->where('orders.0.remaining_amount', 50000)
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', $debt->id)
+                ->where('orders.data.0.is_paid', false)
+                ->where('orders.data.0.paid_amount', 0)
+                ->where('orders.data.0.remaining_amount', 50000)
                 ->where('counts.belum_bayar', 1)
             );
     }

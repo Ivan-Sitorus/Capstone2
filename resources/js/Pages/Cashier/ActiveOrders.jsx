@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { router, Head, usePoll } from '@inertiajs/react';
+import { router, Link, Head, usePoll } from '@inertiajs/react';
 import axios from 'axios';
 import { X, QrCode } from 'lucide-react';
 import OrderCard from '@/Components/Cashier/OrderCard';
@@ -7,20 +7,23 @@ import StatusBadge from '@/Components/Common/StatusBadge';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
 
 export default function ActiveOrders({ orders: initialOrders, counts }) {
+    // Backend mengirim cursor paginator Laravel: { data, next_page_url, ... }.
+    const initialRows = initialOrders?.data ?? initialOrders ?? [];
+
     const [activeTab,    setActiveTab]    = useState('all');
     const [qrisOrder,    setQrisOrder]    = useState(null);
     const [rejectNote,   setRejectNote]   = useState('');
     const [cancelTarget, setCancelTarget] = useState(null);
     const [cancelReason, setCancelReason] = useState('');
     const [processing,   setProcessing]   = useState(false);
-    const [localOrders,  setLocalOrders]  = useState(initialOrders ?? []);
+    const [localOrders,  setLocalOrders]  = useState(initialRows);
     const pendingRemoveRef = useRef(new Set());
     const pendingStatusRef = useRef(new Map()); // orderId → optimistic status
 
     // Sync saat Inertia reload: jaga optimistic state agar polling tidak timpa perubahan in-flight
     useEffect(() => {
         setLocalOrders(
-            (initialOrders ?? [])
+            (initialOrders?.data ?? initialOrders ?? [])
                 .filter(o => !pendingRemoveRef.current.has(o.id))
                 .map(o => pendingStatusRef.current.has(o.id)
                     ? { ...o, status: pendingStatusRef.current.get(o.id) }
@@ -207,6 +210,30 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
                                     onCancel={o => { setCancelTarget(o); setCancelReason(''); }}
                                 />
                             ))}
+                        </div>
+                    )}
+
+                    {(initialOrders?.prev_page_url || initialOrders?.next_page_url) && (
+                        <div className="cashier-pagination">
+                            <span className="cashier-pagination__info">
+                                {localOrders.length} pesanan di halaman ini
+                            </span>
+                            <div className="cashier-pagination__actions">
+                                {initialOrders.prev_page_url && (
+                                    <Link href={initialOrders.prev_page_url} className="cashier-pagination__link">
+                                        ← Sebelumnya
+                                    </Link>
+                                )}
+                                {initialOrders.next_page_url && (
+                                    <Link
+                                        href={initialOrders.next_page_url}
+                                        className="cashier-pagination__link"
+                                        data-primary="true"
+                                    >
+                                        Berikutnya →
+                                    </Link>
+                                )}
+                            </div>
                         </div>
                     )}
 

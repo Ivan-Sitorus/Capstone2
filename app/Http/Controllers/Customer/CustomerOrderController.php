@@ -47,6 +47,7 @@ class CustomerOrderController extends Controller
         // request. Parameter query `?phone=` yang dikendalikan penyerang diabaikan
         // agar endpoint tidak dapat dipakai membaca pesanan pelanggan lain.
         $phone = CustomerSession::phone();
+        $perPage = max(1, (int) config('limits.per_page', 25));
 
         $orders = $phone
             ? Order::with([
@@ -66,7 +67,7 @@ class CustomerOrderController extends Controller
                     Carbon::parse($request->input('to'))->startOfDay()->addDay(),
                 ))
                 ->latest()
-                ->limit(50)
+                ->limit($perPage)
                 ->get()
                 ->map(fn ($o) => [
                     'id' => $o->id,
