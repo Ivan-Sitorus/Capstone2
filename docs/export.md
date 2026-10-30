@@ -11,9 +11,9 @@ merged cells, or other formatting.
 
 | Report | File prefix | Columns |
 |---|---|---|
-| Penjualan | `penjualan` | Kode Pesanan, Tanggal & Waktu, Pelanggan, Kasir, Tipe Pesanan, Metode Pembayaran, Status, Subtotal, Diskon, Total |
+| Penjualan | `penjualan` | 3 sheet: Penjualan (Bulan, Kode Pesanan, Tanggal & Waktu, Pelanggan, Kasir, Tipe Pesanan, Metode Pembayaran, Status, Subtotal, Diskon, Total), Item Pesanan, Pembayaran Piutang |
 | Pendapatan & Laba | `pendapatan-laba` | Tanggal, Jumlah Pesanan, Pendapatan, HPP, Laba Kotor |
-| Data Bahan Baku | `data-bahan-baku` | Bahan Baku, Satuan, Stok Saat Ini, Ambang Stok Rendah, Jumlah Batch, Kedaluwarsa Terdekat, Pemasok |
+| Data Bahan Baku | `data-bahan-baku` | Bahan Baku, Stok Saat Ini, Ambang Stok Rendah, Satuan, Jumlah Batch, Kedaluwarsa Terdekat, Pemasok |
 | Pemakaian Bahan Baku | `pemakaian-bahan-baku` | Tanggal & Waktu, Bahan Baku, Menu, Jumlah Digunakan, Satuan, Tipe Pergerakan, Referensi |
 
 Headers and data values are written in Indonesian: payment method, order type,
@@ -22,10 +22,22 @@ labels instead of exposing the raw database value.
 
 ### Penjualan
 
-One row per order created inside the range. `Subtotal` is the sum of
-`order_items.subtotal`; `Diskon` is `subtotal - orders.total_amount` (never
-negative); `Total` is `orders.total_amount`. All order statuses are included so
-the export can be used as an audit trail.
+One workbook with three logical sheets:
+
+- **Penjualan** — one row per order created inside the range, with a `Bulan`
+  (`YYYY-MM`) column for aggregation. `Subtotal` is the sum of
+  `order_items.subtotal`; `Diskon` is `subtotal - orders.total_amount` (never
+  negative); `Total` is `orders.total_amount`. All order statuses are included
+  so the export can be used as an audit trail.
+- **Item Pesanan** — one row per order item for the same order date range.
+- **Pembayaran Piutang** — one row per `order_payments` row by payment date,
+  including voided rows; `Dibatalkan Pada` exposes `voided_at` (`-` when the
+  payment is still active).
+
+Each logical sheet is split into continuation sheets (`(2)`, `(3)`, ...) only
+when its row count reaches `limits.export_max_rows_per_sheet`. Empty logical
+sheets still keep their name and header so the three-sheet contract is stable;
+a 13-month range still produces three sheets, never one sheet per month.
 
 ### Pendapatan & Laba
 

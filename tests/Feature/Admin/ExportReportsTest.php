@@ -20,6 +20,7 @@ use App\Models\IngredientBatch;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderPayment;
 use App\Models\ReportExport as ReportExportRecord;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -240,12 +241,12 @@ class ExportReportsTest extends TestCase
     {
         $expected = [
             SalesExport::class => [
-                'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Kasir', 'Tipe Pesanan',
-                'Metode Pembayaran', 'Status', 'Subtotal', 'Diskon', 'Total',
+                'Bulan', 'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Kasir',
+                'Tipe Pesanan', 'Metode Pembayaran', 'Status', 'Subtotal', 'Diskon', 'Total',
             ],
             ProfitExport::class => ['Tanggal', 'Jumlah Pesanan', 'Pendapatan', 'HPP', 'Laba Kotor'],
             IngredientStockExport::class => [
-                'Bahan Baku', 'Satuan', 'Stok Saat Ini', 'Ambang Stok Rendah',
+                'Bahan Baku', 'Stok Saat Ini', 'Ambang Stok Rendah', 'Satuan',
                 'Jumlah Batch', 'Kedaluwarsa Terdekat', 'Pemasok',
             ],
             IngredientUsageExport::class => [
@@ -276,11 +277,12 @@ class ExportReportsTest extends TestCase
             [$rows, $headerStyles] = $this->readSheet($path);
 
             $this->assertSame([
-                'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Kasir', 'Tipe Pesanan',
-                'Metode Pembayaran', 'Status', 'Subtotal', 'Diskon', 'Total',
+                'Bulan', 'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Kasir',
+                'Tipe Pesanan', 'Metode Pembayaran', 'Status', 'Subtotal', 'Diskon', 'Total',
             ], $rows[0]);
 
             $this->assertSame([
+                '2026-10',
                 'ORD-TEST-0001',
                 '2026-10-15 10:30:00',
                 'Budi Pelanggan',
@@ -300,6 +302,99 @@ class ExportReportsTest extends TestCase
                 $this->assertNull($style->getBackgroundColor(), 'Header must not have a fill color.');
                 $this->assertNull($style->getBorder(), 'Header must not have borders.');
             }
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_sales_export_has_three_logical_sheets_with_items_and_payment_audit_rows(): void
+    {
+        $this->createOrderFixture();
+
+        $cashier = User::query()->where('name', 'Kasir Test')->firstOrFail();
+        $menu = Menu::query()->where('name', 'Kopi Test')->firstOrFail();
+
+        $payLater = Order::create([
+            'order_code' => 'ORD-TEST-0002',
+            'customer_name' => 'Siti Piutang',
+            'cashier_id' => $cashier->id,
+            'status' => 'unpaid',
+            'order_type' => 'cashier',
+            'payment_method' => 'pay_later',
+            'total_amount' => 5000,
+        ]);
+        $payLater->created_at = Carbon::parse('2026-10-16 11:00:00');
+        $payLater->saveQuietly();
+
+        OrderItem::create([
+            'order_id' => $payLater->id,
+            'menu_id' => $menu->id,
+            'quantity' => 1,
+            'unit_price' => 5000,
+            'cost_price' => 2000,
+            'subtotal' => 5000,
+        ]);
+
+        OrderPayment::create([
+            'order_id' => $payLater->id,
+            'amount' => 3000,
+            'payment_date' => Carbon::parse('2026-10-20 09:15:00'),
+            'payment_method' => 'cash',
+            'cashier_id' => $cashier->id,
+            'note' => 'Cicilan pertama',
+        ]);
+
+        OrderPayment::create([
+            'order_id' => $payLater->id,
+            'amount' => 1000,
+            'payment_date' => Carbon::parse('2026-10-21 10:00:00'),
+            'payment_method' => 'transfer',
+            'cashier_id' => $cashier->id,
+            'note' => 'Cicilan kedua',
+            'voided_at' => Carbon::parse('2026-10-22 11:30:00'),
+        ]);
+
+        $path = $this->exportToTemp(new SalesExport);
+
+        try {
+            $sheets = $this->readSheets($path);
+
+            $this->assertSame(['Penjualan', 'Item Pesanan', 'Pembayaran Piutang'], array_keys($sheets));
+
+            $this->assertSame([
+                'Bulan', 'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Kasir',
+                'Tipe Pesanan', 'Metode Pembayaran', 'Status', 'Subtotal', 'Diskon', 'Total',
+            ], $sheets['Penjualan'][0]);
+            $this->assertSame([
+                'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Menu',
+                'Jumlah', 'Harga Satuan', 'Subtotal',
+            ], $sheets['Item Pesanan'][0]);
+            $this->assertSame([
+                'Kode Pesanan', 'Tanggal Pembayaran', 'Pelanggan', 'Metode Pembayaran',
+                'Jumlah', 'Kasir', 'Catatan', 'Dibatalkan Pada',
+            ], $sheets['Pembayaran Piutang'][0]);
+
+            $this->assertSame('2026-10', $sheets['Penjualan'][1][0]);
+            $this->assertSame('ORD-TEST-0002', $sheets['Penjualan'][2][1]);
+            $this->assertSame('2026-10', $sheets['Penjualan'][2][0]);
+
+            $this->assertContains(
+                ['ORD-TEST-0001', '2026-10-15 10:30:00', 'Budi Pelanggan', 'Kopi Test', 2, 10000, 20000],
+                array_slice($sheets['Item Pesanan'], 1),
+            );
+            $this->assertContains(
+                ['ORD-TEST-0002', '2026-10-16 11:00:00', 'Siti Piutang', 'Kopi Test', 1, 5000, 5000],
+                array_slice($sheets['Item Pesanan'], 1),
+            );
+
+            $this->assertContains(
+                ['ORD-TEST-0002', '2026-10-20 09:15:00', 'Siti Piutang', 'Tunai', 3000, 'Kasir Test', 'Cicilan pertama', '-'],
+                array_slice($sheets['Pembayaran Piutang'], 1),
+            );
+            $this->assertContains(
+                ['ORD-TEST-0002', '2026-10-21 10:00:00', 'Siti Piutang', 'Transfer', 1000, 'Kasir Test', 'Cicilan kedua', '2026-10-22 11:30:00'],
+                array_slice($sheets['Pembayaran Piutang'], 1),
+            );
         } finally {
             @unlink($path);
         }
@@ -356,7 +451,7 @@ class ExportReportsTest extends TestCase
         try {
             $stockRows = $this->readRows($stockPath);
             $this->assertEquals(
-                ['Kopi Uji', 'Gram (g)', 100.0, 50.0, 1, '2026-12-31', 'PT Uji'],
+                ['Kopi Uji', 100.0, 50.0, 'Gram (g)', 1, '2026-12-31', 'PT Uji'],
                 $stockRows[1],
             );
 
@@ -386,7 +481,7 @@ class ExportReportsTest extends TestCase
         $oldOrder->created_at = Carbon::parse('2026-09-30 09:00:00');
         $oldOrder->saveQuietly();
 
-        $this->assertSame(1, $this->exportedRowCount(new SalesExport));
+        $this->assertSame(2, $this->exportedRowCount(new SalesExport), 'Satu baris pesanan dan satu baris item.');
 
         $this->assertSame(1, $this->exportedRowCount(new ProfitExport));
 
@@ -536,6 +631,33 @@ class ExportReportsTest extends TestCase
         [$rows] = $this->readSheet($path);
 
         return $rows;
+    }
+
+    /**
+     * @return array<string, list<list<mixed>>>
+     */
+    private function readSheets(string $path): array
+    {
+        $reader = new Reader;
+        $reader->open($path);
+
+        $sheets = [];
+
+        try {
+            foreach ($reader->getSheetIterator() as $sheet) {
+                $rows = [];
+
+                foreach ($sheet->getRowIterator() as $row) {
+                    $rows[] = array_map(fn (Cell $cell) => $cell->getValue(), $row->getCells());
+                }
+
+                $sheets[$sheet->getName()] = $rows;
+            }
+        } finally {
+            $reader->close();
+        }
+
+        return $sheets;
     }
 
     /**

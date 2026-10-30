@@ -9,8 +9,13 @@ use App\Exceptions\ExportLimitExceededException;
 use App\Exceptions\QueryTooLargeException;
 use App\Exports\IngredientStockExport;
 use App\Exports\IngredientUsageExport;
+use App\Exports\SalesExport;
 use App\Jobs\GenerateReportExportJob;
 use App\Models\Ingredient;
+use App\Models\Menu;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderPayment;
 use App\Models\ReportExport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -240,6 +245,88 @@ class ExportStreamingTest extends TestCase
         }
     }
 
+    public function test_sales_export_uses_three_logical_sheets_across_a_year(): void
+    {
+        $this->salesOrder('ORD-YEAR-0001', '2026-01-10 09:00:00');
+        $this->salesOrder('ORD-YEAR-0002', '2026-12-20 09:00:00');
+
+        $path = $this->exportToTemp(new SalesExport, '2026-01-01', '2026-12-31');
+
+        try {
+            $sheets = $this->readSheets($path);
+
+            $this->assertSame(['Penjualan', 'Item Pesanan', 'Pembayaran Piutang'], array_keys($sheets));
+            $this->assertCount(3, $sheets['Penjualan'], 'Header + dua pesanan pada satu sheet, bukan 12 sheet bulanan.');
+            $this->assertCount(1, $sheets['Item Pesanan'], 'Sheet item tetap ada walau tanpa item.');
+            $this->assertCount(1, $sheets['Pembayaran Piutang'], 'Sheet pembayaran tetap ada walau tanpa pembayaran.');
+            $this->assertSame(
+                ['2026-01', '2026-12'],
+                array_map(fn (array $row): string => (string) $row[0], array_slice($sheets['Penjualan'], 1)),
+            );
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_sales_export_splits_each_logical_sheet_at_the_row_cap(): void
+    {
+        config(['limits.export_max_rows_per_sheet' => 2]);
+
+        $menu = Menu::factory()->create(['name' => 'Kopi Uji']);
+
+        for ($index = 1; $index <= 3; $index++) {
+            $order = $this->salesOrder(
+                'ORD-CAP-000'.$index,
+                sprintf('2026-10-%02d 09:00:00', $index),
+                'pay_later',
+            );
+
+            OrderItem::create([
+                'order_id' => $order->id,
+                'menu_id' => $menu->id,
+                'quantity' => 1,
+                'unit_price' => 10000,
+                'cost_price' => 4000,
+                'subtotal' => 10000,
+            ]);
+
+            OrderPayment::create([
+                'order_id' => $order->id,
+                'amount' => 10000,
+                'payment_date' => Carbon::parse(sprintf('2026-10-%02d 10:00:00', $index)),
+                'payment_method' => 'cash',
+            ]);
+        }
+
+        $path = $this->exportToTemp(new SalesExport, '2026-10-01', '2026-10-31');
+
+        try {
+            $sheets = $this->readSheets($path);
+
+            $this->assertSame([
+                'Penjualan',
+                'Penjualan (2)',
+                'Item Pesanan',
+                'Item Pesanan (2)',
+                'Pembayaran Piutang',
+                'Pembayaran Piutang (2)',
+            ], array_keys($sheets));
+
+            $this->assertCount(3, $sheets['Penjualan']);
+            $this->assertCount(2, $sheets['Penjualan (2)']);
+            $this->assertCount(3, $sheets['Item Pesanan']);
+            $this->assertCount(2, $sheets['Item Pesanan (2)']);
+            $this->assertCount(3, $sheets['Pembayaran Piutang']);
+            $this->assertCount(2, $sheets['Pembayaran Piutang (2)']);
+
+            $this->assertSame($sheets['Penjualan'][0], $sheets['Penjualan (2)'][0]);
+            $this->assertSame($sheets['Item Pesanan'][0], $sheets['Item Pesanan (2)'][0]);
+            $this->assertSame($sheets['Pembayaran Piutang'][0], $sheets['Pembayaran Piutang (2)'][0]);
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function test_stock_movement_created_at_index_is_used_by_usage_export(): void
     {
         $ingredient = $this->ingredient();
@@ -352,6 +439,23 @@ class ExportStreamingTest extends TestCase
         ]);
     }
 
+    private function salesOrder(string $code, string $createdAt, string $paymentMethod = 'cash'): Order
+    {
+        $order = Order::create([
+            'order_code' => $code,
+            'cashier_id' => null,
+            'status' => $paymentMethod === 'pay_later' ? 'unpaid' : 'completed',
+            'order_type' => 'cashier',
+            'payment_method' => $paymentMethod,
+            'total_amount' => 10000,
+        ]);
+
+        $order->created_at = Carbon::parse($createdAt);
+        $order->saveQuietly();
+
+        return $order;
+    }
+
     private function ingredient(): Ingredient
     {
         return Ingredient::factory()->create([
@@ -434,8 +538,11 @@ class ExportStreamingTest extends TestCase
         ]);
     }
 
-    private function exportToTemp(IngredientUsageExport|IngredientStockExport $exporter, string $from, string $to): string
-    {
+    private function exportToTemp(
+        IngredientUsageExport|IngredientStockExport|SalesExport $exporter,
+        string $from,
+        string $to,
+    ): string {
         $path = tempnam(sys_get_temp_dir(), 't06_export_').'.xlsx';
         $exporter->export($path, $from, $to);
 

@@ -26,9 +26,9 @@ class IngredientStockExport extends AbstractXlsxExport
     {
         return [
             'Bahan Baku',
-            'Satuan',
             'Stok Saat Ini',
             'Ambang Stok Rendah',
+            'Satuan',
             'Jumlah Batch',
             'Kedaluwarsa Terdekat',
             'Pemasok',
@@ -62,9 +62,9 @@ class IngredientStockExport extends AbstractXlsxExport
         foreach ($query->cursor() as $row) {
             yield [
                 (string) $row->name,
-                Unit::tryFrom((string) $row->unit)?->label() ?? (string) $row->unit,
                 round((float) $row->current_stock, 3),
                 $row->low_stock_threshold === null ? '' : round((float) $row->low_stock_threshold, 3),
+                Unit::tryFrom((string) $row->unit)?->label() ?? (string) $row->unit,
                 (int) $row->batch_count,
                 $row->nearest_expiry ? Carbon::parse($row->nearest_expiry)->toDateString() : '',
                 $row->supplier_name ?: '',
