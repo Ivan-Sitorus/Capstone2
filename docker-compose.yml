@@ -17,6 +17,7 @@ services:
             test: ["CMD", "pg_isready", "-q", "-d", "${DB_DATABASE}", "-U", "${DB_USERNAME}"]
             retries: 3
             timeout: 5s
+        restart: unless-stopped
     app:
         build:
             context: .
@@ -28,6 +29,7 @@ services:
             APP_ENV: '${APP_ENV:-production}'
             APP_DEBUG: '${APP_DEBUG:-false}'
             APP_URL: '${APP_URL:-http://localhost:8081}'
+            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
         volumes:
             - '.:/var/www/html'
             - 'storage-data:/var/www/html/storage/app/public'
@@ -40,6 +42,29 @@ services:
                 condition: service_healthy
         healthcheck:
             test: ["CMD", "curl", "-f", "http://localhost:80/up"]
+    datamining-worker:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: 'minepos-pos:latest'
+        profiles:
+            - prod
+        # Satu proses worker untuk queue datamining: concurrency 1 agar
+        # Prophet tidak berjalan paralel dan menghabiskan RAM.
+        command: ["php", "artisan", "queue:work", "--queue=datamining", "--tries=1", "--timeout=900", "--sleep=2"]
+        environment:
+            APP_ENV: '${APP_ENV:-production}'
+            APP_DEBUG: '${APP_DEBUG:-false}'
+            APP_URL: '${APP_URL:-http://localhost:8081}'
+            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - pos
+        depends_on:
+            pgsql:
+                condition: service_healthy
+        restart: unless-stopped
     datamining:
         build:
             context: .
@@ -52,15 +77,30 @@ services:
             DB_USER: '${DB_USERNAME:-postgres}'
             DB_PASSWORD: '${DB_PASSWORD:-secret}'
             DB_TIMEZONE: '${DB_TIMEZONE:-Asia/Jakarta}'
+            # Shared secret untuk POST /run; harus sama dengan DATAMINING_API_KEY
+            # yang dibaca Laravel dari .env. Kosong = service menolak semua run.
+            DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
+            # Daftar origin browser yang diizinkan (dipisah koma). Kosong = tidak ada.
+            DATAMINING_ALLOWED_ORIGINS: '${DATAMINING_ALLOWED_ORIGINS:-}'
         networks:
             - pos
-        ports:
-            - '${DATAMINING_PORT:-8001}:8001'
+        # Tidak dipublikasikan ke host: hanya Laravel di network `pos` yang
+        # boleh memanggil FastAPI.
+        expose:
+            - '8001'
         mem_limit: 1g
-        restart: "no"
+        restart: unless-stopped
         depends_on:
             pgsql:
                 condition: service_healthy
+        healthcheck:
+            # Image datamining berbasis python:slim (tanpa curl), jadi cek
+            # endpoint /health memakai urllib dari Python itu sendiri.
+            test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 60s
 networks:
     pos:
         driver: bridge

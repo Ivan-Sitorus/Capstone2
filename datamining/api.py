@@ -3,96 +3,156 @@ FastAPI — Data Mining API
 MinePOS | Capstone STIE Totalwin
 
 Endpoints:
-  GET  /health            — cek status server
-  GET  /preview-data      — preview data dari DB
-  POST /clustering        — K-Means Clustering (2-variabel: Jumlah + Keuntungan)
-  POST /prediction        — Time Series Prediction per Menu (Prophet)
-  POST /association       — Association Rules (Apriori/FP-Growth)
+  GET  /health            — cek status server (publik, tanpa I/O database)
+  POST /run               — jalankan pipeline untuk satu baris datamining_runs
+
+Keamanan:
+  POST /run wajib mengirim shared secret dari env DATAMINING_API_KEY lewat
+  header ``X-API-Key`` atau ``Authorization: Bearer <secret>``. Bila server
+  tidak dikonfigurasi, endpoint menolak semua permintaan (fail-closed).
+  CORS hanya mengizinkan origin dari env DATAMINING_ALLOWED_ORIGINS.
 """
 
-import os, warnings, math, json
+import hmac, os, warnings, json
 from typing import Optional
-import numpy as np
 import pandas as pd
 
-from fastapi import FastAPI, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-import psycopg2
-from psycopg2.extras import RealDictCursor
 from sklearn.preprocessing import MinMaxScaler
 
 try:
-    from .prediction    import run_prediction_pipeline
+    from .prediction    import run_prediction_pipeline, _fill_missing_dates, _cap_iqr
     from .association   import run_association_pipeline
     from .bahanbaku     import run_bahan_baku_pipeline
     from .prediksibaku  import run_prediction_pipeline_bahan_baku
     from .kmeans_utils  import select_kmeans
+    from .db            import date_bound, date_sql, float_cast_sql, get_adapter, placeholder
 except ImportError:
-    from prediction    import run_prediction_pipeline
+    from prediction    import run_prediction_pipeline, _fill_missing_dates, _cap_iqr
     from association   import run_association_pipeline
     from bahanbaku     import run_bahan_baku_pipeline
     from prediksibaku  import run_prediction_pipeline_bahan_baku
     from kmeans_utils  import select_kmeans
+    from db            import date_bound, date_sql, float_cast_sql, get_adapter, placeholder
 
 warnings.filterwarnings("ignore")
 load_dotenv()
 
+API_KEY_ENV = "DATAMINING_API_KEY"
+CORS_ORIGINS_ENV = "DATAMINING_ALLOWED_ORIGINS"
+
+# Hanya tipe yang dikenal _run_pipeline_for(). Divalidasi sebelum menyentuh DB
+# supaya payload sembarang tidak pernah sampai ke pipeline.
+ALLOWED_RUN_TYPES = frozenset({
+    "clustering",
+    "prediction",
+    "association",
+    "clustering-bahan-baku",
+    "prediction-bahan-baku",
+})
+
+RUN_STATUS_RUNNING = "running"
+
+
+def _csv_env(name: str) -> list[str]:
+    """Baca daftar dipisah koma dari env; nilai kosong berarti daftar kosong."""
+    raw = os.getenv(name, "")
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 app = FastAPI(title="MinePOS — Data Mining API", version="2.0.0")
+# Allowlist eksplisit: tanpa env, tidak ada origin yang diizinkan (bukan "*").
+# Laravel memanggil API server-ke-server; CORS hanya untuk klien browser.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_csv_env(CORS_ORIGINS_ENV),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key", "Authorization"],
 )
+
+
+def _expected_api_key() -> Optional[str]:
+    value = (os.getenv(API_KEY_ENV) or "").strip()
+    return value or None
+
+
+def _provided_api_key(request: Request) -> Optional[str]:
+    header_key = (request.headers.get("x-api-key") or "").strip()
+    if header_key:
+        return header_key
+
+    scheme, _, token = (request.headers.get("authorization") or "").partition(" ")
+    if scheme.lower() == "bearer" and token.strip():
+        return token.strip()
+
+    return None
+
+
+def require_api_key(request: Request) -> None:
+    """Dependency FastAPI: tolak permintaan tanpa shared secret yang valid."""
+    expected = _expected_api_key()
+    if expected is None:
+        # Fail-closed: service yang tidak punya secret tidak boleh menerima run.
+        raise HTTPException(
+            status_code=503,
+            detail="DATAMINING_API_KEY belum dikonfigurasi pada server data mining.",
+        )
+
+    provided = _provided_api_key(request)
+    if provided is None:
+        raise HTTPException(
+            status_code=401,
+            detail="API key wajib dikirim lewat X-API-Key atau Authorization: Bearer.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not hmac.compare_digest(provided, expected):
+        raise HTTPException(status_code=403, detail="API key tidak valid.")
 
 
 # ── Koneksi DB ─────────────────────────────────────────────────────────────
 def get_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST", "127.0.0.1"),
-        port=int(os.getenv("DB_PORT", 5432)),
-        dbname=os.getenv("DB_NAME", "pos_cafe"),
-        user=os.getenv("DB_USER", "postgres"),
-        password=os.getenv("DB_PASSWORD", ""),
-        options=f"-c TimeZone={os.getenv('DB_TIMEZONE', 'Asia/Jakarta')}",
-        cursor_factory=RealDictCursor,
-    )
+    """Return a DB-API connection for PostgreSQL, MySQL/TiDB, or SQLite."""
+    return get_adapter()
 
 
-# ── Ambil data pesanan (+ Keuntungan) dengan filter tanggal opsional ───────
 def fetch_order_data(date_from: Optional[str] = None,
                      date_to:   Optional[str] = None) -> pd.DataFrame:
+    ph = placeholder()
+    date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
     params: list = []
 
     if date_from and date_from.strip():
-        where_clauses.append("o.created_at::date >= %s")
-        params.append(date_from.strip())
+        where_clauses.append(f"o.created_at >= {ph}")
+        params.append(date_bound(date_from))
     if date_to and date_to.strip():
-        where_clauses.append("o.created_at::date <= %s")
-        params.append(date_to.strip())
+        where_clauses.append(f"o.created_at < {ph}")
+        params.append(date_bound(date_to, end=True))
 
     where_sql = " AND ".join(where_clauses)
 
     sql = f"""
         SELECT
-            o.created_at::date                                          AS "Tanggal",
+            {date_expr}                                                  AS "Tanggal",
             m.name                                                      AS "Nama Item",
-            SUM(oi.quantity)::float                                     AS "Jumlah",
-            SUM(oi.subtotal - COALESCE(oi.cost_price, 0) * oi.quantity)::float AS "Keuntungan"
+            {float_cast_sql("SUM(oi.quantity)")}                                     AS "Jumlah",
+            {float_cast_sql("SUM(oi.subtotal - COALESCE(oi.cost_price, 0) * oi.quantity)")} AS "Keuntungan"
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
         JOIN menus  m ON m.id = oi.menu_id
         WHERE {where_sql}
-        GROUP BY o.created_at::date, m.name
-        ORDER BY o.created_at::date ASC
+        GROUP BY {date_expr}, m.name
+        ORDER BY {date_expr} ASC
     """
 
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(sql, params if params else None)
+            cur.execute(sql, params or [])
             rows = cur.fetchall()
     finally:
         conn.close()
@@ -105,21 +165,23 @@ def fetch_order_data(date_from: Optional[str] = None,
 
 def fetch_association_data(date_from: Optional[str] = None,
                            date_to:   Optional[str] = None) -> pd.DataFrame:
+    ph = placeholder()
+    date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
     params: list = []
 
     if date_from and date_from.strip():
-        where_clauses.append("o.created_at::date >= %s")
-        params.append(date_from.strip())
+        where_clauses.append(f"o.created_at >= {ph}")
+        params.append(date_bound(date_from))
     if date_to and date_to.strip():
-        where_clauses.append("o.created_at::date <= %s")
-        params.append(date_to.strip())
+        where_clauses.append(f"o.created_at < {ph}")
+        params.append(date_bound(date_to, end=True))
 
     where_sql = " AND ".join(where_clauses)
 
     sql = f"""
         SELECT
-            o.created_at::date   AS "Tanggal",
+            {date_expr}   AS "Tanggal",
             o.order_code         AS "Order_id",
             m.name               AS "Nama Item"
         FROM order_items oi
@@ -131,7 +193,7 @@ def fetch_association_data(date_from: Optional[str] = None,
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(sql, params if params else None)
+            cur.execute(sql, params or [])
             rows = cur.fetchall()
     finally:
         conn.close()
@@ -144,37 +206,39 @@ def fetch_association_data(date_from: Optional[str] = None,
 
 def fetch_ingredient_data(date_from: Optional[str] = None,
                           date_to:   Optional[str] = None) -> pd.DataFrame:
+    ph = placeholder()
+    date_expr = date_sql("o.created_at")
     where_clauses = ["o.status = 'completed'"]
     params: list = []
 
     if date_from and date_from.strip():
-        where_clauses.append("o.created_at::date >= %s")
-        params.append(date_from.strip())
+        where_clauses.append(f"o.created_at >= {ph}")
+        params.append(date_bound(date_from))
     if date_to and date_to.strip():
-        where_clauses.append("o.created_at::date <= %s")
-        params.append(date_to.strip())
+        where_clauses.append(f"o.created_at < {ph}")
+        params.append(date_bound(date_to, end=True))
 
     where_sql = " AND ".join(where_clauses)
 
     sql = f"""
         SELECT
-            o.created_at::date                          AS "Tanggal",
+            {date_expr}                          AS "Tanggal",
             i.name                                      AS "Bahan_Baku",
             i.unit                                      AS "Unit",
-            SUM(oi.quantity * mi.quantity_used)::float  AS "Jumlah_Digunakan"
+            {float_cast_sql("SUM(oi.quantity * mi.quantity_used)")}  AS "Jumlah_Digunakan"
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
         JOIN menu_ingredients mi ON mi.menu_id = oi.menu_id
         JOIN ingredients i ON i.id = mi.ingredient_id
         WHERE {where_sql}
-        GROUP BY o.created_at::date, i.id, i.name, i.unit
-        ORDER BY o.created_at::date ASC
+        GROUP BY {date_expr}, i.id, i.name, i.unit
+        ORDER BY {date_expr} ASC
     """
 
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(sql, params if params else None)
+            cur.execute(sql, params or [])
             rows = cur.fetchall()
     finally:
         conn.close()
@@ -215,27 +279,13 @@ def run_pipeline(df: pd.DataFrame) -> dict:
     })
 
     # ── Lengkapi tanggal yang hilang per menu → isi 0 (cell-11) ──────────
+    # Vektorisasi: satu operasi repeat/merge untuk semua menu dan kedua kolom,
+    # menggantikan loop `pd.date_range` + merge per menu.
     df_daily["Tanggal"] = pd.to_datetime(df_daily["Tanggal"])
     min_date = df_daily["Tanggal"].min()
     max_date = df_daily["Tanggal"].max()
 
-    df_full_all = []
-    for item in df_daily["Nama Item"].unique():
-        df_item = df_daily[df_daily["Nama Item"] == item].copy()
-        all_dates = pd.date_range(
-            start=df_item["Tanggal"].min(),
-            end=df_item["Tanggal"].max(),
-            freq="D",
-        )
-        df_full = pd.DataFrame({"Tanggal": all_dates})
-        df_full = df_full.merge(df_item, on="Tanggal", how="left")
-        df_full["Jumlah"]     = df_full["Jumlah"].fillna(0)
-        df_full["Keuntungan"] = df_full["Keuntungan"].fillna(0)
-        df_full["Nama Item"]  = item
-        df_full = df_full[["Tanggal", "Nama Item", "Jumlah", "Keuntungan"]]
-        df_full_all.append(df_full)
-
-    df_final = pd.concat(df_full_all, ignore_index=True)
+    df_final = _fill_missing_dates(df_daily, "Nama Item", ["Jumlah", "Keuntungan"])
     df_final = df_final.sort_values(["Nama Item", "Tanggal"]).reset_index(drop=True)
     logs.append({
         "tahap":  "Lengkapi Tanggal Kosong",
@@ -243,35 +293,9 @@ def run_pipeline(df: pd.DataFrame) -> dict:
     })
 
     # ── Outlier IQR Capping per menu — untuk KEDUA variabel (cell-17) ─────
-    df_capped_list = []
-    outlier_j = 0
-    outlier_k = 0
-    for item in df_final["Nama Item"].unique():
-        df_item = df_final[df_final["Nama Item"] == item].copy()
-
-        # Jumlah — capping hanya jika ada sebaran (IQR > 0). Jika IQR = 0
-        # (data harian sangat sparse sehingga Q1 = Q3 = 0), clip akan
-        # menghapus seluruh nilai non-nol. Lewati capping agar data terjaga.
-        Q1_j, Q3_j = df_item["Jumlah"].quantile(0.25), df_item["Jumlah"].quantile(0.75)
-        IQR_j = Q3_j - Q1_j
-        if IQR_j > 0:
-            lo_j = math.floor(Q1_j - 1.5 * IQR_j)
-            hi_j = math.ceil(Q3_j + 1.5 * IQR_j)
-            outlier_j += int(((df_item["Jumlah"] < lo_j) | (df_item["Jumlah"] > hi_j)).sum())
-            df_item["Jumlah"] = df_item["Jumlah"].clip(lower=lo_j, upper=hi_j)
-
-        # Keuntungan
-        Q1_k, Q3_k = df_item["Keuntungan"].quantile(0.25), df_item["Keuntungan"].quantile(0.75)
-        IQR_k = Q3_k - Q1_k
-        if IQR_k > 0:
-            lo_k = math.floor(Q1_k - 1.5 * IQR_k)
-            hi_k = math.ceil(Q3_k + 1.5 * IQR_k)
-            outlier_k += int(((df_item["Keuntungan"] < lo_k) | (df_item["Keuntungan"] > hi_k)).sum())
-            df_item["Keuntungan"] = df_item["Keuntungan"].clip(lower=lo_k, upper=hi_k)
-
-        df_capped_list.append(df_item)
-
-    df_capped = pd.concat(df_capped_list, ignore_index=True)
+    # Aturan bounds tetap: hanya cap bila IQR > 0, batas floor/ceil 1.5×IQR.
+    df_final, outlier_j = _cap_iqr(df_final, "Nama Item", "Jumlah")
+    df_capped, outlier_k = _cap_iqr(df_final, "Nama Item", "Keuntungan")
     logs.append({
         "tahap":  "Outlier IQR Capping (Jumlah & Keuntungan)",
         "detail": f"Outlier di-cap: Jumlah={outlier_j} baris, Keuntungan={outlier_k} baris.",
@@ -402,7 +426,7 @@ def run_pipeline(df: pd.DataFrame) -> dict:
 # ── ENDPOINTS ──────────────────────────────────────────────────────────────
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "MinePOS Data Mining API v2"}
+    return {"status": "ok", "service": "MinePOS Data Mining API"}
 
 
 # ── Jalankan pipeline berdasarkan tipe (untuk fire-and-forget) ─────────────
@@ -446,43 +470,112 @@ def _run_pipeline_for(run_type: str, date_from, date_to) -> dict:
     raise ValueError(f"Tipe data mining tidak dikenal: {run_type}")
 
 
-def _update_run(run_id: int, status: str, payload: Optional[dict] = None, error: Optional[str] = None) -> None:
+def _fetch_run(run_id: int) -> Optional[dict]:
+    """Ambil baris run yang akan diisi; None bila id tidak ada."""
+    ph = placeholder()
     conn = get_connection()
     try:
         cur = conn.cursor()
-        cur.execute(
-            """UPDATE datamining_runs
-               SET status = %s,
-                   payload = %s::json,
-                   error = %s,
-                   updated_at = NOW()
-               WHERE id = %s""",
-            (status, json.dumps(payload, default=str) if payload is not None else None, error, run_id),
-        )
-        conn.commit()
+        try:
+            cur.execute(
+                f"SELECT id, type, status FROM datamining_runs WHERE id = {ph}",
+                (run_id,),
+            )
+            row = cur.fetchone()
+        finally:
+            cur.close()
+    finally:
+        conn.close()
+    return dict(row) if row is not None else None
+
+
+def _update_run(
+    run_id: int,
+    status: str,
+    payload: Optional[dict] = None,
+    error: Optional[str] = None,
+    *,
+    expected_status: Optional[str] = None,
+) -> bool:
+    """Update satu baris run; False bila guard ``expected_status`` gagal.
+
+    ``expected_status`` mencegah hasil menimpa run yang sudah selesai/dibatalkan
+    oleh permintaan lain (compare-and-set di level SQL).
+    """
+    ph = placeholder()
+    where = f"id = {ph}"
+    params: list = [status, json.dumps(payload, default=str) if payload is not None else None, error, run_id]
+    if expected_status is not None:
+        where += f" AND status = {ph}"
+        params.append(expected_status)
+
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        try:
+            cur.execute(
+                f"""UPDATE datamining_runs
+                   SET status = {ph},
+                       payload = {ph},
+                       error = {ph},
+                       updated_at = CURRENT_TIMESTAMP
+                   WHERE {where}""",
+                params,
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            cur.close()
     finally:
         conn.close()
 
 
-@app.post("/run")
-async def run(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
+def _as_text(value) -> str:
+    return value.strip() if isinstance(value, str) else ""
 
-    run_id    = body.get("run_id")
-    run_type  = (body.get("type") or "").strip()
-    date_from = (body.get("date_from") or "").strip() or None
-    date_to   = (body.get("date_to")   or "").strip() or None
 
-    if not run_id or not run_type:
-        return {"status": "error", "message": "run_id dan type wajib diisi."}
+def _as_positive_int(value) -> Optional[int]:
+    """Terima hanya integer JSON positif; bool dan string ditolak."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if value > 0 else None
+
+
+# Sync def: FastAPI menjalankannya di threadpool sehingga pipeline panjang
+# tidak memblokir event loop maupun endpoint /health.
+@app.post("/run", dependencies=[Depends(require_api_key)])
+def run(payload: Optional[dict] = Body(default=None)):
+    body = payload if isinstance(payload, dict) else {}
+
+    run_id    = _as_positive_int(body.get("run_id"))
+    run_type  = _as_text(body.get("type"))
+    date_from = _as_text(body.get("date_from")) or None
+    date_to   = _as_text(body.get("date_to"))   or None
+
+    if run_id is None or not run_type:
+        raise HTTPException(status_code=400, detail="run_id dan type wajib diisi.")
+
+    if run_type not in ALLOWED_RUN_TYPES:
+        raise HTTPException(status_code=400, detail=f"Tipe data mining tidak dikenal: {run_type}")
+
+    run_row = _fetch_run(run_id)
+    if run_row is None:
+        raise HTTPException(status_code=404, detail="Run data mining tidak ditemukan.")
+
+    stored_type = _as_text(run_row.get("type"))
+    if stored_type != run_type:
+        raise HTTPException(status_code=409, detail="Tipe run tidak sesuai dengan data run.")
+
+    if _as_text(run_row.get("status")) != RUN_STATUS_RUNNING:
+        raise HTTPException(status_code=409, detail="Run sudah diproses; hasil tidak boleh ditimpa.")
 
     try:
         result = _run_pipeline_for(run_type, date_from, date_to)
-        _update_run(run_id, "completed", payload=result)
-        return {"status": "ok", "run_id": run_id}
     except Exception as e:
-        _update_run(run_id, "failed", error=str(e)[:2000])
+        _update_run(run_id, "failed", error=str(e)[:2000], expected_status=RUN_STATUS_RUNNING)
         return {"status": "error", "run_id": run_id, "message": str(e)}
+
+    if not _update_run(run_id, "completed", payload=result, expected_status=RUN_STATUS_RUNNING):
+        raise HTTPException(status_code=409, detail="Run tidak lagi berstatus berjalan; hasil tidak disimpan.")
+
+    return {"status": "ok", "run_id": run_id}
