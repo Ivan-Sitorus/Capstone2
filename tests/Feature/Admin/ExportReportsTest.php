@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\MenuStatus;
 use App\Enums\MovementType;
+use App\Enums\ReportExportStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exports\IngredientStockExport;
@@ -12,16 +13,22 @@ use App\Exports\ProfitExport;
 use App\Exports\ReportExport;
 use App\Exports\SalesExport;
 use App\Filament\Pages\ExportReports;
+use App\Jobs\GenerateReportExportJob;
 use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\ReportExport as ReportExportRecord;
 use App\Models\StockMovement;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\DatePicker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Style\Style;
@@ -47,6 +54,145 @@ class ExportReportsTest extends TestCase
     {
         $this->get('/admin/ekspor-laporan')
             ->assertRedirect(route('filament.admin.auth.login'));
+    }
+
+    public function test_date_pickers_are_live_date_only_and_bounded(): void
+    {
+        $this->actingAs($this->admin(), 'admin');
+
+        $page = Livewire::test(ExportReports::class);
+        $schema = $page->instance()->getSchema('form');
+
+        $this->assertNotNull($schema);
+
+        $pickers = collect($schema->getFlatComponents(withActions: false))
+            ->filter(fn ($component): bool => $component instanceof DatePicker);
+
+        $this->assertCount(8, $pickers);
+
+        foreach ($pickers as $picker) {
+            $this->assertTrue($picker->isLive(), $picker->getName().' should be live.');
+            $this->assertFalse($picker->hasTime(), $picker->getName().' should not accept time.');
+            $this->assertSame('d M Y', $picker->getDisplayFormat());
+            $this->assertNotNull($picker->getMaxDate(), $picker->getName().' should have a maximum date.');
+        }
+
+        $end = $pickers->first(fn (DatePicker $picker): bool => $picker->getName() === 'sales.end');
+
+        $this->assertNotNull($end);
+        $this->assertNotNull($end->getMinDate(), 'Tanggal akhir harus dibatasi oleh tanggal mulai.');
+    }
+
+    public function test_export_page_uses_schema_and_has_no_custom_page_blade(): void
+    {
+        $this->assertFileDoesNotExist(resource_path('views/filament/pages/export-reports.blade.php'));
+
+        $source = file_get_contents(app_path('Filament/Pages/ExportReports.php'));
+
+        $this->assertIsString($source);
+        $this->assertStringNotContainsString('filament.pages.export-reports', $source);
+        $this->assertStringNotContainsString('protected string $view', $source);
+
+        $method = new \ReflectionMethod(ExportReports::class, 'content');
+
+        $this->assertSame(ExportReports::class, $method->getDeclaringClass()->getName());
+
+        $this->actingAs($this->admin(), 'admin');
+
+        $page = Livewire::test(ExportReports::class);
+
+        $this->assertSame('filament-panels::pages.page', $page->instance()->getView());
+    }
+
+    public function test_section_action_dispatches_the_queued_export(): void
+    {
+        Queue::fake();
+        Storage::fake('exports');
+
+        $admin = $this->admin();
+
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(ExportReports::class)
+            ->set('ranges.sales.start', '2026-10-01')
+            ->set('ranges.sales.end', '2026-10-31')
+            ->callAction(TestAction::make('export_sales')->schemaComponent('penjualan::ranges::section', 'form'))
+            ->assertHasNoErrors()
+            ->assertNotified('Laporan sedang diproses');
+
+        Queue::assertPushedOn('exports', GenerateReportExportJob::class);
+    }
+
+    public function test_inline_range_error_clears_after_the_range_is_corrected(): void
+    {
+        $page = Livewire::test(ExportReports::class)
+            ->set('ranges.sales.start', '2026-10-10')
+            ->set('ranges.sales.end', '2026-10-01')
+            ->call('download', 'sales')
+            ->assertHasErrors(['ranges.sales.end'])
+            ->assertNotNotified();
+
+        $page
+            ->set('ranges.sales.end', '2026-10-15')
+            ->assertHasNoErrors(['ranges.sales.end']);
+    }
+
+    public function test_inline_range_limit_error_clears_after_the_range_is_shortened(): void
+    {
+        config(['limits.report_max_days' => 30]);
+
+        $page = Livewire::test(ExportReports::class)
+            ->set('ranges.sales.start', '2026-01-01')
+            ->set('ranges.sales.end', '2026-02-15')
+            ->call('download', 'sales')
+            ->assertHasErrors(['ranges.sales.end'])
+            ->assertNotNotified();
+
+        $page
+            ->set('ranges.sales.end', '2026-01-20')
+            ->assertHasNoErrors(['ranges.sales.end']);
+    }
+
+    public function test_export_history_shows_status_progress_and_download_link_for_owner(): void
+    {
+        Storage::fake('exports');
+
+        $admin = $this->admin();
+        $other = $this->admin();
+
+        $this->actingAs($admin, 'admin');
+
+        $pending = ReportExportRecord::create([
+            'user_id' => $admin->getKey(),
+            'report_type' => 'sales',
+            'date_from' => '2026-10-01',
+            'date_to' => '2026-10-31',
+            'status' => ReportExportStatus::Pending,
+            'disk' => 'exports',
+        ]);
+
+        ReportExportRecord::create([
+            'user_id' => $other->getKey(),
+            'report_type' => 'profit',
+            'date_from' => '2024-02-01',
+            'date_to' => '2024-02-29',
+            'status' => ReportExportStatus::Pending,
+            'disk' => 'exports',
+        ]);
+
+        Livewire::test(ExportReports::class)
+            ->assertSee('Riwayat Ekspor')
+            ->assertSee('Menunggu antrean')
+            ->assertDontSee('01 Feb 2024')
+            ->assertSeeHtml('wire:poll.5s');
+
+        Storage::disk('exports')->put('penjualan_2026-10-01_2026-10-31_test.xlsx', 'xlsx');
+        $pending->markCompleted('penjualan_2026-10-01_2026-10-31_test.xlsx', 1234);
+
+        Livewire::test(ExportReports::class)
+            ->assertSee('Selesai')
+            ->assertSee('1.234 baris siap diunduh')
+            ->assertSee('Unduh');
     }
 
     public function test_end_date_must_not_be_before_start_date(): void
