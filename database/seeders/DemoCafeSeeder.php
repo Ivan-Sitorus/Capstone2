@@ -423,7 +423,8 @@ class DemoCafeSeeder extends Seeder
 
     private array $shiftIndex = [];
 
-    private int $batchSeq = 0;
+    /** @var array<string, int> */
+    private array $batchSeqs = [];
 
     private int $adjustmentSeq = 0;
 
@@ -663,7 +664,7 @@ class DemoCafeSeeder extends Seeder
                 'supplier_name' => $this->rng->pick(array_keys(self::SUPPLIERS)),
                 'total_cost' => (int) round($qty * $unitCost),
                 'payment_status' => 'unpaid',
-                'batch_code' => sprintf('BCH-%s-%d', $receivedAt->format('dmy'), ++$this->batchSeq),
+                'batch_code' => $this->nextBatchCode($receivedAt),
             ];
         }
         DB::table('ingredient_batches')->insert($rows);
@@ -707,6 +708,19 @@ class DemoCafeSeeder extends Seeder
         foreach (array_keys($this->batchCache) as $ingId) {
             $this->sortBatches($ingId);
         }
+    }
+
+    /**
+     * Kode batch demo berformat BAT-DDMMYY-NNN. Nomor dihitung per segmen
+     * tanggal agar sufiks tetap 3 digit meski total batch seed besar.
+     */
+    private function nextBatchCode(Carbon $receivedAt): string
+    {
+        $dateKey = $receivedAt->format('dmy');
+        $sequence = ($this->batchSeqs[$dateKey] ?? 0) + 1;
+        $this->batchSeqs[$dateKey] = $sequence;
+
+        return sprintf('BAT-%s-%03d', $dateKey, $sequence);
     }
 
     private function seedCashierShifts(): void
@@ -1027,7 +1041,7 @@ class DemoCafeSeeder extends Seeder
             ? $receivedAt->copy()->addDays(max(3, (int) ($expiryMonths * 30)))
             : $receivedAt->copy()->addMonths((int) $expiryMonths);
         $unitCost = (int) round($cost * $this->rng->float(0.85, 1.15));
-        $batchCode = sprintf('BCH-%s-%d', $receivedAt->format('dmy'), ++$this->batchSeq);
+        $batchCode = $this->nextBatchCode($receivedAt);
         $totalCost = (int) round($qty * $unitCost);
 
         $id = DB::table('ingredient_batches')->insertGetId([
@@ -1139,7 +1153,7 @@ class DemoCafeSeeder extends Seeder
         $expiry = $expiryMonths < 1
             ? $time->copy()->addDays(max(3, (int) ($expiryMonths * 30)))
             : $time->copy()->addMonths((int) $expiryMonths);
-        $batchCode = sprintf('BCH-%s-%d', $time->format('dmy'), ++$this->batchSeq);
+        $batchCode = $this->nextBatchCode($time);
 
         $id = DB::table('ingredient_batches')->insertGetId([
             'ingredient_id' => $ingId,

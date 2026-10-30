@@ -33,6 +33,12 @@ class BusySeedConsistencyTest extends TestCase
 
         $this->assertSame(0, DB::table('ingredient_batches')->where('quantity', '<', 0)->count(), 'stok tidak boleh negatif');
 
+        $invalidBatchCodes = DB::table('ingredient_batches')
+            ->pluck('batch_code')
+            ->reject(fn (?string $code): bool => is_string($code) && preg_match('/^BAT-\d{6}-\d{3}$/', $code) === 1);
+
+        $this->assertSame([], $invalidBatchCodes->values()->all(), 'kode batch hasil seed harus berformat BAT-DDMMYY-NNN');
+
         $stockMismatch = DB::selectOne(
             'select count(*) as c from ('
             .'select i.id, '
