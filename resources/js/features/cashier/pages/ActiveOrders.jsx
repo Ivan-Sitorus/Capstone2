@@ -1,3 +1,9 @@
+/**
+ * Halaman pesanan aktif kasir dengan polling dan aksi status.
+ *
+ * Data: props Inertia + poll 30 detik (orders, counts).
+ * Side effects: PATCH order status, POST cancel, POST QRIS decision.
+ */
 import { useState, useEffect, useRef } from 'react';
 import { router, Link, Head, usePoll } from '@inertiajs/react';
 import axios from 'axios';

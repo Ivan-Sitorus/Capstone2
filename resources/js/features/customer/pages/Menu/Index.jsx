@@ -1,3 +1,9 @@
+/**
+ * Halaman menu pelanggan: pencarian, ketersediaan stok, dan keranjang.
+ *
+ * Data: props Inertia + poll 60 detik (categories) + sessionStorage.
+ * Side effects: update cart store, sessionStorage cleanup, Inertia navigation.
+ */
 import { useState, useEffect, useMemo } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
 import { Search, ShoppingBag, Coffee, Package, PackageX } from 'lucide-react';

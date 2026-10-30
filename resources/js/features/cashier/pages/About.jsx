@@ -1,3 +1,9 @@
+/**
+ * Halaman "Tentang Aplikasi" untuk area kasir.
+ *
+ * Data: props Inertia (about, cafe).
+ * Side effects: none (render-only).
+ */
 import { Head, usePage } from '@inertiajs/react';
 import { Info, Mail, Phone, Globe, Code2, Tag } from 'lucide-react';
 import { WHITE, SLATE_50, SLATE_200, SLATE_500, SLATE_900, BLUE, BLUE_50 } from '@/theme';

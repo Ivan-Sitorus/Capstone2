@@ -23,6 +23,10 @@ use Illuminate\Validation\ValidationException;
  *
  * Admin (Filament) dan kasir (React) memakai service ini supaya bentuk data,
  * validasi, dan perhitungan status selalu sama.
+ *
+ * Transaction: yes (recordPayment, voidPayment, createReceivable).
+ * Side effects: orders, order_items, order_payments, stock_movements, ingredient_batches.
+ * Caller: Filament receivable pages, CashierReceivableController, CashierOrderController.
  */
 class ReceivableService
 {

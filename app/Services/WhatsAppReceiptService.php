@@ -5,6 +5,13 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\Setting;
 
+/**
+ * Normalisasi nomor WhatsApp dan penyusunan pesan/tautan struk wa.me.
+ *
+ * Transaction: no.
+ * Side effects: none (reads `receipt_whatsapp_template`).
+ * Caller: CashierOrderController, receipt pages.
+ */
 class WhatsAppReceiptService
 {
     /**

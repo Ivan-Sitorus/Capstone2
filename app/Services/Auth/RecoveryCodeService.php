@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Hash;
  * Kode pemulihan sekali pakai untuk login saat kata sandi tidak diketahui dan
  * email tidak tersedia. Plaintext hanya hidup di memori selama pembuatan;
  * database menyimpan hash bcrypt.
+ *
+ * Transaction: yes untuk generate(); redeem memakai conditional update.
+ * Side effects: password_recovery_codes, users, audit log.
+ * Caller: UserTable, RecoveryLoginController, GenerateRecoveryCodes.
  */
 class RecoveryCodeService
 {

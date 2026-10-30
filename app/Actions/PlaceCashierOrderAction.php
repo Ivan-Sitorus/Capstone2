@@ -15,6 +15,13 @@ use App\Services\Stock\StockReservationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Use case: membuat pesanan kasir dan langsung memotong stok.
+ *
+ * Transaction: yes (order, item, validasi stok, dan pemotongan batch).
+ * Side effects: orders, order_items, stock_movements, ingredient_batches.
+ * Caller: CashierOrderCreateController.
+ */
 class PlaceCashierOrderAction
 {
     public function __construct(

@@ -13,6 +13,13 @@ use App\Support\LimitGuard;
 use App\Support\QueryGuard;
 use Illuminate\Support\Facades\Cache;
 
+/**
+ * Pintu masuk pembuatan run data mining: validasi batas, cache, dan dispatch job.
+ *
+ * Transaction: no (create run + cache + queue).
+ * Side effects: datamining_runs, cache data mining, queued RunDataMiningJob.
+ * Caller: Filament DataminingRunAction; RunDataMiningJob (assertAllowed).
+ */
 class DataMiningRunner
 {
     /**

@@ -1,3 +1,9 @@
+/**
+ * Halaman "Tentang" untuk pelanggan.
+ *
+ * Data: props Inertia (about, cafe).
+ * Side effects: none (render-only).
+ */
 import { Head, usePage } from '@inertiajs/react';
 import { Info } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';

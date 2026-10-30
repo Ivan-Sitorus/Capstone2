@@ -1,3 +1,9 @@
+/**
+ * Daftar piutang kasir: pencarian, filter status, dan pembayaran.
+ *
+ * Data: props Inertia.
+ * Side effects: POST pembayaran piutang, query string Inertia.
+ */
 import { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { ChevronDown, ChevronUp, HandCoins, Search, Wallet, X } from 'lucide-react';

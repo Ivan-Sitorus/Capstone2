@@ -1,3 +1,9 @@
+/**
+ * Halaman unggah bukti QRIS pelanggan.
+ *
+ * Data: props Inertia (order, qrisImage, qrisName, totalAmount).
+ * Side effects: POST multipart bukti QRIS, cart store clear, Inertia navigation.
+ */
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';

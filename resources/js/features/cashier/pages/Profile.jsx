@@ -1,3 +1,9 @@
+/**
+ * Profil kasir dan aksi logout.
+ *
+ * Data: props Inertia (user).
+ * Side effects: POST logout.
+ */
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
 import { User, LogOut } from 'lucide-react';

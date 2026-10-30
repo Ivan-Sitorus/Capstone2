@@ -1,3 +1,9 @@
+/**
+ * Hook akses keranjang pelanggan di atas Zustand store.
+ *
+ * Data: store `cartStore`.
+ * Side effects: none (delegates mutations to the store).
+ */
 import useCartStore from '@/features/customer/store/cartStore';
 
 export default function useCart() {

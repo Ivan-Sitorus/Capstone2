@@ -1,3 +1,9 @@
+/**
+ * Riwayat pesanan kasir dengan pencarian, filter tanggal, dan pagination.
+ *
+ * Data: props Inertia (orders, filters).
+ * Side effects: query string Inertia (router.get), reload props.
+ */
 import { useState, useRef, useEffect } from 'react';
 import { router, Link, Head } from '@inertiajs/react';
 import { Search, Calendar, CreditCard, ChevronDown } from 'lucide-react';

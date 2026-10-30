@@ -1,3 +1,9 @@
+/**
+ * Store Zustand keranjang pelanggan: item, meja, dan total.
+ *
+ * Data: in-memory state only (no persistence).
+ * Side effects: none beyond in-memory state updates.
+ */
 import { create } from 'zustand';
 
 const useCartStore = create((set, get) => ({

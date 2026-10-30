@@ -3,6 +3,8 @@ K-Means Clustering — Bahan Baku
 MinePOS | Capstone STIE Totalwin
 
 Pipeline mengikuti notebook: Revisi_Bahan_Baku_FIX_KMEANS_Preprocessing_Clustering_(Stok_Bahan_Baku).ipynb
+
+Side effects: none (pure computation on rows supplied by the caller).
 """
 
 import warnings

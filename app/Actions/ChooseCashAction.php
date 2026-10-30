@@ -8,6 +8,13 @@ use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Use case: memilih pembayaran tunai untuk pesanan pending.
+ *
+ * Transaction: yes (update order di dalam retryOnCodeCollision).
+ * Side effects: orders (payment_method, order_code).
+ * Caller: CustomerPaymentController.
+ */
 class ChooseCashAction
 {
     public function handle(Order $order): JsonResponse

@@ -29,6 +29,9 @@ vendor/bin/pint --test
 # Python parity / portability
 PYTHONPATH=datamining:. python -m pytest datamining -q
 
+# Python module docstrings (pydocstyle D100; install with `pip install pydocstyle`)
+pydocstyle --select=D100 datamining/src
+
 # JavaScript
 npm run lint
 npm run build
@@ -51,7 +54,7 @@ bash tools/check-tests.sh
 
 | Gate | Blocks | Contents |
 |---|---|---|
-| PR | Merge | Pint, PHPStan/Larastan (when installed), ESLint, PHPUnit on PostgreSQL, SQLite/MySQL migration matrix, pytest parity, build, dependency audits, Gitleaks, Semgrep |
+| PR | Merge | Pint, PHPStan/Larastan (when installed), ESLint, PHPUnit on PostgreSQL, SQLite/MySQL migration matrix, pytest parity, pydocstyle D100, build, dependency audits, Gitleaks, Semgrep |
 | Nightly | Release | Matrix databases, Playwright smoke, k6 smoke/load |
 | Weekly | Release | k6 stress/spike, dependency refresh review |
 | Release | Deploy | All gates + Trivy image scan + evidence report |

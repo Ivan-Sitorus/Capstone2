@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Cache;
  * panel admin, aplikasi kasir, dan web pelanggan publik. Hanya deskripsi yang
  * dapat diedit; metadata versi/pengembang/kontak berasal dari config agar tetap
  * hanya-baca bagi staf kafe.
+ *
+ * Transaction: no (baca/tulis setting tunggal).
+ * Side effects: app_settings (deskripsi), cache `about_content`.
+ * Caller: AboutSettingsPage, HandleInertiaRequests.
  */
 class AboutService
 {

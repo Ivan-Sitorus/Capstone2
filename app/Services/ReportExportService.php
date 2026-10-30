@@ -9,6 +9,13 @@ use App\Models\ReportExport;
 use App\Models\User;
 use Illuminate\Support\Facades\URL;
 
+/**
+ * Membuat permintaan ekspor dan menyediakan signed URL unduhan sementara.
+ *
+ * Transaction: no.
+ * Side effects: report_exports, queued GenerateReportExportJob.
+ * Caller: ExportReports page, ReportExportHistory.
+ */
 class ReportExportService
 {
     /**

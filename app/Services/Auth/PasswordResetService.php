@@ -17,6 +17,10 @@ use SensitiveParameter;
  * Alur reset kata sandi online (broker Laravel) dan offline (kata sandi
  * sementara oleh admin). Token broker selalu single-use dan kedaluwarsa sesuai
  * config auth.passwords.users.
+ *
+ * Transaction: no (setiap langkah menulis tabelnya sendiri).
+ * Side effects: users, password_reset_tokens, sessions, mail notification, audit log.
+ * Caller: PasswordResetController, PasswordChangeController, UserTable, AdminRecover.
  */
 class PasswordResetService
 {

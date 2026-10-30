@@ -14,6 +14,13 @@ use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Menulis XLSX ekspor ke disk dan memperbarui status catatan ekspor.
+ *
+ * Transaction: no.
+ * Side effects: report_exports, file on the export disk, temporary file.
+ * Caller: ReportExportService (queue `exports`).
+ */
 class GenerateReportExportJob implements ShouldQueue
 {
     use Queueable;

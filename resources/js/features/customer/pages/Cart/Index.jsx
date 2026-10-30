@@ -1,3 +1,9 @@
+/**
+ * Halaman keranjang pelanggan: ubah jumlah, cek diskon sesi, dan kirim pesanan.
+ *
+ * Data: store keranjang (Zustand) + sessionStorage.
+ * Side effects: POST pesanan, update store keranjang.
+ */
 import { useState, useEffect } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';

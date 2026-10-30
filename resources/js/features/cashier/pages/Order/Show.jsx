@@ -1,3 +1,9 @@
+/**
+ * Detail pesanan kasir dengan aksi status dan keputusan bukti QRIS.
+ *
+ * Data: props Inertia (order).
+ * Side effects: PATCH/POST status pesanan, reload props order.
+ */
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import axios from 'axios';

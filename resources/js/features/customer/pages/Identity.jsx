@@ -1,3 +1,9 @@
+/**
+ * Form identitas pelanggan sebelum masuk ke menu.
+ *
+ * Data: props Inertia (table) + sessionStorage.
+ * Side effects: sessionStorage write, Inertia navigation.
+ */
 import { useState, useEffect } from 'react';
 import { router, Head } from '@inertiajs/react';
 import { User, Phone, Check, MapPin } from 'lucide-react';

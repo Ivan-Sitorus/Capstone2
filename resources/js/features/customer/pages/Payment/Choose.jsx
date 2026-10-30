@@ -1,3 +1,9 @@
+/**
+ * Halaman pilih metode pembayaran pelanggan (tunai atau QRIS).
+ *
+ * Data: props Inertia (order) + cart store.
+ * Side effects: POST pilihan pembayaran, Inertia navigation.
+ */
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';

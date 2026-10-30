@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Log;
 /**
  * Audit trail for credential events. Never pass plaintext passwords, reset
  * tokens, or recovery codes to this logger.
+ *
+ * Transaction: no.
+ * Side effects: log channel `auth.*`.
+ * Caller: PasswordResetService, RecoveryCodeService, InvalidateSessionsOnPasswordReset.
  */
 class AuthAuditLogger
 {

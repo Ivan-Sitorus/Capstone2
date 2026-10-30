@@ -7,6 +7,13 @@ use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Services\Orders\ActiveOrderQuery;
 
+/**
+ * Statistik dashboard kasir untuk hari ini dan hitungan pesanan aktif.
+ *
+ * Transaction: no (read-only).
+ * Side effects: none (read-only).
+ * Caller: CashierDashboardController.
+ */
 class DashboardService
 {
     public function __construct(

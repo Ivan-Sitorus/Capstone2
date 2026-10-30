@@ -1,3 +1,8 @@
+/**
+ * Hook media query untuk breakpoint layout kasir.
+ *
+ * Side effects: matchMedia listener while mounted.
+ */
 import { useEffect, useState } from 'react';
 
 /**
