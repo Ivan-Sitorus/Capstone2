@@ -29,6 +29,12 @@ return [
     // riwayat, piutang, riwayat pelanggan).
     'per_page' => (int) env('LIMIT_PER_PAGE', 25),
 
+    // Ukuran halaman katalog menu admin/kasir. `menu_per_page_options` adalah
+    // allowlist: nilai `per_page` di luar daftar ini tidak boleh diteruskan ke
+    // query dan jatuh ke `menu_per_page`.
+    'menu_per_page' => (int) env('LIMIT_MENU_PER_PAGE', 30),
+    'menu_per_page_options' => [30, 40, 50],
+
     /*
      | Batas ekspor berlembar (plan P3). Laporan berentang tanggal ditulis
      | ke beberapa worksheet bulanan supaya Excel tetap valid dan memori
