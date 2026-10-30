@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Cashier;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\Orders\ActiveOrderFilters;
 use App\Services\Orders\ActiveOrderQuery;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,16 +16,28 @@ class CashierActiveOrdersController extends Controller
         private readonly ActiveOrderQuery $activeOrders,
     ) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        // `date` masuk ke whereDate() dan `method`/`status` ke klausa SQL,
+        // jadi validasi dulu agar nilai liar tidak pernah sampai ke database.
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'date' => ['nullable', 'date'],
+            'method' => ['nullable', 'in:cash,qris,pay_later'],
+            'status' => ['nullable', 'in:all,pending,processing,unpaid'],
+        ]);
+
+        $filters = ActiveOrderFilters::fromArray($validated);
+
         $perPage = max(1, (int) config('limits.per_page', 25));
 
         // Hitung seluruh tab dengan satu query agregat. Jangan memuat
         // koleksi pesanan untuk menghitung, karena jumlah pesanan aktif bisa
-        // tumbuh tanpa batas.
-        $counts = $this->activeOrders->aggregateCounts();
+        // tumbuh tanpa batas. Hitungan mengikuti pencarian/tanggal/metode,
+        // tetapi tidak mengikuti tab aktif agar semua tab tetap punya angka.
+        $counts = $this->activeOrders->aggregateCounts($filters->withoutStatus());
 
-        $orders = $this->activeOrders->query()
+        $orders = $this->activeOrders->filteredQuery($filters)
             ->with([
                 'items' => fn ($q) => $q->select(['id', 'order_id', 'menu_id', 'quantity', 'unit_price', 'subtotal']),
                 'items.menu' => fn ($q) => $q->select(['id', 'name']),
@@ -36,6 +50,9 @@ class CashierActiveOrdersController extends Controller
             // Carbon tidak sebanding secara leksikografis.
             ->orderByDesc('id')
             ->cursorPaginate($perPage)
+            // Cursor mempertahankan filter di URL prev/next; tanpa ini
+            // halaman kedua kembali ke daftar tanpa pencarian/tanggal/metode.
+            ->withQueryString()
             ->through(fn (Order $o) => [
                 'id' => $o->id,
                 'order_code' => $o->order_code,
@@ -69,6 +86,7 @@ class CashierActiveOrdersController extends Controller
         return Inertia::render('Cashier/ActiveOrders', [
             'orders' => $orders,
             'counts' => $counts,
+            'filters' => $filters->toArray(),
         ]);
     }
 }

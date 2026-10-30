@@ -5,18 +5,22 @@
  * Side effects: PATCH order status, POST cancel, POST QRIS decision.
  */
 import { useState, useEffect, useRef } from 'react';
-import { router, Link, Head, usePoll } from '@inertiajs/react';
+import { router, Head, usePoll } from '@inertiajs/react';
 import axios from 'axios';
-import { X, QrCode } from 'lucide-react';
+import { X, QrCode, Search, Calendar, CreditCard, ChevronDown } from 'lucide-react';
 import OrderCard from '@/features/cashier/components/OrderCard';
 import StatusBadge from '@/Components/Common/StatusBadge';
+import Pagination from '@/Components/Common/Pagination';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
 
-export default function ActiveOrders({ orders: initialOrders, counts }) {
+export default function ActiveOrders({ orders: initialOrders, counts, filters = {} }) {
     // Backend mengirim cursor paginator Laravel: { data, next_page_url, ... }.
     const initialRows = initialOrders?.data ?? initialOrders ?? [];
 
-    const [activeTab,    setActiveTab]    = useState('all');
+    const [activeTab,    setActiveTab]    = useState(filters.status ?? 'all');
+    const [search,       setSearch]       = useState(filters.search ?? '');
+    const [date,         setDate]         = useState(filters.date ?? '');
+    const [method,       setMethod]       = useState(filters.method ?? '');
     const [qrisOrder,    setQrisOrder]    = useState(null);
     const [rejectNote,   setRejectNote]   = useState('');
     const [cancelTarget, setCancelTarget] = useState(null);
@@ -25,6 +29,7 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
     const [localOrders,  setLocalOrders]  = useState(initialRows);
     const pendingRemoveRef = useRef(new Set());
     const pendingStatusRef = useRef(new Map()); // orderId → optimistic status
+    const searchTimer = useRef(null);
 
     // Sync saat Inertia reload: jaga optimistic state agar polling tidak timpa perubahan in-flight
     useEffect(() => {
@@ -46,22 +51,54 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
         router.reload({ only: ['orders', 'counts'] });
     }, []);
 
-    /* ── Tabs ── */
+    /* ── Filter ── */
     const tabs = [
-        { key: 'all',        label: `Semua (${counts.all})`,                 tone: 'neutral' },
-        { key: 'pending',    label: `Pending (${counts.pending})`,           tone: 'warning' },
-        { key: 'processing', label: `Diproses (${counts.processing})`,       tone: 'info' },
+        { key: 'all',        label: `Semua (${counts.all})`,                    tone: 'neutral' },
+        { key: 'pending',    label: `Pending (${counts.pending})`,              tone: 'warning' },
+        { key: 'processing', label: `Diproses (${counts.processing})`,          tone: 'info' },
         { key: 'unpaid',     label: `Belum Bayar (${counts.belum_bayar ?? 0})`, tone: 'danger' },
     ];
 
-    const filteredOrders = (() => {
-        switch (activeTab) {
-            case 'pending':     return localOrders.filter(o => o.status === 'pending');
-            case 'processing':  return localOrders.filter(o => o.status === 'processing');
-            case 'unpaid':      return localOrders.filter(o => o.is_paid === false);
-            default:            return localOrders;
-        }
-    })();
+    // Pencarian/tanggal/metode dan tab status dikerjakan server; URL halaman
+    // ini adalah sumber filter sehingga polling dan pagination tetap konsisten.
+    function apply(overrides = {}) {
+        const params = { search, date, method, status: activeTab, ...overrides };
+        Object.keys(params).forEach(key => {
+            if (params[key] === '' || params[key] === null) delete params[key];
+        });
+        if (params.status === 'all') delete params.status;
+
+        router.get(route('kasir.active-orders'), params, {
+            preserveState: true,
+            replace: true,
+            preserveScroll: true,
+        });
+    }
+
+    function handleSearch(event) {
+        const value = event.target.value;
+        setSearch(value);
+        clearTimeout(searchTimer.current);
+        searchTimer.current = setTimeout(() => apply({ search: value }), 400);
+    }
+
+    function handleDate(event) {
+        const value = event.target.value;
+        setDate(value);
+        apply({ date: value });
+    }
+
+    function handleMethod(event) {
+        const value = event.target.value;
+        setMethod(value);
+        apply({ method: value });
+    }
+
+    function handleTab(key) {
+        clearTimeout(searchTimer.current);
+        setActiveTab(key);
+        apply({ status: key });
+    }
 
     /* ── Actions ── */
     async function handleConfirmQris() {
@@ -183,13 +220,63 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
                         </p>
                     </div>
 
+                    {/* ── Filter Bilah Alat ── */}
+                    <div className="history__toolbar">
+                        <div className="history__search">
+                            <span className="history__icon" aria-hidden="true">
+                                <Search size={18} />
+                            </span>
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={handleSearch}
+                                placeholder="Cari ID pesanan"
+                                aria-label="Cari ID pesanan"
+                                className="cashier-input"
+                            />
+                        </div>
+
+                        <div className="history__field">
+                            <span className="history__icon" aria-hidden="true">
+                                <Calendar size={16} />
+                            </span>
+                            <input
+                                type="date"
+                                value={date}
+                                onChange={handleDate}
+                                aria-label="Tanggal pesanan"
+                                className="cashier-input"
+                            />
+                        </div>
+
+                        <div className="history__field">
+                            <span className="history__icon" aria-hidden="true">
+                                <CreditCard size={16} />
+                            </span>
+                            <select
+                                value={method}
+                                onChange={handleMethod}
+                                aria-label="Metode pembayaran"
+                                className="cashier-select"
+                            >
+                                <option value="">Semua Metode</option>
+                                <option value="cash">Tunai</option>
+                                <option value="qris">QRIS</option>
+                                <option value="pay_later">Bayar Nanti</option>
+                            </select>
+                            <span className="history__chevron" aria-hidden="true">
+                                <ChevronDown size={14} />
+                            </span>
+                        </div>
+                    </div>
+
                     {/* ── Filter Tabs ── */}
                     <div className="cashier-tabs">
                         {tabs.map(tab => (
                             <button
                                 key={tab.key}
                                 type="button"
-                                onClick={() => setActiveTab(tab.key)}
+                                onClick={() => handleTab(tab.key)}
                                 className="cashier-tab"
                                 data-tone={tab.tone}
                                 data-active={activeTab === tab.key ? 'true' : 'false'}
@@ -201,11 +288,11 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
                     </div>
 
                     {/* ── Order Grid ── */}
-                    {filteredOrders.length === 0 ? (
+                    {localOrders.length === 0 ? (
                         <div className="active-orders__empty">Tidak ada pesanan aktif</div>
                     ) : (
                         <div className="active-orders__grid">
-                            {filteredOrders.map(order => (
+                            {localOrders.map(order => (
                                 <OrderCard
                                     key={order.id}
                                     order={order}
@@ -219,29 +306,11 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
                         </div>
                     )}
 
-                    {(initialOrders?.prev_page_url || initialOrders?.next_page_url) && (
-                        <div className="cashier-pagination">
-                            <span className="cashier-pagination__info">
-                                {localOrders.length} pesanan di halaman ini
-                            </span>
-                            <div className="cashier-pagination__actions">
-                                {initialOrders.prev_page_url && (
-                                    <Link href={initialOrders.prev_page_url} className="cashier-pagination__link">
-                                        ← Sebelumnya
-                                    </Link>
-                                )}
-                                {initialOrders.next_page_url && (
-                                    <Link
-                                        href={initialOrders.next_page_url}
-                                        className="cashier-pagination__link"
-                                        data-primary="true"
-                                    >
-                                        Berikutnya →
-                                    </Link>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                    <Pagination
+                        paginator={initialOrders}
+                        variant="cursor"
+                        className="cashier-pagination"
+                    />
 
                     {/* ── Modal Konfirmasi Pembatalan ── */}
                     {cancelTarget && (

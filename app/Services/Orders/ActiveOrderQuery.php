@@ -29,13 +29,52 @@ final class ActiveOrderQuery
     }
 
     /**
+     * Daftar aktif yang sudah dipersempit filter pencarian, tanggal, metode,
+     * dan tab status. Filter status hanya berlaku untuk daftar, bukan hitungan.
+     */
+    public function filteredQuery(ActiveOrderFilters $filters): Builder
+    {
+        $query = $this->applyFilters($this->query(), $filters);
+
+        return match ($filters->status) {
+            'pending' => $query->where('status', OrderStatus::Pending->value),
+            'processing' => $query->where('status', OrderStatus::Processing->value),
+            'unpaid' => $query
+                ->where('payment_method', PaymentMethod::PayLater->value)
+                ->whereRaw(ReceivableService::paidAmountSql().' < orders.total_amount'),
+            default => $query,
+        };
+    }
+
+    /**
+     * Terapkan filter yang juga memengaruhi hitungan tab: pencarian kode
+     * pesanan, tanggal pesanan, dan metode pembayaran.
+     */
+    private function applyFilters(Builder $query, ActiveOrderFilters $filters): Builder
+    {
+        return $query
+            ->when(
+                $filters->search !== null,
+                fn (Builder $q) => $q->whereLike('order_code', '%'.$filters->search.'%'),
+            )
+            ->when(
+                $filters->date !== null,
+                fn (Builder $q) => $q->whereDate('created_at', $filters->date),
+            )
+            ->when(
+                $filters->method !== null,
+                fn (Builder $q) => $q->where('payment_method', $filters->method),
+            );
+    }
+
+    /**
      * @return array{all: int, pending: int, processing: int, unpaid: int, belum_bayar: int}
      */
-    public function aggregateCounts(): array
+    public function aggregateCounts(?ActiveOrderFilters $filters = null): array
     {
         $paidSubquery = ReceivableService::paidAmountSql();
 
-        $row = $this->query()
+        $row = $this->applyFilters($this->query(), $filters ?? new ActiveOrderFilters)
             ->selectRaw(
                 'COUNT(*) AS aggregate_all, '
                 .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS aggregate_pending, '
