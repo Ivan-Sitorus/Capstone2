@@ -20,10 +20,7 @@ EXCLUDES=(
 )
 
 # Files allowed to reference retired names, with the reason recorded here.
-# - settings rename migration must mention the table it renames from.
-ALLOWLIST_FILES=(
-  "database/migrations/2026_10_29_000001_rename_settings_table_to_app_settings.php"
-)
+ALLOWLIST_FILES=()
 
 is_allowlisted() {
   local file="$1"
