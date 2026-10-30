@@ -9,16 +9,12 @@ use App\Enums\QrisStatus;
 use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Services\InventoryService;
 use App\Services\OrderProcessingService;
 use App\Services\ReceivableService;
-use App\Services\Stock\StockReservationService;
 use App\Support\Feature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -28,7 +24,6 @@ class CashierOrderController extends Controller
 {
     public function __construct(
         protected OrderProcessingService $orderProcessingService,
-        protected StockReservationService $stockReservations,
     ) {}
 
     public function show(Order $order): Response
@@ -82,33 +77,14 @@ class CashierOrderController extends Controller
         // memproses pesanan di antaranya, update ini mengenai 0 baris dan kita
         // menolak membatalkan pesanan yang sudah mulai disiapkan. Reservation
         // aktif dilepas di transaksi yang sama agar stok langsung bisa dijual.
-        $updated = DB::transaction(function () use ($request, $order) {
-            $affected = Order::whereKey($order->id)
-                ->where('status', $order->status->value)
-                ->update([
-                    'status' => OrderStatus::Cancelled->value,
-                    'rejection_note' => $request->reason,
-                    'cashier_id' => Auth::id(),
-                    'cancelled_at' => now(),
-                ]);
-
-            if ($affected === 0) {
-                return false;
-            }
-
-            $this->stockReservations->releaseForOrder($order, 'cancelled');
-
-            return true;
-        });
-
-        if (! $updated) {
+        if (! $this->orderProcessingService->cancel($order, $request->reason)) {
             return response()->json(['message' => 'Pesanan sudah diproses oleh kasir lain.'], 409);
         }
 
         return response()->json(['message' => 'Pesanan dibatalkan.']);
     }
 
-    public function updateStatus(Request $request, Order $order, InventoryService $inventoryService): JsonResponse
+    public function updateStatus(Request $request, Order $order): JsonResponse
     {
         $request->validate(['status' => 'required|string|in:processing,completed']);
 
@@ -129,33 +105,11 @@ class CashierOrderController extends Controller
         }
 
         try {
-            $updated = DB::transaction(function () use ($request, $order, $inventoryService, $currentStatus) {
-                $data = ['status' => $request->status, 'cashier_id' => Auth::id()];
-
-                if ($request->status === OrderStatus::Processing->value) {
-                    $data['processed_at'] = now();
-                } elseif ($request->status === OrderStatus::Completed->value) {
-                    $data['completed_at'] = now();
-                }
-
-                // Transisi terjaga: hanya update bila status tersimpan masih
-                // sama dengan yang dibaca kasir ini. Kasir kedua yang berlomba
-                // pada pesanan pending yang sama mendapat 0 baris dan ditolak di bawah.
-                $affected = Order::whereKey($order->id)
-                    ->where('status', $currentStatus)
-                    ->update($data);
-
-                if ($affected === 0) {
-                    return false;
-                }
-
-                if ($request->status === OrderStatus::Processing->value) {
-                    $inventoryService->processSaleForOrder($order->refresh());
-                    $this->stockReservations->consumeForOrder($order);
-                }
-
-                return true;
-            });
+            // Transisi terjaga ada di OrderProcessingService: hanya update bila
+            // status tersimpan masih sama dengan yang dibaca kasir ini.
+            $updated = $request->status === OrderStatus::Processing->value
+                ? $this->orderProcessingService->startProcessing($order)
+                : $this->orderProcessingService->completeProcessing($order);
         } catch (InsufficientStockException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         } catch (\RuntimeException $e) {
