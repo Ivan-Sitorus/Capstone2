@@ -20,8 +20,8 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Payment rows are intentionally deletable: removal is the correction path and
- * the owning order/batch recalculates its status afterwards.
+ * Koreksi pembayaran pesanan memakai void (jejak audit dipertahankan); pembayaran batch
+ * tetap memakai delete. Kedua jalur menghitung ulang status pemilik setelahnya.
  */
 class PaymentRecordDeleteTest extends TestCase
 {
@@ -45,7 +45,7 @@ class PaymentRecordDeleteTest extends TestCase
         return TestAction::make(DeleteAction::class)->table($record);
     }
 
-    public function test_order_payment_can_be_deleted_and_order_recalculates(): void
+    public function test_order_payment_can_be_voided_and_order_recalculates(): void
     {
         $this->asAdmin();
 
@@ -71,10 +71,15 @@ class PaymentRecordDeleteTest extends TestCase
         $this->assertSame('completed', $order->fresh()->status->value);
 
         Livewire::test(RiwayatBayar::class, ['record' => $order->id])
-            ->callAction($this->deleteAction($finalPayment));
+            ->callAction(
+                TestAction::make('void_payment')->table($finalPayment),
+                data: ['reason' => 'Salah input nominal'],
+            );
 
-        $this->assertDatabaseMissing('order_payments', ['id' => $finalPayment->id]);
+        $this->assertDatabaseHas('order_payments', ['id' => $finalPayment->id]);
+        $this->assertNotNull($finalPayment->fresh()->voided_at);
         $this->assertSame('unpaid', $order->fresh()->status->value);
+        $this->assertSame(60000, $order->fresh()->paid_amount);
     }
 
     public function test_batch_payment_can_be_deleted_and_batch_recalculates(): void

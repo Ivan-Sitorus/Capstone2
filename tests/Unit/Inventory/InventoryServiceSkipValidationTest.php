@@ -19,7 +19,7 @@ class InventoryServiceSkipValidationTest extends TestCase
     public function test_default_behavior_throws_on_insufficient_stock(): void
     {
         $category = Category::create([
-            'name' => 'Kategori Test ' . uniqid(),
+            'name' => 'Kategori Test '.uniqid(),
         ]);
 
         $menu = Menu::create([

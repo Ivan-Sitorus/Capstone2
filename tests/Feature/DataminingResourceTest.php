@@ -19,10 +19,10 @@ class DataminingResourceTest extends TestCase
     private function makeRun(): DataminingRun
     {
         return DataminingRun::create([
-            'type'       => 'prediction',
-            'status'     => 'completed',
+            'type' => 'prediction',
+            'status' => 'completed',
             'parameters' => ['date_from' => '2025-01-01', 'date_to' => '2025-06-30'],
-            'payload'    => [
+            'payload' => [
                 'summary_table' => [
                     ['nama_menu' => 'Kopi Robusta', 'total_forecast' => 120.0, 'avg_per_day' => 60.0, 'mae' => 5, 'rmse' => 7, 'mape' => 10, 'smape' => 9, 'model' => 'Prophet'],
                 ],
@@ -56,6 +56,8 @@ class DataminingResourceTest extends TestCase
 
         Livewire::test(ViewPrediksiMenu::class, ['record' => $run->id])
             ->assertOk()
+            ->assertSeeHtml('DataminingBusinessSummaryWidget')
+            ->assertSeeHtml('DataminingBusinessNarrativeWidget')
             ->assertSeeHtml('PredictionChartWidget')
             ->assertSeeHtml('PredictionSummaryWidget');
     }

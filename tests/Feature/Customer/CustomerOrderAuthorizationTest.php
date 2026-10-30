@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Customer;
 
+use App\Actions\UploadQrisProofAction;
 use App\Models\CafeTable;
 use App\Models\Category;
 use App\Models\Menu;
@@ -106,7 +107,7 @@ class CustomerOrderAuthorizationTest extends TestCase
             ->get(route('customer.order.status', $mine))
             ->assertOk();
 
-        // Two phone-less orders must never match each other.
+        // Dua pesanan tanpa telepon tidak boleh saling cocok.
         $this->withSession([CustomerSession::ORDERS_KEY => [(string) $mine->id]])
             ->get(route('customer.order.status', $foreign))
             ->assertForbidden();
@@ -148,7 +149,7 @@ class CustomerOrderAuthorizationTest extends TestCase
 
     public function test_qris_proof_api_rejects_a_foreign_order_and_leaves_it_untouched(): void
     {
-        Storage::fake('public');
+        Storage::fake(UploadQrisProofAction::DISK);
 
         $foreign = $this->makeOrder([
             'phone' => self::PHONE_OTHER,
@@ -169,7 +170,7 @@ class CustomerOrderAuthorizationTest extends TestCase
 
     public function test_qris_proof_api_allows_the_owning_session(): void
     {
-        Storage::fake('public');
+        Storage::fake(UploadQrisProofAction::DISK);
 
         $mine = $this->makeOrder(['phone' => null, 'payment_method' => 'qris']);
 
@@ -182,14 +183,14 @@ class CustomerOrderAuthorizationTest extends TestCase
         $this->assertNotNull($mine->fresh()->payment_proof);
     }
 
-    public function test_web_qris_upload_forbids_a_foreign_order(): void
+    public function test_qris_page_forbids_a_foreign_order(): void
     {
         $foreign = $this->makeOrder(['phone' => self::PHONE_OTHER, 'payment_method' => 'qris']);
 
         $this->get(route('customer.payment.qris', $foreign))->assertForbidden();
     }
 
-    // ── Identity binding on order placement ─────────────────────────────
+    // ── Pengikatan identitas saat pemesanan ─────────────────────────────
 
     public function test_order_placement_binds_the_session_identity_and_remembers_the_order(): void
     {
@@ -203,10 +204,11 @@ class CustomerOrderAuthorizationTest extends TestCase
         ]);
         $table = CafeTable::create(['table_number' => 1]);
 
+        $this->withSession([CustomerSession::TABLE_KEY => $table->id]);
+
         $response = $this->postJson(route('customer.order.store'), [
             'customer_name' => 'Budi',
             'customer_phone' => self::PHONE_OWNER,
-            'table_id' => $table->id,
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ]);
 
@@ -219,8 +221,8 @@ class CustomerOrderAuthorizationTest extends TestCase
             return in_array((string) $order->id, array_map('strval', (array) $ids), true);
         });
 
-        // The `customer_phone` alias must be persisted, otherwise the session
-        // phone could never match the stored row.
+        // Alias `customer_phone` harus tersimpan, jika tidak telepon sesi
+        // tidak akan pernah cocok dengan baris tersimpan.
         $this->assertSame(self::PHONE_OWNER, $order->phone);
     }
 
@@ -240,10 +242,10 @@ class CustomerOrderAuthorizationTest extends TestCase
         $cashier = User::factory()->create(['role' => 'cashier']);
 
         $this->actingAs($cashier)
-            ->get(route('kasir.new-order'))
+            ->get(route('kasir.order.create'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Cashier/NewOrder')
+                ->component('Cashier/CreateOrder')
                 ->has('categories')
                 ->missing('categories.0.menus.0.cost_price')
                 ->missing('categories.0.menus.0.menuIngredients')

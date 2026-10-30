@@ -44,7 +44,7 @@ class UnitEnumTest extends TestCase
 
     public function test_conversion_service_treats_both_as_compatible_count_units(): void
     {
-        $service = new UnitConversionService();
+        $service = new UnitConversionService;
 
         $fromPcs = $service->getCompatibleUnits(Unit::Piece);
         $this->assertTrue($fromPcs->contains(fn (Unit $u): bool => $u === Unit::Buah));

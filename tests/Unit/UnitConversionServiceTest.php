@@ -13,7 +13,7 @@ class UnitConversionServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new UnitConversionService();
+        $this->service = new UnitConversionService;
     }
 
     public function test_kg_to_gram(): void

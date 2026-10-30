@@ -62,7 +62,7 @@ class BahanBakuWidgetValidityTest extends TestCase
         $this->movement($ingredient->id, 'adjustment_decrease', -3, $at);
         $this->movement($ingredient->id, 'adjustment_increase', 7, $at);
 
-        $widget = new TopBahanBakuWidget();
+        $widget = new TopBahanBakuWidget;
         $widget->from = $at->toDateString();
         $widget->until = $at->toDateString();
 
@@ -82,7 +82,7 @@ class BahanBakuWidgetValidityTest extends TestCase
         $this->movement($ingredient->id, 'purchase', 50, $at);
         $this->movement($ingredient->id, 'adjustment_decrease', -2, $at);
 
-        $widget = new PemakaianBahanBakuWidget();
+        $widget = new PemakaianBahanBakuWidget;
         $widget->from = $at->toDateString();
         $widget->until = $at->toDateString();
         $widget->filter = 'Bahan Uji';

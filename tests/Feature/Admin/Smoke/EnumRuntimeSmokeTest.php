@@ -42,7 +42,5 @@ class EnumRuntimeSmokeTest extends TestCase
                 "Halaman {$path} gagal: status {$response->status()}"
             );
         }
-
-        $this->assertTrue(true);
     }
 }

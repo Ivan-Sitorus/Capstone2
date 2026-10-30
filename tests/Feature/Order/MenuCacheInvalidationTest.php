@@ -25,14 +25,12 @@ class MenuCacheInvalidationTest extends TestCase
 
         Cache::put('customer_menu', 'cached', 300);
         Cache::put('menu_categories_cashier', 'cached', 300);
-        Cache::put('menu_categories_cashier_v2', 'cached', 300);
         Cache::put("menu_{$menu->id}", 'cached', 300);
 
         $menu->delete();
 
         $this->assertFalse(Cache::has('customer_menu'));
         $this->assertFalse(Cache::has('menu_categories_cashier'));
-        $this->assertFalse(Cache::has('menu_categories_cashier_v2'));
         $this->assertFalse(Cache::has("menu_{$menu->id}"));
     }
 }
