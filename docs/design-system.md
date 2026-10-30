@@ -188,6 +188,7 @@ turunannya `wallpaper-botanical.avif` dan `wallpaper-botanical.webp`.
 | Ukuran aset | total < 150 KB | SVG 10.7 KB + AVIF 13.0 KB + WebP 50.0 KB = 73.7 KB |
 | Kontras CTA `#C4531C` + teks putih | ≥ 4.5:1 | 4.56:1 |
 | Kontras harga `#B4531F` pada kartu | ≥ 4.5:1 | 5.0:1 di putih; 4.75:1 terukur pada kartu glass 0.88 |
+| Kontras teks header di atas motif | ≥ 4.5:1 | greeting 4.71–5.08:1; nama/meja 5.05–9.06:1 |
 | Lebar 360/430/768/1024 | tanpa scroll horizontal | `scrollWidth == innerWidth` di keempatnya |
 | `background-attachment` | `scroll` | `scroll, scroll` |
 | Mode gelap | tidak diklaim | aplikasi light-only (`color-scheme: light`) |

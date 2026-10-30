@@ -335,7 +335,8 @@ body {
     font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-wide);
     text-transform: uppercase;
-    color: var(--text-muted);
+    /* AA di atas motif: muted #78716C hanya 3.5:1 pada wash 8-12%. */
+    color: var(--text-secondary);
 }
 
 .menu-hero__name {
@@ -353,7 +354,7 @@ body {
     font-size: var(--text-base);
     font-weight: var(--weight-regular);
     letter-spacing: 0;
-    color: var(--text-muted);
+    color: var(--text-secondary);
 }
 
 .menu-search {
