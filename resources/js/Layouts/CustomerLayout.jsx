@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
-import BottomNav from '@/Components/Customer/BottomNav';
+import BottomNav from '@/features/customer/components/BottomNav';
 import { Toast, ToastRegion } from '@/Components/ui/ds';
 
 /**

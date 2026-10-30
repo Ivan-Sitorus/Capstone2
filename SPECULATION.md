@@ -1,199 +1,162 @@
-# T20 Speculation — Python package restructure (`datamining/src/minepos_mining`)
+# T21 Speculation — React feature folders (cashier, customer, receipt)
 
-Branch: `spec/T20-from-T17` (worktree `/home/nioha/projects/wt/spec-T20`)
-Base commit: `abe9f58` (same commit as `task/T17` when this work started)
-Rebase target after T17 lands: **`task/T17`**
+Branch: `spec/T21-from-T18` (worktree `/home/nioha/projects/wt/spec-T21`)
+Base commit: `abe9f58` (same commit as `task/T18` when this work started)
+Rebase target after T18 lands: **`task/T18`**
 Merge policy: **do not merge, rebase, or push from this worktree.**
 
-## What T20 changes
+## What T21 changes
 
-The flat `datamining/*.py` modules become one importable package under
-`datamining/src/minepos_mining`, with the API, SQL, and pipeline layers
-separated:
+Domain code moves from role-bucketed `Pages/{Role}` and `Components/{Role}` into
+`features/{domain}`; `Pages` keeps one thin entrypoint per Inertia component name.
 
 ```text
-datamining/
-├── pyproject.toml                 # src layout, package metadata, pytest paths
-├── requirements.txt / .in         # unchanged hashed lock (image source of truth)
-├── Dockerfile                     # CMD minepos_mining.api:app
-├── src/minepos_mining/
-│   ├── api/
-│   │   ├── __init__.py            # builds `app`; reload re-reads env
-│   │   ├── main.py                # create_app(): FastAPI + CORS + routers
-│   │   ├── dependencies.py        # require_api_key
-│   │   └── routers/{health,run}.py
-│   ├── config.py                  # env names, allowlist parsing, API key
-│   ├── db/{__init__,adapters,queries}.py
-│   ├── pipelines/                 # algorithm code, unchanged math
-│   │   ├── clustering.py          # run_pipeline (was api.py)
-│   │   ├── prediction.py, prediksibaku.py, association.py, bahanbaku.py
-│   │   ├── kmeans_utils.py, backtest.py
-│   │   └── __init__.py            # load("prediction") lazy importer
-│   ├── repositories/{orders,ingredients,runs}.py
-│   ├── schemas/{requests,responses}.py
-│   └── services/{runner,selection,cache_key}.py
-├── fixtures/                      # frozen golden data (unchanged)
-├── test_*.py                      # unchanged assertions, new import paths
-└── make_parity_*.py, profile_pipeline.py, benchmark_imports.py (dev tools)
+resources/js/
+├── Pages/                         # 18 thin wrappers + untouched Auth/Errors
+├── features/
+│   ├── cashier/{components,pages}              # 6 components, 8 pages
+│   ├── customer/{components,hooks,store,pages} # 2 components, useCart, cartStore, 9 pages
+│   └── receipt/pages                           # 1 page
+├── Components/{Common,Shared,ui}  # shared kit, unchanged
+├── Hooks/useMediaQuery.js         # shared hook, unchanged
+├── Layouts/, lib/, helpers.js, theme.js
 ```
 
-Entry point: `uvicorn minepos_mining.api:app`. `import minepos_mining.api`
-still loads no pandas/numpy/sklearn/Prophet/mlxtend/matplotlib, so `/health`
-and startup stay cheap; pipelines are imported through `pipelines.load()` only
-when a run executes.
+Moved (28 files, all via `git mv`, content unchanged apart from imports):
 
-Layer split rules applied:
+| From | To | Count |
+|---|---|---:|
+| `Components/Cashier/*` | `features/cashier/components/*` | 6 |
+| `Components/Customer/*` | `features/customer/components/*` | 2 |
+| `Hooks/useCart.js` | `features/customer/hooks/useCart.js` | 1 |
+| `Store/cartStore.js` | `features/customer/store/cartStore.js` | 1 |
+| `Pages/Cashier/**` | `features/cashier/pages/**` | 8 |
+| `Pages/Customer/**` | `features/customer/pages/**` | 9 |
+| `Pages/Receipt/Show.jsx` | `features/receipt/pages/Show.jsx` | 1 |
 
-- routers parse and answer; no SQL, no pipeline imports beyond `services.runner`
-- `schemas/requests.py` owns the `/run` contract (validation + cache key)
-- `repositories/*` own SQL; `db/*` own connections and dialect fragments
-- `services/runner.py` orchestrates fetch → validate → pipeline
-- `pipelines/*` hold the numeric code and nothing else
+Every wrapper is a two-line re-export, e.g.:
 
-### Deliberate contract preservation
+```jsx
+// Inertia entrypoint. Implementation lives in @/features/cashier/pages/Dashboard.
+export { default } from '@/features/cashier/pages/Dashboard';
+```
 
-The `/run` contract is unchanged, because T17 consumes it:
+Only import specifiers were edited inside the moved files
+(`@/Components/{Cashier,Customer}/…` → `@/features/…`, `@/Hooks/useCart` →
+`@/features/customer/hooks/useCart`, `@/Store/cartStore` →
+`@/features/customer/store/cartStore`). `Layouts/CustomerLayout.jsx` is the only
+file outside the moved set that needed an import update. Business logic, markup,
+CSS classes, props, and route names are untouched.
 
-- request body: `run_id`, `type`, `date_from`, `date_to`, optional
-  `horizon_days`, `menu_ids`, `ingredient_ids`, `fingerprint`, `code_version`
-- success `{"status": "ok", "run_id": N}`, failure
-  `{"status": "error", "run_id": N, "message": "..."}`
-- status codes `400 / 401 / 403 / 404 / 409 / 503` keep their current triggers
-- response header `X-Datamining-Cache-Key` keeps its format
+`Auth/Login` and `Errors/Show` stay where they are: they are not part of the
+cashier/customer/receipt domains, and the plan says not to mass-migrate screens.
 
-`schemas/requests.py` parses the body manually instead of using a Pydantic body
-model on purpose: FastAPI would answer `422` with a different body and break
-the existing tests and the Laravel runner. `schemas/responses.py` uses
-`TypedDict` (erased at runtime) so it documents the payload without filtering
-JSON fields.
+## Assumptions about T18
 
-## Assumptions about T17
+1. **T18 keeps the design tokens and component APIs.** T21 moved the cashier and
+   customer components without renaming props or editing styles, so T18's floral
+   palette, `theme.js` exports, and `tokens.css` variables keep working.
+2. **T18 does not add or rename domain components.** `features/*/components` owns
+   exactly the component files that already existed at the base commit.
+3. **T18's only page edit is `Pages/Customer/Menu/Index.jsx`.** Checked against
+   the live `task/T18` worktree: it modifies that one page plus
+   `resources/css/**`, `theme.js`, `app.blade.php`, `docs/design-system.md`, and
+   `public/images/**`.
+4. **T18 does not touch Inertia component names.** Routes still render
+   `Cashier/…`, `Customer/…`, `Receipt/Show`, which is why the wrappers exist.
+5. **No TypeScript migration now**, per the plan. Everything stays `.jsx`/`.js`.
 
-1. **T17 keeps the Python `/run` request/response contract** listed above. It
-   adds Filament multi-select/horizon and the Laravel cache wiring; it does not
-   rename fields, change status codes, or drop the cache-key header.
-2. **T17 stays on the Laravel side.** Its changes are `app/**`, Filament pages,
-   `datamining_runs.parameters`, `DataMiningRunner`, and cache keys. If it adds
-   PHP tests only, there is no Python conflict.
-3. **T17 adds no new FastAPI endpoints.** The current service exposes only
-   `GET /health` and `POST /run`; a new endpoint would be added as a new
-   `api/routers/*` module after this restructure.
-4. **T17 does not change pipeline math.** Forecast output stays additive
-   (`horizon_days`, `backtest`) with the legacy two-day default.
-5. **T17 does not move Python modules.** Any T17 Python test that imports
-   `datamining.api`, `datamining.prediction`, or flat `import prediction` will
-   need the new `minepos_mining.*` path after rebasing.
-
-If assumption 1 or 4 is false, rebase against `task/T17` and copy the changed
-handler logic into `api/routers/run.py` + `schemas/requests.py` before trusting
-this branch; then re-run the Python suite and the PHP `DataminingRunnerTest`.
+If assumption 1, 2, or 4 is false, rebase against `task/T18` and re-run the
+Playwright regression before trusting this branch.
 
 ## Likely rebase conflicts
 
 | File | Expected conflict | Resolution |
 |---|---|---|
-| `datamining/api.py` (deleted here) | T17 edits the handler or body parsing | Take T17's logic into `src/minepos_mining/api/routers/run.py` and `schemas/requests.py`; keep the package split |
-| `datamining/prediction.py`, `prediksibaku.py` (moved here) | T17 parity/perf tweaks or import lines | Apply T17's hunks to `src/minepos_mining/pipelines/*`; keep imports package-relative (`..services.*`) |
-| `datamining/test_pipeline_parity.py`, `test_forecast_*` (kept, imports changed here) | T17 adds tests or edits run instructions | Keep T17's new assertions; rewrite only import lines to `minepos_mining.*` |
-| `datamining/Dockerfile` | T17 changes CMD/healthcheck | Keep `minepos_mining.api:app` and `PYTHONPATH=/app/datamining/src` |
-| `.github/workflows/ci.yml` (python job) | T17 changes the pytest step | Keep `PYTHONPATH: datamining/src:.` and the package-import smoke step |
-| `docs/datamining/*.md` | T17 updates perf numbers | Keep T17's numbers; keep the new module paths |
-| `app/**`, `resources/**`, `tests/Feature/**` | none from T20 | untouched here |
+| `resources/js/Pages/Customer/Menu/Index.jsx` | **The only direct overlap.** T18 edits the customer menu page (floral wallpaper, sold-out chip); T21 replaced that path with a wrapper and moved the page to `features/customer/pages/Menu/Index.jsx` | Keep the wrapper at `Pages/Customer/Menu/Index.jsx`; replay T18's page hunks in `features/customer/pages/Menu/Index.jsx` |
+| `resources/css/system/{tokens,customer,primitives}.css`, `resources/css/app.css` | No T21 change | Take T18 as-is |
+| `resources/js/theme.js`, `resources/views/app.blade.php` | No T21 change | Take T18 as-is |
+| `docs/design-system.md` | T18 rewrites the customer section; T21 does not edit docs | Take T18. T21 leaves stale `Components/Customer/**` paths for T26 |
+| `public/images/wallpaper-*` | T18 only | Take T18 |
 
-`datamining/fixtures/**` is byte-identical to the base commit, so the parity
-golden files cannot conflict.
+Note on history: the 18 `Pages/**` files are seen by git as **modify + add**, not
+as renames, because the old path survives as a wrapper. Only the component, hook,
+and store moves are detected as renames. To follow a moved page's history use
+`git log --follow` on the `features/...` path, or `--find-copies` from the
+wrapper side.
 
-## Parity and test evidence
+## Deferred / deliberately not done
 
-Image used: `minepos-datamining:latest` (Python 3.15.1) plus `pytest`/`httpx`,
-with the worktree mounted. Command:
+- **ESLint import boundaries are not added.** The plan makes them optional; the
+  repo has no `eslint-plugin-import` (or equivalent) dependency, and adding a
+  resolver plus a new dependency is more churn than T21 needs. A later task can
+  add `no-restricted-imports` once path resolution is available.
+- **Docs path references are not updated.** `docs/design-system.md`,
+  `docs/design-system-cashier.md`, `docs/cafe-profile.md`, `docs/receipt.md`, and
+  `CLAUDE.md` still name `Pages/**`/`Components/**` paths. `Pages/**` references
+  remain valid (wrappers exist); `Components/{Cashier,Customer}` references are
+  stale. T26 owns architecture/comment docs and depends on T21, so it is the right
+  place to fix them; editing `docs/design-system.md` here would collide with T18.
+- **No TypeScript, no new abstractions, no barrel `index.js` files.**
+- **No PHP, route, backend, or receipt-template changes.**
+- No merge, rebase, or push from this worktree.
 
-```bash
-docker run --rm -v "$PWD:/app" -w /app/datamining \
-  -e PYTHONPATH=/app/datamining/src:/app minepos-datamining:t20-test \
-  python -m pytest . -q
-# 68 passed, 30 subtests passed, 295 warnings in 163.23s
-```
+## Verification evidence
 
-- **Zero skipped tests.** In particular `test_pipeline_parity`'s clustering
-  case runs `minepos_mining.pipelines.clustering.run_pipeline`; it is not
-  skipped.
-- Parity golden JSON and the five pipeline snapshot tests are unchanged;
-  only import lines moved (`git diff --stat datamining/fixtures` is empty).
-- `test_lazy_imports` proves `minepos_mining.api` still imports no heavy
-  library and each pipeline module still defers its own dependency.
-- `test_api_security` and `test_forecast_selection` now patch the repository /
-  runner modules (`repositories.runs`, `services.runner`) instead of the old
-  monolithic `api` module; assertions are unchanged.
-- `python -m pytest datamining --collect-only` with no `PYTHONPATH` collects
-  all 68 tests, so `pyproject.toml`'s `pythonpath = ["src", ".."]` is enough
-  for local runs.
+Environment: WSL, Node 24, built assets served by `php artisan serve` on
+`127.0.0.1:8011` against a throwaway SQLite database
+(`/tmp/t21-playwright.sqlite`, migrated + seeded) so the shared dev Postgres and
+the other worktrees' databases were not touched.
 
-Packaging and deployment checks:
+### Static
 
 ```bash
-python -m build --wheel          # minepos_mining-2.0.0-py3-none-any.whl
-# subpackages: api, db, pipelines, repositories, schemas, services, config
-# requires: fastapi==0.162.0 (statically read from requirements.in)
-docker build -t minepos-datamining:t20 -f datamining/Dockerfile .
-# container runs as uid 10001; GET /health -> {"status":"ok",...}
+npm run build
+# ✓ built in 35.52s — all 28 moved modules and 18 wrappers resolve
+
+npm run lint
+# ✖ 11 problems (0 errors, 11 warnings) — all pre-existing
+#   react-hooks/set-state-in-effect in unchanged logic (CreateOrder, Cart,
+#   Menu, Layouts, ui demo files). Baseline unchanged; no new warnings.
+
+npx prettier --check "resources/js/features/**/*.{js,jsx}" ...
+# 28 files warn — baseline only: untouched files such as Pages/Errors/Show.jsx
+# fail the same check, so formatting is repo-wide debt, not introduced here.
 ```
 
-## Deviations from the plan target tree
+Content identity check: `git show HEAD:resources/js/Pages/…` diffed against each
+moved file shows only the intended import-line changes.
 
-1. **Tests stay in `datamining/` rather than `datamining/tests/`.** The plan
-   tree shows `tests/`, but moving them would rewrite every fixture-relative
-   path and the golden writer. Keeping them in place means the parity files
-   differ only in import lines and their `fixtures/` path still resolves.
-2. **Only `health` and `run` routers exist.** The plan lists
-   `preview/clustering/prediction/association` routers, but those endpoints do
-   not exist in the current API (T15/T16 removed per-type endpoints; the
-   Laravel runner uses `/run` only). Empty routers would be dead code.
-3. **Docker/CI resolve the package with `PYTHONPATH`, not `pip install .`.**
-   `python:3.15.1-slim` ships without `setuptools`, so installing the local
-   package would add a build-backend fetch to every image build. The package
-   itself does build cleanly (wheel check above); `pyproject.toml` is the
-   packaging source of truth and `requirements.txt` stays the image lock.
-4. **`db.py` split into `queries.py` + `adapters.py`.** The dialect fragments
-   (`resolve_driver`, `placeholder`, `date_*`, `*_cast_sql`) live in
-   `queries.py`; connection classes live in `adapters.py`; `db/__init__.py`
-   re-exports both so callers import `minepos_mining.db`.
-5. **No compatibility shims.** `import prediction`, `import datamining.api`,
-   and `from db import ...` no longer resolve. Laravel talks HTTP only, so the
-   runtime contract is unaffected; in-repo Python callers were updated.
-6. **Known debt carried, not fixed:** `pipelines/prediction.py` is 427 pure
-   LOC (above the 250-line guideline). T20 forbids algorithm changes, so the
-   file moved as-is; splitting it belongs to a dedicated follow-up (T26-era
-   cleanup), not to a parity-critical move.
+### Playwright (Chromium)
 
-## Blockers
+```bash
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:8011 npx playwright test \
+  tests/playwright/smoke.spec.ts --project=chromium
+# 6 passed — cashier login, 360/768 layout, customer identity, customer menu,
+#   admin login
 
-1. **T17 has not landed yet.** `task/T17` is still at `abe9f58`, so the
-   contract above is an assumption, not a verified diff. After T17 lands,
-   rebase and re-run the Python suite plus
-   `php vendor/bin/phpunit -c phpunit.sqlite.xml tests/Feature/DataminingRunnerTest.php`.
-2. **T16's Laravel cache blocker is still open.** `DataMiningRunner::cacheKey()`
-   does not include `menu_ids` / `ingredient_ids` / `horizon_days` and
-   `RunDataMiningJob` does not forward them, so a different selection on the
-   same date range can be served from the old cached payload. Python returns
-   `X-Datamining-Cache-Key`; adopting it is T17 work, not T20.
-3. **Deploy images must be rebuilt.** The container command changed to
-   `minepos_mining.api:app`; compose files need no edit because they build
-   `datamining/Dockerfile`, but a stale `minepos-datamining:latest` will keep
-   serving the old module path.
-4. **Hash lock unchanged.** `requirements.txt` / `requirements.in` were not
-   touched; re-locking without network would break the hashed install.
+# Targeted T21 regression (temporary spec, not committed):
+# 3 passed — every moved screen renders through its Pages wrapper with zero
+#   client errors:
+#   /kasir/dashboard, /kasir/pesanan-baru, /kasir/pesanan-aktif,
+#   /kasir/riwayat-pesanan, /kasir/piutang, /kasir/pesanan/76474,
+#   /kasir/profil, /kasir/tentang, /pelanggan/tentang, /pelanggan/keranjang,
+#   /struk-pesanan/<receipt-token>
+```
 
-## Out of scope / not touched
+The only browser console errors were the pre-existing CSP warnings about
+`http://[::1]:*` / `ws://[::1]:*` sources; they come from the security config,
+appear on untouched pages too, and are unrelated to T21.
 
-- No PHP, React, security, or export files.
-- No merge, rebase, or push.
-- No algorithm, metric, or payload-field changes; no golden fixture change.
-- Laravel forecast UI/cache wiring is T17.
+The cashier run also confirms the `areaLayouts` path in `app.jsx` still works:
+`page.layout = CashierLayout` is assigned on the re-exported component function,
+so the persistent cashier shell renders after the move.
+
+PHPUnit was not run: T21 changes no PHP file. Backend routes and Inertia
+component names are unchanged, which the Playwright run exercises end to end.
 
 ## Commits
 
-- `refactor(datamining): split service into minepos_mining src package`
-  (package, pyproject, tests, dev scripts, Dockerfile, CI)
-- `docs(datamining): update module paths after the src package move`
-- `docs(datamining): record T20 assumptions and rebase target`
+- `refactor(react): move cashier, customer, and receipt code into features`
+  (28 moves, 18 wrappers, import updates, `CustomerLayout` import)
+- This document, committed separately so the code commit stays reviewable.

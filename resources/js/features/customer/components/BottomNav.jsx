@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Home, ShoppingCart, Clock, Info } from 'lucide-react';
-import useCart from '@/Hooks/useCart';
+import useCart from '@/features/customer/hooks/useCart';
 
 function getHistoryHref() {
     try {
