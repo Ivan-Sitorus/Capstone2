@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
-use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Models\Order;
+use App\Services\Orders\ActiveOrderQuery;
 
 class DashboardService
 {
+    public function __construct(
+        private readonly ActiveOrderQuery $activeOrders,
+    ) {}
+
     /**
      * Tanpa cache: dashboard dimuat ulang fresh tiap dibuka (reload-on-mount),
      * query difilter "hari ini" + index created_at sehingga tetap ringan.
@@ -34,14 +38,7 @@ class DashboardService
 
     public function getActiveOrdersCount(): int
     {
-        return Order::whereNotIn('status', [OrderStatus::Completed->value, OrderStatus::Cancelled->value])
-            ->where(fn ($q) => $q->where('order_type', OrderType::Cashier->value)
-                ->orWhere(fn ($q2) => $q2->where('order_type', OrderType::Qr->value)
-                    ->where(fn ($q3) => $q3->where('payment_method', PaymentMethod::Cash->value)
-                        ->orWhere('payment_method', PaymentMethod::Qris->value)
-                    )
-                )
-            )->count();
+        return $this->activeOrders->query()->count();
     }
 
     public function getRecentTransactions(): array

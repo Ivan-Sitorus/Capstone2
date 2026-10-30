@@ -3,6 +3,7 @@
 namespace App\Services\Stock;
 
 use App\Enums\ReservationStatus;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -104,5 +105,42 @@ final class MenuStockService
         }
 
         return $availability;
+    }
+
+    /**
+     * Tempel ketersediaan server segar ke katalog yang mungkin berasal dari cache.
+     *
+     * Model di-clone sebelum diberi atribut agar cache katalog tidak ikut
+     * menyimpan angka stok lama. Menu tanpa resep mendapat `null` (tidak
+     * dibatasi) dan tetap dianggap tersedia.
+     *
+     * @param  Collection<int, mixed>  $categories
+     * @return Collection<int, mixed>
+     */
+    public function decorateCategoriesWithAvailability(Collection $categories): Collection
+    {
+        $decorated = $categories->map(function ($category) {
+            $copy = clone $category;
+            $copy->setRelation('menus', $category->menus->map(fn ($menu) => clone $menu));
+
+            return $copy;
+        });
+
+        $availability = $this->availableServingsForMenus(
+            $decorated->flatMap(fn ($category) => $category->menus->pluck('id'))->all()
+        );
+
+        $decorated->each(function ($category) use ($availability): void {
+            foreach ($category->menus as $menu) {
+                $servings = array_key_exists($menu->id, $availability)
+                    ? $availability[$menu->id]
+                    : 0;
+
+                $menu->setAttribute('available_servings', $servings);
+                $menu->setAttribute('is_available', $servings === null || $servings > 0);
+            }
+        });
+
+        return $decorated;
     }
 }

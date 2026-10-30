@@ -28,7 +28,32 @@ class OrderProcessingService
             throw new \RuntimeException('Metode pembayaran tidak sesuai.');
         }
 
-        $updated = DB::transaction(function () use ($order) {
+        $updated = $this->startProcessing($order);
+
+        if (! $updated) {
+            throw new \RuntimeException('Pesanan sudah diproses oleh kasir lain.');
+        }
+
+        return ['message' => 'Pesanan diproses.'];
+    }
+
+    public function confirmCash(Order $order): array
+    {
+        return $this->processOrder($order, PaymentMethod::Cash);
+    }
+
+    /**
+     * Pindahkan pesanan pending ke processing dan potong stok sekali.
+     *
+     * Transaction: yes (conditional update + stock deduction + reservation
+     * consumption).
+     * Side effects: orders, stock movements, ingredient batches,
+     * stock_reservations.
+     * Caller: processOrder, CashierOrderController.
+     */
+    public function startProcessing(Order $order): bool
+    {
+        return DB::transaction(function () use ($order) {
             // Update bersyarat: hanya kasir yang bacaannya masih cocok dengan
             // status tersimpan yang boleh memindahkan pesanan ke diproses. Kasir
             // bersamaan mendapat 0 baris terpengaruh dan ditolak oleh pemanggil.
@@ -51,17 +76,55 @@ class OrderProcessingService
 
             return true;
         });
-
-        if (! $updated) {
-            throw new \RuntimeException('Pesanan sudah diproses oleh kasir lain.');
-        }
-
-        return ['message' => 'Pesanan diproses.'];
     }
 
-    public function confirmCash(Order $order): array
+    /**
+     * Tandai pesanan processing sebagai selesai.
+     *
+     * Transaction: yes (conditional update).
+     * Side effects: orders.
+     * Caller: CashierOrderController.
+     */
+    public function completeProcessing(Order $order): bool
     {
-        return $this->processOrder($order, PaymentMethod::Cash);
+        return DB::transaction(function () use ($order) {
+            return Order::whereKey($order->id)
+                ->where('status', OrderStatus::Processing->value)
+                ->update([
+                    'status' => OrderStatus::Completed->value,
+                    'cashier_id' => Auth::id(),
+                    'completed_at' => now(),
+                ]) > 0;
+        });
+    }
+
+    /**
+     * Batalkan pesanan yang belum selesai dan lepas reservation aktifnya.
+     *
+     * Transaction: yes (conditional update + reservation release).
+     * Side effects: orders, stock_reservations.
+     * Caller: CashierOrderController.
+     */
+    public function cancel(Order $order, ?string $reason): bool
+    {
+        return DB::transaction(function () use ($order, $reason) {
+            $affected = Order::whereKey($order->id)
+                ->where('status', $order->status->value)
+                ->update([
+                    'status' => OrderStatus::Cancelled->value,
+                    'rejection_note' => $reason,
+                    'cashier_id' => Auth::id(),
+                    'cancelled_at' => now(),
+                ]);
+
+            if ($affected === 0) {
+                return false;
+            }
+
+            $this->stockReservations->releaseForOrder($order, 'cancelled');
+
+            return true;
+        });
     }
 
     /**

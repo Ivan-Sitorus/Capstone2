@@ -2,14 +2,13 @@
 
 namespace App\Actions;
 
-use App\Enums\MenuStatus;
 use App\Enums\OrderStatus;
 use App\Exceptions\InsufficientStockException;
-use App\Exceptions\MenuUnavailableException;
 use App\Models\CafeTable;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\StockReservationService;
 use App\Support\CustomerSession;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +21,7 @@ class PlaceCustomerOrderAction
 {
     public function __construct(
         protected StockReservationService $stockReservations,
+        protected OrderLineBuilder $lineBuilder,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -83,58 +83,26 @@ class PlaceCustomerOrderAction
                 'total_amount' => 0,
             ]);
 
-            $total = 0;
-            $orderItemsToInsert = [];
-
-            $menuIds = collect($request->items)->pluck('menu_id')->unique()->all();
             // Selalu baca menu baru di dalam transaksi dan kunci barisnya:
             // model dari cache masih bisa melaporkan menu nonaktif sebagai tersedia.
-            $menus = Menu::whereIn('id', $menuIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $lines = $this->lineBuilder->build(
+                $order,
+                $request->items,
+                fn (Menu $menu): int => $menu->priceFor($hasDiscountAccess),
+            );
 
-            $quantities = [];
-
-            foreach ($request->items as $position => $item) {
-                $menu = $menus->get($item['menu_id']);
-
-                if (! $menu || $menu->status !== MenuStatus::Active) {
-                    throw new MenuUnavailableException(
-                        'Menu '.($menu?->name ?? "#{$item['menu_id']}").' tidak tersedia.'
-                    );
-                }
-
-                $menuId = (int) $menu->id;
-                $quantities[$menuId] = ($quantities[$menuId] ?? 0) + (int) $item['quantity'];
-
-                $unitPrice = $menu->priceFor($hasDiscountAccess);
-                $subtotal = $unitPrice * (int) $item['quantity'];
-
-                $orderItemsToInsert[] = [
-                    'order_id' => $order->id,
-                    'menu_id' => $menu->id,
-                    'item_position' => $position,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $unitPrice,
-                    'cost_price' => (int) $menu->cost_price,
-                    'subtotal' => $subtotal,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
-
-                $total += $subtotal;
-            }
-
-            OrderItem::insert($orderItemsToInsert);
+            OrderItem::insert($lines['rows']);
 
             // QR order belum dibayar: tahan stok 30 menit tanpa memotong batch.
             // Bila stok tidak cukup, batalkan seluruh transaksi (order ikut batal)
             // dan laporkan sebagai 422 agar keranjang pelanggan bisa menyesuaikan.
             try {
-                $this->stockReservations->reserveForOrder($order, $quantities);
+                $this->stockReservations->reserveForOrder($order, $lines['quantities']);
             } catch (InsufficientStockException) {
                 throw ValidationException::withMessages(['items' => 'Stok habis']);
             }
 
-            $order->update(['total_amount' => $total]);
+            $order->update(['total_amount' => $lines['total']]);
 
             // Ikat identitas pelanggan anonim ke sesi browser ini agar
             // permintaan riwayat/pembayaran/status berikutnya dapat diotorisasi

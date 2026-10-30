@@ -7,6 +7,7 @@ use App\Exports\ReportType;
 use App\Jobs\GenerateReportExportJob;
 use App\Models\ReportExport;
 use App\Models\User;
+use Illuminate\Support\Facades\URL;
 
 class ReportExportService
 {
@@ -30,5 +31,27 @@ class ReportExportService
         GenerateReportExportJob::dispatch($export);
 
         return $export;
+    }
+
+    /**
+     * URL unduh bertanda tangan berumur pendek untuk ekspor yang sudah selesai
+     * dan belum kedaluwarsa. `null` berarti halaman tidak boleh menampilkan
+     * tautan unduh.
+     *
+     * Transaction: no (read-only).
+     * Side effects: none (generates a signed URL, no storage/DB writes).
+     * Caller: ReportExportHistory, export download flow.
+     */
+    public function temporaryDownloadUrl(ReportExport $export): ?string
+    {
+        if (! $export->isDownloadable()) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute(
+            'filament.admin.exports.download',
+            now()->addMinutes(30),
+            ['reportExport' => $export->getKey()],
+        );
     }
 }

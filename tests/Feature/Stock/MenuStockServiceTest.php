@@ -297,6 +297,37 @@ class MenuStockServiceTest extends TestCase
         );
     }
 
+    public function test_decorating_categories_adds_fresh_availability_without_mutating_cached_models(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 3);
+        $this->attachRecipe($menu, $ingredient, 1);
+
+        $category = Category::with('menus')->findOrFail($menu->category_id);
+        $cachedMenu = $category->menus->firstOrFail();
+
+        $decorated = $this->service->decorateCategoriesWithAvailability(collect([$category]));
+        $decoratedMenu = $decorated->firstOrFail()->menus->firstOrFail();
+
+        $this->assertNotSame($cachedMenu, $decoratedMenu);
+        $this->assertSame(3, $decoratedMenu->available_servings);
+        $this->assertTrue($decoratedMenu->is_available);
+        $this->assertNull($cachedMenu->getAttribute('available_servings'));
+    }
+
+    public function test_decorating_a_menu_without_a_recipe_marks_it_available(): void
+    {
+        $menu = $this->makeMenu();
+
+        $category = Category::with('menus')->findOrFail($menu->category_id);
+        $decorated = $this->service->decorateCategoriesWithAvailability(collect([$category]));
+        $decoratedMenu = $decorated->firstOrFail()->menus->firstOrFail();
+
+        $this->assertNull($decoratedMenu->available_servings);
+        $this->assertTrue($decoratedMenu->is_available);
+    }
+
     private function makeReservation(
         Menu $menu,
         int $quantity,
