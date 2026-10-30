@@ -9,10 +9,12 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable implements FilamentUser
 {
     use HasFactory;
+    use Notifiable;
 
     protected $attributes = [
         'status' => 'active',
@@ -34,6 +36,7 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'role',
         'status',
+        'must_change_password',
     ];
 
     protected $hidden = [
@@ -46,9 +49,20 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
             'role' => UserRole::class,
             'status' => UserStatus::class,
         ];
+    }
+
+    public function requiresPasswordChange(): bool
+    {
+        return (bool) $this->must_change_password;
+    }
+
+    public function recoveryCodes(): HasMany
+    {
+        return $this->hasMany(PasswordRecoveryCode::class);
     }
 
     public function cashierOrders(): HasMany
