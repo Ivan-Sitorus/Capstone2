@@ -1,6 +1,7 @@
 import { formatRupiah } from '@/helpers';
 
-export default function CartItem({ item, hasDiscountAccess = false, onIncrement, onDecrement }) {
+export default function CartItem({ item, hasDiscountAccess = false, max, onIncrement, onDecrement }) {
+    const canIncrement = max == null || item.quantity < max;
     const discounted = item.discountedPrice;
     const effectivePrice = hasDiscountAccess && discounted != null && discounted > 0 && discounted < item.price
         ? discounted
@@ -33,6 +34,7 @@ export default function CartItem({ item, hasDiscountAccess = false, onIncrement,
                     className="cart-item__qty-btn"
                     data-action="increment"
                     onClick={() => onIncrement(item.menuId)}
+                    disabled={!canIncrement}
                     aria-label={`Tambah ${item.name}`}
                 >
                     +

@@ -6,9 +6,11 @@ use App\Enums\MenuStatus;
 use App\Http\Controllers\Controller;
 use App\Models\CafeTable;
 use App\Models\Category;
+use App\Services\Stock\MenuStockService;
 use App\Support\CustomerSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -85,7 +87,7 @@ class CustomerMenuController extends Controller
             : redirect()->route('customer.menu');
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request, MenuStockService $menuStock): Response
     {
         $categories = Cache::remember('customer_menu', 300, function () {
             return Category::with([
@@ -98,6 +100,8 @@ class CustomerMenuController extends Controller
                 ->orderBy('name')
                 ->get();
         });
+
+        $categories = $this->withAvailability($categories, $menuStock);
 
         $tableParam = $request->query('table');
         $table = $this->findTable($tableParam);
@@ -114,5 +118,39 @@ class CustomerMenuController extends Controller
             'categories' => $categories,
             'table' => $this->tablePayload($table),
         ]);
+    }
+
+    /**
+     * Tempel ketersediaan server segar ke katalog yang mungkin berasal dari cache.
+     * Model di-clone agar cache tidak ikut menyimpan angka stok lama.
+     *
+     * @param  Collection<int, mixed>  $categories
+     * @return Collection<int, mixed>
+     */
+    private function withAvailability(Collection $categories, MenuStockService $stock): Collection
+    {
+        $decorated = $categories->map(function ($category) {
+            $copy = clone $category;
+            $copy->setRelation('menus', $category->menus->map(fn ($menu) => clone $menu));
+
+            return $copy;
+        });
+
+        $availability = $stock->availableServingsForMenus(
+            $decorated->flatMap(fn ($category) => $category->menus->pluck('id'))->all()
+        );
+
+        $decorated->each(function ($category) use ($availability): void {
+            foreach ($category->menus as $menu) {
+                $servings = array_key_exists($menu->id, $availability)
+                    ? $availability[$menu->id]
+                    : 0;
+
+                $menu->setAttribute('available_servings', $servings);
+                $menu->setAttribute('is_available', $servings === null || $servings > 0);
+            }
+        });
+
+        return $decorated;
     }
 }

@@ -14,9 +14,10 @@ export default function QuantityStepper({
     size = 'md',
     label = 'Jumlah',
     className,
+    disabled = false,
 }) {
-    const canDecrement = value > min;
-    const canIncrement = max == null || value < max;
+    const canDecrement = !disabled && value > min;
+    const canIncrement = !disabled && (max == null || value < max);
 
     return (
         <div
@@ -24,6 +25,8 @@ export default function QuantityStepper({
             data-size={size}
             role="group"
             aria-label={`${label}: ${value}`}
+            aria-disabled={disabled || undefined}
+            data-disabled={disabled ? 'true' : undefined}
         >
             <button
                 type="button"
