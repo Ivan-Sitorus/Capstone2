@@ -63,7 +63,13 @@ class DataminingBusinessSummaryWidgetTest extends TestCase
             ->assertOk()
             ->assertSee('Apa artinya?')
             ->assertSee('Tingkat keyakinan')
-            ->assertSee('Kopi Robusta');
+            ->assertSee('Kopi Robusta')
+            ->assertSee('Prakiraan menu teratas (7 hari)');
+    }
+
+    public function test_narrative_widget_renders_from_schema_without_a_custom_blade_view(): void
+    {
+        $this->assertFileDoesNotExist(resource_path('views/filament/widgets/datamining-business-narrative.blade.php'));
     }
 
     public function test_technical_metrics_are_still_available_in_the_advanced_tab(): void
