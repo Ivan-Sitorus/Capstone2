@@ -7,7 +7,7 @@ yang mendukung service binding/daemon tersedia.
 
 Kode aplikasi dan image sudah mendukung MySQL/TiDB: `pdo_mysql` terpasang di
 `Dockerfile` dan `Dockerfile.vercel`, `config/database.php` memetakan
-`MYSQL_ATTR_SSL_CA` dan `DB_MYSQL_TIMEZONE`, dan `datamining/db.py` punya
+`MYSQL_ATTR_SSL_CA` dan `DB_MYSQL_TIMEZONE`, dan `minepos_mining.db` punya
 adapter MySQL (`DB_DRIVER=mysql`).
 
 ## Kenapa TiDB untuk Vercel

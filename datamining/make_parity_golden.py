@@ -19,14 +19,15 @@ from pathlib import Path
 
 import numpy as np
 
-import association
-import bahanbaku
-import prediksibaku
-import prediction
-from make_parity_fixtures import load_ingredients, load_orders, load_sales
+# Dev script: make the src package importable without an install step.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from datamining.make_parity_fixtures import load_ingredients, load_orders, load_sales
+from minepos_mining.pipelines import association, bahanbaku, prediksibaku, prediction
 
 try:
-    import api as mining_api
+    from minepos_mining.pipelines import clustering as mining_api
 except Exception as exc:  # pragma: no cover
     mining_api = None
     API_IMPORT_ERROR = exc

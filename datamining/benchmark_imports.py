@@ -2,7 +2,7 @@
 
 The benchmark answers two questions for T15:
 
-1. How long does ``import datamining.api`` take?
+1. How long does ``import minepos_mining.api`` take?
 2. How much resident memory (peak RSS) does that import leave behind?
 3. Which heavy libraries did the import pull in?
 
@@ -67,7 +67,7 @@ def _repo_root() -> Path:
 
 def _child_env() -> dict[str, str]:
     root = _repo_root()
-    python_path = os.pathsep.join((str(root), str(root / "datamining")))
+    python_path = os.pathsep.join((str(root), str(root / "datamining" / "src")))
     env = dict(os.environ)
     env["PYTHONPATH"] = python_path + (
         os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
@@ -118,7 +118,7 @@ def _summarize(samples: list[dict]) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--module", default="datamining.api")
+    parser.add_argument("--module", default="minepos_mining.api")
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--json", action="store_true", help="print JSON only")
     args = parser.parse_args(argv)

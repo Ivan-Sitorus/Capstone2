@@ -269,7 +269,7 @@ vendor/bin/phpunit -c phpunit.sqlite.xml --filter="DataminingRunnerTest|Datamini
 ### 2.9 Rollback
 
 1. Kembalikan file pipeline Python:
-   `git checkout -- datamining/prediction.py datamining/prediksibaku.py datamining/api.py datamining/association.py`
+   `git checkout -- datamining/src/minepos_mining/pipelines/prediction.py datamining/src/minepos_mining/pipelines/prediksibaku.py datamining/src/minepos_mining/api/main.py datamining/src/minepos_mining/pipelines/association.py`
    (atau revert commit Wave 3a).
 2. Kembalikan file Laravel:
    `app/Services/DataMiningRunner.php`, `app/Jobs/RunDataMiningJob.php`,

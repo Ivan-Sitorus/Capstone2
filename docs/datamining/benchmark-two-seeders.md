@@ -41,7 +41,7 @@ Kelima pipeline identik secara fungsional di kedua implementasi:
 | # | Pipeline | Endpoint original | Modul original | Algortima |
 |---|---|---|---|---|
 | 1 | Prediksi menu | `POST /prediction` | `datamining/prediction.py` | Prophet per menu (regressor `is_weekend`) |
-| 2 | Clustering menu | `POST /clustering` | `datamining/api.py` (`run_pipeline`) | K-Means 2D (Jumlah, Keuntungan) + Silhouette K-selection |
+| 2 | Clustering menu | `POST /clustering` | `minepos_mining/pipelines/clustering.py` (`run_pipeline`) | K-Means 2D (Jumlah, Keuntungan) + Silhouette K-selection |
 | 3 | Asosiasi menu | `POST /association` | `datamining/association.py` | FP-Growth (`mlxtend`) + `association_rules`, 1→1, Top-8 by lift |
 | 4 | Prediksi bahan baku | `POST /prediction-bahan-baku` | `datamining/prediksibaku.py` | Prophet per bahan baku (regressor `is_weekend`) |
 | 5 | Clustering bahan baku | `POST /clustering-bahan-baku` | `datamining/bahanbaku.py` | K-Means 1D (Jumlah_Digunakan) + Silhouette K-selection |

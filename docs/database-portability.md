@@ -9,7 +9,7 @@ MinePOS runs on three database engines from one codebase:
 | `lite-sqlite` | SQLite 3 | `sqlite` | `sqlite` |
 
 Laravel uses the driver configured in `config/database.php`. Python
-(`datamining/db.py`) uses the same names through `DB_DRIVER` (or the
+(`datamining/src/minepos_mining/db/`) uses the same names through `DB_DRIVER` (or the
 Laravel-style `DB_CONNECTION` fallback). Both layers accept the aliases
 `postgresql`/`pgsql` and `mariadb`/`tidb`.
 
@@ -43,7 +43,7 @@ format string.
 
 ## Python SQL dialect layer
 
-`datamining/db.py` exposes `PostgresAdapter`, `MySQLAdapter`, and
+`minepos_mining.db` exposes `PostgresAdapter`, `MySQLAdapter`, and
 `SQLiteAdapter` plus the helpers `placeholder()`, `date_sql()`,
 `float_cast_sql()`, and `json_cast_sql()`.
 
@@ -150,7 +150,8 @@ Both images ship the drivers:
 ```bash
 php -l app/Support/DbDialect.php
 php vendor/bin/phpunit tests/Unit/Support/DbDialectTest.php --no-coverage
-python -m py_compile datamining/db.py datamining/api.py
+python -m py_compile datamining/src/minepos_mining/db/*.py \
+  datamining/src/minepos_mining/api/main.py
 python -m unittest datamining.test_db_portability
 ```
 

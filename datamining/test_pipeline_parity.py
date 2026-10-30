@@ -14,8 +14,7 @@ Rules:
   skipped;
 - new fields (7/30-day aggregates) are allowed and validated for consistency.
 
-Run:  python -m unittest datamining.test_pipeline_parity
-  or:  cd datamining && python test_pipeline_parity.py
+Run:  python -m pytest datamining/test_pipeline_parity.py -q
 """
 
 from __future__ import annotations
@@ -28,14 +27,11 @@ import unittest
 import numpy as np
 from pathlib import Path
 
-import association
-import bahanbaku
-import prediksibaku
-import prediction
-from make_parity_fixtures import load_ingredients, load_orders, load_sales
+from datamining.make_parity_fixtures import load_ingredients, load_orders, load_sales
+from minepos_mining.pipelines import association, bahanbaku, prediksibaku, prediction
 
 try:
-    import api as mining_api
+    from minepos_mining.pipelines import clustering as mining_api
 except Exception as exc:  # pragma: no cover
     mining_api = None
     API_IMPORT_ERROR = exc
@@ -127,7 +123,7 @@ class SnapshotParityTest(unittest.TestCase):
 
     def test_clustering_menu(self):
         if mining_api is None:
-            self.skipTest(f"issue: datamining-api-import; expires: 2026-12-31; api.py unavailable: {API_IMPORT_ERROR}")
+            self.skipTest(f"issue: datamining-api-import; expires: 2026-12-31; clustering module unavailable: {API_IMPORT_ERROR}")
         actual = _jsonable(mining_api.run_pipeline(load_sales()))
         _assert_matches(self, self._golden("clustering"), actual)
 
