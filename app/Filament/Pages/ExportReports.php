@@ -208,7 +208,7 @@ class ExportReports extends Page
                         TextEntry::make('download')
                             ->label('Unduh')
                             ->formatStateUsing(fn (): string => 'Unduh')
-                            ->url(fn (?string $state): ?string => $state)
+                            ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true)
                             ->visible(fn (?string $state): bool => filled($state))
                             ->color('primary')
                             ->weight('medium'),

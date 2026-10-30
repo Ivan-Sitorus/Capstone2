@@ -150,7 +150,8 @@ class ReportExportQueueTest extends TestCase
         $this->actingAs($owner, 'admin')
             ->get($url)
             ->assertOk()
-            ->assertDownload((string) $export->path);
+            ->assertDownload((string) $export->path)
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->actingAs($this->admin(), 'admin')
             ->get($url)
