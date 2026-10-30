@@ -611,14 +611,6 @@ body {
     width: 100%;
 }
 
-.menu-empty {
-    padding: var(--space-8) 0;
-    text-align: center;
-    font-size: var(--text-md);
-    line-height: var(--leading-relaxed);
-    color: var(--text-muted);
-}
-
 /* ── Cart bar (mobile) ──────────────────────────────────────── */
 .cart-bar {
     position: fixed;
@@ -714,13 +706,16 @@ body {
     position: sticky;
     top: var(--space-4);
     display: flex;
+    width: 100%;
     flex-direction: column;
     gap: var(--space-3);
     padding: var(--space-4);
+    overflow: hidden;
 }
 
 .cart-aside__title {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
@@ -732,8 +727,13 @@ body {
 
 .cart-aside__items {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--space-2);
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
 }
 
 .cart-aside__item {
@@ -778,6 +778,7 @@ body {
 
 .cart-aside__total {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
     padding-top: var(--space-3);
@@ -785,6 +786,10 @@ body {
     font-size: var(--text-md);
     font-weight: var(--weight-bold);
     color: var(--text-primary);
+}
+
+.cart-aside__inner > .ds-btn {
+    flex-shrink: 0;
 }
 
 /* ── Cart page ──────────────────────────────────────────────── */
@@ -2486,7 +2491,7 @@ body {
     .menu-page__layout {
         grid-template-columns: minmax(0, 1fr) 320px;
         gap: var(--space-6);
-        align-items: start;
+        padding-inline: var(--shell-gutter-lg);
     }
 
     .menu-page__header,
@@ -2497,6 +2502,16 @@ body {
     .cart-aside {
         display: block;
         position: relative;
+        align-self: stretch;
+        min-width: 0;
+    }
+
+    /* Viewport-locked card: the parent stretches to the menu column, the card
+       sticks with a stable top, and only the item list scrolls internally. */
+    .cart-aside__inner {
+        max-height: calc(
+            100dvh - var(--space-4) - var(--bottom-nav-height) - var(--safe-bottom) - var(--space-6)
+        );
     }
 
     .menu-page__main {
@@ -2541,6 +2556,10 @@ body {
 
     .menu-page__layout {
         grid-template-columns: minmax(0, 1fr) 340px;
+    }
+
+    .app-shell__inner {
+        width: min(100%, var(--shell-max-desktop));
     }
 
     .menu-page__header {

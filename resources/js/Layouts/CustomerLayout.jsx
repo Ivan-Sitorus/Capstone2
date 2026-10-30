@@ -5,7 +5,7 @@ import { Toast, ToastRegion } from '@/Components/ui/ds';
 
 /**
  * Shell pelanggan: latar motif SVG (seamless, tanpa background-attachment fixed),
- * kontainer fluid `min(100%, 430px)` di ponsel dan 840px di tablet.
+ * kontainer fluid 430px di ponsel, lalu lebar tablet/desktop dari token shell.
  */
 export default function CustomerLayout({ children, activeTab = 'menu', showBottomNav = true }) {
     const { flash } = usePage().props;

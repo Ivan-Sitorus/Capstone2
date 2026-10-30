@@ -176,7 +176,8 @@
 
     /* ── Layout / shell ──────────────────────────────────────── */
     --shell-max-mobile: 430px;
-    --shell-max-tablet: 840px;
+    --shell-max-tablet: 960px;
+    --shell-max-desktop: 1200px;
     --shell-gutter: var(--space-5);
     --shell-gutter-lg: var(--space-8);
     --bottom-nav-height: 64px;
