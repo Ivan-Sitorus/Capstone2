@@ -8,6 +8,20 @@ use Illuminate\Support\Facades\DB;
 
 class IngredientStockExport extends AbstractXlsxExport
 {
+    /**
+     * Laporan ini snapshot stok saat ini, bukan deret waktu, sehingga semua
+     * baris masuk ke satu worksheet dan tidak dipecah per bulan.
+     */
+    protected string $emptySheetTitle = 'Stok';
+
+    /**
+     * @return iterable<string, iterable<int, array<int, mixed>>>
+     */
+    protected function sheetSources(string $startDate, string $endDate): iterable
+    {
+        yield 'Stok' => $this->rowsForPeriod($startDate, $endDate);
+    }
+
     public function headers(): array
     {
         return [
@@ -21,7 +35,7 @@ class IngredientStockExport extends AbstractXlsxExport
         ];
     }
 
-    public function rows(string $startDate, string $endDate): iterable
+    protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
         // Laporan ini adalah snapshot stok saat ini; rentang tanggal tidak
         // mengubah angka stok, tetapi kartu tetap meminta rentang yang valid.

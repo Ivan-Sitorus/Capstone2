@@ -20,9 +20,9 @@ class IngredientUsageExport extends AbstractXlsxExport
         ];
     }
 
-    public function rows(string $startDate, string $endDate): iterable
+    protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
-        [$start, $end] = $this->range($startDate, $endDate);
+        [$start, $end] = $this->range($periodStart, $periodEnd);
 
         $query = DB::table('stock_movements as sm')
             ->join('ingredients as i', 'i.id', '=', 'sm.ingredient_id')
@@ -43,7 +43,7 @@ class IngredientUsageExport extends AbstractXlsxExport
                 'o.order_code',
             ]);
 
-        foreach ($query->lazyById(1000, 'sm.id', 'id') as $row) {
+        foreach ($query->lazyById($this->chunkSize(), 'sm.id', 'id') as $row) {
             yield [
                 Carbon::parse($row->created_at)->toDateString(),
                 (string) $row->ingredient_name,

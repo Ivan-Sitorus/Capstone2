@@ -26,9 +26,9 @@ class SalesExport extends AbstractXlsxExport
         ];
     }
 
-    public function rows(string $startDate, string $endDate): iterable
+    protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
-        [$start, $end] = $this->range($startDate, $endDate);
+        [$start, $end] = $this->range($periodStart, $periodEnd);
 
         $itemTotals = DB::table('order_items')
             ->selectRaw('order_id, SUM(subtotal) AS subtotal_total')
@@ -52,7 +52,7 @@ class SalesExport extends AbstractXlsxExport
             ])
             ->selectRaw('COALESCE(item_totals.subtotal_total, 0) AS subtotal_total');
 
-        foreach ($query->lazyById(1000, 'orders.id', 'id') as $row) {
+        foreach ($query->lazyById($this->chunkSize(), 'orders.id', 'id') as $row) {
             $subtotal = (int) $row->subtotal_total;
             $total = (int) $row->total_amount;
 
