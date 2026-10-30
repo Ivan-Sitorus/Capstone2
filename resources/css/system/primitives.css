@@ -81,7 +81,7 @@
     --btn-bg: var(--action-accent-bg);
     --btn-bg-hover: var(--action-accent-bg-hover);
     --btn-fg: var(--action-accent-fg);
-    box-shadow: 0 2px 8px rgba(232, 105, 42, 0.22);
+    box-shadow: 0 2px 8px rgba(196, 83, 28, 0.22);
 }
 
 .ds-btn[data-variant='secondary'] {

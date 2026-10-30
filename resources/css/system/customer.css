@@ -34,7 +34,17 @@ body {
     background-image: var(--backdrop-overlay), var(--backdrop-image);
     background-repeat: no-repeat, repeat;
     background-position: center top, center top;
-    background-size: auto, var(--backdrop-size) auto;
+    background-size: auto, var(--backdrop-size) var(--backdrop-size);
+}
+
+/*
+ * Progressive enhancement: browser lama tetap memakai SVG (deklarasi di atas),
+ * sedangkan browser modern memilih AVIF → WebP lewat image-set.
+ */
+@supports (background-image: image-set(url('/images/wallpaper-botanical.avif') type('image/avif'))) {
+    .app-shell__backdrop {
+        background-image: var(--backdrop-overlay), var(--backdrop-image-modern);
+    }
 }
 
 .app-shell__inner {
@@ -325,7 +335,8 @@ body {
     font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-wide);
     text-transform: uppercase;
-    color: var(--text-muted);
+    /* AA di atas motif: muted #78716C hanya 3.5:1 pada wash 8-12%. */
+    color: var(--text-secondary);
 }
 
 .menu-hero__name {
@@ -343,7 +354,7 @@ body {
     font-size: var(--text-base);
     font-weight: var(--weight-regular);
     letter-spacing: 0;
-    color: var(--text-muted);
+    color: var(--text-secondary);
 }
 
 .menu-search {
@@ -526,6 +537,15 @@ body {
     color: var(--status-danger-fg);
 }
 
+/*
+ * Sold-out is a state, not a transparency trick. Keep the card opaque and let
+ * the readable "Habis" chip + disabled control carry the state, so the card
+ * and its price never fall below AA contrast.
+ */
+.menu-card[data-sold-out='true'] {
+    border-color: var(--border-strong);
+}
+
 .menu-card__body {
     display: flex;
     flex: 1;
@@ -548,7 +568,8 @@ body {
     margin: 0;
     font-size: var(--text-base);
     font-weight: var(--weight-semibold);
-    color: var(--text-secondary);
+    /* Brand terracotta #B4531F: 5.0:1 on white, 4.55:1 on the page ivory. */
+    color: var(--color-brand-600);
 }
 
 .menu-card__discount {
@@ -2420,6 +2441,7 @@ body {
 @media (min-width: 480px) {
     :root {
         --shell-gutter: var(--space-6);
+        --backdrop-size: 420px;
     }
 
     .menu-grid {
@@ -2433,6 +2455,10 @@ body {
 
 /* ── Responsive: tablet, menu + cart dua kolom ──────────────── */
 @media (min-width: 768px) {
+    :root {
+        --backdrop-size: 480px;
+    }
+
     .app-shell__inner {
         width: min(100%, var(--shell-max-tablet));
         padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + var(--space-6));
@@ -2509,6 +2535,10 @@ body {
 
 /* ── Responsive: desktop ────────────────────────────────────── */
 @media (min-width: 1024px) {
+    :root {
+        --backdrop-size: 560px;
+    }
+
     .menu-page__layout {
         grid-template-columns: minmax(0, 1fr) 340px;
     }

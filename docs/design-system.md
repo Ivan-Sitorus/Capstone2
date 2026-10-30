@@ -7,7 +7,7 @@ Panel admin (Filament) **tetap memakai Tailwind** dan tidak terpengaruh oleh atu
 - Primitives: `resources/css/system/primitives.css`
 - Layout & halaman pelanggan: `resources/css/system/customer.css`
 - Komponen React: `resources/js/Components/ui/ds/`
-- Latar motif: `public/images/wallpaper-customer.svg`
+- Latar motif: `public/images/wallpaper-botanical.svg` (+ AVIF/WebP)
 
 CSS diimpor dari `resources/js/app.jsx` setelah `app.css`. Tidak ada utility Tailwind
 di komponen pelanggan.
@@ -37,7 +37,9 @@ Semua token berada di `:root` (`tokens.css`). Kelompoknya:
 
 | Token | Nilai | Pemakaian |
 |---|---|---|
-| `--color-brand-500` | `#E8692A` | aksen pelanggan, badge, tautan |
+| `--color-brand-500` | `#C4531C` | latar aksen/CTA; putih di atasnya 4.56:1 |
+| `--color-brand-600` | `#B4531F` | hover CTA + harga menu; putih 5.0:1 |
+| `--color-brand-700` | `#8A3C10` | tautan/ikon teks di atas permukaan ivory |
 | `--color-brand-50` | `#FFF0E8` | latar info/aksen lembut |
 | `--color-stone-50` | `#F7F5F2` | halaman |
 | `--color-stone-700` | `#44403C` | tombol utama |
@@ -151,22 +153,48 @@ Shell: `.app-shell` → `.app-shell__backdrop` → `.app-shell__inner` → `.app
 
 ## 5. Latar belakang motif
 
-**Aset:** `public/images/wallpaper-customer.svg` (360×360, vektor, seamless).
+**Aset:** `public/images/wallpaper-botanical.svg` (1024×1024, vektor) dengan
+turunannya `wallpaper-botanical.avif` dan `wallpaper-botanical.webp`.
 
-- Merupakan interpretasi vektor dari motif floral/abstrak pada desain PNG lama:
-  bunga lima kelopak, kuncup, tangkai daun, halo titik, blob organik, dan titik hujan.
-- Seamless dicapai dengan mendefinisikan satu sel motif lalu menggandakannya 3×3
-  (`x/y = -360, 0, 360`) di dalam SVG. Tidak ada raster PNG di latar.
-- Dipasang di `.app-shell__backdrop` sebagai elemen `absolute inset: 0` (bukan
-  `background-attachment: fixed`) agar tetap benar di iOS/Safari.
-- Ukuran: `background-size: clamp(280px, 36vw, 420px) auto; background-repeat: repeat;`
-- Overlay gradien hangat di atas motif menjaga kontras teks
-  (`--backdrop-overlay`, opasitas 0.72–0.94).
-- `wallpaper-floral.svg` lama tetap disimpan sebagai referensi; tidak dipakai lagi
-  oleh `CustomerLayout`.
+- Palette diambil dari PNG watercolor lama yang ivory/greige, **tanpa oranye**:
+  `#F8F4EA` (kertas), `#EAE0D2`/`#DFD4C4` (leaves), `#B9BDAD` (sage), dan
+  `#8B7F6D` (garis tinta).
+- Motif adalah tangkai dan daun watercolor, bukan bunga lima kelopak/oranye versi
+  sebelumnya. Butir kertas dibuat dengan `feTurbulence` `stitchTiles="stitch"`.
+- Seamless dicapai dengan mendefinisikan satu komposisi di dalam `<defs>`, lalu
+  merendernya hanya lewat 9 `<use>` (`x/y = -1024, 0, 1024`). Render langsung
+  tambahan di luar `<use>` akan memutus periodisitas dan memunculkan garis
+  sambungan. Bagian yang melewati tepi ubin muncul lagi di tepi seberang.
+- Dipasang di `.app-shell__backdrop` sebagai elemen `absolute inset: 0`
+  (`background-attachment` tetap `scroll`; tidak ada `fixed`) agar aman di
+  iOS/Safari.
+- Ukuran terkendali per breakpoint: 360px (base), 420px (≥480), 480px (≥768),
+  560px (≥1024), dengan `background-repeat: repeat` dan
+  `background-size: var(--backdrop-size) var(--backdrop-size)`.
+- Overlay hanya wash 8–12% (`--backdrop-overlay`: 0.12 → 0.08 → 0.12), sehingga
+  motif tetap terlihat dan kontras teks dijaga oleh kartu/permukaan, bukan oleh
+  overlay yang menutupi motif.
+- Format modern dipilih lewat `image-set()`: AVIF → WebP → SVG. SVG tetap menjadi
+  fallback vektor bila AVIF/WebP tidak didukung. Total aset < 150 KB.
+- Fallback desain: bila design gate V0 menolak fidelity ubin, pakai PNG lama
+  `wallpaper-identitas.png` dari riwayat git sebagai cover sekali-pakai (bukan
+  diulang) di layar ≤430px; jangan memakai raster full-page di desktop.
 
-Untuk mengganti motif: ganti `--backdrop-image` dan pastikan sel baru tetap
-3×3-tiled agar tidak ada sambungan.
+### Gerbang desain T18 (terukur)
+
+| Pemeriksaan | Ambang | Hasil |
+|---|---|---|
+| Sambungan 2×2 @560px dan 4×4 @2x | tidak ada garis; langkah tepi ≤ 2 level RGB | maks. 0.71 level RGB (setara variasi baris lokal) |
+| Ukuran aset | total < 150 KB | SVG 10.7 KB + AVIF 13.0 KB + WebP 50.0 KB = 73.7 KB |
+| Kontras CTA `#C4531C` + teks putih | ≥ 4.5:1 | 4.56:1 |
+| Kontras harga `#B4531F` pada kartu | ≥ 4.5:1 | 5.0:1 di putih; 4.75:1 terukur pada kartu glass 0.88 |
+| Kontras teks header di atas motif | ≥ 4.5:1 | greeting 4.71–5.08:1; nama/meja 5.05–9.06:1 |
+| Lebar 360/430/768/1024 | tanpa scroll horizontal | `scrollWidth == innerWidth` di keempatnya |
+| `background-attachment` | `scroll` | `scroll, scroll` |
+| Mode gelap | tidak diklaim | aplikasi light-only (`color-scheme: light`) |
+
+Untuk mengganti motif: ganti `--backdrop-image` dan pastikan komposisi tetap
+didefinisikan di `<defs>` lalu dirender melalui 9 `<use>` agar tidak ada sambungan.
 
 ---
 

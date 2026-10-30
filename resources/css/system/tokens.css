@@ -8,9 +8,9 @@
     color-scheme: light;
 
     /* ── Brand ───────────────────────────────────────────────── */
-    --color-brand-700: #b4531f;
-    --color-brand-600: #c05a1a;
-    --color-brand-500: #e8692a;
+    --color-brand-700: #8a3c10;
+    --color-brand-600: #b4531f;
+    --color-brand-500: #c4531c;
     --color-brand-400: #e8763a;
     --color-brand-300: #f0c4a0;
     --color-brand-100: #ffe4d4;
@@ -90,9 +90,9 @@
     --action-ghost-bg-hover: var(--color-stone-100);
     --action-danger-bg: var(--color-red-600);
     --action-danger-fg: var(--color-stone-0);
-    --action-disabled-bg: var(--color-stone-200);
-    --action-disabled-fg: var(--color-stone-400);
-    --focus-ring: 0 0 0 3px rgba(232, 105, 42, 0.35);
+    --action-disabled-bg: var(--color-stone-100);
+    --action-disabled-fg: var(--color-stone-600);
+    --focus-ring: 0 0 0 3px rgba(196, 83, 28, 0.38);
 
     /* ── Status (dot + tint + border) ────────────────────────── */
     --status-success-fg: var(--color-green-700);
@@ -201,14 +201,20 @@
     --duration-fast: 140ms;
     --duration-base: 200ms;
 
-    /* ── Background motif (SVG, seamless) ────────────────────── */
-    --backdrop-image: url('/images/wallpaper-customer.svg');
-    --backdrop-size: clamp(280px, 36vw, 420px);
+    /* ── Background motif (watercolor ivory/greige, seamless) ── */
+    --backdrop-image: url('/images/wallpaper-botanical.svg');
+    --backdrop-image-modern: image-set(
+        url('/images/wallpaper-botanical.avif') type('image/avif'),
+        url('/images/wallpaper-botanical.webp') type('image/webp'),
+        url('/images/wallpaper-botanical.svg') type('image/svg+xml')
+    );
+    --backdrop-size: 360px;
+    /* 8–12% wash only: the motif must stay readable, not be painted over. */
     --backdrop-overlay: linear-gradient(
         180deg,
-        rgba(247, 245, 242, 0.72) 0%,
-        rgba(247, 245, 242, 0.88) 42%,
-        rgba(247, 245, 242, 0.94) 100%
+        rgba(248, 244, 234, 0.12) 0%,
+        rgba(248, 244, 234, 0.08) 46%,
+        rgba(248, 244, 234, 0.12) 100%
     );
 
     /* ── Palet kasir (belum dimigrasi; disiapkan untuk Wave 3b-2) ─ */
