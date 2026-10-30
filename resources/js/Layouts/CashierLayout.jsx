@@ -86,6 +86,8 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
                 {navItems.map(({ label, href, icon: Icon }) => {
                     const active = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') === window.location.pathname.replace(/\/+$/, '');
                     const showBadge = label === 'Pesanan Aktif' && pendingOrderCount > 0;
+                    const badgeCount = pendingOrderCount > 99 ? '99+' : pendingOrderCount;
+                    const badgeLabel = `${pendingOrderCount} pesanan tertunda`;
                     return (
                         <Link
                             key={href}
@@ -95,19 +97,20 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
                             onClick={onNavigate}
                             className="cashier-nav__link"
                             data-active={active ? 'true' : 'false'}
+                            aria-label={collapsed ? (showBadge ? `${label}, ${badgeLabel}` : label) : undefined}
                         >
                             <span className="cashier-nav__icon">
                                 <Icon size={20} />
                                 {collapsed && showBadge && (
-                                    <span className="cashier-nav__badge">
-                                        {pendingOrderCount > 99 ? '99+' : pendingOrderCount}
+                                    <span className="cashier-nav__badge" aria-label={badgeLabel}>
+                                        {badgeCount}
                                     </span>
                                 )}
                             </span>
                             {!collapsed && <span className="cashier-nav__label">{label}</span>}
                             {showBadge && !collapsed && (
                                 <span className="cashier-nav__badge">
-                                    {pendingOrderCount > 99 ? '99+' : pendingOrderCount}
+                                    {badgeCount}
                                 </span>
                             )}
                         </Link>

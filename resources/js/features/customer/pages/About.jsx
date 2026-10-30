@@ -5,7 +5,6 @@
  * Side effects: none (render-only).
  */
 import { Head, usePage } from '@inertiajs/react';
-import { Info } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import { Card } from '@/Components/ui/ds';
 
@@ -14,14 +13,11 @@ export default function About() {
     const appName = about?.app_name || 'MinePOS';
 
     return (
-        <CustomerLayout activeTab="lainnya">
+        <CustomerLayout activeTab="tentang">
             <Head title={`Tentang - ${cafe?.name || appName}`} />
 
             <div className="about-page">
                 <div className="about-header">
-                    <div className="about-header__icon" aria-hidden="true">
-                        <Info size={18} />
-                    </div>
                     <div>
                         <h1 className="about-header__title">Tentang</h1>
                         <p className="about-header__subtitle">{cafe?.name || appName}</p>

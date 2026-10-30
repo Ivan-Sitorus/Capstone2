@@ -9,7 +9,7 @@ export default function BottomNav({ activeTab }) {
         { key: 'menu', label: 'Menu', Icon: Home, href: route('customer.menu') },
         { key: 'cart', label: 'Keranjang', Icon: ShoppingCart, href: route('customer.cart') },
         { key: 'riwayat', label: 'Riwayat', Icon: Clock, href: route('customer.history') },
-        { key: 'lainnya', label: 'Lainnya', Icon: Info, href: route('customer.about') },
+        { key: 'tentang', label: 'Tentang', Icon: Info, href: route('customer.about') },
     ];
 
     return (

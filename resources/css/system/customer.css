@@ -7,6 +7,9 @@
 html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    /* Keep the viewport gutter reserved so switching tabs (different page
+       heights) never shifts content horizontally when the scrollbar toggles. */
+    scrollbar-gutter: stable;
 }
 
 body {
@@ -365,15 +368,22 @@ body {
 
 .menu-search__icon {
     position: absolute;
-    left: var(--space-3);
+    top: 50%;
+    left: 14px;
     color: var(--text-subtle);
+    transform: translateY(-50%);
     pointer-events: none;
+    transition: color var(--duration-fast) var(--ease-out);
+}
+
+.menu-search:focus-within .menu-search__icon {
+    color: var(--text-primary);
 }
 
 .menu-search__input {
     width: 100%;
     min-height: 46px;
-    padding: 0 var(--space-4) 0 var(--space-10);
+    padding: 0 var(--space-4) 0 42px;
     border: 1px solid transparent;
     border-radius: var(--radius-lg);
     background: var(--surface-glass);
@@ -391,7 +401,7 @@ body {
 
 .menu-search__input:focus-visible {
     outline: none;
-    box-shadow: var(--focus-ring);
+    box-shadow: 0 0 0 3px var(--text-primary);
 }
 
 .chips {
@@ -1393,18 +1403,6 @@ body {
     align-items: center;
     gap: var(--space-3);
     margin-bottom: var(--space-1);
-}
-
-.about-header__icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-lg);
-    background: var(--surface-accent-soft);
-    color: var(--text-brand);
-    flex-shrink: 0;
 }
 
 .about-header__title {
