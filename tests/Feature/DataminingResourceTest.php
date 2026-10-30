@@ -253,4 +253,20 @@ class DataminingResourceTest extends TestCase
 
         $this->assertDatabaseCount('datamining_runs', 0);
     }
+
+    public function test_action_shows_error_instead_of_crashing_when_range_is_too_large(): void
+    {
+        Queue::fake();
+        $this->actingAsAdmin();
+
+        Livewire::test(ListPrediksiMenu::class)
+            ->callAction('jalankan', data: [
+                'date_from' => '2024-01-01',
+                'date_to' => '2026-01-01',
+                'horizon_days' => '7',
+            ])
+            ->assertNotified('Data mining tidak dapat dijalankan');
+
+        $this->assertDatabaseCount('datamining_runs', 0);
+    }
 }

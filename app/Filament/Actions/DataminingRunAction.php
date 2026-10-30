@@ -11,6 +11,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Support\Exceptions\Halt;
 use InvalidArgumentException;
 
 /**
@@ -97,7 +98,7 @@ final class DataminingRunAction
                         ->danger()
                         ->send();
 
-                    $this->halt();
+                    throw new Halt;
                 }
             })
             ->successNotificationTitle('Data mining dijalankan — hasil akan muncul otomatis.');
