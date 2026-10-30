@@ -256,9 +256,9 @@ class ExportStreamingTest extends TestCase
             $movementQuery = null;
 
             foreach ($queries as $query) {
-                $sql = strtolower((string) $query->sql);
+                $sql = str_replace(['"', '`', '[', ']'], '', strtolower((string) $query->sql));
 
-                if (str_contains($sql, 'from "stock_movements"') && str_contains($sql, 'created_at')) {
+                if (str_contains($sql, 'from stock_movements') && str_contains($sql, 'created_at')) {
                     $movementQuery = $query;
                     break;
                 }
