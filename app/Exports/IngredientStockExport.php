@@ -25,13 +25,13 @@ class IngredientStockExport extends AbstractXlsxExport
     public function headers(): array
     {
         return [
-            'Ingredient',
-            'Unit',
-            'Current Stock',
-            'Low Stock Threshold',
-            'Batch Count',
-            'Nearest Expiry',
-            'Supplier',
+            'Bahan Baku',
+            'Satuan',
+            'Stok Saat Ini',
+            'Ambang Stok Rendah',
+            'Jumlah Batch',
+            'Kedaluwarsa Terdekat',
+            'Pemasok',
         ];
     }
 

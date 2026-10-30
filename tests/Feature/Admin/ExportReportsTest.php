@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\MenuStatus;
+use App\Enums\MovementType;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exports\IngredientStockExport;
@@ -93,16 +94,17 @@ class ExportReportsTest extends TestCase
     {
         $expected = [
             SalesExport::class => [
-                'Order Code', 'Date & Time', 'Customer', 'Cashier', 'Order Type',
-                'Payment Method', 'Status', 'Subtotal', 'Discount', 'Total',
+                'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Kasir', 'Tipe Pesanan',
+                'Metode Pembayaran', 'Status', 'Subtotal', 'Diskon', 'Total',
             ],
-            ProfitExport::class => ['Date', 'Orders', 'Revenue', 'COGS', 'Gross Profit'],
+            ProfitExport::class => ['Tanggal', 'Jumlah Pesanan', 'Pendapatan', 'HPP', 'Laba Kotor'],
             IngredientStockExport::class => [
-                'Ingredient', 'Unit', 'Current Stock', 'Low Stock Threshold',
-                'Batch Count', 'Nearest Expiry', 'Supplier',
+                'Bahan Baku', 'Satuan', 'Stok Saat Ini', 'Ambang Stok Rendah',
+                'Jumlah Batch', 'Kedaluwarsa Terdekat', 'Pemasok',
             ],
             IngredientUsageExport::class => [
-                'Date', 'Ingredient', 'Menu', 'Quantity Used', 'Movement Type', 'Reference',
+                'Tanggal & Waktu', 'Bahan Baku', 'Menu', 'Jumlah Digunakan', 'Satuan',
+                'Tipe Pergerakan', 'Referensi',
             ],
         ];
 
@@ -128,8 +130,8 @@ class ExportReportsTest extends TestCase
             [$rows, $headerStyles] = $this->readSheet($path);
 
             $this->assertSame([
-                'Order Code', 'Date & Time', 'Customer', 'Cashier', 'Order Type',
-                'Payment Method', 'Status', 'Subtotal', 'Discount', 'Total',
+                'Kode Pesanan', 'Tanggal & Waktu', 'Pelanggan', 'Kasir', 'Tipe Pesanan',
+                'Metode Pembayaran', 'Status', 'Subtotal', 'Diskon', 'Total',
             ], $rows[0]);
 
             $this->assertSame([
@@ -214,12 +216,100 @@ class ExportReportsTest extends TestCase
 
             $usageRows = $this->readRows($usagePath);
             $this->assertEquals(
-                ['2026-10-15', 'Kopi Uji', '', 2.0, 'sale', 'ORD-TEST-0001'],
+                ['2026-10-15', 'Kopi Uji', '', 2.0, 'Gram (g)', 'Penjualan', 'ORD-TEST-0001'],
                 $usageRows[1],
             );
         } finally {
             @unlink($stockPath);
             @unlink($usagePath);
+        }
+    }
+
+    public function test_row_counts_match_source_rows(): void
+    {
+        $this->createOrderFixture();
+
+        $oldOrder = Order::create([
+            'order_code' => 'ORD-TEST-OLD',
+            'cashier_id' => null,
+            'status' => 'completed',
+            'order_type' => 'cashier',
+            'payment_method' => 'cash',
+            'total_amount' => 5000,
+        ]);
+        $oldOrder->created_at = Carbon::parse('2026-09-30 09:00:00');
+        $oldOrder->saveQuietly();
+
+        $this->assertSame(1, $this->exportedRowCount(new SalesExport));
+
+        $this->assertSame(1, $this->exportedRowCount(new ProfitExport));
+
+        $ingredient = Ingredient::factory()->create(['name' => 'Kopi Uji', 'unit' => 'gram', 'batch_mode' => 'fefo']);
+        Ingredient::factory()->create(['name' => 'Gula Uji', 'unit' => 'gram', 'batch_mode' => 'fefo']);
+        $deleted = Ingredient::factory()->create(['name' => 'Bahan Dihapus', 'unit' => 'gram', 'batch_mode' => 'fefo']);
+        $deleted->delete();
+
+        foreach ([
+            ['2026-10-02 08:00:00', -1],
+            ['2026-10-03 08:00:00', -2],
+            ['2026-09-30 08:00:00', -3],
+            ['2026-10-04 08:00:00', 5],
+        ] as [$at, $change]) {
+            $movement = StockMovement::create([
+                'ingredient_id' => $ingredient->id,
+                'movement_type' => 'sale',
+                'quantity_before' => 10,
+                'quantity_change' => $change,
+                'quantity_after' => 10 + $change,
+                'reference' => 'ORD-UJI',
+            ]);
+            $movement->created_at = Carbon::parse($at);
+            $movement->saveQuietly();
+        }
+
+        $this->assertSame(2, $this->exportedRowCount(new IngredientStockExport), 'Satu baris per bahan baku aktif.');
+        $this->assertSame(2, $this->exportedRowCount(new IngredientUsageExport), 'Hanya pemakaian (perubahan negatif) dalam rentang.');
+    }
+
+    public function test_usage_export_translates_every_movement_type(): void
+    {
+        $ingredient = Ingredient::factory()->create(['name' => 'Gula Uji', 'unit' => 'kg', 'batch_mode' => 'fefo']);
+
+        $expected = [
+            MovementType::Sale->value => 'Penjualan',
+            MovementType::Purchase->value => 'Pembelian',
+            MovementType::AdjustmentIncrease->value => 'Penambahan Manual',
+            MovementType::AdjustmentDecrease->value => 'Pengurangan Manual',
+            MovementType::Waste->value => 'Kedaluwarsa/Rusak',
+            MovementType::Correction->value => 'Koreksi',
+        ];
+
+        $day = 1;
+
+        foreach (array_keys($expected) as $type) {
+            $movement = StockMovement::create([
+                'ingredient_id' => $ingredient->id,
+                'movement_type' => $type,
+                'quantity_before' => 10,
+                'quantity_change' => -1,
+                'quantity_after' => 9,
+                'reference' => 'REF-'.$type,
+            ]);
+            $movement->created_at = Carbon::parse(sprintf('2026-10-%02d 08:00:00', $day++));
+            $movement->saveQuietly();
+        }
+
+        $path = $this->exportToTemp(new IngredientUsageExport);
+
+        try {
+            $rows = $this->readRows($path);
+
+            $labels = array_map(fn (array $row): string => (string) $row[5], array_slice($rows, 1));
+
+            $this->assertSame(array_values($expected), $labels);
+            $this->assertSame('Kilogram (kg)', $rows[1][4]);
+        } finally {
+            @unlink($path);
         }
     }
 
@@ -279,6 +369,17 @@ class ExportReportsTest extends TestCase
         $export->export($path, '2026-10-01', '2026-10-31');
 
         return $path;
+    }
+
+    private function exportedRowCount(ReportExport $export): int
+    {
+        $path = $this->exportToTemp($export);
+
+        try {
+            return $export->rowCount();
+        } finally {
+            @unlink($path);
+        }
     }
 
     /**

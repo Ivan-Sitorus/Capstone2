@@ -13,15 +13,15 @@ class SalesExport extends AbstractXlsxExport
     public function headers(): array
     {
         return [
-            'Order Code',
-            'Date & Time',
-            'Customer',
-            'Cashier',
-            'Order Type',
-            'Payment Method',
+            'Kode Pesanan',
+            'Tanggal & Waktu',
+            'Pelanggan',
+            'Kasir',
+            'Tipe Pesanan',
+            'Metode Pembayaran',
             'Status',
             'Subtotal',
-            'Discount',
+            'Diskon',
             'Total',
         ];
     }
