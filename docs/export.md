@@ -11,15 +11,19 @@ merged cells, or other formatting.
 
 | Report | File prefix | Columns |
 |---|---|---|
-| Penjualan | `penjualan` | Order code, date/time, customer, cashier, order type, payment method, status, subtotal, discount, total |
-| Pendapatan & Laba | `pendapatan-laba` | Date, orders, revenue, COGS, gross profit |
-| Data Bahan Baku | `data-bahan-baku` | Ingredient, unit, current stock, low-stock threshold, batch count, nearest expiry, supplier |
-| Pemakaian Bahan Baku | `pemakaian-bahan-baku` | Date, ingredient, menu, quantity used, movement type, reference |
+| Penjualan | `penjualan` | Kode Pesanan, Tanggal & Waktu, Pelanggan, Kasir, Tipe Pesanan, Metode Pembayaran, Status, Subtotal, Diskon, Total |
+| Pendapatan & Laba | `pendapatan-laba` | Tanggal, Jumlah Pesanan, Pendapatan, HPP, Laba Kotor |
+| Data Bahan Baku | `data-bahan-baku` | Bahan Baku, Satuan, Stok Saat Ini, Ambang Stok Rendah, Jumlah Batch, Kedaluwarsa Terdekat, Pemasok |
+| Pemakaian Bahan Baku | `pemakaian-bahan-baku` | Tanggal & Waktu, Bahan Baku, Menu, Jumlah Digunakan, Satuan, Tipe Pergerakan, Referensi |
+
+Headers and data values are written in Indonesian: payment method, order type,
+order status, unit, and stock movement type are translated from their enum
+labels instead of exposing the raw database value.
 
 ### Penjualan
 
 One row per order created inside the range. `Subtotal` is the sum of
-`order_items.subtotal`; `Discount` is `subtotal - orders.total_amount` (never
+`order_items.subtotal`; `Diskon` is `subtotal - orders.total_amount` (never
 negative); `Total` is `orders.total_amount`. All order statuses are included so
 the export can be used as an audit trail.
 
@@ -27,9 +31,9 @@ the export can be used as an audit trail.
 
 Aggregated per calendar day. Cancelled orders are excluded.
 
-- Revenue = `SUM(order_items.unit_price × order_items.quantity)`
-- COGS = `SUM(order_items.cost_price × order_items.quantity)`
-- Gross profit = revenue − COGS − discount, where discount is
+- Pendapatan = `SUM(order_items.unit_price × order_items.quantity)`
+- HPP = `SUM(order_items.cost_price × order_items.quantity)`
+- Laba kotor = pendapatan − HPP − diskon, where discount is
   `SUM(order_items.subtotal) − SUM(orders.total_amount)`
 
 `order_items.cost_price` is the cost snapshot captured when the order was
@@ -47,8 +51,9 @@ batches with a positive remaining quantity only.
 
 One row per negative stock movement (`quantity_change < 0`) inside the range.
 Menu names come from the related order item; non-sale movements show an empty
-menu. Reference is the stock movement reference, falling back to the order
-code.
+menu. `Jumlah Digunakan` is the absolute quantity and `Satuan` is the
+ingredient's unit label, kept in separate columns. `Referensi` is the stock
+movement reference, falling back to the order code.
 
 ## Limits and validation
 

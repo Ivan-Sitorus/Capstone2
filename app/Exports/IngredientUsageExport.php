@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Enums\MovementType;
+use App\Enums\Unit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -11,12 +12,13 @@ class IngredientUsageExport extends AbstractXlsxExport
     public function headers(): array
     {
         return [
-            'Date',
-            'Ingredient',
+            'Tanggal & Waktu',
+            'Bahan Baku',
             'Menu',
-            'Quantity Used',
-            'Movement Type',
-            'Reference',
+            'Jumlah Digunakan',
+            'Satuan',
+            'Tipe Pergerakan',
+            'Referensi',
         ];
     }
 
@@ -36,6 +38,7 @@ class IngredientUsageExport extends AbstractXlsxExport
                 'sm.id as id',
                 'sm.created_at',
                 'i.name as ingredient_name',
+                'i.unit as ingredient_unit',
                 'm.name as menu_name',
                 'sm.quantity_change',
                 'sm.movement_type',
@@ -49,7 +52,8 @@ class IngredientUsageExport extends AbstractXlsxExport
                 (string) $row->ingredient_name,
                 $row->menu_name ?: '',
                 round(abs((float) $row->quantity_change), 3),
-                MovementType::tryFrom((string) $row->movement_type)?->value ?? (string) $row->movement_type,
+                Unit::tryFrom((string) $row->ingredient_unit)?->label() ?? (string) $row->ingredient_unit,
+                MovementType::tryFrom((string) $row->movement_type)?->label() ?? (string) $row->movement_type,
                 $row->reference ?: ($row->order_code ?: ''),
             ];
         }

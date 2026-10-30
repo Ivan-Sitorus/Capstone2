@@ -10,11 +10,11 @@ class ProfitExport extends AbstractXlsxExport
     public function headers(): array
     {
         return [
-            'Date',
-            'Orders',
-            'Revenue',
-            'COGS',
-            'Gross Profit',
+            'Tanggal',
+            'Jumlah Pesanan',
+            'Pendapatan',
+            'HPP',
+            'Laba Kotor',
         ];
     }
 
