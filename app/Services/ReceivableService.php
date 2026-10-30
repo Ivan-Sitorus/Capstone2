@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderPayment;
 use App\Models\User;
+use App\Services\Stock\StockReservationService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,7 @@ class ReceivableService
 {
     public function __construct(
         protected InventoryService $inventoryService,
+        protected StockReservationService $stockReservations,
     ) {}
 
     /**
@@ -143,7 +145,7 @@ class ReceivableService
             }
 
             $menuIds = collect($items)->pluck('menu_id')->unique()->all();
-            $menus = Menu::query()->whereIn('id', $menuIds)->lockForUpdate()->get()->keyBy('id');
+            $menus = Menu::query()->whereIn('id', $menuIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             $order = Order::create([
                 'cashier_id' => $data['cashier_id'] ?? $actor->id,
@@ -157,6 +159,7 @@ class ReceivableService
 
             $total = 0;
             $rows = [];
+            $quantities = [];
 
             foreach (array_values($items) as $position => $item) {
                 $menu = $menus->get($item['menu_id']);
@@ -174,6 +177,9 @@ class ReceivableService
                         'items' => 'Jumlah item minimal 1.',
                     ]);
                 }
+
+                $menuId = (int) $menu->id;
+                $quantities[$menuId] = ($quantities[$menuId] ?? 0) + $quantity;
 
                 $useDiscount = ($item['price_type'] ?? 'normal') === 'discount' && $menu->discounted_price !== null;
                 $unitPrice = (int) ($useDiscount ? $menu->discounted_price : $menu->price);
@@ -193,6 +199,10 @@ class ReceivableService
 
                 $total += $subtotal;
             }
+
+            // Piutang juga memotong stok langsung; pakai availability yang sama
+            // dengan pesanan QR/kasir agar hold QR tidak dijual dua kali.
+            $this->stockReservations->ensureAvailable($quantities);
 
             OrderItem::insert($rows);
             $order->update(['total_amount' => $total]);

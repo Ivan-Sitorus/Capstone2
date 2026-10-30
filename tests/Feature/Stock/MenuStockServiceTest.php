@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Stock;
 
+use App\Enums\ReservationStatus;
 use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\Menu;
 use App\Models\MenuIngredient;
+use App\Models\Order;
+use App\Models\StockReservation;
 use App\Services\Stock\MenuStockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -231,6 +234,82 @@ class MenuStockServiceTest extends TestCase
 
         $this->assertSame([], $availability);
         $this->assertSame(0, $queryCount);
+    }
+
+    public function test_active_reservations_reduce_available_servings(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 5);
+        $this->attachRecipe($menu, $ingredient, 1);
+
+        $this->makeReservation($menu, 2, ReservationStatus::Active, now()->addMinutes(30));
+
+        $this->assertSame(
+            [$menu->id => 3],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_expired_reservations_do_not_reduce_available_servings(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 5);
+        $this->attachRecipe($menu, $ingredient, 1);
+
+        $this->makeReservation($menu, 2, ReservationStatus::Active, now()->subMinute());
+
+        $this->assertSame(
+            [$menu->id => 5],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_released_and_consumed_reservations_do_not_reduce_available_servings(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 5);
+        $this->attachRecipe($menu, $ingredient, 1);
+
+        $this->makeReservation($menu, 2, ReservationStatus::Released, now()->addMinutes(30));
+        $this->makeReservation($menu, 2, ReservationStatus::Consumed, now()->addMinutes(30));
+
+        $this->assertSame(
+            [$menu->id => 5],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    public function test_reservations_cannot_make_availability_negative(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 2);
+        $this->attachRecipe($menu, $ingredient, 1);
+
+        $this->makeReservation($menu, 5, ReservationStatus::Active, now()->addMinutes(30));
+
+        $this->assertSame(
+            [$menu->id => 0],
+            $this->service->availableServingsForMenus([$menu->id])
+        );
+    }
+
+    private function makeReservation(
+        Menu $menu,
+        int $quantity,
+        ReservationStatus $status,
+        mixed $expiresAt,
+    ): StockReservation {
+        return StockReservation::create([
+            'order_id' => Order::factory()->create()->id,
+            'menu_id' => $menu->id,
+            'quantity' => $quantity,
+            'status' => $status,
+            'expires_at' => $expiresAt,
+        ]);
     }
 
     private function makeMenu(string $name = 'Kopi Susu'): Menu

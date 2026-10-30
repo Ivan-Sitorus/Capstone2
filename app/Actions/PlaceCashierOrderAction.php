@@ -12,6 +12,7 @@ use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\InventoryService;
+use App\Services\Stock\StockReservationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +20,7 @@ class PlaceCashierOrderAction
 {
     public function __construct(
         protected InventoryService $inventoryService,
+        protected StockReservationService $stockReservations,
     ) {}
 
     public function handle(StoreOrderRequest $request): array
@@ -41,12 +43,13 @@ class PlaceCashierOrderAction
             $hasDiscountAccess = (bool) $request->input('has_discount_access', false);
             $total = 0;
             $itemsToInsert = [];
+            $quantities = [];
 
             $menuIds = collect($request->items)->pluck('menu_id')->unique()->all();
             // Kunci menu yang dirujuk selama transaksi dan periksa ulang
             // statusnya dari baris terbaru: grid/cache POS bisa saja masih
             // menampilkan menu yang dinonaktifkan antara muat halaman dan kirim.
-            $menus = Menu::whereIn('id', $menuIds)->lockForUpdate()->get()->keyBy('id');
+            $menus = Menu::whereIn('id', $menuIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             foreach ($request->items as $position => $item) {
                 $menu = $menus->get($item['menu_id']);
@@ -56,6 +59,9 @@ class PlaceCashierOrderAction
                         'Menu '.($menu?->name ?? "#{$item['menu_id']}").' tidak tersedia.'
                     );
                 }
+
+                $menuId = (int) $menu->id;
+                $quantities[$menuId] = ($quantities[$menuId] ?? 0) + (int) $item['quantity'];
 
                 $unitPrice = $menu->priceFor($hasDiscountAccess);
                 $subtotal = $unitPrice * (int) $item['quantity'];
@@ -74,6 +80,11 @@ class PlaceCashierOrderAction
 
                 $total += $subtotal;
             }
+
+            // Kasir mengurangi stok langsung, jadi validasi memakai aturan
+            // availability yang sama dengan pesanan QR. Pemeriksaan diulang di
+            // dalam transaksi agar dua kasir tidak menjual porsi yang sama.
+            $this->stockReservations->ensureAvailable($quantities);
 
             OrderItem::insert($itemsToInsert);
 

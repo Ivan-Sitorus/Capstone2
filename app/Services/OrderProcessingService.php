@@ -6,8 +6,8 @@ use App\Actions\UploadQrisProofAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
-use App\Exceptions\InsufficientStockException;
 use App\Models\Order;
+use App\Services\Stock\StockReservationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -16,6 +16,7 @@ class OrderProcessingService
 {
     public function __construct(
         protected InventoryService $inventoryService,
+        protected StockReservationService $stockReservations,
     ) {}
 
     public function processOrder(Order $order, PaymentMethod $method): array
@@ -25,15 +26,6 @@ class OrderProcessingService
         }
         if ($order->payment_method !== $method) {
             throw new \RuntimeException('Metode pembayaran tidak sesuai.');
-        }
-
-        $order->load('items.menu');
-        $items = $order->items->map(fn ($i) => ['menu_id' => $i->menu_id, 'quantity' => $i->quantity])->toArray();
-        $fulfillment = $this->inventoryService->canFulfillOrder($items);
-        if (! $fulfillment['can_fulfill']) {
-            $first = $fulfillment['insufficient_ingredients'][0];
-            $name = $first['ingredient_name'] ?? $first['menu_name'] ?? 'item';
-            throw new InsufficientStockException("Stok '{$name}' tidak mencukupi.");
         }
 
         $updated = DB::transaction(function () use ($order) {
@@ -53,6 +45,9 @@ class OrderProcessingService
             }
 
             $this->inventoryService->processSaleForOrder($order->refresh());
+            // Reservation QR dikonversi menjadi pemotongan batch pada saat yang
+            // sama; baris reservation tidak lagi dihitung sebagai hold.
+            $this->stockReservations->consumeForOrder($order);
 
             return true;
         });
@@ -121,6 +116,9 @@ class OrderProcessingService
             }
 
             $this->inventoryService->processSaleForOrder($order->refresh());
+            // Reservation QR dikonversi menjadi pemotongan batch pada saat yang
+            // sama; baris reservation tidak lagi dihitung sebagai hold.
+            $this->stockReservations->consumeForOrder($order);
         });
 
         if ($proofPath) {
@@ -152,6 +150,9 @@ class OrderProcessingService
             }
 
             $this->inventoryService->processSaleForOrder($order->refresh());
+            // Reservation QR dikonversi menjadi pemotongan batch pada saat yang
+            // sama; baris reservation tidak lagi dihitung sebagai hold.
+            $this->stockReservations->consumeForOrder($order);
         });
     }
 }

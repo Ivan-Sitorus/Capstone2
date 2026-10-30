@@ -2,12 +2,14 @@
 
 namespace App\Services\Stock;
 
+use App\Enums\ReservationStatus;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Menu availability derived from ingredient stock.
+ * Menu availability derived from ingredient stock minus active reservations.
  *
- * Transaction: no (read-only).
+ * Transaction: no (read-only; callers that act on the result must lock the
+ * referenced ingredient rows inside their own transaction).
  * Side effects: none (read-only).
  * Caller: menu listings, order validation, and stock reservation flows.
  */
@@ -21,6 +23,10 @@ final class MenuStockService
      * missing or soft-deleted are absent from the map. Recipe rows whose
      * `ingredient_id` is null are ignored; a recipe row pointing at a
      * soft-deleted ingredient contributes zero stock.
+     *
+     * Active, unexpired stock reservations are subtracted from the physical
+     * servings so a pending QR order holds its stock. Released, consumed and
+     * expired reservations are ignored. The result never goes below zero.
      *
      * @param  array<int, int|string>  $menuIds
      * @return array<int, int|null>
@@ -47,6 +53,13 @@ final class MenuStockService
             })
             ->groupBy('ingredient_id');
 
+        $reservedByMenu = DB::table('stock_reservations')
+            ->select('menu_id')
+            ->selectRaw('SUM(quantity) as reserved_quantity')
+            ->where('status', ReservationStatus::Active->value)
+            ->where('expires_at', '>', now())
+            ->groupBy('menu_id');
+
         $rows = DB::table('menus as m')
             ->leftJoin('menu_ingredients as mi', function ($join): void {
                 $join->on('mi.menu_id', '=', 'm.id')
@@ -57,6 +70,7 @@ final class MenuStockService
                     ->whereNull('i.deleted_at');
             })
             ->leftJoinSub($stockByIngredient, 'stock', 'stock.ingredient_id', '=', 'i.id')
+            ->leftJoinSub($reservedByMenu, 'reserved', 'reserved.menu_id', '=', 'm.id')
             ->whereNull('m.deleted_at')
             ->whereIn('m.id', $menuIds)
             ->groupBy('m.id')
@@ -67,6 +81,7 @@ final class MenuStockService
                 .'THEN COALESCE(stock.total_quantity, 0) / mi.quantity_used '
                 .'ELSE 0 END) as available_servings'
             )
+            ->selectRaw('MAX(COALESCE(reserved.reserved_quantity, 0)) as reserved_servings')
             ->get();
 
         $availability = [];
@@ -74,11 +89,18 @@ final class MenuStockService
         foreach ($rows as $row) {
             $raw = $row->available_servings;
 
+            if ($raw === null) {
+                $availability[(int) $row->menu_id] = null;
+
+                continue;
+            }
+
             // Ratios come back as numeric/float per driver; round before
             // flooring so decimal float noise never hides a whole serving.
-            $availability[(int) $row->menu_id] = $raw === null
-                ? null
-                : (int) floor(round((float) $raw, 6));
+            $servings = (int) floor(round((float) $raw, 6));
+            $reserved = (int) $row->reserved_servings;
+
+            $availability[(int) $row->menu_id] = max(0, $servings - $reserved);
         }
 
         return $availability;
