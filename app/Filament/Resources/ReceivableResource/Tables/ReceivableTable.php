@@ -74,15 +74,31 @@ class ReceivableTable
                         OrderStatus::Completed->value => 'Lunas',
                     ]),
                 Filter::make('created_at')
-                    ->label('Rentang Waktu')
+                    ->label('Tanggal Pesanan')
                     ->form([
                         DatePicker::make('created_from')->label('Dari'),
                         DatePicker::make('created_until')->label('Sampai'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['created_from'], fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date))
-                        ->when($data['created_until'], fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date))
+                        ->when($data['created_from'] ?? null, fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date))
+                        ->when($data['created_until'] ?? null, fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date))
                     ),
+                Filter::make('payment_date')
+                    ->label('Tanggal Pembayaran')
+                    ->form([
+                        DatePicker::make('payment_from')->label('Dari'),
+                        DatePicker::make('payment_to')->label('Sampai'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        ($data['payment_from'] ?? null) || ($data['payment_to'] ?? null),
+                        fn (Builder $query): Builder => $query->whereHas(
+                            'orderPayments',
+                            fn (Builder $payments): Builder => $payments
+                                ->whereNull('voided_at')
+                                ->when($data['payment_from'] ?? null, fn (Builder $payments, $date): Builder => $payments->whereDate('payment_date', '>=', $date))
+                                ->when($data['payment_to'] ?? null, fn (Builder $payments, $date): Builder => $payments->whereDate('payment_date', '<=', $date))
+                        )
+                    )),
             ])
             ->recordUrl(fn (Order $record): string => ReceivableResource::getUrl('riwayat-bayar', ['record' => $record]))
             ->recordActions([

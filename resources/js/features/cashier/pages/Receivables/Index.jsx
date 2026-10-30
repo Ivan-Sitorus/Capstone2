@@ -1,15 +1,17 @@
 /**
- * Daftar piutang kasir: pencarian, filter status, dan pembayaran.
+ * Daftar piutang kasir: pencarian, filter status, rentang tanggal pesanan,
+ * rentang tanggal pembayaran, dan pembayaran.
  *
  * Data: props Inertia.
  * Side effects: query string Inertia.
  */
 import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ChevronDown, ChevronUp, Search, Wallet } from 'lucide-react';
+import { ChevronDown, ChevronUp, Wallet } from 'lucide-react';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
 import StatusText from '@/Components/Common/StatusText';
 import PaymentModal from './PaymentModal';
+import ReceivableFilters from './Filters';
 import {
     BLUE,
     GREEN_600,
@@ -120,16 +122,9 @@ function OrderRow({ order, expanded, onToggle, onPay }) {
 }
 
 export default function ReceivablesIndex({ orders, filters }) {
-    const [search, setSearch] = useState(filters?.search ?? '');
-    const [status, setStatus] = useState(filters?.status ?? '');
     const [expandedId, setExpandedId] = useState(null);
     const [payTarget, setPayTarget] = useState(null);
     const rows = orders?.data ?? [];
-
-    function applyFilters(event) {
-        event?.preventDefault();
-        router.get(route('kasir.receivables.index'), { search: search || undefined, status: status || undefined }, { preserveState: true, preserveScroll: true, replace: true });
-    }
 
     return (
         <>
@@ -141,29 +136,7 @@ export default function ReceivablesIndex({ orders, filters }) {
                         <p style={{ margin: 0, fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Daftar pesanan bayar nanti dan riwayat pembayarannya</p>
                     </div>
 
-                    <form onSubmit={applyFilters} style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
-                        <div style={{ position: 'relative', flex: '1 1 260px' }}>
-                            <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: SLATE_500 }} />
-                            <input
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari ID pesanan"
-                                style={{ width: '100%', height: 40, boxSizing: 'border-box', borderRadius: 10, border: `1px solid ${SLATE_200}`, padding: '0 12px 0 36px', fontSize: 13, color: SLATE_900 }}
-                            />
-                        </div>
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            style={{ height: 40, borderRadius: 10, border: `1px solid ${SLATE_200}`, padding: '0 12px', fontSize: 13, color: SLATE_900, background: WHITE }}
-                        >
-                            <option value="">Semua Status</option>
-                            <option value="unpaid">Belum Lunas</option>
-                            <option value="paid">Lunas</option>
-                        </select>
-                        <button type="submit" style={{ height: 40, padding: '0 18px', borderRadius: 10, border: 'none', background: BLUE, color: WHITE, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-                            Cari
-                        </button>
-                    </form>
+                    <ReceivableFilters filters={filters} />
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1.2fr 1fr 1fr 1fr 0.9fr 32px', gap: 12, padding: '0 18px 8px', fontSize: 11, fontWeight: 700, color: SLATE_500, letterSpacing: 0.3 }}>
                         <span>ID Pesanan</span>
