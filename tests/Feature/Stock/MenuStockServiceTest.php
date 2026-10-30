@@ -222,6 +222,31 @@ class MenuStockServiceTest extends TestCase
         $this->assertSame(1, $queryCount);
     }
 
+    public function test_menu_record_batch_lookup_uses_one_query(): void
+    {
+        $menus = collect();
+
+        for ($i = 0; $i < 25; $i++) {
+            $menu = $this->makeMenu('Menu '.$i);
+            $ingredient = $this->makeIngredient('Bahan '.$i);
+            $this->makeBatch($ingredient, 20);
+            $this->attachRecipe($menu, $ingredient, 4);
+            $menus->push($menu->fresh());
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $availability = $this->service->availableServingsForMenuRecords($menus);
+
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertCount(25, $availability);
+        $this->assertSame(5, $availability[$menus->first()->id]);
+        $this->assertSame(1, $queryCount);
+    }
+
     public function test_empty_menu_list_makes_no_query(): void
     {
         DB::flushQueryLog();

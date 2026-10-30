@@ -3,6 +3,7 @@
 namespace App\Services\Stock;
 
 use App\Enums\ReservationStatus;
+use App\Models\Menu;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -105,6 +106,27 @@ final class MenuStockService
         }
 
         return $availability;
+    }
+
+    /**
+     * Available servings for an already-loaded page of menu records.
+     *
+     * Table and listing callers already hold the records for the current page;
+     * accepting them directly keeps availability to one aggregate query instead
+     * of one stock lookup per row.
+     *
+     * @param  iterable<int|string|Menu>  $menus
+     * @return array<int, int|null>
+     */
+    public function availableServingsForMenuRecords(iterable $menus): array
+    {
+        $menuIds = [];
+
+        foreach ($menus as $menu) {
+            $menuIds[] = $menu instanceof Menu ? (int) $menu->getKey() : (int) $menu;
+        }
+
+        return $this->availableServingsForMenus($menuIds);
     }
 
     /**
