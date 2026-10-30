@@ -185,12 +185,19 @@ dipakai untuk kasir inti tanpa data mining di perangkat.
 
 ## Status gate
 
-| Gate | Status | Blocker |
+Prasyarat N0 yang belum terpenuhi:
+
+- Dependensi NativePHP dan Chaquopy belum ada di repo.
+- Android SDK, NDK, dan JDK/toolchain build belum tersedia.
+- Perangkat fisik arm64 dengan RAM minimal 4 GB belum tersedia.
+- Belum ada APK yang bisa dipasang untuk uji offline.
+
+| Gate | Status | Blocker / prasyarat |
 |---|---|---|
-| N0: spike Chaquopy (numpy/sklearn/mlxtend) | **BLOCKED** | tidak ada perangkat Android, Android SDK/NDK, dan toolchain |
-| N0: pengukuran performa di perangkat target | **BLOCKED** | perangkat fisik belum tersedia |
+| N0: spike Chaquopy (numpy/sklearn/mlxtend) | **BLOCKED** | perangkat Android, Android SDK/NDK, dan toolchain belum tersedia |
+| N0: pengukuran performa di perangkat target | **BLOCKED** | perangkat fisik arm64 belum tersedia |
 | Cut list didokumentasikan | SELESAI | dokumen ini |
-| Build APK NativePHP | **BLOCKED** | dependensi NativePHP belum ada di repo |
+| Build APK NativePHP | **BLOCKED** | dependensi NativePHP belum ada di repo; device/SDK belum tersedia |
 
 Dokumen ini tidak mengklaim ada build APK, uji perangkat, atau verifikasi
 Chaquopy.
