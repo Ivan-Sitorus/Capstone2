@@ -45,7 +45,7 @@ export default function Identitas({ table }) {
 
         const phoneClean = phone.replace(/\D/g, '');
         if (phoneClean && (phoneClean.length < 10 || phoneClean.length > 15)) {
-            setPhoneError('Nomor telepon tidak valid (min 10 digit)');
+            setPhoneError('Nomor telepon harus 10–15 digit angka, contoh 081234567890.');
             valid = false;
         } else {
             setPhoneError('');

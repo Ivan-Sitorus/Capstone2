@@ -120,4 +120,35 @@ class CustomerTableBindingTest extends TestCase
 
         $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
     }
+
+    public function test_identity_submit_explains_the_phone_format_when_rejecting_a_short_number(): void
+    {
+        $table = CafeTable::create(['table_number' => 5]);
+
+        $this->post(route('customer.identity.submit'), [
+            'customer_name' => 'Budi',
+            'phone' => '0812345',
+            'table_code' => $table->short_code,
+        ])->assertSessionHasErrors([
+            'phone' => 'Nomor telepon harus 10–15 digit angka, contoh 081234567890.',
+        ]);
+    }
+
+    public function test_order_submit_explains_the_phone_format_when_rejecting_a_short_number(): void
+    {
+        $table = CafeTable::create(['table_number' => 6]);
+        $menu = $this->makeMenu();
+
+        $this->postJson(route('customer.order.store'), $this->payload($menu, [
+            'phone' => '0812345',
+            'table_code' => $table->short_code,
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.phone.0',
+                'Nomor telepon harus 10–15 digit angka, contoh 081234567890.',
+            );
+
+        $this->assertDatabaseCount('orders', 0);
+    }
 }

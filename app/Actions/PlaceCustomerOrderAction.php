@@ -57,7 +57,7 @@ class PlaceCustomerOrderAction
             'items.*.quantity' => 'required|integer|min:1|max:20',
         ], [
             'customer_name.required' => 'Nama wajib diisi.',
-            'phone.regex' => 'Nomor telepon tidak valid.',
+            'phone.regex' => 'Nomor telepon harus 10–15 digit angka, contoh 081234567890.',
             'items.required' => 'Pesanan tidak boleh kosong.',
             'items.min' => 'Minimal 1 item dalam pesanan.',
             'table_id.prohibited' => 'Meja ditentukan server dari QR yang discan.',

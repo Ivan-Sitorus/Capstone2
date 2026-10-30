@@ -91,9 +91,11 @@ class CustomerMenuController extends Controller
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
+            'phone' => ['required', 'string', 'regex:/^[0-9]{10,15}$/'],
             'meja' => 'nullable|string|size:8|exists:cafe_tables,short_code',
             'table_code' => 'nullable|string|size:8|exists:cafe_tables,short_code',
+        ], [
+            'phone.regex' => 'Nomor telepon harus 10–15 digit angka, contoh 081234567890.',
         ]);
 
         // Simpan identitas anonim di sisi server agar endpoint pesanan dapat
