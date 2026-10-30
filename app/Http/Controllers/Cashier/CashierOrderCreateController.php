@@ -10,14 +10,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreOrderRequest;
 use App\Models\Category;
 use App\Services\Stock\MenuStockService;
+use App\Support\PageSize;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class CashierOrderCreateController extends Controller
 {
-    public function index(MenuStockService $menuStock): Response
+    public function index(Request $request, MenuStockService $menuStock): Response
     {
         // Cache 5 menit: menu jarang berubah, admin dapat membersihkan cache saat
         // memperbarui menu.
@@ -40,7 +42,11 @@ class CashierOrderCreateController extends Controller
 
         $categories = $menuStock->decorateCategoriesWithAvailability($categories);
 
-        return Inertia::render('Cashier/CreateOrder', ['categories' => $categories]);
+        return Inertia::render('Cashier/CreateOrder', [
+            'categories' => $categories,
+            // Client-side chunk size; only allowlisted values reach the page.
+            'per_page' => PageSize::menuFromRequest($request),
+        ]);
     }
 
     public function store(StoreOrderRequest $request, PlaceCashierOrderAction $action): RedirectResponse

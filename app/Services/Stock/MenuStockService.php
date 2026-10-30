@@ -17,6 +17,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class MenuStockService
 {
+    public const AVAILABILITY_SOLD_OUT = 'sold_out';
+
+    public const AVAILABILITY_REMAINING = 'remaining';
+
+    public const AVAILABILITY_UNLIMITED = 'unlimited';
+
     /**
      * Available servings for many menus in one aggregate query.
      *
@@ -136,6 +142,11 @@ final class MenuStockService
      * menyimpan angka stok lama. Menu tanpa resep mendapat `null` (tidak
      * dibatasi) dan tetap dianggap tersedia.
      *
+     * Each menu gets three payload fields: `available_servings` (remaining
+     * count, or null when unlimited), `is_available` (orderable now), and
+     * `availability_status` (`sold_out`, `remaining`, `unlimited`) so clients
+     * distinguish an empty dish from one with servings left without guessing.
+     *
      * @param  Collection<int, mixed>  $categories
      * @return Collection<int, mixed>
      */
@@ -160,6 +171,11 @@ final class MenuStockService
 
                 $menu->setAttribute('available_servings', $servings);
                 $menu->setAttribute('is_available', $servings === null || $servings > 0);
+                $menu->setAttribute('availability_status', match (true) {
+                    $servings === null => self::AVAILABILITY_UNLIMITED,
+                    $servings > 0 => self::AVAILABILITY_REMAINING,
+                    default => self::AVAILABILITY_SOLD_OUT,
+                });
             }
         });
 

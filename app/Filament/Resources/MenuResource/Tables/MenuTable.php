@@ -9,6 +9,7 @@ use App\Models\Ingredient;
 use App\Models\Menu;
 use App\Services\Stock\MenuStockService;
 use App\Support\Formatter;
+use App\Support\PageSize;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -89,6 +90,9 @@ class MenuTable
         return $table
             ->searchPlaceholder('Cari Nama Menu')
             ->defaultSort('name', 'asc')
+            ->paginated(PageSize::menuOptions())
+            ->defaultPaginationPageOption(PageSize::menuDefault())
+            ->enforcePaginationPageOptions()
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama Menu')

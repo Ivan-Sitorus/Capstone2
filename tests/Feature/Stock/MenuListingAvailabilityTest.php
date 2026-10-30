@@ -95,7 +95,8 @@ class MenuListingAvailabilityTest extends TestCase
                 ->component('Customer/Menu/Index')
                 ->where('categories.0.menus.0.id', $menu->id)
                 ->where('categories.0.menus.0.available_servings', 3)
-                ->where('categories.0.menus.0.is_available', true));
+                ->where('categories.0.menus.0.is_available', true)
+                ->where('categories.0.menus.0.availability_status', 'remaining'));
     }
 
     public function test_customer_menu_marks_zero_stock_as_unavailable(): void
@@ -107,7 +108,8 @@ class MenuListingAvailabilityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('categories.0.menus.0.id', $menu->id)
                 ->where('categories.0.menus.0.available_servings', 0)
-                ->where('categories.0.menus.0.is_available', false));
+                ->where('categories.0.menus.0.is_available', false)
+                ->where('categories.0.menus.0.availability_status', 'sold_out'));
     }
 
     public function test_menu_without_recipe_is_available_without_a_serving_count(): void
@@ -119,7 +121,8 @@ class MenuListingAvailabilityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('categories.0.menus.0.id', $menu->id)
                 ->where('categories.0.menus.0.available_servings', null)
-                ->where('categories.0.menus.0.is_available', true));
+                ->where('categories.0.menus.0.is_available', true)
+                ->where('categories.0.menus.0.availability_status', 'unlimited'));
     }
 
     public function test_cashier_grid_exposes_server_availability(): void
@@ -134,7 +137,24 @@ class MenuListingAvailabilityTest extends TestCase
                 ->component('Cashier/CreateOrder')
                 ->where('categories.0.menus.0.id', $menu->id)
                 ->where('categories.0.menus.0.available_servings', 4)
-                ->where('categories.0.menus.0.is_available', true));
+                ->where('categories.0.menus.0.is_available', true)
+                ->where('categories.0.menus.0.availability_status', 'remaining'));
+    }
+
+    public function test_cashier_grid_marks_zero_stock_as_sold_out(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $menu = $this->makeMenuWithServings(0);
+
+        $this->actingAs($cashier)
+            ->get(route('kasir.order.create'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Cashier/CreateOrder')
+                ->where('categories.0.menus.0.id', $menu->id)
+                ->where('categories.0.menus.0.available_servings', 0)
+                ->where('categories.0.menus.0.is_available', false)
+                ->where('categories.0.menus.0.availability_status', 'sold_out'));
     }
 
     public function test_listing_reflects_availability_after_twenty_order_attempts(): void
@@ -173,6 +193,7 @@ class MenuListingAvailabilityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('categories.0.menus.0.id', $menu->id)
                 ->where('categories.0.menus.0.available_servings', 0)
-                ->where('categories.0.menus.0.is_available', false));
+                ->where('categories.0.menus.0.is_available', false)
+                ->where('categories.0.menus.0.availability_status', 'sold_out'));
     }
 }

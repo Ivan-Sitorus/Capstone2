@@ -338,6 +338,7 @@ class MenuStockServiceTest extends TestCase
         $this->assertNotSame($cachedMenu, $decoratedMenu);
         $this->assertSame(3, $decoratedMenu->available_servings);
         $this->assertTrue($decoratedMenu->is_available);
+        $this->assertSame(MenuStockService::AVAILABILITY_REMAINING, $decoratedMenu->availability_status);
         $this->assertNull($cachedMenu->getAttribute('available_servings'));
     }
 
@@ -351,6 +352,7 @@ class MenuStockServiceTest extends TestCase
 
         $this->assertNull($decoratedMenu->available_servings);
         $this->assertTrue($decoratedMenu->is_available);
+        $this->assertSame(MenuStockService::AVAILABILITY_UNLIMITED, $decoratedMenu->availability_status);
     }
 
     private function makeReservation(
