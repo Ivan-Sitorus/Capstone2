@@ -44,7 +44,9 @@ class CashierReceivableController extends Controller
         $query->when($request->status === 'unpaid', fn ($q) => $q->whereRaw($paidSubquery.' < orders.total_amount'))
             ->when($request->status === 'paid', fn ($q) => $q->whereRaw($paidSubquery.' >= orders.total_amount'));
 
-        $orders = $query->latest()->paginate(20)->withQueryString();
+        $perPage = max(1, (int) config('limits.per_page', 25));
+
+        $orders = $query->latest()->paginate($perPage)->withQueryString();
 
         $orders->through(fn (Order $order) => [
             'id' => $order->id,
