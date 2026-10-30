@@ -55,15 +55,15 @@ kompatibel dengan Python 3.13 dan 3.15.
 
 | Modul | Import yang ditunda | Kapan dimuat |
 |---|---|---|
-| `datamining/api.py` | `pandas`, `sklearn.preprocessing.MinMaxScaler`, seluruh modul pipeline | Saat `fetch_*`, `run_pipeline`, atau `_run_pipeline_for` dipanggil |
-| `datamining/prediction.py` | `prophet.Prophet`, `sklearn.metrics` | Saat `build_prophet_model` / `evaluate_model` dipanggil |
-| `datamining/prediksibaku.py` | `prophet.Prophet`, `sklearn.metrics` | Saat pipeline prediksi bahan baku dipanggil |
-| `datamining/association.py` | `mlxtend.frequent_patterns` | Saat pipeline asosiasi dipanggil |
-| `datamining/bahanbaku.py` | `sklearn.preprocessing.MinMaxScaler` | Saat pipeline clustering bahan baku dipanggil |
-| `datamining/kmeans_utils.py` | `sklearn.cluster.KMeans`, `sklearn.metrics.silhouette_score` | Saat `select_kmeans` dipanggil |
+| `minepos_mining/api/` | `pandas`, `sklearn.preprocessing.MinMaxScaler`, seluruh modul pipeline | Saat `fetch_*`, `run_pipeline`, atau `run_pipeline_for` dipanggil |
+| `minepos_mining/pipelines/prediction.py` | `prophet.Prophet`, `sklearn.metrics` | Saat `build_prophet_model` / `evaluate_model` dipanggil |
+| `minepos_mining/pipelines/prediksibaku.py` | `prophet.Prophet`, `sklearn.metrics` | Saat pipeline prediksi bahan baku dipanggil |
+| `minepos_mining/pipelines/association.py` | `mlxtend.frequent_patterns` | Saat pipeline asosiasi dipanggil |
+| `minepos_mining/pipelines/bahanbaku.py` | `sklearn.preprocessing.MinMaxScaler` | Saat pipeline clustering bahan baku dipanggil |
+| `minepos_mining/pipelines/kmeans_utils.py` | `sklearn.cluster.KMeans`, `sklearn.metrics.silhouette_score` | Saat `select_kmeans` dipanggil |
 
 `GET /health` hanya memuat FastAPI, Starlette, Pydantic, dan python-dotenv.
-Modul pipeline baru diimpor lewat `_pipeline_module()` ketika sebuah run
+Modul pipeline baru diimpor lewat `pipelines.load()` ketika sebuah run
 benar-benar dieksekusi, jadi startup uvicorn dan health check tidak menunggu
 Prophet/scikit-learn.
 
@@ -71,12 +71,12 @@ Prophet/scikit-learn.
 
 Benchmark dijalankan di image `python:3.15.1-slim` dengan lima proses baru
 (`datamining/benchmark_imports.py`). Setiap proses mengimpor
-`datamining.api`, mencatat waktu import dan peak RSS, lalu memanggil
+`minepos_mining.api`, mencatat waktu import dan peak RSS, lalu memanggil
 `health()`.
 
 | Metrik | Sebelum | Sesudah | Perubahan |
 |---|---:|---:|---|
-| Import `datamining.api` (median) | 7,505 s | 1,311 s | **5,7x lebih cepat** |
+| Import `minepos_mining.api` (median, T15) | 7,505 s | 1,311 s | **5,7x lebih cepat** |
 | Peak RSS setelah import (median) | 216.656 KiB (~211,6 MiB) | 46.824 KiB (~45,7 MiB) | **~78% lebih kecil** |
 | Modul berat termuat | pandas, numpy, sklearn, prophet, mlxtend, matplotlib | tidak ada | — |
 | `health()` (median, setelah import) | 0,003 ms | 0,003 ms | tetap |
@@ -99,7 +99,7 @@ Perintah di image runtime:
 ```bash
 docker run --rm -v "$PWD:/work" -w /work minepos-datamining:latest sh -lc '
   pip install -q pytest httpx
-  PYTHONPATH=/work:/work/datamining python -m pytest datamining -q
+  PYTHONPATH=/work:/work/datamining/src python -m pytest datamining -q
 '
 ```
 
@@ -110,9 +110,9 @@ Angka 42 sudah termasuk lima tes parity pipeline.
 Tes baru `datamining/test_lazy_imports.py` memakai subprocess terpisah supaya
 `sys.modules` milik pytest tidak menutupi regresi:
 
-- import `datamining.api` tidak memuat pandas/numpy/sklearn/prophet/mlxtend/matplotlib;
-- import `prediction`, `prediksibaku`, `association`, `bahanbaku`, dan
-  `kmeans_utils` tidak memuat dependency beratnya;
+- import `minepos_mining.api` tidak memuat pandas/numpy/sklearn/prophet/mlxtend/matplotlib;
+- import `minepos_mining.pipelines.{prediction,prediksibaku,association,bahanbaku,kmeans_utils}`
+  tidak memuat dependency beratnya;
 - `health()` tetap mengembalikan `{"status": "ok", ...}` dengan cepat.
 
 Parity lama tetap menjadi gerbang hasil bisnis:
