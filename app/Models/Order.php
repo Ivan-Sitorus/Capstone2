@@ -230,13 +230,22 @@ class Order extends Model
     public static function cashierPendingCount(): int
     {
         return static::where('status', OrderStatus::Pending)
-            ->where(fn ($q) => $q->where('order_type', OrderType::Cashier)
-                ->orWhere(fn ($q2) => $q2->where('order_type', OrderType::Qr)
-                    ->where(fn ($q3) => $q3->where('payment_method', PaymentMethod::Cash)
-                        ->orWhere('payment_method', PaymentMethod::Qris)
-                    )
+            ->cashierVisible()
+            ->count();
+    }
+
+    /**
+     * Pesanan yang harus terlihat kasir: semua pesanan kasir ditambah pesanan
+     * QR tunai/QRIS (bukti QRIS opsional).
+     */
+    public function scopeCashierVisible(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('order_type', OrderType::Cashier->value)
+            ->orWhere(fn (Builder $q2) => $q2->where('order_type', OrderType::Qr->value)
+                ->where(fn (Builder $q3) => $q3->where('payment_method', PaymentMethod::Cash->value)
+                    ->orWhere('payment_method', PaymentMethod::Qris->value)
                 )
-            )->count();
+            ));
     }
 
     public function scopeByReceiptToken(Builder $query, string $token): Builder
