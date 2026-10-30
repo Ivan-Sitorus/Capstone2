@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Export Disk
+    |--------------------------------------------------------------------------
+    |
+    | Nama disk privat untuk berkas XLSX hasil antrean ekspor. Bisa diarahkan
+    | ke S3 atau disk lain lewat EXPORT_DISK tanpa mengubah kode aplikasi.
+    |
+    */
+
+    'export_disk' => env('EXPORT_DISK', 'exports'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |
@@ -34,6 +46,14 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => true,
+            'throw' => false,
+            'report' => false,
+        ],
+
+        'exports' => [
+            'driver' => 'local',
+            'root' => storage_path('app/exports'),
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Exports;
+
+use App\Enums\OrderStatus;
+use Illuminate\Support\Facades\DB;
+
+class ProfitExport extends AbstractXlsxExport
+{
+    public function headers(): array
+    {
+        return [
+            'Date',
+            'Orders',
+            'Revenue',
+            'COGS',
+            'Gross Profit',
+        ];
+    }
+
+    public function rows(string $startDate, string $endDate): iterable
+    {
+        [$start, $end] = $this->range($startDate, $endDate);
+
+        $itemTotals = DB::table('order_items')
+            ->selectRaw('order_id, SUM(unit_price * quantity) AS revenue, SUM(cost_price * quantity) AS cogs, SUM(subtotal) AS subtotal_total')
+            ->groupBy('order_id');
+
+        $rows = DB::table('orders')
+            ->joinSub($itemTotals, 'item_totals', 'item_totals.order_id', '=', 'orders.id')
+            ->where('orders.created_at', '>=', $start)
+            ->where('orders.created_at', '<', $end)
+            ->where('orders.status', '!=', OrderStatus::Cancelled->value)
+            ->selectRaw('DATE(orders.created_at) AS report_date')
+            ->selectRaw('COUNT(*) AS orders_count')
+            ->selectRaw('COALESCE(SUM(item_totals.revenue), 0) AS revenue')
+            ->selectRaw('COALESCE(SUM(item_totals.cogs), 0) AS cogs')
+            ->selectRaw('COALESCE(SUM(item_totals.subtotal_total), 0) - COALESCE(SUM(orders.total_amount), 0) AS discount')
+            ->groupByRaw('DATE(orders.created_at)')
+            ->orderBy('report_date')
+            ->get();
+
+        foreach ($rows as $row) {
+            $revenue = (int) $row->revenue;
+            $cogs = (int) $row->cogs;
+            $discount = max(0, (int) $row->discount);
+
+            yield [
+                (string) $row->report_date,
+                (int) $row->orders_count,
+                $revenue,
+                $cogs,
+                $revenue - $cogs - $discount,
+            ];
+        }
+    }
+}

@@ -1,0 +1,32 @@
+# Override compose untuk worker Laravel yang mengonsumsi queue `default`
+# dan `exports`. Jalankan bersama docker-compose.yml tanpa mengubah berkas
+# dasarnya:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.worker.yml \
+#     --profile prod up -d
+#
+# Volume project di-bind ke path yang sama dengan service `app` sehingga
+# storage/app/exports (disk privat `exports`) terlihat oleh keduanya. Untuk
+# deployment multi-host, arahkan EXPORT_DISK ke S3.
+services:
+    worker:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: 'minepos-pos:latest'
+        profiles:
+            - prod
+        command: ["php", "artisan", "queue:work", "--queue=default,exports", "--tries=1", "--timeout=900", "--sleep=2"]
+        environment:
+            APP_ENV: '${APP_ENV:-production}'
+            APP_DEBUG: '${APP_DEBUG:-false}'
+            APP_URL: '${APP_URL:-http://localhost:8081}'
+            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - pos
+        depends_on:
+            pgsql:
+                condition: service_healthy
+        restart: unless-stopped
