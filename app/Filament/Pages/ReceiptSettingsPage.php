@@ -9,8 +9,12 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
@@ -38,9 +42,49 @@ class ReceiptSettingsPage extends Page implements HasForms
 
     public ?string $whatsappPreview = null;
 
-    public function getView(): string
+    public function content(Schema $schema): Schema
     {
-        return 'filament.pages.receipt-settings';
+        return $schema->components([
+            Grid::make([
+                'default' => 1,
+                'lg' => 2,
+            ])->schema([
+                EmbeddedSchema::make('form'),
+                Grid::make(1)->schema([
+                    Section::make('Pratinjau Struk')
+                        ->headerActions([
+                            Action::make('refresh_receipt_preview')
+                                ->label('Refresh Pratinjau')
+                                ->icon(Heroicon::OutlinedArrowPath)
+                                ->color('gray')
+                                ->size('sm')
+                                ->action(fn () => $this->refreshReceiptPreview()),
+                        ])
+                        ->schema([
+                            ViewEntry::make('receipt_preview')
+                                ->hiddenLabel()
+                                ->view('filament.partials.receipt-print')
+                                ->viewData(fn (): array => ['data' => $this->previewData ?? []]),
+                        ]),
+                    Section::make('Pratinjau WhatsApp')
+                        ->visible(fn (): bool => filled($this->whatsappPreview))
+                        ->headerActions([
+                            Action::make('refresh_whatsapp_preview')
+                                ->label('Refresh Pratinjau')
+                                ->icon(Heroicon::OutlinedArrowPath)
+                                ->color('gray')
+                                ->size('sm')
+                                ->action(fn () => $this->refreshWhatsappPreview()),
+                        ])
+                        ->schema([
+                            ViewEntry::make('whatsapp_preview')
+                                ->hiddenLabel()
+                                ->view('filament.partials.whatsapp-bubble')
+                                ->viewData(fn (): array => ['preview' => $this->whatsappPreview ?? '']),
+                        ]),
+                ]),
+            ])->columnSpanFull(),
+        ]);
     }
 
     public function getBreadcrumbs(): array
