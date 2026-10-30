@@ -28,7 +28,7 @@
       "menus": 23,
       "ingredients": 24,
       "recipes": 82,
-      "loader": ".sisyphus/notepads/datamining-optimization-refactor/dataset_b_loader.py",
+      "loader": ".omo/notepads/datamining-optimization-refactor/dataset_b_loader.py",
       "original_code_adapted": "/tmp/orig_dm"
     }
   },

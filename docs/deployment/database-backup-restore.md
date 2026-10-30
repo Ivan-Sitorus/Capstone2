@@ -1,67 +1,19 @@
-# Backup dan Restore Database MinePOS
+# Backup dan restore database (dokumen lama)
 
-Prosedur ini wajib dijalankan sebelum setiap perubahan schema (migration, rename tabel/kolom/database) di branch `MinePOS`.
+Dokumen ini sudah digantikan oleh [`docs/backup-restore.md`](../backup-restore.md).
 
-Git hanya mengembalikan kode, bukan data. Backup database inilah yang melindungi data.
+Dokumen baru memuat RPO/RTO, perintah PostgreSQL dan SQLite berbasis script
+(`scripts/backup-postgres.sh`, `scripts/backup-sqlite.sh`,
+`scripts/restore-postgres.sh`, `scripts/restore-sqlite.sh`), verifikasi
+checksum, backup file non-database, dan prosedur restore drill.
 
-## Kapan dipakai
+Perbedaan penting dari versi lama:
 
-- Sebelum menjalankan migration baru.
-- Sebelum rename tabel, kolom, atau nama database.
-- Sebelum operasi berisiko lain di panel admin.
+- Nama container tidak lagi di-hardcode. Script memilih container Compose
+  (`pgsql`) secara otomatis atau menerima `PG_CONTAINER`.
+- Backup SQLite memakai `VACUUM INTO` untuk snapshot konsisten saat WAL aktif,
+  bukan `cp`.
+- Setiap backup menghasilkan sidecar `.sha256`.
+- Restore menolak checksum yang tidak cocok dan menulis salinan pre-restore.
 
-## Backup
-
-Lokasi default: `storage/backups/` (diabaikan git, tidak akan ter-commit).
-
-```bash
-mkdir -p storage/backups
-TS=$(date +%Y%m%d-%H%M%S)
-
-# Database utama
-docker exec capstone2-pgsql-1 pg_dump -U postgres -d minepos -Fc \
-  > "storage/backups/minepos-$TS.dump"
-
-# Database testing
-docker exec capstone2-pgsql-1 pg_dump -U postgres -d minepos_testing -Fc \
-  > "storage/backups/minepos_testing-$TS.dump"
-
-ls -lh storage/backups/
-```
-
-Verifikasi isi dump (pastikan TOC terbaca):
-
-```bash
-docker exec -i capstone2-pgsql-1 pg_restore -l \
-  < storage/backups/minepos-<TS>.dump | head
-```
-
-## Restore
-
-Restore ke database baru, aman karena tidak menimpa database yang ada:
-
-```bash
-docker exec capstone2-pgsql-1 createdb -U postgres minepos_restore
-docker exec -i capstone2-pgsql-1 pg_restore -U postgres -d minepos_restore --no-owner \
-  < storage/backups/minepos-<TS>.dump
-```
-
-Menimpa database yang ada (hati-hati, data saat ini akan hilang):
-
-```bash
-docker exec capstone2-pgsql-1 dropdb -U postgres minepos
-docker exec capstone2-pgsql-1 createdb -U postgres minepos
-docker exec -i capstone2-pgsql-1 pg_restore -U postgres -d minepos --no-owner \
-  < storage/backups/minepos-<TS>.dump
-```
-
-Setelah restore, sinkronkan migration bila perlu:
-
-```bash
-php artisan migrate --force
-```
-
-## Catatan
-
-- Simpan salinan dump di luar repo (drive eksternal atau cloud) sebagai lapisan kedua.
-- Nama container PostgreSQL adalah `capstone2-pgsql-1`; sesuaikan bila berubah.
+Gunakan `docs/backup-restore.md` untuk semua prosedur baru.

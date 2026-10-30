@@ -33,9 +33,4 @@ Thumbs.db
 /tests/playwright/report/
 /datamining/.venv/
 /supervisord.pid
-/.sisyphus/
 .vercel
-.codebase_skripsi
-
-# Playwright MCP
-.playwright-mcp/

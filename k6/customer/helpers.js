@@ -7,14 +7,18 @@
  *
  * Konfigurasi via environment variable (opsional):
  *   k6 run -e BASE_URL=https://pos-cafe-prototype-main.test
- *           -e TABLE_IDS=1,2,3
+ *           -e TABLE_CODES=VBJtWDan,Sdhr2xk3
  *           -e MENU_IDS=1,2,3,4,5
  *           k6/customer/stress.js
  */
 
+import { fail } from 'k6';
+
 export var BASE_URL = __ENV.BASE_URL || 'https://pos-cafe-prototype-main.test';
 
-var TABLE_IDS = (__ENV.TABLE_IDS || '1,2,3,4,5').split(',').map(Number);
+var TABLE_CODES = (__ENV.TABLE_CODES || '').split(',').map(function (code) {
+    return code.trim();
+}).filter(Boolean);
 var MENU_IDS  = (__ENV.MENU_IDS  || '1,2,3,4,5').split(',').map(Number);
 
 export function randomFrom(arr) {
@@ -22,7 +26,10 @@ export function randomFrom(arr) {
 }
 
 export function randomTable() {
-    return randomFrom(TABLE_IDS);
+    if (TABLE_CODES.length === 0) {
+        fail('TABLE_CODES wajib berisi short code meja (8 karakter), mis. -e TABLE_CODES=VBJtWDan');
+    }
+    return randomFrom(TABLE_CODES);
 }
 
 export function randomMenu() {
@@ -64,8 +71,8 @@ export function webHeaders() {
     };
 }
 
-export function buildOrderPayload(tableId, menuIds, isMahasiswa) {
-    isMahasiswa = isMahasiswa || false;
+export function buildOrderPayload(tableCode, menuIds, hasDiscountAccess) {
+    hasDiscountAccess = hasDiscountAccess || false;
     var items = menuIds.map(function (menuId) {
         return {
             menu_id:  menuId,
@@ -76,8 +83,8 @@ export function buildOrderPayload(tableId, menuIds, isMahasiswa) {
     return JSON.stringify({
         customer_name:  randomName(),
         phone:          randomPhone(),
-        table_id:       tableId,
-        is_mahasiswa:   isMahasiswa,
+        table_code:       tableCode,
+        has_discount_access:   hasDiscountAccess,
         promotion_ids:  [],
         items:          items,
     });

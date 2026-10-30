@@ -17,6 +17,11 @@ __pycache__
 *.pyc
 
 # Cache, logs, and temp
+bootstrap/cache/*
+!bootstrap/cache/.gitignore
+storage/backups
+storage/app/public
+storage/inertia-devtools
 storage/logs
 storage/framework/cache
 storage/framework/sessions
@@ -32,25 +37,21 @@ k6
 phpunit*
 
 # Tooling
-.sisyphus
 .opencode
 .claude
 .vscode
 .github
 .vercel
-.playwright-mcp
-
-# Reference copies, docs, archives
-.demofilamentphp
-.kasir_dan_pelanggan_final
-.skripsi
-supabase
-gambar_diagram_DFD
+.omo
 *.md
 *.docx
 *.pdf
 create-form-snapshot.yml
 vercel.json
+
+# Reference copies, docs, archives
+supabase
+gambar_diagram_DFD
 
 # Packages
 *.deb

@@ -1,0 +1,17 @@
+title = "MinePOS gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Vendored, generated, and local evidence paths"
+paths = [
+  '''vendor/''',
+  '''node_modules/''',
+  '''venv/''',
+  '''\.venv/''',
+  '''public/build/''',
+  '''public/hot''',
+  '''storage/''',
+  '''\.omo/''',
+]

@@ -34,7 +34,7 @@ export default function () {
 
     // 1. Halaman identitas
     var resIdentitas = http.get(
-        BASE_URL + '/order?table=' + tableId,
+        BASE_URL + '/pelanggan/identitas?table=' + tableId,
         { headers: webHeaders(), redirects: 5 }
     );
     check(resIdentitas, {
@@ -46,7 +46,7 @@ export default function () {
 
     // 2. Halaman menu
     var resMenu = http.get(
-        BASE_URL + '/customer/menu?table=' + tableId,
+        BASE_URL + '/pelanggan/menu?table=' + tableId,
         { headers: webHeaders(), redirects: 5 }
     );
     check(resMenu, {
@@ -58,7 +58,7 @@ export default function () {
 
     // 3. Buat pesanan via API
     var resOrder = http.post(
-        BASE_URL + '/api/order',
+        BASE_URL + '/api/pesanan',
         buildOrderPayload(tableId, [menuId]),
         { headers: jsonHeaders(), redirects: 5 }
     );
@@ -71,15 +71,16 @@ export default function () {
     });
     sleep(0.5);
 
-    // 4. Status pesanan
+    // Status pesanan dijaga customer.order; VU ini memakai cookie sesi yang sama.
     if (orderOk) {
-        var orderCode = JSON.parse(resOrder.body).order_code;
+        var orderId = JSON.parse(resOrder.body).order_id;
         var resStatus = http.get(
-            BASE_URL + '/customer/order/' + orderCode + '/status',
-            { headers: webHeaders(), redirects: 5 }
+            BASE_URL + '/pelanggan/pesanan/' + orderId + '/status',
+            { headers: webHeaders(), redirects: 0 }
         );
         check(resStatus, {
             '[Smoke] Status Pesanan -- status 200':    function (r) { return r.status === 200; },
+            '[Smoke] Status Pesanan -- bukan 500':     function (r) { return r.status !== 500; },
             '[Smoke] Status Pesanan -- response < 3s': function (r) { return r.timings.duration < 3000; },
         });
         sleep(0.5);
@@ -87,7 +88,7 @@ export default function () {
 
     // 5. Riwayat pesanan
     var resRiwayat = http.get(
-        BASE_URL + '/customer/riwayat?phone=' + phone,
+        BASE_URL + '/pelanggan/riwayat',
         { headers: webHeaders(), redirects: 5 }
     );
     check(resRiwayat, {

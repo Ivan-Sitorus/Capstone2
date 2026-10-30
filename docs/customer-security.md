@@ -1,0 +1,68 @@
+# Keamanan Pelanggan & URL Meja
+
+Dokumen ini menjelaskan kontrol keamanan Wave 2b untuk alur pelanggan: URL meja,
+pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
+
+## 1. URL meja: short code 8 karakter
+
+- Kolom `cafe_tables.qr_token` (UUID) dihapus dan diganti `cafe_tables.short_code`
+  (`string(8)`, unik, base62 `0-9A-Za-z`).
+- Kode dibuat otomatis oleh `CafeTable::create()`; bila bentrok unik, pembuatan
+  diulang maksimal 5 kali. Baris lama di-backfill oleh migrasi
+  `2026_10_29_000003_replace_cafe_tables_qr_token_with_short_code`.
+- Hanya short code yang valid. UUID, id numerik, dan URL `/order?table=...`
+  sengaja tidak didukung lagi. QR yang sudah tercetak menjadi tidak valid dan
+  harus dicetak ulang.
+- `short_code` hanya dikirim ke props halaman yang membutuhkannya untuk
+  navigasi (identitas, menu, keranjang). Halaman kasir tidak menerima short code.
+
+## 2. Binding meja di server
+
+- Saat halaman identitas/menu dibuka dengan short code valid, server menyimpan
+  id meja di sesi (`CustomerSession::TABLE_KEY`).
+- `POST /api/pesanan` mengambil meja dari sesi. `table_id` numerik dari klien
+  ditolak (`prohibited`). `table_code` hanya dipakai sebagai fallback bila sesi
+  belum punya meja, dan nilainya diverifikasi ke tabel `cafe_tables`.
+- Jika sesi sudah terikat ke meja lain, `table_code` kiriman klien tidak
+  mengganti meja tersebut.
+
+## 3. API pelanggan
+
+- Semua route POST pelanggan (`/api/pesanan`, `/api/pesanan/{order}/pay/*`,
+  `/api/pesanan/{order}/qris-proof`) memakai `throttle:60,1` dan middleware
+  `customer.origin`.
+- `customer.origin` menolak request dengan header `Origin`/`Referer` yang
+  host-nya berbeda dari host aplikasi (403). Request non-browser tanpa kedua
+  header tetap diizinkan karena tidak membawa cookie sesi korban.
+- Otorisasi order tetap memakai `EnsureCustomerOrderOwnership`; tidak ada route
+  alias/redirect tambahan.
+
+## 4. Cookie sesi & proxy
+
+- `SESSION_SECURE_COOKIE=true` untuk profil HTTPS (VPS/Vercel).
+- `SESSION_SECURE_COOKIE=false` untuk profil LAN HTTP agar cookie tetap terkirim.
+- `TRUSTED_PROXIES` diisi daftar IP proxy yang sah (pisahkan koma). Nilai kosong
+  berarti tidak ada proxy yang dipercaya. Pengganti `trustProxies('*')`.
+
+## 5. Bukti QRIS
+
+- Bukti disimpan di disk privat `local` (`storage/app/private/qris-proofs`),
+  bukan disk `public`.
+- Kasir melihat bukti lewat URL bertanda tangan berumur 5 menit
+  (`kasir.order.qris.proof`, middleware `signed`).
+- Validasi unggahan: JPG/JPEG/PNG/WebP, maksimal 5 MB.
+- Maksimal 3 pengunggahan ulang; file lama dihapus saat diganti.
+- Lihat `docs/qris.md` untuk state machine.
+
+## 6. Diskon
+
+- Nama field pelanggan/kasir adalah `has_discount_access`.
+- Diskon hanya memakai `menus.discounted_price` yang valid
+  (`0 < discounted_price < price`). Server mengabaikan nilai tidak valid.
+- Lihat `docs/discount.md`.
+
+## Risiko yang diterima sementara
+
+Impersonasi lewat riwayat nomor telepon belum diberi rate limit sesuai keputusan
+pemilik. Kontrol saat ini adalah identitas sesi server-side dan daftar order yang
+dibuat sesi tersebut.

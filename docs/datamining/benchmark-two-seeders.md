@@ -10,7 +10,7 @@
 
 - Tanggal draft: 2026-09-25
 - Penulis: (Nio / Data-Mining Optimization)
-- Sumber utama sisi "optimized": `.sisyphus/notepads/datamining-optimization-refactor/comparison-findings.md`
+- Sumber utama sisi "optimized": `.omo/notepads/datamining-optimization-refactor/comparison-findings.md`
 - Repo original (read-only): `https://github.com/ShandovaaGame/Capstone_POS_Cafe`
   - Commit HEAD saat clone: `e23f347c3ecaad7ec2233849116d3519c95920ea` (2026-08-14, "Update source code")
   - Clone lokal: `/tmp/pos-cafe-original` (dihapus setelah pengukuran; lihat langkah reproduce)
