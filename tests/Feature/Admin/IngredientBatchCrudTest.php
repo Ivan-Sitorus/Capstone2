@@ -2,14 +2,65 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
+use App\Filament\Resources\StockResource\Pages\ManageBatches;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
+use App\Models\User;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class IngredientBatchCrudTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function asAdmin(): void
+    {
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin->value,
+            'status' => UserStatus::Active->value,
+        ]);
+
+        $this->actingAs($admin, 'admin');
+        Filament::setCurrentPanel('admin');
+    }
+
+    private function makeBatch(Ingredient $ingredient, float $quantity): IngredientBatch
+    {
+        return IngredientBatch::create([
+            'ingredient_id' => $ingredient->id,
+            'quantity' => $quantity,
+            'initial_quantity' => $quantity,
+            'expiry_date' => now()->addDays(10)->toDateString(),
+            'received_at' => now()->subDay(),
+            'payment_status' => 'paid',
+            'total_cost' => 2000,
+        ]);
+    }
+
+    public function test_depleted_batches_remain_listed_without_a_depleted_toggle(): void
+    {
+        $this->asAdmin();
+
+        $ingredient = Ingredient::create([
+            'name' => 'Kopi Batch Habis',
+            'unit' => 'gram', 'batch_mode' => 'fefo',
+            'low_stock_threshold' => 50,
+        ]);
+
+        $remaining = $this->makeBatch($ingredient, 40);
+        $depleted = $this->makeBatch($ingredient, 0);
+
+        Livewire::test(ManageBatches::class, ['record' => $ingredient])
+            ->assertOk()
+            ->assertCanSeeTableRecords([$remaining, $depleted])
+            ->assertActionHasLabel(TestAction::make('create')->table(), 'Buat batch bahan baku')
+            ->assertActionDoesNotExist(TestAction::make('toggle_depleted')->table());
+    }
 
     public function test_batch_can_be_created_and_updated_for_ingredient(): void
     {

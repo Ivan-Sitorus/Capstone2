@@ -47,8 +47,6 @@ class ManageBatches extends Page implements HasTable
 
     public Ingredient $record;
 
-    public bool $showDepleted = false;
-
     public function mount(Ingredient $record): void
     {
         $this->record = $record;
@@ -72,8 +70,7 @@ class ManageBatches extends Page implements HasTable
 
         return $table
             ->query(fn () => IngredientBatch::where('ingredient_id', $this->record->id)
-                ->with('batchPayments')
-                ->when(! $this->showDepleted, fn ($q) => $q->where('quantity', '>', 0)))
+                ->with('batchPayments'))
             ->columns([
                 TextColumn::make('batch_code')
                     ->label('Kode Batch')
@@ -132,11 +129,8 @@ class ManageBatches extends Page implements HasTable
                     ->color('warning'),
             ])
             ->headerActions([
-                Action::make('toggle_depleted')
-                    ->label(fn () => $this->showDepleted ? 'Sembunyikan Batch Habis' : 'Tampilkan Batch Habis')
-                    ->color(fn () => $this->showDepleted ? 'gray' : 'info')
-                    ->action(fn () => $this->showDepleted = ! $this->showDepleted),
                 CreateAction::make()
+                    ->label('Buat batch bahan baku')
                     ->model(IngredientBatch::class)
                     ->form($this->batchFormFields(isCreate: true))
                     ->using(function (array $data): IngredientBatch {
