@@ -26,26 +26,58 @@ class CustomerHistoryPaginationTest extends TestCase
         ], $attributes));
     }
 
-    public function test_customer_history_returns_at_most_25_newest_orders(): void
+    /**
+     * @return list<int>
+     */
+    private function makeNewestFirstOrders(int $count): array
     {
         $base = now();
         $ids = [];
 
-        for ($i = 0; $i < 30; $i++) {
+        for ($i = 0; $i < $count; $i++) {
             $ids[] = $this->makeOrder([
                 'created_at' => $base->copy()->subMinutes($i),
                 'updated_at' => $base->copy()->subMinutes($i),
             ])->id;
         }
 
+        return $ids;
+    }
+
+    public function test_customer_history_returns_the_first_page_of_newest_orders_with_total(): void
+    {
+        $ids = $this->makeNewestFirstOrders(30);
+
         $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
             ->get(route('customer.history'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/History/Index')
-                ->has('orders', 25)
-                ->where('orders.0.id', $ids[0])
-                ->where('orders.24.id', $ids[24])
+                ->has('orders.data', 25)
+                ->where('orders.current_page', 1)
+                ->where('orders.last_page', 2)
+                ->where('orders.per_page', 25)
+                ->where('orders.total', 30)
+                ->where('orders.data.0.id', $ids[0])
+                ->where('orders.data.24.id', $ids[24])
+            );
+    }
+
+    public function test_customer_history_second_page_returns_the_remaining_orders(): void
+    {
+        $ids = $this->makeNewestFirstOrders(30);
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['page' => 2]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/History/Index')
+                ->has('orders.data', 5)
+                ->where('orders.current_page', 2)
+                ->where('orders.last_page', 2)
+                ->where('orders.total', 30)
+                ->where('orders.data.0.id', $ids[25])
+                ->where('orders.data.4.id', $ids[29])
             );
     }
 
@@ -53,13 +85,42 @@ class CustomerHistoryPaginationTest extends TestCase
     {
         config(['limits.per_page' => 10]);
 
-        for ($i = 0; $i < 14; $i++) {
-            $this->makeOrder();
-        }
+        $this->makeNewestFirstOrders(14);
 
         $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
             ->get(route('customer.history'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->has('orders', 10));
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 10)
+                ->where('orders.per_page', 10)
+                ->where('orders.total', 14)
+            );
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['page' => 2]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 4)
+                ->where('orders.current_page', 2)
+            );
+    }
+
+    public function test_customer_history_page_links_preserve_date_filters(): void
+    {
+        config(['limits.per_page' => 10]);
+
+        $this->makeNewestFirstOrders(14);
+
+        $response = $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['from' => now()->toDateString()]));
+
+        $response->assertOk();
+
+        $paginator = $response->inertiaProps('orders');
+        $query = [];
+        parse_str((string) parse_url($paginator['next_page_url'], PHP_URL_QUERY), $query);
+
+        $this->assertSame(now()->toDateString(), $query['from'] ?? null);
+        $this->assertSame('2', $query['page'] ?? null);
     }
 }

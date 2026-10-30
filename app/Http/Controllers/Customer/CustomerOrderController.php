@@ -10,6 +10,7 @@ use App\Support\CustomerSession;
 use App\Support\QueryGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,8 +50,9 @@ class CustomerOrderController extends Controller
         $phone = CustomerSession::phone();
         $perPage = max(1, (int) config('limits.per_page', 25));
 
-        $orders = $phone
-            ? Order::with([
+        $orders = $phone === null
+            ? new LengthAwarePaginator([], 0, $perPage)
+            : Order::with([
                 'items' => fn ($q) => $q->select(['id', 'order_id', 'menu_id', 'quantity', 'subtotal']),
                 'items.menu' => fn ($q) => $q->select(['id', 'name']),
             ])
@@ -67,9 +69,9 @@ class CustomerOrderController extends Controller
                     Carbon::parse($request->input('to'))->startOfDay()->addDay(),
                 ))
                 ->latest()
-                ->limit($perPage)
-                ->get()
-                ->map(fn ($o) => [
+                ->paginate($perPage)
+                ->withQueryString()
+                ->through(fn ($o) => [
                     'id' => $o->id,
                     'order_code' => $o->order_code,
                     'status' => $o->status,
@@ -85,8 +87,7 @@ class CustomerOrderController extends Controller
                         'quantity' => $i->quantity,
                         'subtotal' => (float) $i->subtotal,
                     ])->values()->toArray(),
-                ])
-            : collect();
+                ]);
 
         return Inertia::render('Customer/History/Index', ['orders' => $orders]);
     }

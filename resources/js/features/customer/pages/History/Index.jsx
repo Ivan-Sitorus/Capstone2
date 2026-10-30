@@ -11,6 +11,7 @@ import HistoryCard from '@/features/customer/components/HistoryCard';
 import { formatDate, formatTime } from '@/helpers';
 import { Button, EmptyState, MoneyText, Tabs } from '@/Components/ui/ds';
 import Modal from '@/Components/ui/ds/Modal';
+import Pagination from '@/Components/Common/Pagination';
 
 const TABS = [
     { key: 'all', label: 'Semua' },
@@ -45,7 +46,9 @@ function groupByDate(orders, fmtDate) {
     return groups;
 }
 
-export default function CustomerRiwayat({ orders = [] }) {
+export default function CustomerRiwayat({ orders: paginator = null }) {
+    const orders = paginator?.data ?? [];
+    const totalOrders = paginator?.total ?? 0;
     const [activeTab, setActiveTab] = useState('all');
     const [receiptOrder, setReceiptOrder] = useState(null);
 
@@ -89,10 +92,12 @@ export default function CustomerRiwayat({ orders = [] }) {
             </Head>
 
             <div className="history-page">
-                <section className="history-total">
-                    <p className="history-total__label">TOTAL ORDER</p>
-                    <p className="history-total__value">{orders.length}</p>
-                </section>
+                <header className="page-header page-header--center history-header">
+                    <div className="page-header__text">
+                        <h1 className="page-header__title">Riwayat</h1>
+                        <p className="page-header__subtitle">Total Pesanan: {totalOrders}</p>
+                    </div>
+                </header>
 
                 <Tabs
                     items={TABS}
@@ -123,6 +128,8 @@ export default function CustomerRiwayat({ orders = [] }) {
                         </div>
                     ))
                 )}
+
+                <Pagination paginator={paginator} />
             </div>
 
             {receiptOrder && (

@@ -48,8 +48,9 @@ class CustomerOrderAuthorizationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/History/Index')
-                ->has('orders', 1)
-                ->where('orders.0.id', $mine->id)
+                ->has('orders.data', 1)
+                ->where('orders.total', 1)
+                ->where('orders.data.0.id', $mine->id)
             );
 
         $this->assertNotSame($mine->id, $other->id);
@@ -64,7 +65,8 @@ class CustomerOrderAuthorizationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/History/Index')
-                ->has('orders', 0)
+                ->has('orders.data', 0)
+                ->where('orders.total', 0)
             );
     }
 
@@ -76,7 +78,8 @@ class CustomerOrderAuthorizationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/History/Index')
-                ->has('orders', 0)
+                ->has('orders.data', 0)
+                ->where('orders.total', 0)
             );
     }
 
