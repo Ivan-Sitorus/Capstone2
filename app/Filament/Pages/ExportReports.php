@@ -2,19 +2,28 @@
 
 namespace App\Filament\Pages;
 
-use App\Exceptions\QueryTooLargeException;
+use App\Enums\ReportExportStatus;
 use App\Exports\ReportType;
-use App\Models\ReportExport;
+use App\Services\ReportExportHistory;
 use App\Services\ReportExportService;
 use App\Support\LimitGuard;
-use App\Support\QueryGuard;
+use App\Support\ReportRangeValidator;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\URL;
 use UnitEnum;
 
 class ExportReports extends Page
@@ -31,17 +40,27 @@ class ExportReports extends Page
 
     protected static ?int $navigationSort = 10;
 
-    protected string $view = 'filament.pages.export-reports';
-
     /**
-     * @var array<string, array{start: string, end: string}>
+     * @var array<string, array{start: ?string, end: ?string}>
      */
     public array $ranges = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private const REPORT_DESCRIPTIONS = [
+        'sales' => 'Daftar pesanan beserta pelanggan, kasir, tipe pesanan, pembayaran, subtotal, diskon, dan total.',
+        'profit' => 'Rekap harian pendapatan, HPP, dan laba kotor berdasarkan harga modal yang tersimpan pada item pesanan.',
+        'ingredient_stock' => 'Snapshot stok bahan baku saat ini, ambang stok rendah, jumlah batch, tanggal kedaluwarsa terdekat, dan supplier.',
+        'ingredient_usage' => 'Pemakaian bahan baku per tanggal, bahan, menu, jumlah, tipe pergerakan, dan referensi.',
+    ];
 
     public function mount(): void
     {
         $start = now()->startOfMonth()->toDateString();
         $end = now()->toDateString();
+
+        $this->ranges = [];
 
         foreach (ReportType::cases() as $type) {
             $this->ranges[$type->value] = [
@@ -51,7 +70,28 @@ class ExportReports extends Page
         }
     }
 
-    public function download(string $report): mixed
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            EmbeddedSchema::make('form'),
+            $this->historySection(),
+        ]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->statePath('ranges')
+            ->components([
+                Grid::make(['default' => 1, 'lg' => 2])
+                    ->schema(array_map(
+                        fn (ReportType $type): Section => $this->reportSection($type),
+                        ReportType::cases(),
+                    )),
+            ]);
+    }
+
+    public function download(string $report): void
     {
         $type = ReportType::tryFrom($report);
 
@@ -59,33 +99,13 @@ class ExportReports extends Page
             abort(404);
         }
 
-        $this->validate([
-            "ranges.{$report}.start" => ['required', 'date'],
-            "ranges.{$report}.end" => ['required', 'date', "after_or_equal:ranges.{$report}.start"],
-        ], [
-            "ranges.{$report}.start.required" => 'Tanggal mulai wajib diisi.',
-            "ranges.{$report}.start.date" => 'Tanggal mulai tidak valid.',
-            "ranges.{$report}.end.required" => 'Tanggal akhir wajib diisi.',
-            "ranges.{$report}.end.date" => 'Tanggal akhir tidak valid.',
-            "ranges.{$report}.end.after_or_equal" => 'Tanggal akhir harus sama atau setelah tanggal mulai.',
-        ]);
-
-        $startDate = Carbon::parse($this->ranges[$report]['start'])->startOfDay();
-        $endDate = Carbon::parse($this->ranges[$report]['end'])->startOfDay();
-
-        // Batas rentang dibaca dari config/limits.php agar profil deployment
-        // bisa menurunkannya tanpa mengubah kode.
-        try {
-            QueryGuard::assertDateRange(
-                $startDate->toDateString(),
-                $endDate->toDateString(),
-                (int) config('limits.report_max_days'),
-            );
-        } catch (QueryTooLargeException $e) {
-            $this->addError("ranges.{$report}.end", $e->getMessage());
-
-            return null;
+        if (! $this->validateReportRange($type)) {
+            return;
         }
+
+        $range = $this->ranges[$type->value];
+        $startDate = Carbon::parse((string) $range['start'])->startOfDay();
+        $endDate = Carbon::parse((string) $range['end'])->startOfDay();
 
         // Export adalah pekerjaan berat: hanya jalankan langsung pada mode
         // NORMAL. CONSERVE/READ_ONLY/MAINTENANCE menunda export agar sumber
@@ -95,9 +115,10 @@ class ExportReports extends Page
                 ->title('Ekspor ditunda')
                 ->body('Server sedang dalam mode '.LimitGuard::label().'. Ekspor besar hanya berjalan pada mode Normal; coba lagi setelah mode pulih.')
                 ->warning()
+                ->duration(6000)
                 ->send();
 
-            return null;
+            return;
         }
 
         $user = Filament::auth()->user();
@@ -117,45 +138,131 @@ class ExportReports extends Page
             ->title('Laporan sedang diproses')
             ->body('File akan tersedia di riwayat ekspor dan dihapus otomatis setelah '.config('limits.export_retention_days').' hari.')
             ->success()
+            ->duration(6000)
             ->send();
+    }
 
-        return null;
+    private function reportSection(ReportType $type): Section
+    {
+        $key = $type->value;
+
+        return Section::make($type->label())
+            ->description(self::REPORT_DESCRIPTIONS[$key] ?? '')
+            ->schema([
+                DatePicker::make("{$key}.start")
+                    ->label('Dari')
+                    ->required()
+                    ->live()
+                    ->displayFormat('d M Y')
+                    ->maxDate(fn (Get $get): Carbon => $this->dateOrNow($get("{$key}.end")))
+                    ->afterStateUpdated(fn (): bool => $this->refreshRangeValidation($type)),
+                DatePicker::make("{$key}.end")
+                    ->label('Sampai')
+                    ->required()
+                    ->live()
+                    ->displayFormat('d M Y')
+                    ->minDate(fn (Get $get): ?Carbon => $this->parseDate($get("{$key}.start")))
+                    ->maxDate(now())
+                    ->afterStateUpdated(fn (): bool => $this->refreshRangeValidation($type)),
+            ])
+            ->columns(2)
+            ->footerActions([
+                Action::make("export_{$key}")
+                    ->label('Download Excel')
+                    ->icon(Heroicon::OutlinedArrowDownTray)
+                    ->color('primary')
+                    ->action(fn () => $this->download($key)),
+            ]);
+    }
+
+    private function historySection(): Section
+    {
+        return Section::make('Riwayat Ekspor')
+            ->description('Berkas diproses di latar belakang dan dihapus otomatis setelah '.config('limits.export_retention_days').' hari.')
+            ->schema([
+                RepeatableEntry::make('export_history')
+                    ->hiddenLabel()
+                    ->state(fn (): array => app(ReportExportHistory::class)->forUser(Filament::auth()->id()))
+                    ->placeholder('Belum ada ekspor.')
+                    ->table([
+                        TableColumn::make('Laporan'),
+                        TableColumn::make('Rentang'),
+                        TableColumn::make('Status'),
+                        TableColumn::make('Progres'),
+                        TableColumn::make('Unduh'),
+                    ])
+                    ->schema([
+                        TextEntry::make('report')
+                            ->label('Laporan')
+                            ->weight('medium'),
+                        TextEntry::make('range')
+                            ->label('Rentang'),
+                        TextEntry::make('status')
+                            ->label('Status')
+                            ->badge()
+                            ->formatStateUsing(fn (string $state): string => ReportExportStatus::from($state)->label())
+                            ->color(fn (string $state): string => ReportExportStatus::from($state)->color()),
+                        TextEntry::make('progress')
+                            ->label('Progres')
+                            ->color(fn (string $state): string => str_starts_with($state, 'Gagal') ? 'danger' : 'gray'),
+                        TextEntry::make('download')
+                            ->label('Unduh')
+                            ->formatStateUsing(fn (): string => 'Unduh')
+                            ->url(fn (?string $state): ?string => $state)
+                            ->visible(fn (?string $state): bool => filled($state))
+                            ->color('primary')
+                            ->weight('medium'),
+                    ]),
+            ])
+            ->poll('5s');
     }
 
     /**
-     * @return array<string, mixed>
+     * Validasi hanya rentang laporan yang dipilih agar kartu lain tidak ikut
+     * menampilkan error. Dipanggil ulang saat tanggal diubah supaya error
+     * inline langsung hilang setelah rentang diperbaiki.
      */
-    protected function getViewData(): array
+    private function refreshRangeValidation(ReportType $type): bool
     {
-        $userId = Filament::auth()->id();
+        $startKey = "ranges.{$type->value}.start";
+        $endKey = "ranges.{$type->value}.end";
 
-        $exports = $userId === null
-            ? collect()
-            : ReportExport::query()
-                ->where('user_id', $userId)
-                ->latest('id')
-                ->limit(10)
-                ->get();
+        if (! $this->getErrorBag()->has($startKey) && ! $this->getErrorBag()->has($endKey)) {
+            return false;
+        }
 
-        return [
-            'exports' => $exports
-                ->map(fn (ReportExport $export): array => [
-                    'id' => $export->getKey(),
-                    'report' => ReportType::tryFrom($export->report_type)?->label() ?? $export->report_type,
-                    'range' => $export->date_from->toDateString().' s/d '.$export->date_to->toDateString(),
-                    'status' => $export->status->label(),
-                    'color' => $export->status->color(),
-                    'rows' => $export->rows,
-                    'error' => $export->error,
-                    'downloadUrl' => $export->isDownloadable()
-                        ? URL::temporarySignedRoute(
-                            'filament.admin.exports.download',
-                            now()->addMinutes(30),
-                            ['reportExport' => $export->getKey()],
-                        )
-                        : null,
-                ])
-                ->all(),
-        ];
+        return $this->validateReportRange($type);
+    }
+
+    private function validateReportRange(ReportType $type): bool
+    {
+        $key = $type->value;
+        $startKey = "ranges.{$key}.start";
+        $endKey = "ranges.{$key}.end";
+        $range = $this->ranges[$key] ?? [];
+
+        $this->resetValidation([$startKey, $endKey]);
+
+        $errors = app(ReportRangeValidator::class)->errors(
+            $range['start'] ?? null,
+            $range['end'] ?? null,
+            (int) config('limits.report_max_days'),
+        );
+
+        foreach ($errors as $field => $message) {
+            $this->addError($field === 'start' ? $startKey : $endKey, $message);
+        }
+
+        return $errors === [];
+    }
+
+    private function parseDate(mixed $value): ?Carbon
+    {
+        return ReportRangeValidator::parse($value);
+    }
+
+    private function dateOrNow(mixed $value): Carbon
+    {
+        return $this->parseDate($value) ?? now();
     }
 }
