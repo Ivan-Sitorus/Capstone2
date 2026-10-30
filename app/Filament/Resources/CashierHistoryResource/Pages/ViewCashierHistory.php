@@ -88,7 +88,6 @@ class ViewCashierHistory extends Page implements HasTable
                     ->default('-'),
                 TextColumn::make('status')
                     ->label('Status')
-                    ->badge()
                     ->color(fn (OrderStatus $state): string => self::getStatusColor($state->value))
                     ->formatStateUsing(fn (OrderStatus $state): string => self::getStatusLabel($state->value)),
                 TextColumn::make('total_amount')

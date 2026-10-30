@@ -55,7 +55,7 @@ export default function QrisStatus({ order }) {
                         </div>
                         <h1 className="qris-status__title">Pembayaran Dikonfirmasi!</h1>
                         <p className="qris-status__desc">
-                            #{order.order_code} · <MoneyText value={order.total_amount} />
+                            {order.order_code} · <MoneyText value={order.total_amount} />
                         </p>
 
                         <Card className="qris-status__steps" padding="none">

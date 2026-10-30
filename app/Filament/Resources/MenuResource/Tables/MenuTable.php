@@ -115,16 +115,10 @@ class MenuTable
                 TextColumn::make('stock_status')
                     ->label(ColumnInfoTooltip::label('Ketersediaan', "Status jual dari sisa porsi stok.\nHabis: tidak bisa dipesan sampai stok bahan ditambah.\nStok menipis: sisa 1-{$lowStockServings} porsi.\nTersedia: stok aman atau menu tanpa resep."))
                     ->getStateUsing(fn (Menu $record, $livewire) => self::stockStatus($servingsFor($record, $livewire)))
-                    ->badge()
                     ->color(fn (string $state) => match ($state) {
                         'Habis' => 'danger',
                         'Stok menipis' => 'warning',
                         default => 'success',
-                    })
-                    ->icon(fn (string $state) => match ($state) {
-                        'Habis' => Heroicon::OutlinedExclamationTriangle,
-                        'Stok menipis' => Heroicon::OutlinedExclamationCircle,
-                        default => Heroicon::OutlinedCheckCircle,
                     }),
                 TextColumn::make('available_servings')
                     ->label(ColumnInfoTooltip::label('Sisa Jual', "Sisa porsi yang bisa dibuat dari stok tersedia.\nMenu dengan bahan baku yang sama bisa saling mengurangi sisa jual."))

@@ -69,7 +69,7 @@ class CashierOrderController extends Controller
         // kasir: uang sudah masuk dan hanya admin yang dapat melakukan void.
         if ($order->payment_method === PaymentMethod::PayLater && $order->paid_amount > 0) {
             return response()->json([
-                'message' => 'Piutang ini sudah memiliki pembayaran. Hubungi admin untuk void pembayaran.',
+                'message' => 'Piutang ini sudah memiliki pembayaran. Hubungi admin untuk membatalkan pembayaran.',
             ], 409);
         }
 

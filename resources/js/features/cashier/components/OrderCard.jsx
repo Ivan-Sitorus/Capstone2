@@ -56,7 +56,7 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
             <div className="order-card__top">
                 {/* Kiri */}
                 <div className="order-card__identity">
-                    <span className="order-card__code">#{order.order_code}</span>
+                    <span className="order-card__code">{order.order_code}</span>
                     {order.payment_method && order.payment_method !== 'pay_later' && (() => {
                         const meta = METHOD_META[order.payment_method] ?? METHOD_META.cash;
                         const isQris = order.payment_method === 'qris';

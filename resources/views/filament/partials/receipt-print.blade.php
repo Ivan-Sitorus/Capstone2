@@ -18,7 +18,7 @@
         {{-- Order info --}}
         <div style="font-size: 11px; color: #6b7280; margin-bottom: 8px;">
             <div style="display: flex; justify-content: space-between;">
-                <span>#ORD-048</span>
+                <span>ORD-048</span>
                 <span>22 Feb 2026, 10:25</span>
             </div>
         </div>

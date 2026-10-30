@@ -62,7 +62,7 @@ export default function PaymentModal({ order, onClose }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 22px', borderBottom: `1px solid ${SLATE_200}` }}>
                     <div>
                         <div style={{ fontSize: 17, fontWeight: 700, color: SLATE_900, fontFamily: '"DM Sans", system-ui' }}>Catat Pembayaran</div>
-                        <div style={{ fontSize: 12, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>#{order.order_code} · Sisa {formatRupiah(order.remaining_amount)}</div>
+                        <div style={{ fontSize: 12, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>{order.order_code} · Sisa {formatRupiah(order.remaining_amount)}</div>
                     </div>
                     <button type="button" onClick={onClose} aria-label="Tutup" style={{ width: 32, height: 32, borderRadius: 8, border: 'none', background: SLATE_100, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: SLATE_500 }}>
                         <X size={16} />

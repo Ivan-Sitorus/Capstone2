@@ -250,7 +250,7 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
                                 <div className="cancel-modal__body">
                                     <h3 className="cashier-modal__title">Batalkan Pesanan?</h3>
                                     <p className="cancel-modal__text">
-                                        Pesanan <strong>#{cancelTarget.order_code}</strong>{cancelTarget.table_number ? ` · Meja ${cancelTarget.table_number}` : ''} akan dibatalkan. Tindakan ini tidak dapat dibatalkan kembali.
+                                        Pesanan <strong>{cancelTarget.order_code}</strong>{cancelTarget.table_number ? ` · Meja ${cancelTarget.table_number}` : ''} akan dibatalkan. Tindakan ini tidak dapat dibatalkan kembali.
                                     </p>
 
                                     <label className="cancel-modal__label" htmlFor="cancel-reason">
@@ -299,7 +299,7 @@ export default function ActiveOrders({ orders: initialOrders, counts }) {
                                     <div className="cashier-modal__heading">
                                         <span className="cashier-modal__title">Konfirmasi Pembayaran QRIS</span>
                                         <span className="cashier-modal__subtitle">
-                                            #{qrisOrder.order_code}{qrisOrder.table_number ? ` · Meja ${qrisOrder.table_number}` : ''}
+                                            {qrisOrder.order_code}{qrisOrder.table_number ? ` · Meja ${qrisOrder.table_number}` : ''}
                                         </span>
                                     </div>
                                     <button

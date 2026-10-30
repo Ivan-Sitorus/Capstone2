@@ -6,16 +6,14 @@
  */
 import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ChevronDown, ChevronUp, HandCoins, Search, Wallet } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, Wallet } from 'lucide-react';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
+import StatusText from '@/Components/Common/StatusText';
 import PaymentModal from './PaymentModal';
 import {
     BLUE,
-    BLUE_50,
-    GREEN_50,
     GREEN_600,
     RED,
-    RED_50,
     SLATE_200,
     SLATE_50,
     SLATE_500,
@@ -26,21 +24,6 @@ import {
 
 const METHOD_LABEL = { cash: 'Tunai', qris: 'QRIS', transfer: 'Transfer' };
 
-function StatusBadge({ paid }) {
-    return (
-        <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 5,
-            padding: '4px 10px', borderRadius: 100,
-            fontSize: 11, fontWeight: 700,
-            background: paid ? GREEN_50 : RED_50,
-            color: paid ? GREEN_600 : RED,
-            fontFamily: 'Outfit, system-ui',
-        }}>
-            {paid ? 'Lunas' : 'Belum Lunas'}
-        </span>
-    );
-}
-
 function OrderRow({ order, expanded, onToggle, onPay }) {
     return (
         <div style={{ border: `1px solid ${SLATE_200}`, borderRadius: 14, background: WHITE, overflow: 'hidden' }}>
@@ -50,7 +33,7 @@ function OrderRow({ order, expanded, onToggle, onPay }) {
                 style={{ width: '100%', display: 'grid', gridTemplateColumns: '1.3fr 1.2fr 1fr 1fr 1fr 0.9fr 32px', gap: 12, alignItems: 'center', padding: '16px 18px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
             >
                 <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>#{order.order_code}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>{order.order_code}</div>
                     <div style={{ fontSize: 12, color: SLATE_500 }}>{formatDate(order.created_at)} · {formatTime(order.created_at)}</div>
                 </div>
                 <div>
@@ -61,7 +44,12 @@ function OrderRow({ order, expanded, onToggle, onPay }) {
                 <div style={{ fontSize: 13, color: GREEN_600 }}>{formatRupiah(order.paid_amount)}</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: order.remaining_amount > 0 ? RED : GREEN_600 }}>{formatRupiah(order.remaining_amount)}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <StatusBadge paid={order.is_paid} />
+                    <StatusText
+                        tone={order.is_paid ? 'success' : 'danger'}
+                        style={{ fontSize: 11, fontWeight: 700, fontFamily: 'Outfit, system-ui' }}
+                    >
+                        {order.is_paid ? 'Lunas' : 'Belum Lunas'}
+                    </StatusText>
                     <span style={{ fontSize: 11, color: SLATE_500 }}>{order.cashier_name || '-'}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', color: SLATE_500 }}>
@@ -117,7 +105,7 @@ function OrderRow({ order, expanded, onToggle, onPay }) {
                                         </div>
                                         <div style={{ fontSize: 11, color: SLATE_500 }}>
                                             {payment.cashier_name || '-'}
-                                            {payment.voided_at ? <div style={{ color: RED }}>Void</div> : null}
+                                            {payment.voided_at ? <StatusText tone="danger" style={{ fontSize: 11 }}>Dibatalkan</StatusText> : null}
                                             {payment.note ? <div>{payment.note}</div> : null}
                                         </div>
                                     </div>
@@ -148,14 +136,9 @@ export default function ReceivablesIndex({ orders, filters }) {
             <Head title="Piutang | MinePOS" />
             <div style={{ flex: 1, overflowY: 'auto', padding: 32, background: SLATE_50 }}>
                 <div style={{ background: WHITE, borderRadius: 12, padding: 24, border: `1px solid ${SLATE_200}`, boxShadow: '0 2px 8px rgba(15,23,42,0.03)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-                        <div style={{ width: 42, height: 42, borderRadius: 12, background: BLUE_50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <HandCoins size={22} color={BLUE} />
-                        </div>
-                        <div>
-                            <h1 style={{ fontSize: 24, fontWeight: 700, color: SLATE_900, margin: 0, letterSpacing: '-0.5px', fontFamily: '"DM Sans", system-ui' }}>Piutang</h1>
-                            <p style={{ margin: 0, fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Daftar pesanan bayar nanti dan riwayat pembayarannya</p>
-                        </div>
+                    <div style={{ marginBottom: 20 }}>
+                        <h1 style={{ fontSize: 24, fontWeight: 700, color: SLATE_900, margin: 0, letterSpacing: '-0.5px', fontFamily: '"DM Sans", system-ui' }}>Piutang</h1>
+                        <p style={{ margin: 0, fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Daftar pesanan bayar nanti dan riwayat pembayarannya</p>
                     </div>
 
                     <form onSubmit={applyFilters} style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
@@ -164,7 +147,7 @@ export default function ReceivablesIndex({ orders, filters }) {
                             <input
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari kode, nama, atau nomor HP..."
+                                placeholder="Cari ID pesanan"
                                 style={{ width: '100%', height: 40, boxSizing: 'border-box', borderRadius: 10, border: `1px solid ${SLATE_200}`, padding: '0 12px 0 36px', fontSize: 13, color: SLATE_900 }}
                             />
                         </div>
@@ -183,12 +166,12 @@ export default function ReceivablesIndex({ orders, filters }) {
                     </form>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1.2fr 1fr 1fr 1fr 0.9fr 32px', gap: 12, padding: '0 18px 8px', fontSize: 11, fontWeight: 700, color: SLATE_500, letterSpacing: 0.3 }}>
-                        <span>PESANAN</span>
-                        <span>PELANGGAN</span>
-                        <span>TOTAL</span>
-                        <span>DIBAYAR</span>
-                        <span>SISA</span>
-                        <span>STATUS / KASIR</span>
+                        <span>ID Pesanan</span>
+                        <span>Pelanggan</span>
+                        <span>Total</span>
+                        <span>Dibayar</span>
+                        <span>Sisa</span>
+                        <span>Status / Kasir</span>
                         <span />
                     </div>
 

@@ -99,7 +99,7 @@ export default function Dashboard({ totalSales, transactionCount, activeOrders, 
                                     ) : (
                                         recentTransactions.map((trx) => (
                                             <tr key={trx.id}>
-                                                <td className="cashier-table__code">#{trx.order_code}</td>
+                                                <td className="cashier-table__code">{trx.order_code}</td>
                                                 <td>
                                                     <span className="cashier-table__truncate">
                                                         {trx.itemsSummary || '-'}

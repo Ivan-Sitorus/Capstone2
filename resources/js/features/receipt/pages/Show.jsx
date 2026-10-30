@@ -40,7 +40,7 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
 
     return (
         <>
-            <Head title={`Struk #${order.order_code} | ${cafe.receipt_title}`} />
+            <Head title={`Struk ${order.order_code} | ${cafe.receipt_title}`} />
 
             <div className="app-shell receipt-page">
                 <div className="app-shell__backdrop" aria-hidden="true" />
@@ -80,7 +80,7 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
 
                         {/* ── Order meta ── */}
                         <div className="receipt__section">
-                            <Row label="No. Pesanan" value={`#${order.order_code}`} strong />
+                            <Row label="No. Pesanan" value={order.order_code} strong />
                             <Row
                                 label="Waktu"
                                 value={`${formatDate(order.created_at)}, ${formatTime(order.created_at)}`}
@@ -203,7 +203,7 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                                 <p className="receipt__footer-text">{cafe.receipt_footer}</p>
                             )}
                             <p className="receipt__code">
-                                {cafe.name || 'MinePOS'} · #{order.order_code}
+                                {cafe.name || 'MinePOS'} · {order.order_code}
                             </p>
                         </div>
                     </Card>

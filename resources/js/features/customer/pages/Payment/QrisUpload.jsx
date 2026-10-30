@@ -86,7 +86,7 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                     <div className="page-header__text">
                         <h1 className="page-header__title">Pembayaran QRIS</h1>
                         {order.order_code && (
-                            <p className="page-header__subtitle">#{order.order_code}</p>
+                            <p className="page-header__subtitle">{order.order_code}</p>
                         )}
                     </div>
                 </header>

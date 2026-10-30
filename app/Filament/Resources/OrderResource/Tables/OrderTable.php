@@ -44,7 +44,6 @@ class OrderTable
                     ->formatStateUsing(fn (?PaymentMethod $state): string => $state?->label() ?? '-'),
                 TextColumn::make('status')
                     ->label('Status')
-                    ->badge()
                     ->color(fn (OrderStatus $state): string => OrderResource::getStatusColor($state->value))
                     ->formatStateUsing(fn (OrderStatus $state): string => OrderResource::getStatusLabel($state->value)),
                 TextColumn::make('created_at')

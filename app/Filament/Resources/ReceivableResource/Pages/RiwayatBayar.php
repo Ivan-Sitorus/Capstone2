@@ -99,7 +99,7 @@ class RiwayatBayar extends Page implements HasTable
                     ->wrap()
                     ->toggleable(),
                 TextColumn::make('voided_at')
-                    ->label('Void')
+                    ->label('Dibatalkan')
                     ->dateTime('d M Y, H:i')
                     ->placeholder('-')
                     ->color('danger'),
@@ -107,12 +107,12 @@ class RiwayatBayar extends Page implements HasTable
             ->defaultSort('payment_date', 'desc')
             ->recordActions([
                 Action::make('void_payment')
-                    ->label('Void')
+                    ->label('Batalkan')
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading('Batalkan Pembayaran')
-                    ->modalDescription('Baris pembayaran tidak dihapus; status void disimpan agar jejak audit tetap ada.')
+                    ->modalDescription('Baris pembayaran tidak dihapus; status pembatalan disimpan agar jejak audit tetap ada.')
                     ->visible(fn (OrderPayment $record): bool => $record->voided_at === null && LimitGuard::allowsWrites())
                     ->form([
                         TextInput::make('reason')
@@ -125,7 +125,7 @@ class RiwayatBayar extends Page implements HasTable
                             Notification::make()
                                 ->danger()
                                 ->title('Mode baca-saja')
-                                ->body('Sistem sedang dalam mode '.LimitGuard::label().'. Void pembayaran ditunda sementara.')
+                                ->body('Sistem sedang dalam mode '.LimitGuard::label().'. Pembatalan pembayaran ditunda sementara.')
                                 ->send();
 
                             return;
@@ -137,7 +137,7 @@ class RiwayatBayar extends Page implements HasTable
 
                             Notification::make()
                                 ->success()
-                                ->title('Pembayaran di-void')
+                                ->title('Pembayaran dibatalkan')
                                 ->send();
                         } catch (AuthorizationException $e) {
                             Notification::make()

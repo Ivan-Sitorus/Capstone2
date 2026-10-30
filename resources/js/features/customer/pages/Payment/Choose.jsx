@@ -92,7 +92,7 @@ export default function PaymentChoose({ order, items, table_number }) {
 
                     <div className="page-header__text">
                         <h1 className="page-header__title">Pilih Cara Bayar</h1>
-                        <p className="page-header__subtitle">Pesanan #{order.order_code}</p>
+                        <p className="page-header__subtitle">Pesanan {order.order_code}</p>
                         {table_number && (
                             <p className="page-header__subtitle">
                                 <MapPin size={12} strokeWidth={2} aria-hidden="true" /> Meja{' '}
@@ -207,7 +207,7 @@ export default function PaymentChoose({ order, items, table_number }) {
 
                         <div className="cash-modal__order">
                             <span className="cash-modal__label">No. Pesanan</span>
-                            <span className="cash-modal__code">#{cashOrderCode}</span>
+                            <span className="cash-modal__code">{cashOrderCode}</span>
                             <span className="cash-modal__label">Total Pembayaran</span>
                             <span className="cash-modal__amount">
                                 <MoneyText value={order.total_amount} />

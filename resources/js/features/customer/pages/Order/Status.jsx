@@ -43,7 +43,7 @@ export default function OrderStatus({ order }) {
                         {config.icon}
                     </div>
                     <div className="order-status__label">{config.label}</div>
-                    <div className="order-status__code">#{order.order_code}</div>
+                    <div className="order-status__code">{order.order_code}</div>
                 </Card>
 
                 <Card className="order-status__detail" padding="none">

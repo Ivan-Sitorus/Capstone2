@@ -30,20 +30,17 @@ class ReceivableTable
                 })
                 ->with('cashier', 'orderPayments')
             )
-            ->searchPlaceholder('Cari Kode Pesanan')
+            ->searchPlaceholder('Cari ID pesanan')
             ->columns([
                 TextColumn::make('order_code')
-                    ->label('Kode Pesanan')
+                    ->label('ID Pesanan')
                     ->searchable()
                     ->sortable()
                     ->copyable(),
                 TextColumn::make('customer_name')
-                    ->label('Nama Pelanggan')
+                    ->label('Pelanggan')
                     ->default('-')
                     ->searchable(),
-                TextColumn::make('cashier.name')
-                    ->label('Kasir')
-                    ->default('-'),
                 TextColumn::make('total_amount')
                     ->label('Total')
                     ->formatStateUsing(fn ($state) => Formatter::rupiah($state))
@@ -63,9 +60,11 @@ class ReceivableTable
                     ->color(fn ($state) => $state > 0 ? 'danger' : 'success'),
                 TextColumn::make('status')
                     ->label('Status')
-                    ->badge()
                     ->color(fn (OrderStatus $state): string => OrderResource::getStatusColor($state->value))
                     ->formatStateUsing(fn (OrderStatus $state): string => OrderResource::getStatusLabel($state->value)),
+                TextColumn::make('cashier.name')
+                    ->label('Kasir')
+                    ->default('-'),
             ])
             ->filters([
                 SelectFilter::make('status')
