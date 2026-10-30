@@ -3,18 +3,32 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use App\Support\DbDialect;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\UniqueConstraintViolationException;
+use RuntimeException;
 
 class IngredientBatch extends Model
 {
     use HasFactory, SoftDeletes;
 
     public $timestamps = false;
+
+    /**
+     * Unique constraint yang aman dipulihkan dengan membuat ulang kode batch
+     * pada percobaan berikutnya.
+     *
+     * @var list<string>
+     */
+    protected const RETRYABLE_UNIQUE_COLUMNS = ['batch_code'];
+
+    /** Jumlah maksimum percobaan menyimpan batch dengan kode yang dapat dipakai. */
+    protected const MAX_CODE_ATTEMPTS = 5;
 
     public function scopeAvailable(Builder $query): void
     {
@@ -38,9 +52,91 @@ class IngredientBatch extends Model
     public static function generateBatchCode(): string
     {
         $date = now();
-        $number = static::count() + 1;
+        $prefix = 'BAT-'.$date->format('dmy').'-';
+        $offset = strlen($prefix) + 1;
 
-        return 'BCH-'.$date->format('dmy').'-'.str_pad($number, 3, '0', STR_PAD_LEFT);
+        $row = static::withTrashed()
+            ->where('batch_code', 'like', $prefix.'%')
+            ->selectRaw('COALESCE(MAX('.DbDialect::integerCast("SUBSTR(batch_code, {$offset})").'), 0) AS max_suffix')
+            ->first();
+
+        $next = (int) ($row?->max_suffix ?? 0) + 1;
+
+        return $prefix.str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Buat batch baru, ulangi hanya saat kode batch yang dihasilkan menabrak
+     * unique constraint. Pelanggaran unik lain dibiarkan naik tanpa diubah,
+     * dan percobaan ulang dibatasi agar kode yang macet permanen tidak
+     * berputar selamanya.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function create(array $attributes = [])
+    {
+        return static::retryOnCodeCollision(
+            fn () => static::query()->withSavepointIfNeeded(
+                fn () => static::query()->create($attributes)
+            )
+        );
+    }
+
+    /**
+     * Jalankan callback yang diberikan, ulangi hanya saat pelanggaran unique
+     * constraint menunjuk batch_code. Callback harus menyimpan kode baru pada
+     * setiap pemanggilan (hook creating model membuat ulang kode untuk
+     * instance baru).
+     *
+     * @template TReturn
+     *
+     * @param  callable(int): TReturn  $callback
+     * @return TReturn
+     */
+    public static function retryOnCodeCollision(callable $callback, int $maxAttempts = self::MAX_CODE_ATTEMPTS)
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $callback($attempt);
+            } catch (UniqueConstraintViolationException $e) {
+                if (! static::isRetryableCodeViolation($e)) {
+                    throw $e;
+                }
+
+                if ($attempt >= $maxAttempts) {
+                    throw new RuntimeException(
+                        "Gagal membuat kode batch unik setelah {$maxAttempts} percobaan.",
+                        0,
+                        $e,
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * Tentukan apakah pelanggaran unik disebabkan constraint batch_code yang
+     * dapat dicoba ulang, bukan kolom lain.
+     */
+    protected static function isRetryableCodeViolation(UniqueConstraintViolationException $e): bool
+    {
+        if (! empty($e->columns)) {
+            return (bool) array_intersect($e->columns, static::RETRYABLE_UNIQUE_COLUMNS);
+        }
+
+        $index = (string) $e->index;
+
+        if ($index === '') {
+            return false;
+        }
+
+        foreach (static::RETRYABLE_UNIQUE_COLUMNS as $column) {
+            if (str_contains($index, $column)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected $fillable = [
@@ -97,7 +193,7 @@ class IngredientBatch extends Model
         $totalCost = (float) ($this->total_cost ?? 0);
 
         if ($totalPaid > $totalCost) {
-            throw new \RuntimeException('Total pembayaran melebihi total harga batch.');
+            throw new RuntimeException('Total pembayaran melebihi total harga batch.');
         }
 
         $this->payment_status = $totalPaid >= $totalCost && $totalCost > 0
