@@ -77,12 +77,6 @@ export default function Identitas({ table }) {
             <CustomerLayout activeTab="menu" showBottomNav={false}>
                 <Head>
                     <title>MinePOS</title>
-                    <link rel="preconnect" href="https://fonts.googleapis.com" />
-                    <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-                    <link
-                        rel="stylesheet"
-                        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-                    />
                 </Head>
 
                 <main className="identity-page" data-variant="bare">
@@ -114,12 +108,6 @@ export default function Identitas({ table }) {
         <CustomerLayout activeTab="menu" showBottomNav={false}>
             <Head>
                 <title>Selamat Datang - MinePOS</title>
-                <link rel="preconnect" href="https://fonts.googleapis.com" />
-                <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-                <link
-                    rel="stylesheet"
-                    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-                />
             </Head>
 
             <div className="identity-page">

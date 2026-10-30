@@ -42,8 +42,8 @@ class SecurityHeaders
     private static function contentSecurityPolicy(): string
     {
         $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval'";
-        $styleSrc = "'self' 'unsafe-inline' https://fonts.googleapis.com";
-        $connectSrc = "'self' https://fonts.googleapis.com https://fonts.gstatic.com";
+        $styleSrc = "'self' 'unsafe-inline'";
+        $connectSrc = "'self'";
 
         // Vite dev server memakai port lokal dan WebSocket HMR. Hanya aktif di
         // APP_ENV=local; produksi tetap terbatas pada origin aplikasi sendiri.
@@ -65,7 +65,7 @@ class SecurityHeaders
             'script-src '.$scriptSrc,
             'style-src '.$styleSrc,
             "img-src 'self' data: blob:",
-            "font-src 'self' data: https://fonts.gstatic.com",
+            "font-src 'self' data:",
             'connect-src '.$connectSrc,
             "media-src 'self'",
             "worker-src 'self' blob:",

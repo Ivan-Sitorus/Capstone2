@@ -72,6 +72,27 @@ test.describe('customer', () => {
     await expect(page).toHaveTitle(/Menu - MinePOS/);
     await expect(page.getByPlaceholder('Cari menu favoritmu...')).toBeVisible();
   });
+
+  test('menu uses self-hosted Inter without external font requests', async ({ page }) => {
+    const externalFontRequests: string[] = [];
+    page.on('request', (request) => {
+      const hostname = new URL(request.url()).hostname;
+      if (hostname === 'fonts.googleapis.com' || hostname === 'fonts.gstatic.com') {
+        externalFontRequests.push(request.url());
+      }
+    });
+
+    await seedCustomerIdentity(page);
+    await page.goto('/pelanggan/menu', { waitUntil: 'networkidle' });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+
+    const fontFamily = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+
+    expect(fontFamily).toContain('Inter Variable');
+    expect(externalFontRequests).toEqual([]);
+  });
 });
 
 test.describe('admin', () => {

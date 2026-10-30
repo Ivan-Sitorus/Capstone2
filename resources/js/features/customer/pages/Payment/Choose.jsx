@@ -72,12 +72,6 @@ export default function PaymentChoose({ order, items, table_number }) {
         <CustomerLayout activeTab="cart">
             <Head>
                 <title>Pilih Pembayaran - MinePOS</title>
-                <link rel="preconnect" href="https://fonts.googleapis.com" />
-                <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-                <link
-                    rel="stylesheet"
-                    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-                />
             </Head>
 
             <div className="payment-page">

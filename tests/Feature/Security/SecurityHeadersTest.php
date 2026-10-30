@@ -41,6 +41,8 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString('http://localhost:*', $csp);
         $this->assertStringContainsString('http://127.0.0.1:*', $csp);
         $this->assertStringNotContainsString('[::1]', $csp);
+        $this->assertStringNotContainsString('fonts.googleapis.com', $csp);
+        $this->assertStringNotContainsString('fonts.gstatic.com', $csp);
     }
 
     public function test_filament_login_response_includes_security_headers(): void
