@@ -79,7 +79,7 @@ class StockTable
                     Action::make('batches')
                         ->label('Stok Bahan')
                         ->icon(Heroicon::OutlinedCube)
-                        ->url(fn ($record) => StockResource::getUrl('batches', ['record' => $record])),
+                        ->url(fn ($record) => StockResource::getUrl('batch', ['record' => $record])),
                     Action::make('history')
                         ->label('Riwayat Pemakaian')
                         ->icon(Heroicon::OutlinedClock)

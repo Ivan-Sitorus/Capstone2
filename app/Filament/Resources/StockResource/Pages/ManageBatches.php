@@ -54,7 +54,7 @@ class ManageBatches extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return "Batch Stok - {$this->record->name}";
+        return "Batch Stok: {$this->record->name}";
     }
 
     public function content(Schema $schema): Schema
@@ -130,7 +130,7 @@ class ManageBatches extends Page implements HasTable
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Buat batch bahan baku')
+                    ->label('Buat Batch Stok')
                     ->model(IngredientBatch::class)
                     ->form($this->batchFormFields(isCreate: true))
                     ->using(function (array $data): IngredientBatch {

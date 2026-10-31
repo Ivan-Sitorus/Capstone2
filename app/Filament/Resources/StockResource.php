@@ -55,7 +55,7 @@ class StockResource extends Resource
     {
         return [
             'index' => ListStocks::route('/'),
-            'batches' => ManageBatches::route('/{record}/batches'),
+            'batch' => ManageBatches::route('/{record}/batch'),
             'history' => ViewStockHistory::route('/{record}/history'),
             'riwayat-bayar-batch' => RiwayatBayarBatch::route('/{record}/riwayat-bayar'),
         ];

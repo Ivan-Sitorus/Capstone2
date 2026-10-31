@@ -58,7 +58,7 @@ class IngredientBatchCrudTest extends TestCase
         Livewire::test(ManageBatches::class, ['record' => $ingredient])
             ->assertOk()
             ->assertCanSeeTableRecords([$remaining, $depleted])
-            ->assertActionHasLabel(TestAction::make('create')->table(), 'Buat batch bahan baku')
+            ->assertActionHasLabel(TestAction::make('create')->table(), 'Buat Batch Stok')
             ->assertActionDoesNotExist(TestAction::make('toggle_depleted')->table());
     }
 
