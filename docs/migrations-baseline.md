@@ -7,9 +7,10 @@ development-only, so that reset is allowed.
 
 - Before: 32 migration files (create + alter/rename/add).
 - After: 23 create-only migration files.
-- Migration table after `migrate:fresh`: 23 rows.
-- No `Schema::table` mutation, rename, or data backfill remains in the
-  migration directory.
+- Migration table after `migrate:fresh`: 23 baseline rows plus any post-baseline
+  data migrations listed below.
+- No `Schema::table` mutation, rename, or data backfill exists in the
+  create-only baseline itself.
 
 ## Backup and evidence
 
@@ -63,6 +64,15 @@ The dumps contain local development data and are deliberately not committed.
 | 21 | `2026_06_28_000021_create_stock_reservations_table` | `stock_reservations` |
 | 22 | `2026_06_28_000022_create_password_reset_tokens_table` | `password_reset_tokens` |
 | 23 | `2026_06_28_000023_create_password_recovery_codes_table` | `password_recovery_codes` |
+
+## Post-baseline data migrations
+
+The following migration is data-only; it does not change the create-only
+baseline or its schema.
+
+| Migration | Tables | Purpose |
+|---|---|---|
+| `2026_10_31_000001_rebrand_persisted_posmine_to_minepos` | `users`, `app_settings` | Rebrands exact legacy `POSMine` values in the seeded admin name and QRIS/receipt settings, renames the stored QRIS image, and clears derived setting caches. Idempotent and safe when rows or files are already updated or missing. |
 
 ## Mapping: old -> new
 
