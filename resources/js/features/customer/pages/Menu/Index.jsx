@@ -6,7 +6,7 @@
  */
 import { useState, useEffect, useMemo } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
-import { Search, ShoppingBag, Coffee, PackageX } from 'lucide-react';
+import { Search, ShoppingBag, Coffee } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/features/customer/hooks/useCart';
 import {
@@ -65,7 +65,6 @@ function MenuItemCard({
                 )}
                 {soldOut && (
                     <span className="menu-card__stock">
-                        <PackageX size={12} strokeWidth={2.25} aria-hidden="true" />
                         {availability.label}
                     </span>
                 )}
