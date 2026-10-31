@@ -2,3 +2,18 @@
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
+
+/*
+ * Filament's collapsed desktop nav is a w-max icon column that overflows the
+ * nav's content box, so end padding on the nav itself cannot keep the scrollbar
+ * gutter clear of the icons. Trim the item's inline padding instead: the
+ * hover/active background stops clear of the scrollbar and the icon stays
+ * centred on the rail. The expanded sidebar keeps its own padding.
+ */
+@media (min-width: 64rem) {
+    .fi-body:not(.fi-body-has-top-navigation).fi-body-has-sidebar-collapsible-on-desktop
+        .fi-sidebar:not(.fi-sidebar-open)
+        .fi-sidebar-item-btn {
+        padding-inline: calc(var(--spacing) * 1);
+    }
+}
