@@ -139,16 +139,14 @@ class MenuTableQueryCountTest extends TestCase
             ->assertSee('Daun Teh (1)');
     }
 
-    public function test_low_stock_badge_uses_menu_specific_threshold(): void
+    public function test_low_stock_threshold_colors_sisa_jual_when_customized(): void
     {
         $this->actingAsAdmin();
         config(['limits.menu_low_stock_servings' => 3]);
 
-        $menu = $this->makeMenu('Kopi Susu', 5);
+        $column = Livewire::test(ListMenus::class)->instance()->getTable()->getColumn('available_servings');
 
-        Livewire::test(ListMenus::class)
-            ->assertCanSeeTableRecords([$menu])
-            ->assertTableColumnStateSet('stock_status', 'Tersedia', $menu);
+        $this->assertSame('success', $column->getColor(5));
     }
 
     public function test_default_low_stock_threshold_is_ten_servings(): void
@@ -157,10 +155,9 @@ class MenuTableQueryCountTest extends TestCase
 
         $this->assertSame(10, config('limits.menu_low_stock_servings'));
 
-        $menu = $this->makeMenu('Kopi Susu', 10);
+        $column = Livewire::test(ListMenus::class)->instance()->getTable()->getColumn('available_servings');
 
-        Livewire::test(ListMenus::class)
-            ->assertCanSeeTableRecords([$menu])
-            ->assertTableColumnStateSet('stock_status', 'Stok menipis', $menu);
+        $this->assertSame('warning', $column->getColor(10));
+        $this->assertSame('success', $column->getColor(11));
     }
 }

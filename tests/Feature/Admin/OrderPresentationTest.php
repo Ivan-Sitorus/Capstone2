@@ -100,18 +100,16 @@ class OrderPresentationTest extends TestCase
         $this->assertSame('warning', $status->getColor(OrderStatus::Pending));
     }
 
-    public function test_menu_availability_is_plain_text_without_icon_or_badge(): void
+    public function test_menu_availability_column_is_removed_while_sisa_jual_is_kept(): void
     {
         $this->actingAs($this->admin(), 'admin');
 
-        $column = Livewire::test(ListMenus::class)->instance()->getTable()->getColumn('stock_status');
-
-        $this->assertFalse($column->isBadge());
-        $this->assertFalse($column->hasIcon());
-        $this->assertStringContainsString('Ketersediaan', (string) $column->getLabel());
-        $this->assertSame('danger', $column->getColor('Habis'));
-        $this->assertSame('warning', $column->getColor('Stok menipis'));
-        $this->assertSame('success', $column->getColor('Tersedia'));
+        Livewire::test(ListMenus::class)
+            ->assertTableColumnDoesNotExist('stock_status')
+            ->assertTableColumnExists(
+                'available_servings',
+                fn ($column) => str_contains((string) $column->getLabel(), 'Sisa Jual'),
+            );
     }
 
     public function test_void_wording_uses_indonesian_action_and_state_labels(): void

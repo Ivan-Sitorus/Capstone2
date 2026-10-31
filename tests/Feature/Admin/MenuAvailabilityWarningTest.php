@@ -51,20 +51,6 @@ class MenuAvailabilityWarningTest extends TestCase
         return $menu->fresh();
     }
 
-    public function test_admin_table_shows_habis_badge_for_unavailable_menu(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $menu = $this->makeMenu(0);
-
-        $this->actingAs($admin, 'admin');
-        Filament::setCurrentPanel('admin');
-
-        Livewire::test(ListMenus::class)
-            ->assertCanSeeTableRecords([$menu])
-            ->assertTableColumnExists('stock_status')
-            ->assertTableColumnStateSet('stock_status', 'Habis', $menu);
-    }
-
     public function test_admin_cannot_activate_menu_with_zero_stock(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -88,7 +74,6 @@ class MenuAvailabilityWarningTest extends TestCase
 
         Livewire::test(ListMenus::class)
             ->assertCanSeeTableRecords([$menu])
-            ->assertTableColumnStateSet('stock_status', 'Stok menipis', $menu)
             ->assertTableActionEnabled(['toggle_status'], $menu);
     }
 }

@@ -116,14 +116,6 @@ class MenuTable
                     ->formatStateUsing(fn ($state) => $state ? Formatter::rupiah($state) : '-')
                     ->disabledClick()
                     ->sortable(),
-                TextColumn::make('stock_status')
-                    ->label(ColumnInfoTooltip::label('Ketersediaan', "Status jual dari sisa porsi stok.\nHabis: tidak bisa dipesan sampai stok bahan ditambah.\nStok menipis: sisa 1-{$lowStockServings} porsi.\nTersedia: stok aman atau menu tanpa resep."))
-                    ->getStateUsing(fn (Menu $record, $livewire) => self::stockStatus($servingsFor($record, $livewire)))
-                    ->color(fn (string $state) => match ($state) {
-                        'Habis' => 'danger',
-                        'Stok menipis' => 'warning',
-                        default => 'success',
-                    }),
                 TextColumn::make('available_servings')
                     ->label(ColumnInfoTooltip::label('Sisa Jual', "Sisa porsi yang bisa dibuat dari stok tersedia.\nMenu dengan bahan baku yang sama bisa saling mengurangi sisa jual."))
                     ->getStateUsing(fn (Menu $record, $livewire) => $servingsFor($record, $livewire))
@@ -217,16 +209,6 @@ class MenuTable
                 ])
                     ->icon(Heroicon::OutlinedEllipsisVertical),
             ]);
-    }
-
-    private static function stockStatus(?float $servings): string
-    {
-        return match (true) {
-            $servings === null => 'Tersedia',
-            $servings <= 0 => 'Habis',
-            $servings <= self::lowStockServings() => 'Stok menipis',
-            default => 'Tersedia',
-        };
     }
 
     private static function lowStockServings(): int
