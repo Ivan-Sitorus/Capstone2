@@ -1,40 +1,93 @@
-import { WHITE, ORANGE, GRAY_50, INK_DARK, GRAY_600 } from '@/theme';
+import { WHITE, ORANGE, GRAY_50, INK_DARK, GRAY_600, GRAY_200 } from '@/theme';
 
-const MESSAGES = {
-    403: { title: 'Akses Ditolak', desc: 'Anda tidak memiliki izin untuk membuka halaman ini.' },
-    404: { title: 'Halaman Tidak Ditemukan', desc: 'Maaf, halaman yang Anda cari tidak tersedia atau sudah tidak berlaku.' },
-    419: { title: 'Sesi Kedaluwarsa', desc: 'Sesi Anda telah berakhir. Silakan muat ulang dan coba lagi.' },
-    500: { title: 'Terjadi Kesalahan', desc: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.' },
-    503: { title: 'Layanan Tidak Tersedia', desc: 'Layanan sedang tidak tersedia. Silakan coba beberapa saat lagi.' },
-};
-
-export default function ErrorShow({ status = 500 }) {
-    const m = MESSAGES[status] ?? { title: 'Terjadi Kesalahan', desc: 'Terjadi kesalahan yang tidak terduga.' };
-
+/**
+ * Halaman error web yang datanya berasal dari App\Support\ErrorPage.
+ *
+ * Komponen ini sengaja tidak memakai CustomerLayout/CashierLayout agar tetap
+ * mandiri dan tidak berbenturan dengan area layout lain. Seluruh aksi datang
+ * dari server (status, title, description, actions).
+ */
+export default function ErrorPage({
+    status = 500,
+    title = 'Terjadi Kesalahan',
+    description = 'Terjadi kesalahan yang tidak terduga.',
+    actions = [],
+}) {
     return (
-        <div style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'center',
-            justifyContent: 'center', minHeight: '100vh', backgroundColor: GRAY_50,
-            fontFamily: 'Inter, system-ui, sans-serif', padding: 24, textAlign: 'center',
-        }}>
-            <div style={{ fontSize: 72, fontWeight: 700, color: ORANGE, marginBottom: 8 }}>
-                {status}
-            </div>
-            <h1 style={{ fontSize: 22, fontWeight: 600, color: INK_DARK, margin: '0 0 8px' }}>
-                {m.title}
-            </h1>
-            <p style={{ fontSize: 14, color: GRAY_600, margin: '0 0 20px', maxWidth: 360 }}>
-                {m.desc}
-            </p>
-            <button
-                onClick={() => window.location.reload()}
+        <main
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '100vh',
+                backgroundColor: GRAY_50,
+                fontFamily: 'Inter, system-ui, sans-serif',
+                padding: 24,
+                textAlign: 'center',
+            }}
+        >
+            <p
                 style={{
-                    fontSize: 14, fontWeight: 600, color: WHITE, background: ORANGE,
-                    borderRadius: 8, padding: '10px 20px', border: 'none', cursor: 'pointer',
+                    fontSize: 72,
+                    fontWeight: 700,
+                    color: ORANGE,
+                    margin: 0,
+                    lineHeight: 1,
+                }}
+                aria-hidden="true"
+            >
+                {status}
+            </p>
+
+            <h1
+                style={{
+                    fontSize: 22,
+                    fontWeight: 600,
+                    color: INK_DARK,
+                    margin: '16px 0 8px',
                 }}
             >
-                Muat Ulang
-            </button>
-        </div>
+                {title}
+            </h1>
+
+            <p
+                style={{
+                    fontSize: 14,
+                    color: GRAY_600,
+                    margin: '0 0 24px',
+                    maxWidth: 380,
+                    lineHeight: 1.6,
+                }}
+            >
+                {description}
+            </p>
+
+            {actions.length > 0 && (
+                <nav
+                    aria-label="Pilihan tindakan"
+                    style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}
+                >
+                    {actions.map((action) => (
+                        <a
+                            key={action.href}
+                            href={action.href}
+                            style={{
+                                fontSize: 14,
+                                fontWeight: 600,
+                                color: action.primary ? WHITE : INK_DARK,
+                                background: action.primary ? ORANGE : WHITE,
+                                border: action.primary ? 'none' : `1px solid ${GRAY_200}`,
+                                borderRadius: 8,
+                                padding: '10px 20px',
+                                textDecoration: 'none',
+                            }}
+                        >
+                            {action.label}
+                        </a>
+                    ))}
+                </nav>
+            )}
+        </main>
     );
 }

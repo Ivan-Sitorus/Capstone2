@@ -9,11 +9,13 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrackCashierHistory;
+use App\Support\ErrorPage;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,20 +65,33 @@ return Application::configure(basePath: dirname(__DIR__))
         // is now CSRF-verified. No endpoint needs a narrowed exemption.
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->respond(function (Response $response) {
+        $exceptions->respond(function (Response $response, Throwable $_exception, Request $request): Response {
             $status = $response->getStatusCode();
 
-            if (! config('app.debug')
-                && ! app()->runningUnitTests()
-                && in_array($status, [403, 404, 419, 500, 503], true)) {
-                $errorResponse = Inertia::render('Errors/Show', ['status' => $status])
-                    ->toResponse(request())
-                    ->setStatusCode($status);
+            if (! config('app.debug') && ErrorPage::supports($status)) {
+                $page = ErrorPage::payload($request, $status);
 
-                // Halaman error Inertia tidak mewarisi header dari exception
-                // aslinya; salin Retry-After agar klien tetap tahu kapan
-                // boleh mencoba lagi saat mode MAINTENANCE/READ_ONLY.
-                foreach (['Retry-After', 'Cache-Control', 'Pragma'] as $header) {
+                $errorResponse = match (true) {
+                    // Protokol Inertia: kirim page JSON agar klien merender
+                    // komponen Errors/Show tanpa memuat ulang dokumen penuh.
+                    $request->header('X-Inertia') !== null => Inertia::render('Errors/Show', $page)
+                        ->toResponse($request)
+                        ->setStatusCode($status),
+                    // API/JSON tidak boleh menerima HTML, termasuk saat route
+                    // atau controller melempar exception.
+                    $request->is('api/*') || $request->expectsJson() => response()->json(
+                        ['message' => $page['title']],
+                        $status,
+                    ),
+                    // Kunjungan web awal/kegagalan sebelum Inertia siap memakai
+                    // Blade minimal tanpa dependensi Vite.
+                    default => response()->view("errors.{$status}", ['status' => $status], $status),
+                };
+
+                // Kegagalan awal tidak mewarisi header dari exception aslinya;
+                // salin Retry-After agar klien tetap tahu kapan boleh mencoba
+                // lagi saat mode MAINTENANCE/READ_ONLY atau rate limit.
+                foreach (['Retry-After', 'Allow', 'Cache-Control', 'Pragma'] as $header) {
                     if ($response->headers->has($header)) {
                         $errorResponse->headers->set($header, $response->headers->get($header));
                     }
@@ -86,7 +101,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             // Exception keluar dari middleware pipeline, jadi header keamanan
-            // dipasang pada respons final (termasuk halaman error Inertia).
+            // dipasang pada respons final (termasuk halaman error Inertia/Blade).
             SecurityHeaders::apply($response);
 
             return $response;

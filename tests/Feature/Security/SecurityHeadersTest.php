@@ -69,7 +69,8 @@ class SecurityHeadersTest extends TestCase
 
         $response = $this->get('/halaman-yang-tidak-ada');
 
-        $response->assertNotFound();
+        $response->assertNotFound()
+            ->assertSee('Halaman Tidak Ditemukan');
         $this->assertSecurityHeaders($response);
     }
 
