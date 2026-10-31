@@ -8,16 +8,24 @@ use Filament\Support\RawJs;
 
 /**
  * Pembantu untuk semua input numerik di form Filament.
- * Memakai mask Alpine $money untuk format ribuan (titik) dan desimal (koma) otomatis.
- * Titik ribuan dihapus sebelum validasi/penyimpanan; koma desimal dinormalkan menjadi titik.
+ *
+ * Nilai yang ditampilkan memakai format Indonesia (titik ribuan, koma desimal)
+ * lewat mask Alpine $money, sedangkan nilai yang disimpan tetap kanonik
+ * (titik desimal, tanpa pemisah ribuan).
+ *
+ * Penting: JANGAN memakai numeric()/stripCharacters('.') bersamaan di sini.
+ * NumberStateCast milik numeric() membuang SEMUA titik saat hidrasi, sehingga
+ * nilai desimal DB seperti "0.015" berubah menjadi 15 (galat ×1000). Parsing
+ * Indonesia dilakukan eksplisit di normalizeState() dan formatting DB
+ * dilakukan eksplisit di formatState().
  */
 class NumericInput
 {
     /**
      * Terapkan konfigurasi numerik lengkap ke TextInput:
-     * numeric() (keyboard angka + validasi) + type text (agar mask bekerja)
-     * + mask ribuan/desimal + hapus titik + aturan dinamis (max + decimal/integer)
-     * + normalisasi koma ke titik.
+     * type text (agar mask bekerja) + inputmode + mask ribuan/desimal
+     * + format tampilan Indonesia + aturan dinamis (max + decimal/integer)
+     * + normalisasi input Indonesia saat validasi & penyimpanan.
      *
      * Menerima nama field (dibuat via TextInput::make()) atau TextInput yang sudah ada,
      * mengikuti idiom Builder Laravel: normalkan tipe union dengan pemeriksaan instanceof.
@@ -31,10 +39,10 @@ class NumericInput
         $input = $input instanceof TextInput ? $input : TextInput::make($input);
 
         return $input
-            ->numeric()
             ->type('text')
+            ->inputMode($precision > 0 ? 'decimal' : 'numeric')
             ->mask(static::mask($precision))
-            ->stripCharacters('.')
+            ->formatStateUsing(fn ($state) => static::formatState($state, $precision))
             ->extraInputAttributes([
                 'maxlength' => static::maxLengthFor($maxDigits, $precision),
             ])
@@ -118,10 +126,51 @@ class NumericInput
     }
 
     /**
-     * Ubah koma desimal (format Indonesia) menjadi titik untuk validasi numerik & DB.
+     * Format nilai kanonik dari DB (mis. "0.015", "2500") menjadi tampilan
+     * Indonesia (mis. "0,015", "2.500") untuk hidrasi form.
+     *
+     * Nilai kanonik memakai titik sebagai pemisah desimal, sehingga TIDAK boleh
+     * dibersihkan seperti input bermasker. number_format() yang menangani
+     * pemisah ribuan dan pembulatan presisi.
+     */
+    public static function formatState(mixed $state, int $precision): ?string
+    {
+        if ($state === null || $state === '') {
+            return null;
+        }
+
+        $number = is_numeric($state) ? (float) $state : static::parseMasked((string) $state);
+
+        return number_format($number, $precision, ',', '.');
+    }
+
+    /**
+     * Ubah nilai input bermasker Indonesia menjadi angka kanonik untuk
+     * validasi numerik & penyimpanan DB.
+     *
+     * Format Indonesia: titik = pemisah ribuan, koma = pemisah desimal.
+     * Contoh: "2.500" → 2500, "0,015" → 0.015, "1" → 1.
      */
     public static function normalizeState(mixed $state): mixed
     {
-        return is_string($state) ? str_replace(',', '.', $state) : $state;
+        if (! is_string($state)) {
+            return $state;
+        }
+
+        $state = trim($state);
+
+        if ($state === '') {
+            return null;
+        }
+
+        return static::parseMasked($state);
+    }
+
+    /**
+     * Parse string format Indonesia menjadi float.
+     */
+    private static function parseMasked(string $state): float
+    {
+        return (float) str_replace(',', '.', str_replace('.', '', $state));
     }
 }

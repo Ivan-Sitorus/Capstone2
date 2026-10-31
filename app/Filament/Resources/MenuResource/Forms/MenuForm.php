@@ -175,12 +175,15 @@ class MenuForm
                     TextInput::make('quantity_used')
                         ->label('Jumlah per Porsi')
                         ->required()
-                        ->numeric()
                         ->type('text')
+                        ->inputMode('decimal')
                         ->mask(fn (Get $get) => NumericInput::mask(
                             NumericInput::precisionForUnit($get('unit')),
                         ))
-                        ->stripCharacters('.')
+                        ->formatStateUsing(fn ($state, Get $get) => NumericInput::formatState(
+                            $state,
+                            NumericInput::precisionForUnit($get('unit')),
+                        ))
                         ->extraInputAttributes(fn (Get $get) => [
                             'maxlength' => NumericInput::maxLengthFor(
                                 maxDigits: 6,
