@@ -84,16 +84,15 @@ function MenuItemCard({
                     {menu.name}
                 </CardTitle>
 
-                <p className="type-price menu-card__price">
-                    <MoneyText value={effectivePrice} />
-                </p>
-
                 {hasDiscount && (
-                    <p className="menu-card__discount">
-                        <span className="menu-card__discount-dot" aria-hidden="true" />
-                        Harga diskon dari <MoneyText value={normalPrice} />
+                    <p className="menu-card__original">
+                        <MoneyText value={normalPrice} />
                     </p>
                 )}
+
+                <p className="type-price type-price--strong menu-card__price">
+                    <MoneyText className="type-price--strong" value={effectivePrice} />
+                </p>
 
                 <div className="menu-card__actions">
                     {cartItem ? (

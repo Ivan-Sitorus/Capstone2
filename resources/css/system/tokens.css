@@ -107,7 +107,7 @@
     --status-success-dot: var(--color-green-600);
     --status-success-bg: var(--color-green-100);
     --status-warning-fg: var(--color-amber-700);
-    --status-warning-dot: #fbbf24;
+    --status-warning-dot: var(--status-warning-fg);
     --status-warning-bg: var(--color-amber-100);
     --status-danger-fg: var(--color-red-700);
     --status-danger-dot: var(--color-red-600);

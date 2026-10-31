@@ -21,6 +21,7 @@ export default function About() {
                 <PageHeader
                     center
                     flush
+                    titleVariant="eyebrow"
                     title="Tentang"
                     subtitle={cafe?.name || appName}
                 />

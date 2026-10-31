@@ -1188,10 +1188,6 @@
     --badge-fg: var(--c-success-strong);
 }
 
-.order-card .order-card__status[data-tone='warning'] {
-    --badge-dot: var(--status-warning-fg);
-}
-
 .order-card__menu-wrap {
     position: relative;
 }

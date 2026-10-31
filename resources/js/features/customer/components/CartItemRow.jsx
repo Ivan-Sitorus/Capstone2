@@ -15,6 +15,7 @@ export default function CartItemRow({
     onDecrement,
 }) {
     const unitPrice = effectiveUnitPrice(item, discountAccess);
+    const hasUnitDiscount = unitPrice < item.price;
     const issue = quantityIssue(item, item.quantity, maxItemQuantity);
     const max = maxQuantityForItem(item, maxItemQuantity);
     const limitReached = item.quantity >= max;
@@ -36,12 +37,22 @@ export default function CartItemRow({
                 <CardTitle as="h3" size="sm" className="cart-item__name">
                     {item.name}
                 </CardTitle>
-                <p className="cart-item__meta">
-                    <MoneyText value={unitPrice} /> × {item.quantity}
-                </p>
-                <p className="type-price cart-item__subtotal">
-                    <MoneyText value={unitPrice * item.quantity} />
-                </p>
+                <div className="cart-item__pricing">
+                    {hasUnitDiscount && (
+                        <p className="cart-item__original">
+                            <MoneyText value={item.price} />
+                        </p>
+                    )}
+                    <p className="cart-item__meta">
+                        <MoneyText value={unitPrice} /> × {item.quantity}
+                    </p>
+                    <p className="type-price type-price--strong cart-item__subtotal">
+                        <MoneyText
+                            className="type-price--strong"
+                            value={unitPrice * item.quantity}
+                        />
+                    </p>
+                </div>
             </div>
 
             <div className="cart-item__actions">

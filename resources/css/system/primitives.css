@@ -58,14 +58,19 @@
 
 .ds-btn:focus-visible,
 .ds-icon-btn:focus-visible,
-.ds-input:focus-visible,
-.ds-textarea:focus-visible,
-.ds-select:focus-visible,
 .ds-stepper__btn:focus-visible,
 .ds-tabs__tab:focus-visible,
 .ds-modal__close:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
+}
+
+.ds-input:focus-visible,
+.ds-textarea:focus-visible,
+.ds-select:focus-visible {
+    outline: none;
+    border-color: var(--border-focus-neutral);
+    box-shadow: var(--focus-ring-neutral);
 }
 
 .ds-btn:disabled,

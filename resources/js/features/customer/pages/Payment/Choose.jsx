@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';
-import { ChevronLeft, Banknote, QrCode, MapPin, Wallet } from 'lucide-react';
+import { ChevronLeft, Banknote, QrCode, Wallet } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import {
     BodyText,
@@ -32,7 +32,7 @@ const METHODS = [
     {
         key: 'qris',
         title: 'QRIS',
-        desc: 'Scan QR code & upload bukti pembayaran',
+        desc: 'Scan QR code & upload bukti pembayaran (opsional)',
         Icon: QrCode,
     },
 ];
@@ -84,7 +84,7 @@ export default function PaymentChoose({ order, items, table_number }) {
             <div className="payment-page">
                 <PageHeader
                     title="Pilih Cara Bayar"
-                    subtitle={`Pesanan ${order.order_code}`}
+                    subtitle={table_number ? `Meja ${table_number}` : undefined}
                     leading={
                         <IconButton
                             label="Kembali ke keranjang"
@@ -94,14 +94,7 @@ export default function PaymentChoose({ order, items, table_number }) {
                             <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
                         </IconButton>
                     }
-                >
-                    {table_number && (
-                        <Subtitle className="page-header__subtitle">
-                            <MapPin size={12} strokeWidth={2} aria-hidden="true" /> Meja{' '}
-                            {table_number}
-                        </Subtitle>
-                    )}
-                </PageHeader>
+                />
 
                 <div className="payment-page__body">
                     <section className="payment-section">

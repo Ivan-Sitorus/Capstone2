@@ -75,7 +75,6 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
             <div className="qris-page">
                 <PageHeader
                     title="Pembayaran QRIS"
-                    subtitle={order.order_code || undefined}
                     leading={
                         <IconButton
                             label="Kembali ke pilihan pembayaran"

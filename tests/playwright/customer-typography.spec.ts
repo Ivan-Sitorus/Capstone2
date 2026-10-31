@@ -6,7 +6,7 @@ const PAGES = [
   { name: 'menu', path: '/pelanggan/menu', heading: 'QA Typography', eyebrow: false },
   { name: 'cart', path: '/pelanggan/keranjang', heading: 'Keranjang', eyebrow: true },
   { name: 'history', path: '/pelanggan/riwayat', heading: 'Riwayat', eyebrow: true },
-  { name: 'about', path: '/pelanggan/tentang', heading: 'Tentang', eyebrow: false },
+  { name: 'about', path: '/pelanggan/tentang', heading: 'Tentang', eyebrow: true },
 ] as const;
 
 async function seedCustomer(page: Page): Promise<void> {

@@ -6,12 +6,12 @@
  */
 import { useState, useEffect } from 'react';
 import { router, Head } from '@inertiajs/react';
-import { User, Phone, Check, MapPin } from 'lucide-react';
+import { User, Phone, Check } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import CafeLogo from '@/Components/Common/CafeLogo';
 import {
     BodyText,
     Button,
+    Card,
     CardTitle,
     Input,
     PageTitle,
@@ -89,10 +89,7 @@ export default function Identitas({ table }) {
                 </Head>
 
                 <main className="identity-page" data-variant="bare">
-                    <div className="identity-bare-card">
-                        <div className="identity-bare__logo">
-                            <CafeLogo alt="MinePOS" size={96} />
-                        </div>
+                    <Card className="identity-bare-card" padding="lg">
                         <PageTitle as="h1" className="identity-bare__title">
                             Scan QR Meja
                         </PageTitle>
@@ -102,7 +99,7 @@ export default function Identitas({ table }) {
                         <Subtitle className="identity-bare__hint">
                             Hubungi kasir jika membutuhkan bantuan.
                         </Subtitle>
-                    </div>
+                    </Card>
                 </main>
             </CustomerLayout>
         );
@@ -116,32 +113,20 @@ export default function Identitas({ table }) {
             </Head>
 
             <div className="identity-page">
-                <header className="identity-hero">
-                    <div className="identity-hero__logo">
-                        <CafeLogo alt="MinePOS" size={96} />
-                    </div>
-
-                    <div className="identity-hero__divider" aria-hidden="true">
-                        <span className="identity-hero__line" />
-                        <span className="identity-hero__dot" />
-                        <span className="identity-hero__bar" />
-                        <span className="identity-hero__dot" />
-                        <span className="identity-hero__line" />
-                    </div>
-                </header>
-
                 <main className="identity-main">
-                    <div className="identity-welcome">
-                        <PageTitle hero className="identity-welcome__title">
-                            Selamat Datang!
-                        </PageTitle>
-                        <SectionLabel as="span" className="table-pill">
-                            <MapPin size={12} aria-hidden="true" strokeWidth={2.5} />
-                            Meja No. {table.table_number}
+                    <header className="identity-intro">
+                        <SectionLabel as="p" className="identity-intro__label">
+                            Meja
                         </SectionLabel>
-                    </div>
+                        <PageTitle as="h1" hero className="identity-intro__title">
+                            Meja {table.table_number}
+                        </PageTitle>
+                        <Subtitle className="identity-intro__subtitle">
+                            Selamat datang! Lengkapi data diri untuk mulai memesan.
+                        </Subtitle>
+                    </header>
 
-                    <section className="ds-card identity-card">
+                    <Card as="section" className="identity-card" padding="none">
                         <Input
                             label="Nama"
                             type="text"
@@ -198,7 +183,7 @@ export default function Identitas({ table }) {
                                 Masuk
                             </Button>
                         </div>
-                    </section>
+                    </Card>
                 </main>
             </div>
         </CustomerLayout>
