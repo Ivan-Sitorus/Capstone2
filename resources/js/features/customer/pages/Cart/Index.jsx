@@ -61,7 +61,7 @@ export default function CustomerCart() {
                     flush
                     titleVariant="eyebrow"
                     title="Keranjang"
-                    subtitle={`Item Tersimpan: ${count}`}
+                    subtitle={count > 0 ? `Item Tersimpan: ${count}` : undefined}
                 />
 
                 <CustomerCartPanel variant="page" maxItemQuantity={maxItemQuantity} />

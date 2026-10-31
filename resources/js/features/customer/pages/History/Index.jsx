@@ -3,11 +3,13 @@
  *
  * Data: props Inertia + poll 30 detik + sessionStorage.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Head, usePoll } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
+import useCart from '@/features/customer/hooks/useCart';
+import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { formatDate, formatTime } from '@/helpers';
 import {
     Button,
@@ -56,10 +58,16 @@ function groupByDate(orders, fmtDate) {
 }
 
 export default function CustomerRiwayat({ orders: paginator = null }) {
-    const orders = paginator?.data ?? [];
+    const paginatorData = paginator?.data;
+    const orders = useMemo(() => paginatorData ?? [], [paginatorData]);
     const totalOrders = paginator?.total ?? 0;
     const [activeTab, setActiveTab] = useState('all');
     const [receiptOrder, setReceiptOrder] = useState(null);
+    const { clearCart } = useCart();
+
+    useEffect(() => {
+        reconcilePendingOrder(orders, clearCart);
+    }, [orders, clearCart]);
 
     const sessionName = (() => {
         try {

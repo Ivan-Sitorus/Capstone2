@@ -177,11 +177,6 @@ const useCartStore = create((set, get) => ({
             return { items: [...state.items, itemFromMenu(menu)] };
         }),
 
-    removeItem: (menuId) =>
-        set((state) => ({
-            items: state.items.filter((item) => item.menuId !== menuId),
-        })),
-
     updateQty: (menuId, quantity) =>
         set((state) => ({
             items:

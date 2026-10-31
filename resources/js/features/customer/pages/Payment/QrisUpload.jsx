@@ -9,7 +9,6 @@ import { router, Head } from '@inertiajs/react';
 import axios from 'axios';
 import { ChevronLeft, Camera, Send, CheckCircle } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import useCart from '@/features/customer/hooks/useCart';
 import {
     BodyText,
     Button,
@@ -28,7 +27,6 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState(rejectedMessage ?? '');
     const [uploaded, setUploaded] = useState(false);
-    const { clearCart } = useCart();
 
     function handleFileChange(event) {
         const selected = event.target.files[0];
@@ -60,7 +58,6 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
             await axios.post(route('customer.payment.qris-proof', { order: order.id }), formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
-            clearCart();
             setUploaded(true);
         } catch (err) {
             setError(err.response?.data?.message ?? 'Upload gagal. Coba lagi.');

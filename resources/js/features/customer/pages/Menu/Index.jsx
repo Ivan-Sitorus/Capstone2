@@ -351,6 +351,14 @@ export default function CustomerMenu({ categories, table }) {
                     )}
                 </div>
 
+                {filtered.length > 0 && (
+                    <div className="menu-page__group-head">
+                        <SectionLabel as="h2" className="menu-group__label">
+                            {filtered.length} Menu
+                        </SectionLabel>
+                    </div>
+                )}
+
                 <div className="menu-page__layout">
                     <div className="menu-page__main">
                         {filtered.length === 0 ? (
@@ -360,14 +368,7 @@ export default function CustomerMenu({ categories, table }) {
                                 description="Coba kata kunci atau kategori lain."
                             />
                         ) : (
-                            <div className="menu-group">
-                                <div className="menu-group__head">
-                                    <SectionLabel as="h2" className="menu-group__label">
-                                        {filtered.length} Menu
-                                    </SectionLabel>
-                                </div>
-                                <div className="menu-grid">{visible.map(renderCard)}</div>
-                            </div>
+                            <div className="menu-grid">{visible.map(renderCard)}</div>
                         )}
 
                         {filtered.length > CHUNK_SIZE && (
@@ -412,7 +413,7 @@ export default function CustomerMenu({ categories, table }) {
                         <div className="cart-bar__summary">
                             <span className="cart-bar__icon">
                                 <ShoppingBag size={22} aria-hidden="true" />
-                                <NavCountBadge count={count} className="cart-bar__badge" />
+                                <NavCountBadge count={count} max={9} className="cart-bar__badge" />
                             </span>
                             <span className="cart-bar__text">
                                 <span className="cart-bar__count">{count} item di keranjang</span>

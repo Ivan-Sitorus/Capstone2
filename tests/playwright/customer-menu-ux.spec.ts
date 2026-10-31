@@ -81,7 +81,7 @@ test.describe('customer menu search', () => {
       await search.focus();
       await expect
         .poll(() => field.evaluate((element) => getComputedStyle(element).boxShadow))
-        .toContain('rgba(196, 83, 28');
+        .toContain('rgba(68, 64, 60');
 
       await expect(page.getByText(/Semua/).first()).toBeVisible();
       expect(await documentOverflow(page)).toBeLessThanOrEqual(1);

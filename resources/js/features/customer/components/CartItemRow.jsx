@@ -1,10 +1,10 @@
-import { Coffee, Minus, Plus, Trash2 } from 'lucide-react';
+import { Coffee, Minus, Plus } from 'lucide-react';
 import {
     effectiveUnitPrice,
     maxQuantityForItem,
     quantityIssue,
 } from '@/features/customer/lib/cartRules';
-import { Card, CardTitle, IconButton, MoneyText } from '@/Components/ui/ds';
+import { Card, CardTitle, MoneyText } from '@/Components/ui/ds';
 
 export default function CartItemRow({
     item,
@@ -13,13 +13,14 @@ export default function CartItemRow({
     loading,
     onIncrement,
     onDecrement,
-    onRemove,
 }) {
     const unitPrice = effectiveUnitPrice(item, discountAccess);
     const issue = quantityIssue(item, item.quantity, maxItemQuantity);
     const max = maxQuantityForItem(item, maxItemQuantity);
     const limitReached = item.quantity >= max;
     const hintId = `cart-item-hint-${item.menuId}`;
+    const decrementLabel =
+        item.quantity <= 1 ? `Hapus ${item.name}` : `Kurangi ${item.name}`;
 
     return (
         <Card as="article" className="cart-item" padding="none">
@@ -41,17 +42,6 @@ export default function CartItemRow({
                 <p className="type-price cart-item__subtotal">
                     <MoneyText value={unitPrice * item.quantity} />
                 </p>
-                {issue && (
-                    <p
-                        id={hintId}
-                        className="cart-item__hint"
-                        data-tone={issue.tone}
-                        role="status"
-                        aria-live="polite"
-                    >
-                        {issue.message}
-                    </p>
-                )}
             </div>
 
             <div className="cart-item__actions">
@@ -67,7 +57,7 @@ export default function CartItemRow({
                         data-action="decrement"
                         onClick={() => onDecrement(item)}
                         aria-disabled={loading || undefined}
-                        aria-label={`Kurangi ${item.name}`}
+                        aria-label={decrementLabel}
                     >
                         <Minus size={14} aria-hidden="true" />
                     </button>
@@ -87,15 +77,17 @@ export default function CartItemRow({
                     </button>
                 </div>
 
-                <IconButton
-                    label={`Hapus ${item.name}`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onRemove(item)}
-                    disabled={loading}
-                >
-                    <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
-                </IconButton>
+                {issue && (
+                    <p
+                        id={hintId}
+                        className="cart-item__hint"
+                        data-tone={issue.tone}
+                        role="status"
+                        aria-live="polite"
+                    >
+                        {issue.message}
+                    </p>
+                )}
             </div>
         </Card>
     );

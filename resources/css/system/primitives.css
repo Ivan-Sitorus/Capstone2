@@ -325,8 +325,8 @@
 }
 
 .ds-searchbox:focus-within {
-    border-color: var(--border-accent);
-    box-shadow: var(--focus-ring);
+    border-color: var(--border-focus-neutral);
+    box-shadow: var(--focus-ring-neutral);
 }
 
 .ds-searchbox__icon {
@@ -336,7 +336,7 @@
 }
 
 .ds-searchbox:focus-within .ds-searchbox__icon {
-    color: var(--text-brand);
+    color: var(--text-primary);
 }
 
 .ds-searchbox__input {
@@ -381,7 +381,7 @@
 
 .ds-searchbox__clear:focus-visible {
     outline: none;
-    box-shadow: var(--focus-ring);
+    box-shadow: var(--focus-ring-neutral);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -756,7 +756,7 @@
     width: 36px;
     height: 36px;
     padding: 0;
-    border: none;
+    border: 1px solid transparent;
     border-radius: var(--radius-xs);
     background: var(--surface-raised);
     color: var(--text-secondary);
@@ -774,12 +774,18 @@
     color: var(--action-primary-fg);
 }
 
-.ds-stepper__btn:hover:not(:disabled) {
-    background: var(--surface-page);
-}
+@media (hover: hover) and (pointer: fine) {
+    .ds-stepper__btn:hover:not(:disabled) {
+        background: var(--state-hover-bg);
+        border-color: var(--state-hover-border);
+        color: var(--state-hover-fg);
+    }
 
-.ds-stepper__btn[data-action='increment']:hover:not(:disabled) {
-    background: var(--action-primary-bg-hover);
+    .ds-stepper__btn[data-action='increment']:hover:not(:disabled) {
+        background: var(--action-primary-bg-hover);
+        border-color: var(--action-primary-bg-hover);
+        color: var(--action-primary-fg);
+    }
 }
 
 .ds-stepper__btn:disabled {
@@ -845,8 +851,9 @@
 
 @media (hover: hover) and (pointer: fine) {
     .ds-tabs__tab:hover:not([aria-selected='true']) {
-        background: var(--surface-sunken);
-        color: var(--text-primary);
+        background: var(--state-hover-bg);
+        border-color: var(--state-hover-border);
+        color: var(--state-hover-fg);
     }
 }
 

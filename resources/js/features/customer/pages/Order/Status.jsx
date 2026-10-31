@@ -7,6 +7,8 @@
 import { useEffect } from 'react';
 import { router, usePoll } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import useCart from '@/features/customer/hooks/useCart';
+import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { formatDate, formatTime } from '@/helpers';
 import { Button, Card, CardTitle, MoneyText, PageTitle, Subtitle } from '@/Components/ui/ds';
 
@@ -22,6 +24,11 @@ const STATUS_CONFIG = {
 
 export default function OrderStatus({ order }) {
     const config = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.pending;
+    const { clearCart } = useCart();
+
+    useEffect(() => {
+        reconcilePendingOrder([order], clearCart);
+    }, [order, clearCart]);
 
     const shouldPoll = !['completed', 'cancelled'].includes(order.status);
     const { start, stop } = usePoll(

@@ -93,6 +93,14 @@
     --action-disabled-bg: var(--color-stone-100);
     --action-disabled-fg: var(--color-stone-600);
     --focus-ring: 0 0 0 3px rgba(196, 83, 28, 0.38);
+    /* Netral untuk kontrol yang mengikuti chip aktif (bukan aksen coral). */
+    --focus-ring-neutral: 0 0 0 3px rgba(68, 64, 60, 0.28);
+    --border-focus-neutral: var(--color-stone-700);
+
+    /* ── Hover state (chip, tab riwayat, nav, kontrol keranjang) ─ */
+    --state-hover-bg: var(--surface-sunken);
+    --state-hover-border: var(--border-strong);
+    --state-hover-fg: var(--text-primary);
 
     /* ── Status (dot + tint + border) ────────────────────────── */
     --status-success-fg: var(--color-green-700);

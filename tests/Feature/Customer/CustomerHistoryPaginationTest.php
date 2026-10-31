@@ -53,17 +53,17 @@ class CustomerHistoryPaginationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/History/Index')
-                ->has('orders.data', 25)
+                ->has('orders.data', 10)
                 ->where('orders.current_page', 1)
-                ->where('orders.last_page', 2)
-                ->where('orders.per_page', 25)
+                ->where('orders.last_page', 3)
+                ->where('orders.per_page', 10)
                 ->where('orders.total', 30)
                 ->where('orders.data.0.id', $ids[0])
-                ->where('orders.data.24.id', $ids[24])
+                ->where('orders.data.9.id', $ids[9])
             );
     }
 
-    public function test_customer_history_second_page_returns_the_remaining_orders(): void
+    public function test_customer_history_second_page_returns_the_next_orders(): void
     {
         $ids = $this->makeNewestFirstOrders(30);
 
@@ -72,43 +72,41 @@ class CustomerHistoryPaginationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/History/Index')
-                ->has('orders.data', 5)
+                ->has('orders.data', 10)
                 ->where('orders.current_page', 2)
-                ->where('orders.last_page', 2)
+                ->where('orders.last_page', 3)
                 ->where('orders.total', 30)
-                ->where('orders.data.0.id', $ids[25])
-                ->where('orders.data.4.id', $ids[29])
+                ->where('orders.data.0.id', $ids[10])
+                ->where('orders.data.9.id', $ids[19])
             );
     }
 
     public function test_customer_history_honours_configured_page_size(): void
     {
-        config(['limits.per_page' => 10]);
+        config(['limits.customer_history_per_page' => 4]);
 
-        $this->makeNewestFirstOrders(14);
+        $this->makeNewestFirstOrders(6);
 
         $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
             ->get(route('customer.history'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('orders.data', 10)
-                ->where('orders.per_page', 10)
-                ->where('orders.total', 14)
+                ->has('orders.data', 4)
+                ->where('orders.per_page', 4)
+                ->where('orders.total', 6)
             );
 
         $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
             ->get(route('customer.history', ['page' => 2]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('orders.data', 4)
+                ->has('orders.data', 2)
                 ->where('orders.current_page', 2)
             );
     }
 
     public function test_customer_history_page_links_preserve_date_filters(): void
     {
-        config(['limits.per_page' => 10]);
-
         $this->makeNewestFirstOrders(14);
 
         $response = $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])

@@ -7,7 +7,6 @@
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';
-import useCart from '@/features/customer/hooks/useCart';
 import { ChevronLeft, Banknote, QrCode, MapPin, Wallet } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import {
@@ -44,7 +43,6 @@ export default function PaymentChoose({ order, items, table_number }) {
     const [error, setError] = useState('');
     const [showCashModal, setShowCashModal] = useState(false);
     const [cashOrderCode, setCashOrderCode] = useState('');
-    const { clearCart } = useCart();
 
     async function handleSubmit() {
         if (!selected || loading) return;
@@ -54,7 +52,6 @@ export default function PaymentChoose({ order, items, table_number }) {
             if (selected === 'cash') {
                 const res = await axios.post(route('customer.payment.cash', { order: order.id }));
                 setCashOrderCode(res.data.order_code ?? '');
-                clearCart();
                 setShowCashModal(true);
             } else {
                 await axios.post(route('customer.payment.qris-init', { order: order.id }));

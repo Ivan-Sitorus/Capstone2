@@ -29,6 +29,10 @@ return [
     // riwayat, piutang, riwayat pelanggan).
     'per_page' => (int) env('LIMIT_PER_PAGE', 25),
 
+    // Riwayat pelanggan memakai halaman ringkas agar daftar pesanan tidak
+    // memanjang dan filter tanggal tetap terbawa di tautan pagination.
+    'customer_history_per_page' => (int) env('LIMIT_CUSTOMER_HISTORY_PER_PAGE', 10),
+
     // Batas jumlah per item pada pesanan QR pelanggan. Disamakan dengan
     // batas kasir (`StoreOrderRequest`) dan dibagikan ke frontend lewat prop
     // Inertia `limits.customer_max_item_quantity`. Stok tetap menjadi batas

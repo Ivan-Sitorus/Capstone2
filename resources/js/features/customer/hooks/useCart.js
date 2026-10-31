@@ -12,7 +12,6 @@ export default function useCart() {
     const hydrated  = useCartStore(s => s.hydrated);
     const setTable  = useCartStore(s => s.setTable);
     const addItem   = useCartStore(s => s.addItem);
-    const removeItem= useCartStore(s => s.removeItem);
     const updateQty  = useCartStore(s => s.updateQty);
     const refreshItems = useCartStore(s => s.refreshItems);
     const clearCart  = useCartStore(s => s.clearCart);
@@ -20,7 +19,7 @@ export default function useCart() {
     const count      = useCartStore(s => s.count());
 
     return {
-        items, tableCode, hydrated, setTable, addItem, removeItem, updateQty,
+        items, tableCode, hydrated, setTable, addItem, updateQty,
         refreshItems, clearCart, total, count,
     };
 }

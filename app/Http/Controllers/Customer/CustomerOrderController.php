@@ -48,7 +48,7 @@ class CustomerOrderController extends Controller
         // request. Parameter query `?phone=` yang dikendalikan penyerang diabaikan
         // agar endpoint tidak dapat dipakai membaca pesanan pelanggan lain.
         $phone = CustomerSession::phone();
-        $perPage = max(1, (int) config('limits.per_page', 25));
+        $perPage = max(1, (int) config('limits.customer_history_per_page', 10));
 
         $orders = $phone === null
             ? new LengthAwarePaginator([], 0, $perPage)

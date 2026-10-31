@@ -7,11 +7,18 @@
 import { useEffect } from 'react';
 import { router, usePoll } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import useCart from '@/features/customer/hooks/useCart';
+import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { BodyText, Button, Card, MoneyText, PageTitle, Subtitle } from '@/Components/ui/ds';
 
 export default function QrisStatus({ order }) {
     const isRejected = order.status === 'pending' && !!order.rejection_note;
     const isDone = order.status === 'completed';
+    const { clearCart } = useCart();
+
+    useEffect(() => {
+        reconcilePendingOrder([order], clearCart);
+    }, [order, clearCart]);
 
     const shouldPoll = !isDone && !isRejected;
     const { start, stop } = usePoll(
