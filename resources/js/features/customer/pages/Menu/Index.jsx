@@ -5,13 +5,17 @@
  * Side effects: update cart store, sessionStorage cleanup, Inertia navigation.
  */
 import { useState, useEffect, useMemo } from 'react';
-import { router, Head, usePoll } from '@inertiajs/react';
+import { router, Head, usePoll, usePage } from '@inertiajs/react';
 import { Search, ShoppingBag, Coffee } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
 import useCart from '@/features/customer/hooks/useCart';
 import {
-    Badge,
-    BodyText,
+    normalizeMaxItemQuantity,
+    maxQuantityForMenu,
+} from '@/features/customer/lib/cartRules';
+import { useIsMobile } from '@/Hooks/useMediaQuery';
+import {
     Button,
     Card,
     CardTitle,
@@ -38,6 +42,7 @@ function MenuItemCard({
     onDecrement,
     priority = false,
     hasDiscountAccess = false,
+    maxItemQuantity,
 }) {
     const normalPrice = Number(menu.price);
     const discountedPrice = menu.discounted_price != null ? Number(menu.discounted_price) : null;
@@ -49,6 +54,7 @@ function MenuItemCard({
     const effectivePrice = hasDiscount ? discountedPrice : normalPrice;
     const availability = getMenuAvailability(menu);
     const soldOut = !availability.available;
+    const maxQuantity = maxQuantityForMenu(menu, maxItemQuantity);
 
     return (
         <article className="menu-card">
@@ -92,7 +98,7 @@ function MenuItemCard({
                             <QuantityStepper
                                 value={cartItem.quantity}
                                 min={0}
-                                max={soldOut ? 0 : (availability.servings ?? undefined)}
+                                max={maxQuantity}
                                 disabled={soldOut}
                                 onIncrement={onIncrement}
                                 onDecrement={onDecrement}
@@ -122,15 +128,19 @@ export default function CustomerMenu({ categories, table }) {
     const [customer, setCustomer] = useState(null);
     const [ready, setReady] = useState(false);
     const [logoFailed, setLogoFailed] = useState(false);
+    const { limits } = usePage().props;
+    const maxItemQuantity = normalizeMaxItemQuantity(limits?.customer_max_item_quantity);
+    const isMobile = useIsMobile();
 
     usePoll(60_000, { only: ['categories'] }, { keepAlive: false });
 
-    const { items, addItem, updateQty, setTable, total, count } = useCart();
+    const { items, addItem, updateQty, setTable, clearCart, total, count } = useCart();
 
     useEffect(() => {
         try {
             const saved = sessionStorage.getItem('minepos_customer');
             if (!saved) {
+                clearCart();
                 const fallback = table?.short_code ?? '';
                 router.visit(
                     fallback
@@ -142,6 +152,7 @@ export default function CustomerMenu({ categories, table }) {
             const data = JSON.parse(saved);
             if (!data.name) {
                 sessionStorage.removeItem('minepos_customer');
+                clearCart();
                 const fallback = table?.short_code ?? '';
                 router.visit(
                     fallback
@@ -152,6 +163,7 @@ export default function CustomerMenu({ categories, table }) {
             }
             if (table?.short_code && data.tableCode !== table.short_code) {
                 sessionStorage.removeItem('minepos_customer');
+                clearCart();
                 router.visit(route('customer.entry', { meja: table.short_code }));
                 return;
             }
@@ -159,9 +171,10 @@ export default function CustomerMenu({ categories, table }) {
             setTable(table?.short_code ?? data.tableCode ?? null);
             setReady(true);
         } catch (_) {
+            clearCart();
             router.visit(route('customer.entry'));
         }
-    }, [table?.short_code, setTable]);
+    }, [table?.short_code, setTable, clearCart]);
 
     const cartMap = useMemo(() => {
         const map = {};
@@ -204,6 +217,7 @@ export default function CustomerMenu({ categories, table }) {
                 priority={index < 4}
                 cartItem={cartMap[menu.id]}
                 hasDiscountAccess={!!customer?.hasDiscountAccess}
+                maxItemQuantity={maxItemQuantity}
                 onAdd={() => addItem(menu)}
                 onIncrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) + 1)}
                 onDecrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) - 1)}
@@ -334,64 +348,22 @@ export default function CustomerMenu({ categories, table }) {
                         )}
                     </div>
 
-                    {/* Dua kolom di tablet/desktop: ringkasan keranjang sticky */}
-                    <aside className="cart-aside" aria-label="Ringkasan keranjang">
+                    {/* Dua kolom di tablet/desktop: aside adalah surface cart penuh */}
+                    <aside className="cart-aside" aria-label="Keranjang">
                         <Card className="cart-aside__inner" padding="none">
-                            <CardTitle as="h2" className="cart-aside__title">
-                                <span>Keranjang</span>
-                                <Badge tone="brand">{count} item</Badge>
-                            </CardTitle>
-
-                            {items.length === 0 ? (
-                                <BodyText className="cart-aside__empty">
-                                    Belum ada item. Tambahkan menu untuk melihat ringkasan di sini.
-                                </BodyText>
-                            ) : (
-                                <div className="cart-aside__items">
-                                    {items.map((item) => (
-                                        <div className="cart-aside__item" key={item.menuId}>
-                                            <span className="cart-aside__item-name">
-                                                <span className="cart-aside__item-qty">
-                                                    {item.quantity}×
-                                                </span>{' '}
-                                                {item.name}
-                                            </span>
-                                            <span className="cart-aside__item-price">
-                                                <MoneyText
-                                                    value={
-                                                        (customer?.hasDiscountAccess &&
-                                                        item.discountedPrice != null &&
-                                                        item.discountedPrice > 0 &&
-                                                        item.discountedPrice < item.price
-                                                            ? item.discountedPrice
-                                                            : item.price) * item.quantity
-                                                    }
-                                                />
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-
-                            <div className="type-price type-price--strong cart-aside__total">
-                                <span>Total</span>
-                                <MoneyText className="type-price--strong" value={total} />
-                            </div>
-
-                            <Button
-                                block
-                                disabled={items.length === 0}
-                                onClick={() => router.visit(route('customer.cart'))}
-                            >
-                                Lihat Keranjang
-                            </Button>
+                            <CustomerCartPanel
+                                variant="aside"
+                                menus={allMenus}
+                                maxItemQuantity={maxItemQuantity}
+                                hasDiscountAccess={!!customer?.hasDiscountAccess}
+                            />
                         </Card>
                     </aside>
                 </div>
             </div>
 
             {/* ── Cart bar (mobile) ── */}
-            {count > 0 && (
+            {isMobile && count > 0 && (
                 <div className="cart-bar">
                     <div className="cart-bar__inner">
                         <div className="cart-bar__summary">

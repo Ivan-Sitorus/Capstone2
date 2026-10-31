@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import BottomNav from '@/features/customer/components/BottomNav';
+import useCartStore from '@/features/customer/store/cartStore';
 import { Toast, ToastRegion } from '@/Components/ui/ds';
 
 /**
@@ -10,6 +11,14 @@ import { Toast, ToastRegion } from '@/Components/ui/ds';
 export default function CustomerLayout({ children, activeTab = 'menu', showBottomNav = true }) {
     const { flash } = usePage().props;
     const [info, setInfo] = useState(null);
+
+    useEffect(() => {
+        try {
+            if (!sessionStorage.getItem('minepos_customer')) {
+                useCartStore.getState().clearCart();
+            }
+        } catch (_) {}
+    }, []);
 
     /* ── Flash info toast ── */
     useEffect(() => {

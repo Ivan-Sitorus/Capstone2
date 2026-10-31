@@ -632,6 +632,46 @@ body {
     }
 }
 
+/* ── Cart panel (mobile page + desktop aside) ──────────────── */
+.cart-panel {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.cart-panel__head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cart-panel__title {
+    margin: 0;
+}
+
+.cart-panel__subtitle {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.cart-panel__items {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.cart-panel__summary {
+    margin-top: var(--space-1);
+}
+
+.cart-panel__empty {
+    margin: 0;
+    color: var(--text-muted);
+}
+
 /* ── Tablet cart aside (>= 768) ─────────────────────────────── */
 .cart-aside {
     display: none;
@@ -643,80 +683,52 @@ body {
     display: flex;
     width: 100%;
     flex-direction: column;
-    gap: var(--space-3);
     padding: var(--space-4);
     overflow: hidden;
 }
 
-.cart-aside__title {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    margin: 0;
+.cart-aside .cart-panel {
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
-.cart-aside__items {
-    display: flex;
+.cart-aside .cart-panel__items {
     flex: 1 1 auto;
-    flex-direction: column;
-    gap: var(--space-2);
     min-height: 0;
+    padding-right: var(--space-1);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
 }
 
-.cart-aside__item {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding-bottom: var(--space-2);
+.cart-aside .cart-item {
+    padding: 0 0 var(--space-3);
+    border: 0;
     border-bottom: 1px solid var(--border-subtle);
-    font-size: var(--text-base);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
 }
 
-.cart-aside__item:last-child {
-    border-bottom: 0;
+.cart-aside .cart-item:last-child {
     padding-bottom: 0;
+    border-bottom: 0;
 }
 
-.cart-aside__item-name {
-    min-width: 0;
-    color: var(--text-secondary);
-    overflow-wrap: anywhere;
+.cart-aside .cart-item__thumb {
+    display: none;
 }
 
-.cart-aside__item-qty {
-    font-weight: var(--weight-semibold);
-    color: var(--text-primary);
+.cart-aside .cart-item__actions {
+    gap: var(--space-1);
 }
 
-.cart-aside__item-price {
-    flex-shrink: 0;
-    font-weight: var(--weight-semibold);
-    font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
-}
-
-.cart-aside__empty {
-    margin: 0;
-    color: var(--text-muted);
-}
-
-.cart-aside__total {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: space-between;
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--border-subtle);
-}
-
-.cart-aside__inner > .ds-btn {
-    flex-shrink: 0;
+.cart-aside .summary {
+    padding: 0;
+    margin-top: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
 }
 
 /* ── Cart page ──────────────────────────────────────────────── */
@@ -779,8 +791,39 @@ body {
     margin: 0;
 }
 
-.cart-item__stepper {
+.cart-item__actions {
+    display: flex;
     flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+.cart-item__hint {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+    color: var(--text-muted);
+}
+
+.cart-item__hint[data-tone='danger'] {
+    color: var(--status-danger-fg);
+    font-weight: var(--weight-medium);
+}
+
+.cart-qty .ds-stepper__btn[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cart-qty .ds-stepper__btn[aria-disabled='true']:hover {
+    background: var(--surface-raised);
+}
+
+.cart-qty .ds-stepper__btn[data-action='increment'][aria-disabled='true'],
+.cart-qty .ds-stepper__btn[data-action='increment'][aria-disabled='true']:hover {
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
 }
 
 .summary {

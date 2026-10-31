@@ -1,98 +1,53 @@
 /**
- * Halaman keranjang pelanggan: ubah jumlah, cek diskon sesi, dan kirim pesanan.
+ * Halaman keranjang pelanggan (mobile).
  *
- * Data: store keranjang (Zustand) + sessionStorage.
- * Side effects: POST pesanan, update store keranjang.
+ * Desktop memakai aside keranjang di halaman menu sebagai surface checkout,
+ * jadi rute ini mengalihkan ke /pelanggan/menu pada layar >= 768px.
+ *
+ * Data: store keranjang (Zustand) + sessionStorage + props Inertia `limits`.
+ * Side effects: rehidrasi meja, redirect desktop.
  */
-import { useState, useEffect } from 'react';
-import { router, Head } from '@inertiajs/react';
-import axios from 'axios';
-import { Coffee } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { router, Head, usePage } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
 import useCart from '@/features/customer/hooks/useCart';
-import { formatRupiah } from '@/helpers';
-import {
-    Button,
-    Card,
-    CardTitle,
-    EmptyState,
-    MoneyText,
-    PageHeader,
-    QuantityStepper,
-    SectionLabel,
-} from '@/Components/ui/ds';
+import { normalizeMaxItemQuantity } from '@/features/customer/lib/cartRules';
+import { useIsMobile } from '@/Hooks/useMediaQuery';
+import { PageHeader } from '@/Components/ui/ds';
+
+function readCustomerSession() {
+    try {
+        const raw = window.sessionStorage.getItem('minepos_customer');
+        return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+        return null;
+    }
+}
 
 export default function CustomerCart() {
-    const { items, tableCode, updateQty, total, count } = useCart();
-    const [loading, setLoading] = useState(false);
-    const [errorMsg, setErrorMsg] = useState('');
-    const [hasDiscountAccess, setHasDiscountAccess] = useState(false);
-
-    const isEmpty = items.length === 0;
+    const isMobile = useIsMobile();
+    const { limits } = usePage().props;
+    const maxItemQuantity = normalizeMaxItemQuantity(limits?.customer_max_item_quantity);
+    const { setTable, hydrated, count } = useCart();
+    const [customer] = useState(readCustomerSession);
 
     useEffect(() => {
-        try {
-            const saved = sessionStorage.getItem('minepos_customer');
-            if (saved) setHasDiscountAccess(JSON.parse(saved).hasDiscountAccess === true);
-        } catch (_) {
-            /* data sesi tidak valid: anggap tanpa diskon */
-        }
-    }, []);
+        setTable(customer?.tableCode ?? null);
+    }, [customer, setTable]);
 
-    const unitPriceOf = (item) => {
-        const discounted = item.discountedPrice;
-        return hasDiscountAccess && discounted != null && discounted > 0 && discounted < item.price
-            ? discounted
-            : item.price;
-    };
-    const discountTotal = items.reduce(
-        (sum, item) => sum + (item.price - unitPriceOf(item)) * item.quantity,
-        0,
-    );
-    const grandTotal = total - discountTotal;
+    useEffect(() => {
+        if (!hydrated || isMobile) return;
 
-    const handleIncrement = (menuId) => {
-        const item = items.find((entry) => entry.menuId === menuId);
-        if (item) updateQty(menuId, item.quantity + 1);
-    };
-    const handleDecrement = (menuId) => {
-        const item = items.find((entry) => entry.menuId === menuId);
-        if (item) updateQty(menuId, item.quantity - 1);
-    };
+        router.visit(
+            customer?.tableCode
+                ? route('customer.menu', { meja: customer.tableCode })
+                : route('customer.menu'),
+            { replace: true },
+        );
+    }, [customer, hydrated, isMobile]);
 
-    async function handleCheckout() {
-        if (isEmpty) return;
-        setErrorMsg('');
-        let customer = null;
-        try {
-            customer = JSON.parse(sessionStorage.getItem('minepos_customer') || 'null');
-        } catch (_) {
-            customer = null;
-        }
-        if (!customer?.name) {
-            router.visit(route('customer.menu', tableCode ? { meja: tableCode } : {}));
-            return;
-        }
-        setLoading(true);
-        try {
-            const res = await axios.post(route('customer.order.store'), {
-                customer_name: customer.name,
-                customer_phone: customer.phone || null,
-                table_code: customer.tableCode,
-                has_discount_access: hasDiscountAccess,
-                items: items.map((item) => ({ menu_id: item.menuId, quantity: item.quantity })),
-            });
-            router.visit(route('customer.payment.choose', { order: res.data.order_id }));
-        } catch (err) {
-            const msg =
-                err.response?.data?.message ??
-                err.response?.data?.errors ??
-                'Terjadi kesalahan. Coba lagi.';
-            setErrorMsg(typeof msg === 'object' ? Object.values(msg).flat().join(' ') : msg);
-        } finally {
-            setLoading(false);
-        }
-    }
+    if (!hydrated || !isMobile) return null;
 
     return (
         <CustomerLayout activeTab="cart">
@@ -105,120 +60,10 @@ export default function CustomerCart() {
                     center
                     flush
                     title="Keranjang"
-                    subtitle={isEmpty ? 'Belum ada item' : `${count} item tersimpan`}
+                    subtitle={`Item Tersimpan: ${count}`}
                 />
 
-                {isEmpty ? (
-                    <EmptyState
-                        icon={<Coffee size={30} strokeWidth={1.5} />}
-                        title="Keranjang Kosong"
-                        description="Tambahkan menu favoritmu dari halaman menu"
-                        action={
-                            <Button
-                                onClick={() =>
-                                    router.visit(
-                                        route(
-                                            'customer.menu',
-                                            tableCode ? { meja: tableCode } : {},
-                                        ),
-                                    )
-                                }
-                            >
-                                Kembali ke Menu
-                            </Button>
-                        }
-                    />
-                ) : (
-                    <>
-                        <div className="cart-list">
-                            {items.map((item) => {
-                                const effectivePrice = unitPriceOf(item);
-                                const subtotal = effectivePrice * item.quantity;
-
-                                return (
-                                    <Card key={item.menuId} className="cart-item" padding="none">
-                                        <div className="cart-item__thumb">
-                                            {item.image ? (
-                                                <img src={item.image} alt={item.name} />
-                                            ) : (
-                                                <Coffee size={24} strokeWidth={1.5} aria-hidden="true" />
-                                            )}
-                                        </div>
-
-                                        <div className="cart-item__info">
-                                            <CardTitle as="h3" className="cart-item__name">
-                                                {item.name}
-                                            </CardTitle>
-                                            <p className="cart-item__meta">
-                                                <MoneyText value={effectivePrice} /> ×{' '}
-                                                {item.quantity}
-                                            </p>
-                                            <p className="type-price cart-item__subtotal">
-                                                <MoneyText value={subtotal} />
-                                            </p>
-                                        </div>
-
-                                        <div className="cart-item__stepper">
-                                            <QuantityStepper
-                                                value={item.quantity}
-                                                min={0}
-                                                onIncrement={() => handleIncrement(item.menuId)}
-                                                onDecrement={() => handleDecrement(item.menuId)}
-                                                label={item.name}
-                                                size="sm"
-                                            />
-                                        </div>
-                                    </Card>
-                                );
-                            })}
-                        </div>
-
-                        <Card className="summary" padding="none">
-                            <SectionLabel className="summary__title">Ringkasan Pesanan</SectionLabel>
-
-                            <div className="summary__rows">
-                                <div className="type-body summary__row">
-                                    <span>Subtotal</span>
-                                    <span>
-                                        <MoneyText value={total} />
-                                    </span>
-                                </div>
-                                {hasDiscountAccess && discountTotal > 0 && (
-                                    <div className="type-body summary__row summary__row--discount">
-                                        <span>Diskon</span>
-                                        <span>
-                                            − <MoneyText value={discountTotal} />
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="type-price type-price--strong summary__total">
-                                <span>Total</span>
-                                <MoneyText className="type-price--strong" value={grandTotal} />
-                            </div>
-                        </Card>
-
-                        {errorMsg && (
-                            <div className="notice" data-tone="danger" role="alert">
-                                {errorMsg}
-                            </div>
-                        )}
-
-                        <div className="page-cta">
-                            <Button
-                                size="lg"
-                                block
-                                onClick={handleCheckout}
-                                disabled={loading}
-                            >
-                                {loading
-                                    ? 'Memproses...'
-                                    : `Lanjut Pembayaran  ${formatRupiah(grandTotal)}`}
-                            </Button>
-                        </div>
-                    </>
-                )}
+                <CustomerCartPanel variant="page" maxItemQuantity={maxItemQuantity} />
             </div>
         </CustomerLayout>
     );

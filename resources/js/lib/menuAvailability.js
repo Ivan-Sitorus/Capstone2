@@ -21,17 +21,3 @@ export function getMenuAvailability(menu) {
         label: available ? (servings === null ? null : `Sisa ${servings}`) : 'Habis',
     };
 }
-
-/**
- * Batas jumlah yang boleh ada di keranjang untuk satu menu. `undefined`
- * berarti tanpa batas (stok tidak dilacak).
- */
-export function maxQuantityFor(menu) {
-    const availability = getMenuAvailability(menu);
-
-    if (!availability.available) {
-        return 0;
-    }
-
-    return availability.servings === null ? undefined : availability.servings;
-}

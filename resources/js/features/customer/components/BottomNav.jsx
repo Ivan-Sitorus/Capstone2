@@ -2,21 +2,23 @@ import { Link } from '@inertiajs/react';
 import { Home, ShoppingCart, Clock, Info } from 'lucide-react';
 import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
+import { useIsMobile } from '@/Hooks/useMediaQuery';
 
 export default function BottomNav({ activeTab }) {
     const { count } = useCart();
+    const isMobile = useIsMobile();
 
-    const TABS = [
+    const tabs = [
         { key: 'menu', label: 'Menu', Icon: Home, href: route('customer.menu') },
         { key: 'cart', label: 'Keranjang', Icon: ShoppingCart, href: route('customer.cart') },
         { key: 'riwayat', label: 'Riwayat', Icon: Clock, href: route('customer.history') },
         { key: 'tentang', label: 'Tentang', Icon: Info, href: route('customer.about') },
-    ];
+    ].filter((tab) => isMobile || tab.key !== 'cart');
 
     return (
         <nav className="bottom-nav" aria-label="Navigasi pelanggan">
             <ul className="bottom-nav__list">
-                {TABS.map(({ key, label, Icon, href }) => {
+                {tabs.map(({ key, label, Icon, href }) => {
                     const active = activeTab === key;
                     const showBadge = key === 'cart' && count > 0;
 

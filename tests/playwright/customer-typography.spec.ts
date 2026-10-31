@@ -36,12 +36,22 @@ async function resolveTokenPx(page: Page, token: string, property = 'font-size')
 test.describe('customer semantic typography', () => {
   for (const width of WIDTHS) {
     for (const surface of PAGES) {
-      test(`${surface.name} typography @${width}`, async ({ page }) => {
-        await seedCustomer(page);
-        await page.setViewportSize({ width, height: 900 });
-        await page.goto(surface.path, { waitUntil: 'domcontentloaded' });
+      test(
+        surface.name === 'cart' && width >= 768
+          ? `cart redirects to menu @${width}`
+          : `${surface.name} typography @${width}`,
+        async ({ page }) => {
+          await seedCustomer(page);
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(surface.path, { waitUntil: 'domcontentloaded' });
 
-        await expect(page.getByRole('heading', { name: surface.heading, level: 1 })).toBeVisible();
+          if (surface.name === 'cart' && width >= 768) {
+            await expect(page).toHaveURL(/\/pelanggan\/menu/, { timeout: 10_000 });
+
+            return;
+          }
+
+          await expect(page.getByRole('heading', { name: surface.heading, level: 1 })).toBeVisible();
 
         const pageTitle = page.locator('h1.type-page-title').first();
         await expect(pageTitle).toBeVisible();
