@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/Components/ui/card';
+import PasswordField from '@/Components/Shared/PasswordField';
 
 export default function LoginPage({ action, icon: Icon, title, subtitle, dataInterface }) {
     const { data, setData, post, processing, errors } = useForm({
@@ -52,19 +53,15 @@ export default function LoginPage({ action, icon: Icon, title, subtitle, dataInt
                             />
                         </div>
 
-                        <div className="flex flex-col gap-1.5">
-                            <label htmlFor="password" className="text-sm font-medium text-foreground">Kata Sandi</label>
-                            <input
-                                id="password"
-                                name="password"
-                                type="password"
-                                value={data.password}
-                                onChange={e => setData('password', e.target.value)}
-                                placeholder="Masukkan kata sandi..."
-                                autoComplete="current-password"
-                                className="h-11 w-full rounded-lg border border-input bg-background px-3.5 text-sm text-foreground outline-none transition-colors focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-                            />
-                        </div>
+                        <PasswordField
+                            id="password"
+                            label="Kata Sandi"
+                            name="password"
+                            value={data.password}
+                            onChange={e => setData('password', e.target.value)}
+                            placeholder="Masukkan kata sandi..."
+                            autoComplete="current-password"
+                        />
 
                         <button
                             type="submit"
