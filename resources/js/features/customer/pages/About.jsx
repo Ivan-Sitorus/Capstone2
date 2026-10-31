@@ -6,6 +6,7 @@
  */
 import { Head, usePage } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import CafeLogo from '@/Components/Common/CafeLogo';
 import { BodyText, Card, CardTitle, PageHeader, Subtitle } from '@/Components/ui/ds';
 
 export default function About() {
@@ -24,34 +25,31 @@ export default function About() {
                     subtitle={cafe?.name || appName}
                 />
 
-                {(cafe?.hero_url || cafe?.logo_url) && (
-                    <Card className="about-hero" padding="none">
-                        {cafe?.hero_url && (
-                            <img
-                                src={cafe.hero_url}
-                                alt=""
-                                className="about-hero__image"
-                            />
-                        )}
-                        {cafe?.logo_url && (
-                            <div className="about-brand">
-                                <img
-                                    src={cafe.logo_url}
-                                    alt={cafe?.name || appName}
-                                    className="about-brand__logo"
-                                />
-                                <div>
-                                    <CardTitle as="div" className="about-brand__name">
-                                        {cafe?.name || appName}
-                                    </CardTitle>
-                                    {cafe?.address && (
-                                        <Subtitle className="about-brand__address">{cafe.address}</Subtitle>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    </Card>
-                )}
+                <Card className="about-hero" padding="none">
+                    {cafe?.hero_url && (
+                        <img
+                            src={cafe.hero_url}
+                            alt=""
+                            className="about-hero__image"
+                        />
+                    )}
+                    <div className="about-brand">
+                        <CafeLogo
+                            src={cafe?.logo_url}
+                            alt={cafe?.name || appName}
+                            size={40}
+                            className="about-brand__logo"
+                        />
+                        <div>
+                            <CardTitle as="div" className="about-brand__name">
+                                {cafe?.name || appName}
+                            </CardTitle>
+                            {cafe?.address && (
+                                <Subtitle className="about-brand__address">{cafe.address}</Subtitle>
+                            )}
+                        </div>
+                    </div>
+                </Card>
 
                 <Card padding="lg">
                     <CardTitle as="h2" className="about-card__title">

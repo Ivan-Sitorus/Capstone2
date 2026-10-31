@@ -5,7 +5,8 @@
  * Side effects: none (render-only).
  */
 import { Head } from '@inertiajs/react';
-import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
+import { MessageCircle, MapPin, Phone } from 'lucide-react';
+import CafeLogo from '@/Components/Common/CafeLogo';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
 import {
     BodyText,
@@ -59,11 +60,11 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                         {/* ── Cafe identity ── */}
                         <div className="receipt__head">
                             <div className="receipt__logo">
-                                {cafe.logo_url ? (
-                                    <img src={cafe.logo_url} alt={cafe.name} />
-                                ) : (
-                                    <Store size={24} aria-hidden="true" />
-                                )}
+                                <CafeLogo
+                                    src={cafe.logo_url}
+                                    alt={cafe.name}
+                                    size={56}
+                                />
                             </div>
 
                             <PageTitle as="h1" compact className="receipt__title">

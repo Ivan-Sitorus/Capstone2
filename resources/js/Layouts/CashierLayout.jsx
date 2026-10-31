@@ -17,6 +17,7 @@ import {
     X as CloseIcon,
 } from 'lucide-react';
 import { Drawer } from '@base-ui/react/drawer';
+import CafeLogo from '@/Components/Common/CafeLogo';
 import NavCountBadge from '@/Components/Common/NavCountBadge';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import '../../css/cashier.css';
@@ -45,7 +46,6 @@ export function useCashierSidebar() {
 function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pendingOrderCount, onNavigate, headerAction }) {
     const { cafe } = usePage().props;
     const brandName = cafe?.name || 'MinePOS';
-    const logoUrl = cafe?.logo_url || '/images/logo.jpg';
 
     const collapseButton = (isCollapsed) => (
         <button
@@ -67,11 +67,10 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
                     showCollapseControl && collapseButton(true)
                 ) : (
                     <>
-                        <img
-                            src={logoUrl}
+                        <CafeLogo
+                            src={cafe?.logo_url}
                             alt={brandName}
-                            width={40}
-                            height={40}
+                            size={40}
                             className="cashier-brand__logo"
                         />
                         <span className="cashier-brand__name">{brandName}</span>

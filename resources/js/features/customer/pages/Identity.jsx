@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import { router, Head } from '@inertiajs/react';
 import { User, Phone, Check, MapPin } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import CafeLogo from '@/Components/Common/CafeLogo';
 import {
     BodyText,
     Button,
@@ -90,13 +91,7 @@ export default function Identitas({ table }) {
                 <main className="identity-page" data-variant="bare">
                     <div className="identity-bare-card">
                         <div className="identity-bare__logo">
-                            <img
-                                src="/images/logo.jpg"
-                                alt="MinePOS"
-                                onError={(event) => {
-                                    event.currentTarget.style.display = 'none';
-                                }}
-                            />
+                            <CafeLogo alt="MinePOS" size={96} />
                         </div>
                         <PageTitle as="h1" className="identity-bare__title">
                             Scan QR Meja
@@ -123,13 +118,7 @@ export default function Identitas({ table }) {
             <div className="identity-page">
                 <header className="identity-hero">
                     <div className="identity-hero__logo">
-                        <img
-                            src="/images/logo.jpg"
-                            alt="MinePOS"
-                            onError={(event) => {
-                                event.currentTarget.style.display = 'none';
-                            }}
-                        />
+                        <CafeLogo alt="MinePOS" size={96} />
                     </div>
 
                     <div className="identity-hero__divider" aria-hidden="true">
