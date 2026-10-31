@@ -17,6 +17,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Validation\Rule;
 
 class MenuForm
 {
@@ -131,22 +132,23 @@ class MenuForm
                         ->required()
                         ->native(false)
                         ->live()
-                        ->options(function (Get $get): array {
-                            $ingredientId = $get('ingredient_id');
-                            if (! $ingredientId) {
-                                return [];
-                            }
-                            $ingredient = Ingredient::find($ingredientId);
-                            if (! $ingredient?->unit) {
-                                return [];
+                        ->dehydrated()
+                        ->options(fn (Get $get): array => self::unitOptionsFor($get('ingredient_id')))
+                        ->rules(function (Get $get): array {
+                            $units = array_keys(self::unitOptionsFor($get('ingredient_id')));
+
+                            return $units === [] ? [] : [Rule::in($units)];
+                        })
+                        ->afterStateHydrated(function (?string $state, Set $set, Get $get): void {
+                            if (filled($state)) {
+                                return;
                             }
 
-                            $unitType = $ingredient->unit->unitType();
+                            $unit = Ingredient::find($get('ingredient_id'))?->unit;
 
-                            return collect(Unit::cases())
-                                ->filter(fn (Unit $unit): bool => $unit->unitType() === $unitType)
-                                ->mapWithKeys(fn (Unit $unit): array => [$unit->value => $unit->label()])
-                                ->all();
+                            if ($unit) {
+                                $set('unit', $unit->value);
+                            }
                         })
                         ->disabled(function (Get $get): bool {
                             $ingredientId = $get('ingredient_id');
@@ -202,5 +204,34 @@ class MenuForm
                         ->suffix(fn (Get $get) => $get('unit') ?? ''),
                 ]),
         ]);
+    }
+
+    /**
+     * Satuan yang kompatibel dengan tipe satuan penyimpanan bahan.
+     *
+     * Dipakai bersama oleh opsi Select dan aturan Rule::in agar nilai yang
+     * dipilih selalu berasal dari daftar yang sama, termasuk saat field
+     * disabled (count) yang dapat dimanipulasi lewat request.
+     *
+     * @return array<string, string>
+     */
+    private static function unitOptionsFor(mixed $ingredientId): array
+    {
+        if (blank($ingredientId)) {
+            return [];
+        }
+
+        $unit = Ingredient::find($ingredientId)?->unit;
+
+        if (! $unit) {
+            return [];
+        }
+
+        $unitType = $unit->unitType();
+
+        return collect(Unit::cases())
+            ->filter(fn (Unit $case): bool => $case->unitType() === $unitType)
+            ->mapWithKeys(fn (Unit $case): array => [$case->value => $case->label()])
+            ->all();
     }
 }
