@@ -5,8 +5,7 @@
  */
 import { useState, useRef, useEffect } from 'react';
 import { MoreVertical, Banknote, QrCode, Check, Clock, Ban } from 'lucide-react';
-import StatusText from '@/Components/Common/StatusText';
-import OrderStatusText from '@/features/cashier/components/OrderStatusText';
+import { Badge } from '@/Components/ui/ds';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
 
 const METHOD_META = {
@@ -16,9 +15,11 @@ const METHOD_META = {
 };
 
 const STATUS_META = {
-    pending:    { label: 'Pending' },
-    processing: { label: 'Diproses' },
-    completed:  { label: 'Selesai' },
+    pending:    { tone: 'warning', label: 'Pending' },
+    processing: { tone: 'info',    label: 'Diproses' },
+    completed:  { tone: 'success', label: 'Selesai' },
+    cancelled:  { tone: 'danger',  label: 'Dibatalkan' },
+    unpaid:     { tone: 'danger',  label: 'Belum Lunas' },
 };
 
 export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone, onConfirmPayment, onCancel }) {
@@ -50,6 +51,7 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
     const notPaid       = order.is_paid === false;
     const ALL_STATUSES  = ['pending', 'processing', 'completed'];
     const statusIndex   = ALL_STATUSES.indexOf(order.status);
+    const statusMeta    = STATUS_META[order.status] ?? { tone: 'neutral', label: order.status ?? '-' };
 
     return (
         <div className="order-card" data-status={order.status} data-unpaid={notPaid ? 'true' : 'false'}>
@@ -70,7 +72,9 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
 
                 {/* Kanan: status + elipsis */}
                 <div className="order-card__right">
-                    <OrderStatusText status={order.status} />
+                    <Badge tone={statusMeta.tone} className="order-card__status">
+                        {statusMeta.label}
+                    </Badge>
 
                     {order.status !== 'completed' && (
                         <div ref={menuRef} className="order-card__menu-wrap">
@@ -143,12 +147,7 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                     <span>· Meja {order.table_number}</span>
                 )}
                 {notPaid && (
-                    <StatusText
-                        tone="danger"
-                        style={{ fontSize: 'var(--text-xs)', fontWeight: 700 }}
-                    >
-                        Belum Bayar
-                    </StatusText>
+                    <span className="order-card__unpaid">Belum Bayar</span>
                 )}
             </div>
 
