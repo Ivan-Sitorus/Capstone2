@@ -9,7 +9,16 @@ import { ClipboardList } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
 import { formatDate, formatTime } from '@/helpers';
-import { Button, EmptyState, MoneyText, Tabs } from '@/Components/ui/ds';
+import {
+    Button,
+    EmptyState,
+    MoneyText,
+    PageHeader,
+    PageTitle,
+    SectionLabel,
+    Subtitle,
+    Tabs,
+} from '@/Components/ui/ds';
 import Modal from '@/Components/ui/ds/Modal';
 import Pagination from '@/Components/Common/Pagination';
 
@@ -86,12 +95,12 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
             </Head>
 
             <div className="history-page">
-                <header className="page-header page-header--center page-header--flush">
-                    <div className="page-header__text">
-                        <h1 className="page-header__title">Riwayat</h1>
-                        <p className="page-header__subtitle">Total Pesanan: {totalOrders}</p>
-                    </div>
-                </header>
+                <PageHeader
+                    center
+                    flush
+                    title="Riwayat"
+                    subtitle={`Total Pesanan: ${totalOrders}`}
+                />
 
                 <Tabs
                     items={TABS}
@@ -110,7 +119,9 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                 ) : (
                     Array.from(grouped.entries()).map(([dateLabel, groupOrders]) => (
                         <div key={dateLabel} className="history-group">
-                            <span className="history-group__label">{dateLabel}</span>
+                            <SectionLabel as="span" className="history-group__label">
+                                {dateLabel}
+                            </SectionLabel>
 
                             {groupOrders.map((order) => (
                                 <HistoryCard
@@ -139,7 +150,9 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                     }
                 >
                     <div className="receipt__head">
-                        <span className="receipt__title">MinePOS</span>
+                        <PageTitle as="span" compact>
+                            MinePOS
+                        </PageTitle>
                     </div>
 
                     <div className="receipt__divider" />
@@ -201,9 +214,9 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                         <MoneyText value={receiptOrder.total_amount} />
                     </div>
 
-                    <p className="receipt-modal__thanks">
+                    <Subtitle className="receipt-modal__thanks">
                         Terima kasih sudah memesan!
-                    </p>
+                    </Subtitle>
                 </Modal>
             )}
         </CustomerLayout>

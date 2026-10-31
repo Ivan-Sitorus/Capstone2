@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 import { router, usePoll } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import { formatDate, formatTime } from '@/helpers';
-import { Button, Card, MoneyText } from '@/Components/ui/ds';
+import { Button, Card, CardTitle, MoneyText, PageTitle, Subtitle } from '@/Components/ui/ds';
 
 const STATUS_CONFIG = {
     pending: { icon: '⏳', label: 'Menunggu Pembayaran', tone: 'warning' },
@@ -42,12 +42,16 @@ export default function OrderStatus({ order }) {
                     <div className="order-status__icon" aria-hidden="true">
                         {config.icon}
                     </div>
-                    <div className="order-status__label">{config.label}</div>
-                    <div className="order-status__code">{order.order_code}</div>
+                    <PageTitle as="div" inheritColor className="order-status__label">
+                        {config.label}
+                    </PageTitle>
+                    <Subtitle className="order-status__code">{order.order_code}</Subtitle>
                 </Card>
 
                 <Card className="order-status__detail" padding="none">
-                    <span className="order-status__detail-title">Detail Pesanan</span>
+                    <CardTitle as="span" className="order-status__detail-title">
+                        Detail Pesanan
+                    </CardTitle>
 
                     {[
                         [

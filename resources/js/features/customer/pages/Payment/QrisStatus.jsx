@@ -7,7 +7,7 @@
 import { useEffect } from 'react';
 import { router, usePoll } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import { Button, Card, MoneyText } from '@/Components/ui/ds';
+import { BodyText, Button, Card, MoneyText, PageTitle, Subtitle } from '@/Components/ui/ds';
 
 export default function QrisStatus({ order }) {
     const isRejected = order.status === 'pending' && !!order.rejection_note;
@@ -36,15 +36,17 @@ export default function QrisStatus({ order }) {
                         <div className="qris-status__emoji" aria-hidden="true">
                             ⏳
                         </div>
-                        <h1 className="qris-status__title">Menunggu Verifikasi</h1>
-                        <p className="qris-status__desc">
+                        <PageTitle as="h1" className="qris-status__title">
+                            Menunggu Verifikasi
+                        </PageTitle>
+                        <BodyText className="qris-status__desc">
                             Bukti pembayaran QRIS sedang diverifikasi kasir.
                             <br />
                             Mohon tunggu beberapa saat.
-                        </p>
-                        <p className="qris-actions__hint">
+                        </BodyText>
+                        <Subtitle className="qris-actions__hint">
                             Halaman ini otomatis update setiap 5 detik
-                        </p>
+                        </Subtitle>
                     </>
                 )}
 
@@ -53,10 +55,12 @@ export default function QrisStatus({ order }) {
                         <div className="qris-status__emoji" aria-hidden="true">
                             ✅
                         </div>
-                        <h1 className="qris-status__title">Pembayaran Dikonfirmasi!</h1>
-                        <p className="qris-status__desc">
+                        <PageTitle as="h1" className="qris-status__title">
+                            Pembayaran Dikonfirmasi!
+                        </PageTitle>
+                        <BodyText className="qris-status__desc">
                             {order.order_code} · <MoneyText value={order.total_amount} />
-                        </p>
+                        </BodyText>
 
                         <Card className="qris-status__steps" padding="none">
                             {[
@@ -71,7 +75,7 @@ export default function QrisStatus({ order }) {
                                     <span className="qris-status__step-dot" aria-hidden="true">
                                         {step.done ? '✓' : ''}
                                     </span>
-                                    <span className="qris-status__step-label">{step.label}</span>
+                                    <span className="type-body qris-status__step-label">{step.label}</span>
                                 </div>
                             ))}
                         </Card>
@@ -83,10 +87,12 @@ export default function QrisStatus({ order }) {
                         <div className="qris-status__emoji" aria-hidden="true">
                             🎉
                         </div>
-                        <h1 className="qris-status__title">Pesanan Selesai!</h1>
-                        <p className="qris-status__desc">
+                        <PageTitle as="h1" className="qris-status__title">
+                            Pesanan Selesai!
+                        </PageTitle>
+                        <BodyText className="qris-status__desc">
                             Silakan ambil pesanan Anda di kasir.
-                        </p>
+                        </BodyText>
                         <div className="qris-status__actions">
                             <Button
                                 size="lg"
@@ -104,7 +110,9 @@ export default function QrisStatus({ order }) {
                         <div className="qris-status__emoji" aria-hidden="true">
                             ✕
                         </div>
-                        <h1 className="qris-status__title">Bukti Pembayaran Ditolak</h1>
+                        <PageTitle as="h1" className="qris-status__title">
+                            Bukti Pembayaran Ditolak
+                        </PageTitle>
 
                         {order.rejection_note && (
                             <div className="notice qris-status__reject" data-tone="danger">
@@ -113,9 +121,9 @@ export default function QrisStatus({ order }) {
                             </div>
                         )}
 
-                        <p className="qris-status__desc">
+                        <BodyText className="qris-status__desc">
                             Silakan upload ulang bukti pembayaran yang valid.
-                        </p>
+                        </BodyText>
                         <div className="qris-status__actions">
                             <Button
                                 size="lg"

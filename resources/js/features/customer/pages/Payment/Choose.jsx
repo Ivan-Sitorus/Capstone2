@@ -10,7 +10,17 @@ import axios from 'axios';
 import useCart from '@/features/customer/hooks/useCart';
 import { ChevronLeft, Banknote, QrCode, MapPin, Wallet } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import { Button, Card, IconButton, MoneyText } from '@/Components/ui/ds';
+import {
+    BodyText,
+    Button,
+    Card,
+    CardTitle,
+    IconButton,
+    MoneyText,
+    PageHeader,
+    SectionLabel,
+    Subtitle,
+} from '@/Components/ui/ds';
 import Modal from '@/Components/ui/ds/Modal';
 
 const METHODS = [
@@ -75,30 +85,30 @@ export default function PaymentChoose({ order, items, table_number }) {
             </Head>
 
             <div className="payment-page">
-                <header className="page-header">
-                    <IconButton
-                        label="Kembali ke keranjang"
-                        size="sm"
-                        onClick={() => router.visit(route('customer.cart'))}
-                    >
-                        <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
-                    </IconButton>
-
-                    <div className="page-header__text">
-                        <h1 className="page-header__title">Pilih Cara Bayar</h1>
-                        <p className="page-header__subtitle">Pesanan {order.order_code}</p>
-                        {table_number && (
-                            <p className="page-header__subtitle">
-                                <MapPin size={12} strokeWidth={2} aria-hidden="true" /> Meja{' '}
-                                {table_number}
-                            </p>
-                        )}
-                    </div>
-                </header>
+                <PageHeader
+                    title="Pilih Cara Bayar"
+                    subtitle={`Pesanan ${order.order_code}`}
+                    leading={
+                        <IconButton
+                            label="Kembali ke keranjang"
+                            size="sm"
+                            onClick={() => router.visit(route('customer.cart'))}
+                        >
+                            <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
+                        </IconButton>
+                    }
+                >
+                    {table_number && (
+                        <Subtitle className="page-header__subtitle">
+                            <MapPin size={12} strokeWidth={2} aria-hidden="true" /> Meja{' '}
+                            {table_number}
+                        </Subtitle>
+                    )}
+                </PageHeader>
 
                 <div className="payment-page__body">
                     <section className="payment-section">
-                        <h2 className="section-label">Ringkasan Pesanan</h2>
+                        <SectionLabel className="section-label">Ringkasan Pesanan</SectionLabel>
 
                         <Card className="payment-summary" padding="none">
                             {items.map((item, index) => (
@@ -107,23 +117,26 @@ export default function PaymentChoose({ order, items, table_number }) {
                                         <span className="payment-item__qty">{item.qty}x</span>
                                         <span className="payment-item__name">{item.name}</span>
                                     </div>
-                                    <span className="payment-item__price">
+                                    <span className="type-price payment-item__price">
                                         <MoneyText value={item.subtotal} />
                                     </span>
                                 </div>
                             ))}
 
-                            <div className="payment-total">
+                            <div className="type-price type-price--lg type-price--strong payment-total">
                                 <span>Total</span>
-                                <span className="payment-total__value">
-                                    <MoneyText value={order.total_amount} />
+                                <span className="type-price--lg payment-total__value">
+                                    <MoneyText
+                                        className="type-price--strong"
+                                        value={order.total_amount}
+                                    />
                                 </span>
                             </div>
                         </Card>
                     </section>
 
                     <section className="payment-section">
-                        <h2 className="section-label">Metode Pembayaran</h2>
+                        <SectionLabel className="section-label">Metode Pembayaran</SectionLabel>
 
                         <div className="method-list" role="radiogroup" aria-label="Metode pembayaran">
                             {METHODS.map(({ key, title, desc, Icon }) => {
@@ -146,8 +159,12 @@ export default function PaymentChoose({ order, items, table_number }) {
                                         </span>
 
                                         <span className="method__body">
-                                            <span className="method__title">{title}</span>
-                                            <span className="method__desc">{desc}</span>
+                                            <CardTitle as="span" className="method__title">
+                                                {title}
+                                            </CardTitle>
+                                            <Subtitle as="span" className="method__desc">
+                                                {desc}
+                                            </Subtitle>
                                         </span>
 
                                         <span className="method__radio" aria-hidden="true" />
@@ -191,23 +208,32 @@ export default function PaymentChoose({ order, items, table_number }) {
                             <Wallet size={30} strokeWidth={1.75} />
                         </div>
 
-                        <p className="cash-modal__desc">
+                        <BodyText className="cash-modal__desc">
                             Silakan tunjukkan pesanan ini ke kasir dan lakukan pembayaran tunai.
-                        </p>
+                        </BodyText>
 
                         <div className="cash-modal__order">
-                            <span className="cash-modal__label">No. Pesanan</span>
-                            <span className="cash-modal__code">{cashOrderCode}</span>
-                            <span className="cash-modal__label">Total Pembayaran</span>
-                            <span className="cash-modal__amount">
-                                <MoneyText value={order.total_amount} />
+                            <SectionLabel as="span" className="cash-modal__label">
+                                No. Pesanan
+                            </SectionLabel>
+                            <CardTitle as="span" className="cash-modal__code">
+                                {cashOrderCode}
+                            </CardTitle>
+                            <SectionLabel as="span" className="cash-modal__label">
+                                Total Pembayaran
+                            </SectionLabel>
+                            <span className="type-price type-price--xl type-price--strong cash-modal__amount">
+                                <MoneyText
+                                    className="type-price--strong"
+                                    value={order.total_amount}
+                                />
                             </span>
                         </div>
 
-                        <div className="cash-modal__note">
+                        <BodyText className="cash-modal__note">
                             Pantau status pesananmu di tab <strong>Riwayat</strong> untuk melihat
                             update dari kasir.
-                        </div>
+                        </BodyText>
                     </div>
                 </Modal>
             )}

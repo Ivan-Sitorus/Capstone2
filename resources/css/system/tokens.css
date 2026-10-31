@@ -171,8 +171,58 @@
     --weight-bold: 700;
 
     --tracking-tight: -0.02em;
+    --tracking-snug: -0.01em;
+    --tracking-normal: 0;
+    --tracking-label: 0.06em;
     --tracking-wide: 0.08em;
     --tracking-wider: 0.12em;
+
+    /* ── Semantic type roles (customer surface) ─────────────── */
+    --type-page-title-size: var(--text-2xl);
+    --type-page-title-compact-size: var(--text-xl);
+    --type-page-title-hero-size: var(--text-4xl);
+    --type-page-title-weight: var(--weight-bold);
+    --type-page-title-leading: var(--leading-tight);
+    --type-page-title-tracking: var(--tracking-tight);
+    --type-page-title-color: var(--text-primary);
+
+    --type-card-title-size: var(--text-md);
+    --type-card-title-sm-size: var(--text-base);
+    --type-card-title-weight: var(--weight-bold);
+    --type-card-title-leading: var(--leading-snug);
+    --type-card-title-tracking: var(--tracking-snug);
+    --type-card-title-color: var(--text-primary);
+
+    --type-section-label-size: var(--text-xs);
+    --type-section-label-weight: var(--weight-bold);
+    --type-section-label-leading: var(--leading-tight);
+    --type-section-label-tracking: var(--tracking-label);
+    --type-section-label-color: var(--text-secondary);
+
+    --type-subtitle-size: var(--text-sm);
+    --type-subtitle-weight: var(--weight-medium);
+    --type-subtitle-leading: var(--leading-normal);
+    --type-subtitle-color: var(--text-secondary);
+
+    --type-body-size: var(--text-base);
+    --type-body-weight: var(--weight-regular);
+    --type-body-leading: var(--leading-relaxed);
+    --type-body-color: var(--text-secondary);
+
+    --type-price-sm-size: var(--text-base);
+    --type-price-size: var(--text-md);
+    --type-price-lg-size: var(--text-2xl);
+    --type-price-xl-size: var(--text-3xl);
+    --type-price-weight: var(--weight-semibold);
+    --type-price-leading: var(--leading-tight);
+    --type-price-tracking: var(--tracking-snug);
+    --type-price-color: var(--text-primary);
+
+    --type-nav-label-size: var(--text-2xs);
+    --type-nav-label-weight: var(--weight-regular);
+    --type-nav-label-leading: 1;
+    --type-nav-label-tracking: var(--tracking-normal);
+    --type-nav-label-color: var(--text-muted);
 
     /* ── Layout / shell ──────────────────────────────────────── */
     --shell-max-mobile: 430px;

@@ -9,7 +9,18 @@ import { router, Head, usePoll } from '@inertiajs/react';
 import { Search, ShoppingBag, Coffee, PackageX } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/features/customer/hooks/useCart';
-import { Badge, Button, Card, EmptyState, MoneyText, QuantityStepper } from '@/Components/ui/ds';
+import {
+    Badge,
+    BodyText,
+    Button,
+    Card,
+    CardTitle,
+    EmptyState,
+    MoneyText,
+    PageTitle,
+    QuantityStepper,
+    SectionLabel,
+} from '@/Components/ui/ds';
 import { getMenuAvailability } from '@/lib/menuAvailability';
 
 /*
@@ -61,9 +72,11 @@ function MenuItemCard({
             </div>
 
             <div className="menu-card__body">
-                <h3 className="menu-card__name">{menu.name}</h3>
+                <CardTitle as="h3" size="sm" className="menu-card__name">
+                    {menu.name}
+                </CardTitle>
 
-                <p className="menu-card__price">
+                <p className="type-price menu-card__price">
                     <MoneyText value={effectivePrice} />
                 </p>
 
@@ -225,13 +238,15 @@ export default function CustomerMenu({ categories, table }) {
                         </div>
 
                         <div className="menu-hero__text">
-                            <p className="menu-hero__greeting">Selamat datang,</p>
-                            <h1 className="menu-hero__name">
+                            <SectionLabel as="p" className="menu-hero__greeting">
+                                Selamat datang,
+                            </SectionLabel>
+                            <PageTitle compact className="menu-hero__name">
                                 {customer?.name ?? 'Pelanggan'}
                                 <span className="menu-hero__table">
                                     • Meja {table?.table_number ?? customer?.tableNumber ?? '-'}
                                 </span>
-                            </h1>
+                            </PageTitle>
                         </div>
                     </div>
 
@@ -288,7 +303,9 @@ export default function CustomerMenu({ categories, table }) {
                         ) : (
                             <div className="menu-group">
                                 <div className="menu-group__head">
-                                    <span className="menu-group__label">{activeCategory}</span>
+                                    <SectionLabel as="span" className="menu-group__label">
+                                        {activeCategory}
+                                    </SectionLabel>
                                     <span className="menu-group__count">
                                         {filtered.length} menu
                                     </span>
@@ -321,15 +338,15 @@ export default function CustomerMenu({ categories, table }) {
                     {/* Dua kolom di tablet/desktop: ringkasan keranjang sticky */}
                     <aside className="cart-aside" aria-label="Ringkasan keranjang">
                         <Card className="cart-aside__inner" padding="none">
-                            <h2 className="cart-aside__title">
+                            <CardTitle as="h2" className="cart-aside__title">
                                 <span>Keranjang</span>
                                 <Badge tone="brand">{count} item</Badge>
-                            </h2>
+                            </CardTitle>
 
                             {items.length === 0 ? (
-                                <p className="cart-aside__empty">
+                                <BodyText className="cart-aside__empty">
                                     Belum ada item. Tambahkan menu untuk melihat ringkasan di sini.
-                                </p>
+                                </BodyText>
                             ) : (
                                 <div className="cart-aside__items">
                                     {items.map((item) => (
@@ -357,9 +374,9 @@ export default function CustomerMenu({ categories, table }) {
                                 </div>
                             )}
 
-                            <div className="cart-aside__total">
+                            <div className="type-price type-price--strong cart-aside__total">
                                 <span>Total</span>
-                                <MoneyText value={total} />
+                                <MoneyText className="type-price--strong" value={total} />
                             </div>
 
                             <Button
@@ -387,8 +404,8 @@ export default function CustomerMenu({ categories, table }) {
                             </span>
                             <span className="cart-bar__text">
                                 <span className="cart-bar__count">{count} item di keranjang</span>
-                                <span className="cart-bar__total">
-                                    <MoneyText value={total} />
+                                <span className="type-price cart-bar__total">
+                                    <MoneyText className="type-price--strong" value={total} />
                                 </span>
                             </span>
                         </div>

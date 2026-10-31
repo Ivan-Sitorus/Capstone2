@@ -13,3 +13,11 @@ export { default as MoneyText } from './MoneyText';
 export { default as DateText } from './DateText';
 export { default as QuantityStepper } from './QuantityStepper';
 export { default as Tabs } from './Tabs';
+export {
+    PageTitle,
+    PageHeader,
+    CardTitle,
+    SectionLabel,
+    Subtitle,
+    BodyText,
+} from './Typography';

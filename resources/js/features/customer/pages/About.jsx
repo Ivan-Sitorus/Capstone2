@@ -6,7 +6,7 @@
  */
 import { Head, usePage } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import { Card } from '@/Components/ui/ds';
+import { BodyText, Card, CardTitle, PageHeader, Subtitle } from '@/Components/ui/ds';
 
 export default function About() {
     const { about, cafe } = usePage().props;
@@ -17,12 +17,12 @@ export default function About() {
             <Head title={`Tentang - ${cafe?.name || appName}`} />
 
             <div className="about-page">
-                <header className="page-header page-header--center page-header--flush">
-                    <div className="page-header__text">
-                        <h1 className="page-header__title">Tentang</h1>
-                        <p className="page-header__subtitle">{cafe?.name || appName}</p>
-                    </div>
-                </header>
+                <PageHeader
+                    center
+                    flush
+                    title="Tentang"
+                    subtitle={cafe?.name || appName}
+                />
 
                 {(cafe?.hero_url || cafe?.logo_url) && (
                     <Card className="about-hero" padding="none">
@@ -41,11 +41,11 @@ export default function About() {
                                     className="about-brand__logo"
                                 />
                                 <div>
-                                    <div className="about-brand__name">
+                                    <CardTitle as="div" className="about-brand__name">
                                         {cafe?.name || appName}
-                                    </div>
+                                    </CardTitle>
                                     {cafe?.address && (
-                                        <div className="about-brand__address">{cafe.address}</div>
+                                        <Subtitle className="about-brand__address">{cafe.address}</Subtitle>
                                     )}
                                 </div>
                             </div>
@@ -54,8 +54,10 @@ export default function About() {
                 )}
 
                 <Card padding="lg">
-                    <h2 className="about-card__title">{cafe?.name || appName}</h2>
-                    <p className="about-card__text">{about?.description || ''}</p>
+                    <CardTitle as="h2" className="about-card__title">
+                        {cafe?.name || appName}
+                    </CardTitle>
+                    <BodyText className="about-card__text">{about?.description || ''}</BodyText>
                 </Card>
 
                 <Card padding="lg">

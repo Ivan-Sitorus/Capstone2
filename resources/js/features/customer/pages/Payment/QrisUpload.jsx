@@ -10,7 +10,17 @@ import axios from 'axios';
 import { ChevronLeft, Camera, Send, CheckCircle } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/features/customer/hooks/useCart';
-import { Button, Card, IconButton, MoneyText } from '@/Components/ui/ds';
+import {
+    BodyText,
+    Button,
+    Card,
+    CardTitle,
+    IconButton,
+    MoneyText,
+    PageHeader,
+    PageTitle,
+    Subtitle,
+} from '@/Components/ui/ds';
 
 export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, rejectedMessage }) {
     const [file, setFile] = useState(null);
@@ -66,24 +76,21 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
             </Head>
 
             <div className="qris-page">
-                <header className="page-header">
-                    <IconButton
-                        label="Kembali ke pilihan pembayaran"
-                        size="sm"
-                        onClick={() =>
-                            router.visit(route('customer.payment.choose', { order: order.id }))
-                        }
-                    >
-                        <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
-                    </IconButton>
-
-                    <div className="page-header__text">
-                        <h1 className="page-header__title">Pembayaran QRIS</h1>
-                        {order.order_code && (
-                            <p className="page-header__subtitle">{order.order_code}</p>
-                        )}
-                    </div>
-                </header>
+                <PageHeader
+                    title="Pembayaran QRIS"
+                    subtitle={order.order_code || undefined}
+                    leading={
+                        <IconButton
+                            label="Kembali ke pilihan pembayaran"
+                            size="sm"
+                            onClick={() =>
+                                router.visit(route('customer.payment.choose', { order: order.id }))
+                            }
+                        >
+                            <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
+                        </IconButton>
+                    }
+                />
 
                 {!uploaded ? (
                     <>
@@ -108,21 +115,24 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                             </div>
 
                             <div className="qris-amount">
-                                <p className="qris-amount__merchant">{qrisName || ''}</p>
-                                <p className="qris-amount__value">
-                                    <MoneyText value={totalAmount} />
+                                <Subtitle className="qris-amount__merchant">{qrisName || ''}</Subtitle>
+                                <p className="type-price type-price--xl type-price--strong qris-amount__value">
+                                    <MoneyText
+                                        className="type-price--strong"
+                                        value={totalAmount}
+                                    />
                                 </p>
-                                <p className="qris-amount__hint">
+                                <Subtitle className="qris-amount__hint">
                                     Scan QR dengan aplikasi dompet digital
-                                </p>
+                                </Subtitle>
                             </div>
 
                             <div className="qris-divider" />
 
                             <div className="qris-upload">
-                                <span className="qris-upload__label" id="proof-label">
+                                <CardTitle as="span" className="qris-upload__label" id="proof-label">
                                     Upload Bukti Pembayaran (opsional)
-                                </span>
+                                </CardTitle>
 
                                 <label htmlFor="proof-upload" aria-labelledby="proof-label">
                                     <div
@@ -145,12 +155,12 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                                                     />
                                                 </span>
                                                 <span>
-                                                    <span className="qris-drop__title">
+                                                    <CardTitle as="span" size="sm" className="qris-drop__title">
                                                         Pilih atau Foto Bukti Bayar
-                                                    </span>
-                                                    <span className="qris-drop__hint">
+                                                    </CardTitle>
+                                                    <Subtitle as="span" className="qris-drop__hint">
                                                         JPG, PNG, max 5MB
-                                                    </span>
+                                                    </Subtitle>
                                                 </span>
                                             </>
                                         )}
@@ -193,9 +203,9 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                             >
                                 Lewati unggah bukti
                             </Button>
-                            <p className="qris-actions__hint">
+                            <Subtitle className="qris-actions__hint">
                                 Tanpa bukti, kasir akan menerima pembayaran dengan catatan audit.
-                            </p>
+                            </Subtitle>
                         </div>
                     </>
                 ) : (
@@ -204,16 +214,18 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                             <CheckCircle size={36} strokeWidth={1.75} />
                         </div>
                         <div>
-                            <h2 className="qris-success__title">Bukti Dikirim!</h2>
-                            <p className="qris-success__desc">
+                            <PageTitle as="h2" className="qris-success__title">
+                                Bukti Dikirim!
+                            </PageTitle>
+                            <BodyText className="qris-success__desc">
                                 Kasir sedang memverifikasi pembayaran Anda.
                                 <br />
                                 Harap tunggu konfirmasi.
-                            </p>
+                            </BodyText>
                         </div>
-                        <p className="qris-success__note ds-card">
+                        <BodyText className="qris-success__note ds-card">
                             Pantau status di tab <strong>Riwayat</strong> untuk update dari kasir.
-                        </p>
+                        </BodyText>
                         <Button
                             size="lg"
                             block

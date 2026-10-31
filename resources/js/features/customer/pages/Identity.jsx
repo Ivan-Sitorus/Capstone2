@@ -8,7 +8,15 @@ import { useState, useEffect } from 'react';
 import { router, Head } from '@inertiajs/react';
 import { User, Phone, Check, MapPin } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import { Button, Input } from '@/Components/ui/ds';
+import {
+    BodyText,
+    Button,
+    CardTitle,
+    Input,
+    PageTitle,
+    SectionLabel,
+    Subtitle,
+} from '@/Components/ui/ds';
 
 export default function Identitas({ table }) {
     const [name, setName] = useState('');
@@ -90,13 +98,15 @@ export default function Identitas({ table }) {
                                 }}
                             />
                         </div>
-                        <h1 className="identity-bare__title">Scan QR Meja</h1>
-                        <p className="identity-bare__desc">
+                        <PageTitle as="h1" className="identity-bare__title">
+                            Scan QR Meja
+                        </PageTitle>
+                        <BodyText className="identity-bare__desc">
                             Silakan scan QR code yang ada di meja Anda untuk mulai memesan.
-                        </p>
-                        <p className="identity-bare__hint">
+                        </BodyText>
+                        <Subtitle className="identity-bare__hint">
                             Hubungi kasir jika membutuhkan bantuan.
-                        </p>
+                        </Subtitle>
                     </div>
                 </main>
             </CustomerLayout>
@@ -133,11 +143,13 @@ export default function Identitas({ table }) {
 
                 <main className="identity-main">
                     <div className="identity-welcome">
-                        <h1 className="identity-welcome__title">Selamat Datang!</h1>
-                        <div className="table-pill">
+                        <PageTitle hero className="identity-welcome__title">
+                            Selamat Datang!
+                        </PageTitle>
+                        <SectionLabel as="span" className="table-pill">
                             <MapPin size={12} aria-hidden="true" strokeWidth={2.5} />
-                            <span>Meja No. {table.table_number}</span>
-                        </div>
+                            Meja No. {table.table_number}
+                        </SectionLabel>
                     </div>
 
                     <section className="ds-card identity-card">
@@ -183,10 +195,12 @@ export default function Identitas({ table }) {
                                 {hasDiscountAccess && <Check size={12} strokeWidth={2.5} />}
                             </span>
                             <span className="checkbox__text">
-                                <span className="checkbox__title">Punya akses diskon</span>
-                                <span className="checkbox__desc">
+                                <CardTitle as="span" size="sm" className="checkbox__title">
+                                    Punya akses diskon
+                                </CardTitle>
+                                <Subtitle as="span" className="checkbox__desc">
                                     Centang jika Anda memiliki akses harga diskon
-                                </span>
+                                </Subtitle>
                             </span>
                         </label>
 

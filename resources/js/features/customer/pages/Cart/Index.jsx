@@ -11,7 +11,16 @@ import { Coffee } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/features/customer/hooks/useCart';
 import { formatRupiah } from '@/helpers';
-import { Button, Card, EmptyState, MoneyText, QuantityStepper } from '@/Components/ui/ds';
+import {
+    Button,
+    Card,
+    CardTitle,
+    EmptyState,
+    MoneyText,
+    PageHeader,
+    QuantityStepper,
+    SectionLabel,
+} from '@/Components/ui/ds';
 
 export default function CustomerCart() {
     const { items, tableCode, updateQty, total, count } = useCart();
@@ -92,12 +101,12 @@ export default function CustomerCart() {
             </Head>
 
             <div className="cart-page">
-                <header className="cart-page__header">
-                    <h1 className="cart-page__title">Keranjang</h1>
-                    <p className="cart-page__subtitle">
-                        {isEmpty ? 'Belum ada item' : `${count} item tersimpan`}
-                    </p>
-                </header>
+                <PageHeader
+                    center
+                    flush
+                    title="Keranjang"
+                    subtitle={isEmpty ? 'Belum ada item' : `${count} item tersimpan`}
+                />
 
                 {isEmpty ? (
                     <EmptyState
@@ -137,12 +146,14 @@ export default function CustomerCart() {
                                         </div>
 
                                         <div className="cart-item__info">
-                                            <h3 className="cart-item__name">{item.name}</h3>
+                                            <CardTitle as="h3" className="cart-item__name">
+                                                {item.name}
+                                            </CardTitle>
                                             <p className="cart-item__meta">
                                                 <MoneyText value={effectivePrice} /> ×{' '}
                                                 {item.quantity}
                                             </p>
-                                            <p className="cart-item__subtotal">
+                                            <p className="type-price cart-item__subtotal">
                                                 <MoneyText value={subtotal} />
                                             </p>
                                         </div>
@@ -163,32 +174,32 @@ export default function CustomerCart() {
                         </div>
 
                         <Card className="summary" padding="none">
-                            <p className="summary__title">Ringkasan Pesanan</p>
+                            <SectionLabel className="summary__title">Ringkasan Pesanan</SectionLabel>
 
                             <div className="summary__rows">
-                                <div className="summary__row">
+                                <div className="type-body summary__row">
                                     <span>Subtotal</span>
                                     <span>
                                         <MoneyText value={total} />
                                     </span>
                                 </div>
                                 {hasDiscountAccess && discountTotal > 0 && (
-                                    <div className="summary__row summary__row--discount">
+                                    <div className="type-body summary__row summary__row--discount">
                                         <span>Diskon</span>
                                         <span>
                                             − <MoneyText value={discountTotal} />
                                         </span>
                                     </div>
                                 )}
-                                <div className="summary__row">
+                                <div className="type-body summary__row">
                                     <span>Biaya Layanan</span>
                                     <span>Gratis</span>
                                 </div>
                             </div>
 
-                            <div className="summary__total">
+                            <div className="type-price type-price--strong summary__total">
                                 <span>Total</span>
-                                <MoneyText value={grandTotal} />
+                                <MoneyText className="type-price--strong" value={grandTotal} />
                             </div>
                         </Card>
 

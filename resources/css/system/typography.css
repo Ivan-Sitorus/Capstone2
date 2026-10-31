@@ -1,0 +1,126 @@
+/*
+ * MinePOS semantic typography layer for the customer surface.
+ * Values come from the --type-* role tokens in tokens.css. Customer pages use
+ * these classes instead of declaring per-page font-size/weight/tracking.
+ * Hierarchy: page title > card title > section label > subtitle > body/price.
+ */
+
+.type-page-title {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--type-page-title-size);
+    font-weight: var(--type-page-title-weight);
+    line-height: var(--type-page-title-leading);
+    letter-spacing: var(--type-page-title-tracking);
+    color: var(--type-page-title-color);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.type-page-title--compact {
+    font-size: var(--type-page-title-compact-size);
+}
+
+.type-page-title--hero {
+    font-size: var(--type-page-title-hero-size);
+}
+
+.type-card-title {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--type-card-title-size);
+    font-weight: var(--type-card-title-weight);
+    line-height: var(--type-card-title-leading);
+    letter-spacing: var(--type-card-title-tracking);
+    color: var(--type-card-title-color);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.type-card-title--sm {
+    font-size: var(--type-card-title-sm-size);
+}
+
+.type-section-label {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--type-section-label-size);
+    font-weight: var(--type-section-label-weight);
+    line-height: var(--type-section-label-leading);
+    letter-spacing: var(--type-section-label-tracking);
+    text-transform: uppercase;
+    color: var(--type-section-label-color);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.type-subtitle {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--type-subtitle-size);
+    font-weight: var(--type-subtitle-weight);
+    line-height: var(--type-subtitle-leading);
+    letter-spacing: var(--tracking-normal);
+    color: var(--type-subtitle-color);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.type-body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--type-body-size);
+    font-weight: var(--type-body-weight);
+    line-height: var(--type-body-leading);
+    letter-spacing: var(--tracking-normal);
+    color: var(--type-body-color);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.type-price {
+    font-family: var(--font-sans);
+    font-size: var(--type-price-size);
+    font-weight: var(--type-price-weight);
+    line-height: var(--type-price-leading);
+    letter-spacing: var(--type-price-tracking);
+    color: var(--type-price-color);
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+}
+
+.type-price--sm {
+    font-size: var(--type-price-sm-size);
+}
+
+.type-price--lg {
+    font-size: var(--type-price-lg-size);
+}
+
+.type-price--xl {
+    font-size: var(--type-price-xl-size);
+}
+
+.type-price--strong {
+    font-weight: var(--weight-bold);
+}
+
+.type-nav-label {
+    font-family: var(--font-sans);
+    font-size: var(--type-nav-label-size);
+    font-weight: var(--type-nav-label-weight);
+    line-height: var(--type-nav-label-leading);
+    letter-spacing: var(--type-nav-label-tracking);
+    color: var(--type-nav-label-color);
+    white-space: normal;
+}
+
+.type-page-title--inherit,
+.type-card-title--inherit,
+.type-section-label--inherit,
+.type-subtitle--inherit,
+.type-body--inherit,
+.type-price--inherit {
+    color: inherit;
+}

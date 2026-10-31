@@ -7,7 +7,16 @@
 import { Head } from '@inertiajs/react';
 import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
-import { Button, Card, MoneyText } from '@/Components/ui/ds';
+import {
+    BodyText,
+    Button,
+    Card,
+    CardTitle,
+    MoneyText,
+    PageTitle,
+    SectionLabel,
+    Subtitle,
+} from '@/Components/ui/ds';
 
 const STATUS_TONE = {
     pending: 'warning',
@@ -57,12 +66,12 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                                 )}
                             </div>
 
-                            <h1 className="receipt__title">
+                            <PageTitle as="h1" compact className="receipt__title">
                                 {cafe.receipt_title || cafe.name}
-                            </h1>
+                            </PageTitle>
 
                             {cafe.receipt_header && (
-                                <p className="receipt__header-text">{cafe.receipt_header}</p>
+                                <BodyText className="receipt__header-text">{cafe.receipt_header}</BodyText>
                             )}
 
                             {cafe.address && (
@@ -107,8 +116,10 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                                 {order.items.map((item, index) => (
                                     <div className="receipt-item" key={`${item.name}-${index}`}>
                                         <div className="receipt-item__line">
-                                            <span className="receipt-item__name">{item.name}</span>
-                                            <span className="receipt-item__subtotal">
+                                            <CardTitle as="span" size="sm" className="receipt-item__name">
+                                                {item.name}
+                                            </CardTitle>
+                                            <span className="type-price type-price--sm receipt-item__subtotal">
                                                 <MoneyText value={item.subtotal} />
                                             </span>
                                         </div>
@@ -158,9 +169,9 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
 
                             {hasPayments && (
                                 <div className="receipt__payments">
-                                    <div className="receipt__payments-title">
+                                    <SectionLabel as="div" className="receipt__payments-title">
                                         Riwayat Pembayaran
-                                    </div>
+                                    </SectionLabel>
                                     {order.payments.map((payment, index) => (
                                         <div className="receipt-payment" key={`${payment.payment_date}-${index}`}>
                                             <span className="receipt-payment__label">
@@ -191,16 +202,16 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                                     Bagikan Struk via WhatsApp
                                 </Button>
                             ) : (
-                                <p className="receipt-page__note">
+                                <Subtitle className="receipt-page__note">
                                     Nomor WhatsApp cafe belum diatur. Hubungi kasir untuk
                                     mendapatkan salinan struk.
-                                </p>
+                                </Subtitle>
                             )}
                         </div>
 
                         <div className="receipt__foot">
                             {cafe.receipt_footer && (
-                                <p className="receipt__footer-text">{cafe.receipt_footer}</p>
+                                <BodyText className="receipt__footer-text">{cafe.receipt_footer}</BodyText>
                             )}
                             <p className="receipt__code">
                                 {cafe.name || 'MinePOS'} · {order.order_code}
@@ -208,9 +219,9 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                         </div>
                     </Card>
 
-                    <p className="receipt-page__note">
+                    <Subtitle className="receipt-page__note">
                         Struk digital ini dapat dibuka kapan saja melalui tautan yang sama.
-                    </p>
+                    </Subtitle>
                 </div>
             </div>
         </>

@@ -40,7 +40,7 @@ export default function BottomNav({ activeTab }) {
                                         <NavCountBadge count={count} className="bottom-nav__badge" />
                                     )}
                                 </span>
-                                <span className="bottom-nav__label">{label}</span>
+                                <span className="type-nav-label bottom-nav__label">{label}</span>
                             </Link>
                         </li>
                     );

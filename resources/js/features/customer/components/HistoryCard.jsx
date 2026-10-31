@@ -1,4 +1,11 @@
-import { Badge, Card, MoneyText } from '@/Components/ui/ds';
+import {
+    Badge,
+    Card,
+    CardTitle,
+    MoneyText,
+    SectionLabel,
+    Subtitle,
+} from '@/Components/ui/ds';
 
 const STATUS_MAP = {
     pending: { label: 'Pending', tone: 'warning' },
@@ -29,8 +36,10 @@ export default function HistoryCard({ order, onDetail }) {
         <Card as="article" className="history-card" padding="none">
             <div className="history-card__top">
                 <div className="history-card__identity">
-                    <h3 className="history-card__code">{order.order_code}</h3>
-                    <p className="history-card__meta">{subtitle}</p>
+                    <CardTitle as="h3" className="history-card__code">
+                        {order.order_code}
+                    </CardTitle>
+                    <Subtitle className="history-card__meta">{subtitle}</Subtitle>
                 </div>
 
                 <Badge tone={status.tone}>{status.label}</Badge>
@@ -55,9 +64,11 @@ export default function HistoryCard({ order, onDetail }) {
 
             <div className="history-card__foot">
                 <div>
-                    <p className="history-card__total-label">TOTAL</p>
-                    <p className="history-card__total">
-                        <MoneyText value={order.total_amount} />
+                    <SectionLabel as="p" className="history-card__total-label">
+                        TOTAL
+                    </SectionLabel>
+                    <p className="type-price type-price--lg type-price--strong history-card__total">
+                        <MoneyText className="type-price--strong" value={order.total_amount} />
                     </p>
                 </div>
                 <button

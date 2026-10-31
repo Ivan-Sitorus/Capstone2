@@ -135,13 +135,6 @@ body {
     color: var(--text-primary);
 }
 
-.bottom-nav__label {
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-regular);
-    letter-spacing: 0.01em;
-    line-height: 1;
-}
-
 .bottom-nav__link[aria-current='page'] .bottom-nav__label {
     font-weight: var(--weight-semibold);
 }
@@ -192,44 +185,14 @@ body {
 
 .page-header__eyebrow {
     margin: 0 0 var(--space-1);
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-medium);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    color: var(--text-muted);
-}
-
-.page-header__title {
-    margin: 0;
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    line-height: var(--leading-tight);
-    color: var(--text-primary);
 }
 
 .page-header__subtitle {
     margin: var(--space-1) 0 0;
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    color: var(--text-muted);
-}
-
-.page-title {
-    margin: 0;
-    font-size: var(--text-xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    color: var(--text-primary);
 }
 
 .section-label {
     margin: 0 0 var(--space-3);
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-wider);
-    text-transform: uppercase;
-    color: var(--text-muted);
 }
 
 .stack {
@@ -326,21 +289,10 @@ body {
 
 .menu-hero__greeting {
     margin: 0 0 2px;
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-medium);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    /* AA di atas motif: muted #78716C hanya 3.5:1 pada wash 8-12%. */
-    color: var(--text-secondary);
 }
 
 .menu-hero__name {
     margin: 0;
-    font-size: var(--text-xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    line-height: var(--leading-tight);
-    color: var(--text-primary);
     overflow-wrap: anywhere;
 }
 
@@ -348,7 +300,7 @@ body {
     margin-left: var(--space-1);
     font-size: var(--text-base);
     font-weight: var(--weight-regular);
-    letter-spacing: 0;
+    letter-spacing: var(--tracking-normal);
     color: var(--text-secondary);
 }
 
@@ -464,14 +416,6 @@ body {
     margin-bottom: var(--space-3);
 }
 
-.menu-group__label {
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    color: var(--text-muted);
-}
-
 .menu-group__count {
     font-size: var(--text-xs);
     color: var(--text-muted);
@@ -529,7 +473,7 @@ body {
     color: var(--status-danger-fg);
     font-size: var(--text-2xs);
     font-weight: var(--weight-bold);
-    letter-spacing: 0.01em;
+    letter-spacing: var(--tracking-normal);
     line-height: 1;
     box-shadow: var(--shadow-xs);
 }
@@ -544,18 +488,11 @@ body {
 
 .menu-card__name {
     margin: 0;
-    font-size: var(--text-base);
-    font-weight: var(--weight-bold);
-    letter-spacing: -0.01em;
-    line-height: var(--leading-snug);
-    color: var(--text-primary);
     overflow-wrap: anywhere;
 }
 
 .menu-card__price {
     margin: 0;
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
     /* Brand terracotta #B4531F: 5.0:1 on white, 4.55:1 on the page ivory. */
     color: var(--color-brand-600);
 }
@@ -676,11 +613,7 @@ body {
 }
 
 .cart-bar__total {
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
     color: #ffffff;
-    font-variant-numeric: tabular-nums;
 }
 
 .cart-bar__cta {
@@ -722,9 +655,6 @@ body {
     justify-content: space-between;
     gap: var(--space-2);
     margin: 0;
-    font-size: var(--text-md);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
 }
 
 .cart-aside__items {
@@ -773,8 +703,6 @@ body {
 
 .cart-aside__empty {
     margin: 0;
-    font-size: var(--text-base);
-    line-height: var(--leading-relaxed);
     color: var(--text-muted);
 }
 
@@ -785,9 +713,6 @@ body {
     justify-content: space-between;
     padding-top: var(--space-3);
     border-top: 1px solid var(--border-subtle);
-    font-size: var(--text-md);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
 }
 
 .cart-aside__inner > .ds-btn {
@@ -800,26 +725,6 @@ body {
     flex-direction: column;
     gap: var(--space-3);
     padding: var(--space-5) var(--shell-gutter) var(--space-6);
-}
-
-.cart-page__header {
-    padding: var(--space-3) 0 var(--space-1);
-    text-align: center;
-}
-
-.cart-page__title {
-    margin: 0;
-    font-size: var(--text-xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--text-primary);
-}
-
-.cart-page__subtitle {
-    margin: var(--space-1) 0 0;
-    font-size: var(--text-base);
-    color: var(--text-muted);
 }
 
 .cart-list {
@@ -861,9 +766,6 @@ body {
 
 .cart-item__name {
     margin: 0 0 2px;
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-    color: var(--text-primary);
     overflow-wrap: anywhere;
 }
 
@@ -875,10 +777,6 @@ body {
 
 .cart-item__subtotal {
     margin: 0;
-    font-size: var(--text-md);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
 }
 
 .cart-item__stepper {
@@ -895,11 +793,6 @@ body {
 
 .summary__title {
     margin: 0;
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    color: var(--text-muted);
 }
 
 .summary__rows {
@@ -915,7 +808,6 @@ body {
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
-    font-size: var(--text-base);
     color: var(--text-muted);
 }
 
@@ -934,10 +826,6 @@ body {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
 }
 
 .notice {
@@ -985,11 +873,6 @@ body {
     background: rgba(255, 255, 255, 0.3);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    color: var(--text-secondary);
 }
 
 .history-card {
@@ -1011,16 +894,10 @@ body {
 
 .history-card__code {
     margin: 0;
-    font-size: var(--text-md);
-    font-weight: var(--weight-bold);
-    letter-spacing: -0.01em;
-    color: var(--text-primary);
 }
 
 .history-card__meta {
     margin: 2px 0 0;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
 }
 
 .history-card__items {
@@ -1067,20 +944,10 @@ body {
 
 .history-card__total-label {
     margin: 0 0 3px;
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-muted);
 }
 
 .history-card__total {
     margin: 0;
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
 }
 
 .history-card__detail {
@@ -1185,10 +1052,6 @@ body {
 
 .identity-welcome__title {
     margin: 0 0 var(--space-3);
-    font-size: var(--text-4xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    text-transform: uppercase;
     color: var(--text-secondary);
 }
 
@@ -1201,10 +1064,6 @@ body {
     background: var(--text-secondary);
     box-shadow: 0 2px 8px rgba(68, 64, 60, 0.25);
     color: var(--text-inverse);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
 }
 
 .identity-card {
@@ -1285,15 +1144,10 @@ body {
 
 .checkbox__title {
     margin: 0;
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
-    color: var(--text-primary);
 }
 
 .checkbox__desc {
     margin: 2px 0 0;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
 }
 
 .identity-cta {
@@ -1326,22 +1180,10 @@ body {
 
 .identity-bare__title {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
 }
 
 .identity-bare__desc {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-md);
-    line-height: var(--leading-normal);
-    color: var(--text-muted);
-}
-
-.identity-bare__hint {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
 }
 
 /* ── About page ─────────────────────────────────────────────── */
@@ -1378,30 +1220,18 @@ body {
     object-fit: cover;
 }
 
-.about-brand__name {
-    font-size: var(--text-md);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-}
+
 
 .about-brand__address {
     margin-top: 2px;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
 }
 
 .about-card__title {
     margin: 0 0 var(--space-3);
-    font-size: var(--text-md);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
 }
 
 .about-card__text {
     margin: 0;
-    font-size: var(--text-base);
-    line-height: var(--leading-relaxed);
-    color: var(--text-secondary);
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
@@ -1532,10 +1362,6 @@ body {
 
 .payment-item__price {
     flex-shrink: 0;
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
 }
 
 .payment-total {
@@ -1546,14 +1372,6 @@ body {
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--surface-sunken);
     background: rgba(247, 245, 242, 0.5);
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-}
-
-.payment-total__value {
-    font-size: var(--text-2xl);
-    font-variant-numeric: tabular-nums;
 }
 
 .method-list {
@@ -1608,17 +1426,10 @@ body {
 
 .method__title {
     margin: 0;
-    font-size: var(--text-md);
-    font-weight: var(--weight-bold);
-    line-height: 1;
-    color: var(--text-primary);
 }
 
 .method__desc {
     margin: var(--space-1) 0 0;
-    font-size: var(--text-xs);
-    line-height: var(--leading-snug);
-    color: var(--text-muted);
 }
 
 .method__radio {
@@ -1684,12 +1495,7 @@ body {
     color: var(--text-primary);
 }
 
-.cash-modal__desc {
-    margin: 0;
-    font-size: var(--text-base);
-    line-height: var(--leading-normal);
-    color: var(--text-muted);
-}
+
 
 .cash-modal__order {
     display: flex;
@@ -1703,28 +1509,13 @@ body {
     background: var(--surface-page);
 }
 
-.cash-modal__label {
-    font-size: var(--text-2xs);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    color: var(--text-muted);
-}
+
 
 .cash-modal__code {
     margin-bottom: var(--space-2);
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.02em;
-    color: var(--text-primary);
 }
 
-.cash-modal__amount {
-    font-size: var(--text-3xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-}
+
 
 .cash-modal__note {
     width: 100%;
@@ -1732,9 +1523,6 @@ body {
     border: 1px solid var(--surface-sunken);
     border-radius: var(--radius-md);
     background: var(--surface-page);
-    font-size: var(--text-sm);
-    line-height: var(--leading-normal);
-    color: var(--text-muted);
     text-align: left;
 }
 
@@ -1811,26 +1599,14 @@ body {
 
 .qris-amount__merchant {
     margin: 0 0 var(--space-1);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    color: var(--text-muted);
 }
 
 .qris-amount__value {
     margin: 0;
-    font-size: var(--text-3xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: -0.03em;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
 }
 
 .qris-amount__hint {
     margin: var(--space-1) 0 0;
-    font-size: var(--text-2xs);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    color: var(--text-muted);
 }
 
 .qris-divider {
@@ -1847,9 +1623,6 @@ body {
 .qris-upload__label {
     display: block;
     margin-bottom: var(--space-2);
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
-    color: var(--text-primary);
 }
 
 .qris-drop {
@@ -1898,19 +1671,6 @@ body {
     flex-shrink: 0;
 }
 
-.qris-drop__title {
-    margin: 0;
-    font-size: var(--text-base);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-}
-
-.qris-drop__hint {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-}
-
 .qris-error {
     margin: var(--space-1) 0 0;
     font-size: var(--text-sm);
@@ -1924,10 +1684,7 @@ body {
 
 .qris-actions__hint {
     margin: var(--space-2) 0 0;
-    font-size: var(--text-xs);
-    line-height: var(--leading-normal);
     text-align: center;
-    color: var(--text-muted);
 }
 
 .qris-success {
@@ -1955,17 +1712,9 @@ body {
 
 .qris-success__title {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
 }
 
-.qris-success__desc {
-    margin: 0;
-    font-size: var(--text-base);
-    line-height: var(--leading-normal);
-    color: var(--text-muted);
-}
+
 
 .qris-success__note {
     width: 100%;
@@ -2015,18 +1764,10 @@ body {
     object-fit: cover;
 }
 
-.receipt__title {
-    margin: 0;
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-}
+
 
 .receipt__header-text {
     margin: var(--space-1) 0 0;
-    font-size: var(--text-sm);
-    line-height: var(--leading-normal);
-    color: var(--text-muted);
     white-space: pre-line;
 }
 
@@ -2125,18 +1866,11 @@ body {
 }
 
 .receipt-item__name {
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
-    color: var(--text-primary);
     overflow-wrap: anywhere;
 }
 
 .receipt-item__subtotal {
     flex-shrink: 0;
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
 }
 
 .receipt-item__meta {
@@ -2153,11 +1887,6 @@ body {
 
 .receipt__payments-title {
     margin-bottom: 6px;
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-muted);
 }
 
 .receipt-payment {
@@ -2185,9 +1914,6 @@ body {
 
 .receipt__footer-text {
     margin: 0;
-    font-size: var(--text-sm);
-    line-height: var(--leading-relaxed);
-    color: var(--text-muted);
     white-space: pre-line;
 }
 
@@ -2199,10 +1925,7 @@ body {
 
 .receipt-page__note {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-xs);
-    line-height: var(--leading-normal);
     text-align: center;
-    color: var(--text-muted);
 }
 
 /* ── Order status (Riwayat detail) ──────────────────────────── */
@@ -2227,13 +1950,10 @@ body {
 
 .order-status__label {
     margin-bottom: var(--space-1);
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
     color: inherit;
 }
 
 .order-status__code {
-    font-size: var(--text-base);
     color: var(--text-muted);
 }
 
@@ -2244,11 +1964,7 @@ body {
     padding: var(--space-5);
 }
 
-.order-status__detail-title {
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-}
+
 
 .order-status__row {
     display: flex;
@@ -2298,16 +2014,10 @@ body {
 
 .qris-status__title {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
 }
 
 .qris-status__desc {
     margin: 0 0 var(--space-6);
-    font-size: var(--text-md);
-    line-height: var(--leading-normal);
-    color: var(--text-muted);
 }
 
 .qris-status__steps {
@@ -2347,7 +2057,6 @@ body {
 }
 
 .qris-status__step-label {
-    font-size: var(--text-base);
     color: var(--text-muted);
 }
 
@@ -2513,10 +2222,7 @@ body {
 
 .receipt-modal__thanks {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
     text-align: center;
-    color: var(--text-muted);
 }
 
 .order-status__card[data-tone='success'] {
@@ -2566,13 +2272,7 @@ body {
     z-index: var(--z-content);
 }
 
-.qris-success__note {
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
-    font-size: var(--text-base);
-    line-height: var(--leading-normal);
-    color: var(--text-muted);
-}
+
 
 /* ── Tabs tidak boleh memicu scroll horizontal halaman ─────── */
 .ds-tabs {

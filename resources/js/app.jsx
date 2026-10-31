@@ -7,6 +7,7 @@ import CashierLayout from '@/Layouts/CashierLayout';
 import '../css/app.css';
 import '../css/system/tokens.css';
 import '../css/system/primitives.css';
+import '../css/system/typography.css';
 import '../css/system/customer.css';
 
 // Membuat route() tersedia global (dipakai di komponen)
