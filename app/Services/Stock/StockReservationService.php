@@ -13,11 +13,12 @@ use Illuminate\Support\Facades\DB;
  * Single writer for the stock_reservations ledger.
  *
  * QR orders call reserveForOrder() inside their create transaction: the hold
- * reduces MenuStockService availability without touching batches. Cashier
- * orders only call ensureAvailable() because they deduct batches immediately.
- * Confirmation calls consumeForOrder() after the batch deduction succeeded;
- * cancellation and the scheduled expiry command call releaseForOrder() /
- * releaseExpired().
+ * reduces MenuStockService availability without touching batches. Cashier and
+ * QR creation now validate aggregate ingredient demand first through
+ * AggregateStockValidator; ensureAvailable() remains for flows that only need
+ * the per-menu check (e.g. receivable creation). Confirmation calls
+ * consumeForOrder() after the batch deduction succeeded; cancellation and the
+ * scheduled expiry command call releaseForOrder() / releaseExpired().
  *
  * Transaction: the caller owns the transaction (except releaseExpired, which
  * is a single atomic UPDATE and is invoked by the scheduler).

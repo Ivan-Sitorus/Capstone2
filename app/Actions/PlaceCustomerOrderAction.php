@@ -9,6 +9,7 @@ use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\Orders\OrderLineBuilder;
+use App\Services\Stock\AggregateStockValidator;
 use App\Services\Stock\StockReservationService;
 use App\Support\CustomerSession;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,7 @@ class PlaceCustomerOrderAction
     public function __construct(
         protected StockReservationService $stockReservations,
         protected OrderLineBuilder $lineBuilder,
+        protected AggregateStockValidator $aggregateStock,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -105,6 +107,17 @@ class PlaceCustomerOrderAction
                 $request->items,
                 fn (Menu $menu): int => $menu->priceFor($hasDiscountAccess),
             );
+
+            // Validasi per-menu tidak cukup: dua menu yang berbagi bahan bisa
+            // lolos satu per satu walau total kebutuhan pesanan melebihi stok.
+            // Kunci baris bahan di dalam transaksi ini agar pesanan bersamaan
+            // tidak dapat sama-sama lolos. Bila gagal, seluruh transaksi
+            // (termasuk order yang baru dibuat) ikut dibatalkan.
+            try {
+                $this->aggregateStock->assertSufficient($lines['quantities']);
+            } catch (InsufficientStockException) {
+                throw ValidationException::withMessages(['items' => 'Stok habis']);
+            }
 
             OrderItem::insert($lines['rows']);
 

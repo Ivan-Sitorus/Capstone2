@@ -2,14 +2,14 @@
 
 namespace App\Http\Requests;
 
-use App\Services\Stock\MenuStockService;
+use App\Services\Stock\AggregateStockValidator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreOrderRequest extends FormRequest
 {
     public function __construct(
-        protected MenuStockService $menuStockService,
+        protected AggregateStockValidator $aggregateStock,
         array $query = [],
         array $request = [],
         array $attributes = [],
@@ -70,26 +70,14 @@ class StoreOrderRequest extends FormRequest
                 return;
             }
 
-            // Single aggregate query. The authoritative, race-safe check runs
-            // again inside the order transaction; this pass turns a stale POS
-            // grid into a 422 instead of a failed sale.
-            $availability = $this->menuStockService
-                ->availableServingsForMenus(array_keys($quantities));
+            // Pemeriksaan awal tanpa lock: keluhan stok dari grid POS yang
+            // basi menjadi 422 sebelum pesanan dibuat. Pemeriksaan otoritatif
+            // dan race-safe dijalankan ulang di dalam transaksi order dengan
+            // kunci baris bahan.
+            $shortages = $this->aggregateStock->shortages($quantities);
 
-            foreach ($quantities as $menuId => $quantity) {
-                if (! array_key_exists($menuId, $availability)) {
-                    $validator->errors()->add('items', 'Stok habis');
-
-                    return;
-                }
-
-                $available = $availability[$menuId];
-
-                if ($available !== null && $available < $quantity) {
-                    $validator->errors()->add('items', 'Stok habis');
-
-                    return;
-                }
+            if ($shortages !== []) {
+                $validator->errors()->add('items', 'Stok habis');
             }
         });
     }

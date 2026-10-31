@@ -11,7 +11,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\InventoryService;
 use App\Services\Orders\OrderLineBuilder;
-use App\Services\Stock\StockReservationService;
+use App\Services\Stock\AggregateStockValidator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -26,8 +26,8 @@ class PlaceCashierOrderAction
 {
     public function __construct(
         protected InventoryService $inventoryService,
-        protected StockReservationService $stockReservations,
         protected OrderLineBuilder $lineBuilder,
+        protected AggregateStockValidator $aggregateStock,
     ) {}
 
     public function handle(StoreOrderRequest $request): array
@@ -58,10 +58,12 @@ class PlaceCashierOrderAction
                 fn (Menu $menu): int => $menu->priceFor($hasDiscountAccess),
             );
 
-            // Kasir mengurangi stok langsung, jadi validasi memakai aturan
-            // availability yang sama dengan pesanan QR. Pemeriksaan diulang di
-            // dalam transaksi agar dua kasir tidak menjual porsi yang sama.
-            $this->stockReservations->ensureAvailable($lines['quantities']);
+            // Kasir mengurangi stok langsung. Validasi memakai kebutuhan total
+            // seluruh baris pesanan per bahan, bukan ketersediaan per menu:
+            // dua menu yang berbagi bahan tidak boleh sama-sama lolos hanya
+            // karena masing-masing masih terlihat tersedia. Kunci bahan di
+            // dalam transaksi ini mencegah dua kasir menjual stok yang sama.
+            $this->aggregateStock->assertSufficient($lines['quantities']);
 
             OrderItem::insert($lines['rows']);
 
