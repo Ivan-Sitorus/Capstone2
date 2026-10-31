@@ -3,10 +3,10 @@ import { test, expect, type Page } from '@playwright/test';
 const WIDTHS = [360, 768, 1024, 1366] as const;
 
 const PAGES = [
-  { name: 'menu', path: '/pelanggan/menu', heading: 'QA Typography' },
-  { name: 'cart', path: '/pelanggan/keranjang', heading: 'Keranjang' },
-  { name: 'history', path: '/pelanggan/riwayat', heading: 'Riwayat' },
-  { name: 'about', path: '/pelanggan/tentang', heading: 'Tentang' },
+  { name: 'menu', path: '/pelanggan/menu', heading: 'QA Typography', eyebrow: false },
+  { name: 'cart', path: '/pelanggan/keranjang', heading: 'Keranjang', eyebrow: true },
+  { name: 'history', path: '/pelanggan/riwayat', heading: 'Riwayat', eyebrow: true },
+  { name: 'about', path: '/pelanggan/tentang', heading: 'Tentang', eyebrow: false },
 ] as const;
 
 async function seedCustomer(page: Page): Promise<void> {
@@ -64,10 +64,14 @@ test.describe('customer semantic typography', () => {
             letterSpacing: style.letterSpacing,
             textTransform: style.textTransform,
             whiteSpace: style.whiteSpace,
+            eyebrow: element.classList.contains('type-page-title--eyebrow'),
           };
         });
 
         const titleToken = await pageTitle.evaluate((element) => {
+          if (element.classList.contains('type-page-title--eyebrow')) {
+            return '--type-page-title-eyebrow-size';
+          }
           if (element.classList.contains('type-page-title--hero')) {
             return '--type-page-title-hero-size';
           }
@@ -79,7 +83,11 @@ test.describe('customer semantic typography', () => {
         const expectedPageTitleSize = await resolveTokenPx(page, titleToken);
         const expectedPageTitleTracking = await pageTitle.evaluate((element) => {
           const raw = getComputedStyle(document.documentElement)
-            .getPropertyValue('--type-page-title-tracking')
+            .getPropertyValue(
+              element.classList.contains('type-page-title--eyebrow')
+                ? '--type-page-title-eyebrow-tracking'
+                : '--type-page-title-tracking',
+            )
             .trim();
           const size = parseFloat(getComputedStyle(element).fontSize);
           return raw.endsWith('em') ? parseFloat(raw) * size : parseFloat(raw);
@@ -87,7 +95,8 @@ test.describe('customer semantic typography', () => {
 
         expect(pageTitleStyle.fontSize).toBeCloseTo(expectedPageTitleSize, 1);
         expect(pageTitleStyle.fontWeight).toBe('700');
-        expect(pageTitleStyle.textTransform).toBe('none');
+        expect(pageTitleStyle.textTransform).toBe(surface.eyebrow ? 'uppercase' : 'none');
+        expect(pageTitleStyle.eyebrow).toBe(surface.eyebrow);
         expect(pageTitleStyle.whiteSpace).toBe('normal');
         expect(parseFloat(pageTitleStyle.letterSpacing)).toBeCloseTo(
           expectedPageTitleTracking,

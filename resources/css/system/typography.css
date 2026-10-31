@@ -22,6 +22,12 @@
     font-size: var(--type-page-title-compact-size);
 }
 
+.type-page-title--eyebrow {
+    font-size: var(--type-page-title-eyebrow-size);
+    letter-spacing: var(--type-page-title-eyebrow-tracking);
+    text-transform: uppercase;
+}
+
 .type-page-title--hero {
     font-size: var(--type-page-title-hero-size);
 }

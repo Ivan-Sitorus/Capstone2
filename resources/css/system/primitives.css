@@ -305,6 +305,92 @@
     padding-left: var(--space-10);
 }
 
+/* ── Shared search box (brand skin) ─────────────────────────── */
+.ds-searchbox {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 46px;
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: var(--surface-glass);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: var(--shadow-sm);
+    transition:
+        border-color var(--duration-fast) var(--ease-out),
+        box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.ds-searchbox:focus-within {
+    border-color: var(--border-accent);
+    box-shadow: var(--focus-ring);
+}
+
+.ds-searchbox__icon {
+    flex: 0 0 auto;
+    color: var(--text-subtle);
+    transition: color var(--duration-fast) var(--ease-out);
+}
+
+.ds-searchbox:focus-within .ds-searchbox__icon {
+    color: var(--text-brand);
+}
+
+.ds-searchbox__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
+    outline: none;
+}
+
+.ds-searchbox__input::placeholder {
+    color: var(--text-subtle);
+}
+
+.ds-searchbox__input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.ds-searchbox__clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition:
+        background var(--duration-fast) var(--ease-out),
+        color var(--duration-fast) var(--ease-out);
+}
+
+.ds-searchbox__clear:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .ds-searchbox__clear:hover {
+        background: var(--surface-sunken);
+        color: var(--text-secondary);
+    }
+}
+
 /* ── Badge / Chip ───────────────────────────────────────────── */
 .ds-badge {
     --badge-fg: var(--status-neutral-fg);
@@ -460,6 +546,16 @@
     background: var(--surface-page);
     color: var(--text-muted);
     cursor: pointer;
+    transition:
+        background var(--duration-fast) var(--ease-out),
+        color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .ds-modal__close:hover {
+        background: var(--surface-sunken);
+        color: var(--text-primary);
+    }
 }
 
 @keyframes ds-modal-in {
@@ -745,6 +841,13 @@
     border-color: var(--border-subtle);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .ds-tabs__tab:hover:not([aria-selected='true']) {
+        background: var(--surface-sunken);
+        color: var(--text-primary);
+    }
 }
 
 /* ── Reduced motion ─────────────────────────────────────────── */

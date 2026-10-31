@@ -98,6 +98,7 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                 <PageHeader
                     center
                     flush
+                    titleVariant="eyebrow"
                     title="Riwayat"
                     subtitle={`Total Pesanan: ${totalOrders}`}
                 />

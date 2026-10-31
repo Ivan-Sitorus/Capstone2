@@ -181,9 +181,11 @@
     --type-page-title-size: var(--text-2xl);
     --type-page-title-compact-size: var(--text-xl);
     --type-page-title-hero-size: var(--text-4xl);
+    --type-page-title-eyebrow-size: var(--text-xl);
     --type-page-title-weight: var(--weight-bold);
     --type-page-title-leading: var(--leading-tight);
     --type-page-title-tracking: var(--tracking-tight);
+    --type-page-title-eyebrow-tracking: var(--tracking-wider);
     --type-page-title-color: var(--text-primary);
 
     --type-card-title-size: var(--text-md);

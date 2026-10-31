@@ -2,6 +2,7 @@ import { cx } from './utils';
 
 export function PageTitle({
     as: Component = 'h1',
+    variant,
     compact = false,
     hero = false,
     inheritColor = false,
@@ -13,6 +14,7 @@ export function PageTitle({
         <Component
             className={cx(
                 'type-page-title',
+                variant && `type-page-title--${variant}`,
                 compact && 'type-page-title--compact',
                 hero && 'type-page-title--hero',
                 inheritColor && 'type-page-title--inherit',
@@ -28,6 +30,7 @@ export function PageTitle({
 export function PageHeader({
     as: Heading = 'h1',
     title,
+    titleVariant,
     subtitle,
     eyebrow,
     leading = null,
@@ -58,6 +61,7 @@ export function PageHeader({
                 ) : null}
                 <PageTitle
                     as={Heading}
+                    variant={titleVariant}
                     compact={compact}
                     hero={hero}
                     inheritColor={inheritColor}

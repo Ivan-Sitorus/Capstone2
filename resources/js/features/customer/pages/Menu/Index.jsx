@@ -4,11 +4,13 @@
  * Data: props Inertia + poll 60 detik (categories) + sessionStorage.
  * Side effects: update cart store, sessionStorage cleanup, Inertia navigation.
  */
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, useId } from 'react';
 import { router, Head, usePoll, usePage } from '@inertiajs/react';
-import { Search, ShoppingBag, Coffee } from 'lucide-react';
+import { ShoppingBag, Coffee, ChevronDown } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
+import SearchBox from '@/Components/Common/SearchBox';
+import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
 import {
     normalizeMaxItemQuantity,
@@ -207,6 +209,46 @@ export default function CustomerMenu({ categories, table }) {
     const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
     const hasMore = visible.length < filtered.length;
 
+    const chipsRef = useRef(null);
+    const chipsId = useId();
+    const [chipsExpanded, setChipsExpanded] = useState(false);
+    const [chipsOverflow, setChipsOverflow] = useState(false);
+
+    useEffect(() => {
+        const row = chipsRef.current;
+        if (!row) return undefined;
+
+        function measure() {
+            const wrap = row.parentElement;
+            const wrapStyle = wrap ? getComputedStyle(wrap) : null;
+            const available =
+                wrap && wrapStyle
+                    ? wrap.clientWidth -
+                      parseFloat(wrapStyle.paddingLeft) -
+                      parseFloat(wrapStyle.paddingRight)
+                    : row.clientWidth;
+            const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+            const content = Array.from(row.children).reduce(
+                (sum, child) => sum + child.offsetWidth,
+                gap * Math.max(0, row.children.length - 1),
+            );
+            const overflows = content > available + 1;
+            setChipsOverflow(overflows);
+            if (!overflows) setChipsExpanded(false);
+        }
+
+        measure();
+        window.addEventListener('resize', measure);
+        const observer =
+            typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        observer?.observe(row);
+
+        return () => {
+            window.removeEventListener('resize', measure);
+            observer?.disconnect();
+        };
+    }, [ready, categories, activeCategory, search]);
+
     if (!ready) return null;
 
     function renderCard(menu, index) {
@@ -263,44 +305,58 @@ export default function CustomerMenu({ categories, table }) {
                         </div>
                     </div>
 
-                    <div className="menu-search">
-                        <Search
-                            size={18}
-                            strokeWidth={2}
-                            className="menu-search__icon"
-                            aria-hidden="true"
-                        />
-                        <label className="visually-hidden" htmlFor="menu-search">
-                            Cari menu
-                        </label>
-                        <input
-                            id="menu-search"
-                            type="search"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Cari menu favoritmu..."
-                            className="menu-search__input"
-                            autoComplete="off"
-                        />
-                    </div>
+                    <SearchBox
+                        variant="brand"
+                        value={search}
+                        onChange={setSearch}
+                        placeholder="Cari menu favoritmu..."
+                        label="Cari menu"
+                    />
                 </header>
 
-                <div className="chips" role="group" aria-label="Kategori menu">
-                    {[{ id: 'all', name: 'Semua' }, ...categories].map((category) => {
-                        const categoryName = category.id === 'all' ? 'all' : category.name;
-                        const active = activeCategory === categoryName;
-                        return (
-                            <button
-                                key={category.id}
-                                type="button"
-                                className="chip"
-                                aria-pressed={active}
-                                onClick={() => setActiveCategory(categoryName)}
-                            >
-                                {category.name}
-                            </button>
-                        );
-                    })}
+                <div className="chips-wrap" data-expanded={chipsExpanded}>
+                    <div
+                        ref={chipsRef}
+                        id={chipsId}
+                        className="chips"
+                        role="group"
+                        aria-label="Kategori menu"
+                    >
+                        {[{ id: 'all', name: 'Semua' }, ...categories].map((category) => {
+                            const categoryName = category.id === 'all' ? 'all' : category.name;
+                            const active = activeCategory === categoryName;
+                            return (
+                                <button
+                                    key={category.id}
+                                    type="button"
+                                    className="chip"
+                                    aria-pressed={active}
+                                    onClick={() => setActiveCategory(categoryName)}
+                                >
+                                    {category.name}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {chipsOverflow && (
+                        <button
+                            type="button"
+                            className="chips-toggle"
+                            aria-expanded={chipsExpanded}
+                            aria-controls={chipsId}
+                            aria-label={
+                                chipsExpanded ? 'Ringkas kategori menu' : 'Tampilkan semua kategori'
+                            }
+                            onClick={() => setChipsExpanded((value) => !value)}
+                        >
+                            <ChevronDown
+                                size={18}
+                                className="chips-toggle__icon"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    )}
                 </div>
 
                 <div className="menu-page__layout">
@@ -311,17 +367,12 @@ export default function CustomerMenu({ categories, table }) {
                                 title="Tidak ada menu ditemukan"
                                 description="Coba kata kunci atau kategori lain."
                             />
-                        ) : activeCategory === 'all' ? (
-                            <div className="menu-grid">{visible.map(renderCard)}</div>
                         ) : (
                             <div className="menu-group">
                                 <div className="menu-group__head">
-                                    <SectionLabel as="span" className="menu-group__label">
-                                        {activeCategory}
+                                    <SectionLabel as="h2" className="menu-group__label">
+                                        {filtered.length} Menu
                                     </SectionLabel>
-                                    <span className="menu-group__count">
-                                        {filtered.length} menu
-                                    </span>
                                 </div>
                                 <div className="menu-grid">{visible.map(renderCard)}</div>
                             </div>
@@ -369,9 +420,7 @@ export default function CustomerMenu({ categories, table }) {
                         <div className="cart-bar__summary">
                             <span className="cart-bar__icon">
                                 <ShoppingBag size={22} aria-hidden="true" />
-                                <span className="cart-bar__badge" aria-hidden="true">
-                                    {count}
-                                </span>
+                                <NavCountBadge count={count} className="cart-bar__badge" />
                             </span>
                             <span className="cart-bar__text">
                                 <span className="cart-bar__count">{count} item di keranjang</span>

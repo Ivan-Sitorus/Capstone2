@@ -59,6 +59,7 @@ export default function CustomerCart() {
                 <PageHeader
                     center
                     flush
+                    titleVariant="eyebrow"
                     title="Keranjang"
                     subtitle={`Item Tersimpan: ${count}`}
                 />
