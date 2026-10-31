@@ -22,6 +22,10 @@ use Illuminate\Support\Facades\DB;
  */
 class InventoryService
 {
+    public function __construct(
+        private readonly UnitConversionService $unitConversion = new UnitConversionService,
+    ) {}
+
     public function processSaleForOrder(Order $order): array
     {
         $alreadyProcessed = StockMovement::query()
@@ -120,7 +124,11 @@ class InventoryService
                 if ($menu->menuIngredients->isNotEmpty()) {
                     foreach ($menu->menuIngredients as $menuIngredient) {
                         $ingredient = $menuIngredient->ingredient;
-                        $requiredQuantity = (float) $menuIngredient->quantity_used * $quantity;
+                        $requiredQuantity = $this->unitConversion->recipeQuantityToStorage(
+                            (float) $menuIngredient->quantity_used * $quantity,
+                            $menuIngredient->unit,
+                            $ingredient->unit,
+                        );
 
                         $deduction = $this->deductIngredientStock(
                             ingredient: $ingredient,
@@ -173,7 +181,11 @@ class InventoryService
             if ($menu->menuIngredients->isNotEmpty()) {
                 foreach ($menu->menuIngredients as $menuIngredient) {
                     $ingredient = $menuIngredient->ingredient;
-                    $requiredQuantity = (float) $menuIngredient->quantity_used * $quantity;
+                    $requiredQuantity = $this->unitConversion->recipeQuantityToStorage(
+                        (float) $menuIngredient->quantity_used * $quantity,
+                        $menuIngredient->unit,
+                        $ingredient->unit,
+                    );
 
                     $availableQuantity = $ingredient->getTotalStock();
 

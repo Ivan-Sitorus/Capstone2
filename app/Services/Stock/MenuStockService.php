@@ -3,7 +3,9 @@
 namespace App\Services\Stock;
 
 use App\Enums\ReservationStatus;
+use App\Enums\Unit;
 use App\Models\Menu;
+use App\Services\UnitConversionService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +24,10 @@ final class MenuStockService
     public const AVAILABILITY_REMAINING = 'remaining';
 
     public const AVAILABILITY_UNLIMITED = 'unlimited';
+
+    public function __construct(
+        private readonly UnitConversionService $unitConversion = new UnitConversionService,
+    ) {}
 
     /**
      * Available servings for many menus in one aggregate query.
@@ -81,37 +87,85 @@ final class MenuStockService
             ->leftJoinSub($reservedByMenu, 'reserved', 'reserved.menu_id', '=', 'm.id')
             ->whereNull('m.deleted_at')
             ->whereIn('m.id', $menuIds)
-            ->groupBy('m.id')
-            ->select('m.id as menu_id')
-            ->selectRaw(
-                'MIN(CASE WHEN mi.id IS NULL THEN NULL '
-                .'WHEN mi.quantity_used > 0 '
-                .'THEN COALESCE(stock.total_quantity, 0) / mi.quantity_used '
-                .'ELSE 0 END) as available_servings'
-            )
-            ->selectRaw('MAX(COALESCE(reserved.reserved_quantity, 0)) as reserved_servings')
+            ->select([
+                'm.id as menu_id',
+                'mi.id as menu_ingredient_id',
+                'mi.quantity_used as quantity_used',
+                'mi.unit as recipe_unit',
+                'i.unit as ingredient_unit',
+            ])
+            ->selectRaw('COALESCE(stock.total_quantity, 0) as total_quantity')
+            ->selectRaw('COALESCE(reserved.reserved_quantity, 0) as reserved_servings')
             ->get();
 
-        $availability = [];
+        $grouped = [];
 
         foreach ($rows as $row) {
-            $raw = $row->available_servings;
+            $menuId = (int) $row->menu_id;
+            $grouped[$menuId] ??= [
+                'has_recipe' => false,
+                'servings' => null,
+                'reserved' => (int) $row->reserved_servings,
+            ];
+            $grouped[$menuId]['reserved'] = (int) $row->reserved_servings;
 
-            if ($raw === null) {
-                $availability[(int) $row->menu_id] = null;
-
+            if ($row->menu_ingredient_id === null) {
                 continue;
             }
 
-            // Ratios come back as numeric/float per driver; round before
-            // flooring so decimal float noise never hides a whole serving.
-            $servings = (int) floor(round((float) $raw, 6));
-            $reserved = (int) $row->reserved_servings;
+            $grouped[$menuId]['has_recipe'] = true;
+            $servings = $this->servingsForRecipeRow($row);
 
-            $availability[(int) $row->menu_id] = max(0, $servings - $reserved);
+            $grouped[$menuId]['servings'] = $grouped[$menuId]['servings'] === null
+                ? $servings
+                : min($grouped[$menuId]['servings'], $servings);
+        }
+
+        $availability = [];
+
+        foreach ($grouped as $menuId => $entry) {
+            $availability[$menuId] = $entry['has_recipe']
+                ? max(0, ($entry['servings'] ?? 0) - $entry['reserved'])
+                : null;
         }
 
         return $availability;
+    }
+
+    /**
+     * Servings contributed by one recipe row.
+     *
+     * `quantity_used` is recorded in the recipe unit (`menu_ingredients.unit`),
+     * so it is converted to the ingredient storage unit before dividing the
+     * batch stock. Without this, 9 gram on a kg ingredient would look like
+     * 9 kg of stock demand.
+     */
+    private function servingsForRecipeRow(object $row): int
+    {
+        $quantityUsed = (float) $row->quantity_used;
+
+        if ($quantityUsed <= 0) {
+            return 0;
+        }
+
+        $required = $this->unitConversion->recipeQuantityToStorage(
+            $quantityUsed,
+            $this->unitOrNull($row->recipe_unit),
+            $this->unitOrNull($row->ingredient_unit),
+        );
+
+        if ($required <= 0) {
+            return 0;
+        }
+
+        // Ratios come back as numeric/float per driver; round before flooring
+        // so decimal float noise never hides a whole serving.
+        return (int) floor(round((float) $row->total_quantity / $required, 6));
+    }
+
+    private function unitOrNull(mixed $value): ?Unit
+    {
+        return $value instanceof Unit ? $value : Unit::tryFrom((string) $value);
     }
 
     /**
