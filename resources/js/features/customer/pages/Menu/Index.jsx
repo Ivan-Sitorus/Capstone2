@@ -9,6 +9,7 @@ import { router, Head, usePoll, usePage } from '@inertiajs/react';
 import { ShoppingBag, Coffee, ChevronDown } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
+import CafeLogo from '@/Components/Common/CafeLogo';
 import SearchBox from '@/Components/Common/SearchBox';
 import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
@@ -129,8 +130,7 @@ export default function CustomerMenu({ categories, table }) {
     const [search, setSearch] = useState('');
     const [customer, setCustomer] = useState(null);
     const [ready, setReady] = useState(false);
-    const [logoFailed, setLogoFailed] = useState(false);
-    const { limits } = usePage().props;
+    const { limits, cafe } = usePage().props;
     const maxItemQuantity = normalizeMaxItemQuantity(limits?.customer_max_item_quantity);
     const isMobile = useIsMobile();
 
@@ -277,19 +277,11 @@ export default function CustomerMenu({ categories, table }) {
                 <header className="menu-page__header">
                     <div className="menu-hero">
                         <div className="menu-hero__logo">
-                            {logoFailed ? (
-                                <span className="menu-hero__logo-fallback" aria-hidden="true">
-                                    MinePOS
-                                </span>
-                            ) : (
-                                <img
-                                    src="/images/logo.jpg"
-                                    alt="MinePOS"
-                                    fetchPriority="high"
-                                    loading="eager"
-                                    onError={() => setLogoFailed(true)}
-                                />
-                            )}
+                            <CafeLogo
+                                src={cafe?.logo_url}
+                                alt={cafe?.name || 'MinePOS'}
+                                size={48}
+                            />
                         </div>
 
                         <div className="menu-hero__text">

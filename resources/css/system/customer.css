@@ -295,13 +295,6 @@ body {
     opacity: 0.92;
 }
 
-.menu-hero__logo-fallback {
-    color: var(--text-inverse);
-    font-size: var(--text-md);
-    font-style: italic;
-    font-weight: var(--weight-bold);
-}
-
 .menu-hero__text {
     flex: 1;
     min-width: 0;
