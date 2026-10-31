@@ -191,10 +191,6 @@ export default function CustomerCart() {
                                         </span>
                                     </div>
                                 )}
-                                <div className="type-body summary__row">
-                                    <span>Biaya Layanan</span>
-                                    <span>Gratis</span>
-                                </div>
                             </div>
 
                             <div className="type-price type-price--strong summary__total">
