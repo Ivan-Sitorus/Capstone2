@@ -426,68 +426,51 @@ class CashierReceivableFlowTest extends TestCase
             );
     }
 
-    public function test_receivable_list_filters_by_payment_date_and_ignores_voided_payments(): void
+    public function test_receivable_list_ignores_removed_payment_date_parameters(): void
     {
         $cashier = $this->cashier();
 
-        $inRange = Order::factory()->payLater()->create([
+        $older = Order::factory()->payLater()->create([
             'status' => 'unpaid',
             'total_amount' => 50000,
+            'created_at' => now()->subDays(5),
+            'updated_at' => now()->subDays(5),
         ]);
-        $inRange->orderPayments()->create([
-            'amount' => 10000,
-            'payment_date' => '2026-02-10',
-            'payment_method' => 'cash',
-            'cashier_id' => $cashier->id,
-        ]);
-
-        $outsideRange = Order::factory()->payLater()->create([
-            'status' => 'unpaid',
-            'total_amount' => 50000,
-        ]);
-        $outsideRange->orderPayments()->create([
+        $older->orderPayments()->create([
             'amount' => 10000,
             'payment_date' => '2026-01-10',
             'payment_method' => 'cash',
             'cashier_id' => $cashier->id,
         ]);
 
-        $voided = Order::factory()->payLater()->create([
+        $newer = Order::factory()->payLater()->create([
             'status' => 'unpaid',
             'total_amount' => 50000,
-        ]);
-        $voided->orderPayments()->create([
-            'amount' => 10000,
-            'payment_date' => '2026-02-11',
-            'payment_method' => 'cash',
-            'cashier_id' => $cashier->id,
-            'voided_at' => now(),
+            'created_at' => now()->subDays(4),
+            'updated_at' => now()->subDays(4),
         ]);
 
         $this->actingAs($cashier, 'web')
             ->get(route('kasir.receivables.index', [
-                'payment_from' => '2026-02-01',
-                'payment_to' => '2026-02-28',
+                'payment_from' => '2030-01-01',
+                'payment_to' => '2030-01-31',
             ]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Cashier/Receivables/Index')
-                ->has('orders.data', 1)
-                ->where('orders.data.0.id', $inRange->id)
+                ->has('orders.data', 2)
+                ->where('orders.data.0.id', $newer->id)
+                ->where('orders.data.1.id', $older->id)
             );
     }
 
-    public function test_receivable_list_rejects_invalid_date_filters(): void
+    public function test_receivable_list_rejects_invalid_order_date_filters(): void
     {
         $cashier = $this->cashier();
 
         $this->actingAs($cashier, 'web')
             ->get(route('kasir.receivables.index', ['order_from' => 'not-a-date']))
             ->assertSessionHasErrors('order_from');
-
-        $this->actingAs($cashier, 'web')
-            ->get(route('kasir.receivables.index', ['payment_from' => '2026-13-40']))
-            ->assertSessionHasErrors('payment_from');
     }
 
     public function test_receivable_list_rejects_reversed_date_range(): void

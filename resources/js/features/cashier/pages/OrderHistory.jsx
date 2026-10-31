@@ -6,9 +6,10 @@
  */
 import { useState, useRef, useEffect } from 'react';
 import { router, Link, Head } from '@inertiajs/react';
-import { Search, Calendar, CreditCard, ChevronDown } from 'lucide-react';
+import { Calendar, CreditCard, ChevronDown } from 'lucide-react';
 import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Money from '@/Components/Common/Money';
+import SearchBox from '@/Components/Common/SearchBox';
 import { formatDate, formatTime } from '@/helpers';
 
 const METHOD_LABELS = { cash: 'Tunai', qris: 'QRIS', pay_later: 'Bayar Nanti' };
@@ -49,11 +50,10 @@ export default function OrderHistory({ orders, filters }) {
         router.get(route('kasir.order-history'), params, { preserveState: true, replace: true });
     }
 
-    function handleSearch(e) {
-        const val = e.target.value;
-        setSearch(val);
+    function handleSearch(value) {
+        setSearch(value);
         clearTimeout(searchTimer.current);
-        searchTimer.current = setTimeout(() => apply({ search: val }), 400);
+        searchTimer.current = setTimeout(() => apply({ search: value }), 400);
     }
 
     function handleDate(e) { const val = e.target.value; setDate(val); apply({ date: val }); }
@@ -75,19 +75,13 @@ export default function OrderHistory({ orders, filters }) {
                     {/* ── Bilah alat ── */}
                     <div className="history__toolbar">
                         {/* Pencarian */}
-                        <div className="history__search">
-                            <span className="history__icon" aria-hidden="true">
-                                <Search size={18} />
-                            </span>
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={handleSearch}
-                                placeholder="Cari transaksi..."
-                                aria-label="Cari transaksi"
-                                className="cashier-input"
-                            />
-                        </div>
+                        <SearchBox
+                            className="history__search"
+                            value={search}
+                            onChange={handleSearch}
+                            placeholder="Cari transaksi..."
+                            label="Cari transaksi"
+                        />
 
                         {/* Tanggal */}
                         <div className="history__field">

@@ -1,197 +1,90 @@
 /**
  * Daftar piutang kasir: pencarian, filter status, rentang tanggal pesanan,
- * rentang tanggal pembayaran, dan pembayaran.
+ * dan pembayaran.
  *
- * Data: props Inertia.
- * Side effects: query string Inertia.
+ * Desktop memakai tabel yang sama tipografinya dengan riwayat pesanan;
+ * mobile memakai daftar kartu agar tidak ada tabel yang terpotong.
+ *
+ * Data: props Inertia (orders, filters).
+ * Side effects: query string Inertia via filter dan pagination.
  */
 import { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
-import { ChevronDown, ChevronUp, Wallet } from 'lucide-react';
-import { formatDate, formatRupiah, formatTime } from '@/helpers';
-import StatusText from '@/Components/Common/StatusText';
+import { Head } from '@inertiajs/react';
+import Pagination from '@/Components/Common/Pagination';
 import PaymentModal from './PaymentModal';
+import ReceivableCard from './ReceivableCard';
 import ReceivableFilters from './Filters';
-import {
-    BLUE,
-    GREEN_600,
-    RED,
-    SLATE_200,
-    SLATE_50,
-    SLATE_500,
-    SLATE_700,
-    SLATE_900,
-    WHITE,
-} from '@/theme';
+import ReceivableRow from './ReceivableRow';
 
-const METHOD_LABEL = { cash: 'Tunai', qris: 'QRIS', transfer: 'Transfer' };
-
-function OrderRow({ order, expanded, onToggle, onPay }) {
-    return (
-        <div style={{ border: `1px solid ${SLATE_200}`, borderRadius: 14, background: WHITE, overflow: 'hidden' }}>
-            <button
-                type="button"
-                onClick={onToggle}
-                style={{ width: '100%', display: 'grid', gridTemplateColumns: '1.3fr 1.2fr 1fr 1fr 1fr 0.9fr 32px', gap: 12, alignItems: 'center', padding: '16px 18px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
-            >
-                <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: SLATE_900, fontFamily: 'Outfit, system-ui' }}>{order.order_code}</div>
-                    <div style={{ fontSize: 12, color: SLATE_500 }}>{formatDate(order.created_at)} · {formatTime(order.created_at)}</div>
-                </div>
-                <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: SLATE_900 }}>{order.customer_name || '-'}</div>
-                    <div style={{ fontSize: 12, color: SLATE_500 }}>{order.phone || '-'}</div>
-                </div>
-                <div style={{ fontSize: 13, color: SLATE_700 }}>{formatRupiah(order.total_amount)}</div>
-                <div style={{ fontSize: 13, color: GREEN_600 }}>{formatRupiah(order.paid_amount)}</div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: order.remaining_amount > 0 ? RED : GREEN_600 }}>{formatRupiah(order.remaining_amount)}</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <StatusText
-                        tone={order.is_paid ? 'success' : 'danger'}
-                        style={{ fontSize: 11, fontWeight: 700, fontFamily: 'Outfit, system-ui' }}
-                    >
-                        {order.is_paid ? 'Lunas' : 'Belum Lunas'}
-                    </StatusText>
-                    <span style={{ fontSize: 11, color: SLATE_500 }}>{order.cashier_name || '-'}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', color: SLATE_500 }}>
-                    {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                </div>
-            </button>
-
-            {expanded && (
-                <div style={{ borderTop: `1px solid ${SLATE_200}`, background: SLATE_50, padding: 18, display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 18 }}>
-                    <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: SLATE_500, letterSpacing: 0.4, marginBottom: 8 }}>ITEM PESANAN</div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            {order.items.map((item) => (
-                                <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: SLATE_900 }}>
-                                    <span>{item.quantity}x {item.name}</span>
-                                    <span style={{ color: SLATE_500 }}>{formatRupiah(item.subtotal)}</span>
-                                </div>
-                            ))}
-                            {order.items.length === 0 && <span style={{ fontSize: 13, color: SLATE_500 }}>Tidak ada item.</span>}
-                        </div>
-
-                        <div style={{ marginTop: 14, fontSize: 12, color: SLATE_500 }}>
-                            Pembayaran terakhir: {order.last_payment_date ? `${formatDate(order.last_payment_date)} ${formatTime(order.last_payment_date)}` : '-'}
-                        </div>
-
-                        {!order.is_paid && (
-                            <button
-                                type="button"
-                                onClick={() => onPay(order)}
-                                style={{ marginTop: 14, height: 40, padding: '0 16px', border: 'none', borderRadius: 10, background: BLUE, color: WHITE, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}
-                            >
-                                <Wallet size={16} /> Catat Pembayaran
-                            </button>
-                        )}
-                    </div>
-
-                    <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: SLATE_500, letterSpacing: 0.4, marginBottom: 8 }}>RIWAYAT PEMBAYARAN</div>
-                        {order.payments.length === 0 ? (
-                            <div style={{ fontSize: 13, color: SLATE_500 }}>Belum ada pembayaran.</div>
-                        ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                {order.payments.map((payment) => (
-                                    <div key={payment.id} style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 0.8fr', gap: 8, padding: '8px 10px', background: WHITE, border: `1px solid ${SLATE_200}`, borderRadius: 8, opacity: payment.voided_at ? 0.6 : 1 }}>
-                                        <div>
-                                            <div style={{ fontSize: 13, fontWeight: 600, color: SLATE_900, textDecoration: payment.voided_at ? 'line-through' : 'none' }}>
-                                                {formatRupiah(payment.amount)}
-                                            </div>
-                                            <div style={{ fontSize: 11, color: SLATE_500 }}>{METHOD_LABEL[payment.payment_method] || payment.payment_method}</div>
-                                        </div>
-                                        <div style={{ fontSize: 11, color: SLATE_500 }}>
-                                            {formatDate(payment.payment_date)}<br />{formatTime(payment.payment_date)}
-                                        </div>
-                                        <div style={{ fontSize: 11, color: SLATE_500 }}>
-                                            {payment.cashier_name || '-'}
-                                            {payment.voided_at ? <StatusText tone="danger" style={{ fontSize: 11 }}>Dibatalkan</StatusText> : null}
-                                            {payment.note ? <div>{payment.note}</div> : null}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-}
+const COLUMNS = ['ID Pesanan', 'Pelanggan', 'Total', 'Dibayar', 'Sisa', 'Kasir', 'Status', 'Aksi'];
 
 export default function ReceivablesIndex({ orders, filters }) {
     const [expandedId, setExpandedId] = useState(null);
     const [payTarget, setPayTarget] = useState(null);
     const rows = orders?.data ?? [];
 
+    function toggleRow(orderId) {
+        setExpandedId((current) => (current === orderId ? null : orderId));
+    }
+
     return (
         <>
             <Head title="Piutang | MinePOS" />
-            <div style={{ flex: 1, overflowY: 'auto', padding: 32, background: SLATE_50 }}>
-                <div style={{ background: WHITE, borderRadius: 12, padding: 24, border: `1px solid ${SLATE_200}`, boxShadow: '0 2px 8px rgba(15,23,42,0.03)' }}>
-                    <div style={{ marginBottom: 20 }}>
-                        <h1 style={{ fontSize: 24, fontWeight: 700, color: SLATE_900, margin: 0, letterSpacing: '-0.5px', fontFamily: '"DM Sans", system-ui' }}>Piutang</h1>
-                        <p style={{ margin: 0, fontSize: 13, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>Daftar pesanan bayar nanti dan riwayat pembayarannya</p>
+            <div className="cashier-page">
+                <div className="cashier-page__card">
+                    <div className="cashier-page__header">
+                        <h1 className="cashier-page__title">Piutang</h1>
+                        <p className="cashier-page__subtitle">Daftar pesanan bayar nanti dan riwayat pembayarannya</p>
                     </div>
 
                     <ReceivableFilters filters={filters} />
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1.2fr 1fr 1fr 1fr 0.9fr 32px', gap: 12, padding: '0 18px 8px', fontSize: 11, fontWeight: 700, color: SLATE_500, letterSpacing: 0.3 }}>
-                        <span>ID Pesanan</span>
-                        <span>Pelanggan</span>
-                        <span>Total</span>
-                        <span>Dibayar</span>
-                        <span>Sisa</span>
-                        <span>Status/Kasir</span>
-                        <span />
-                    </div>
+                    {rows.length === 0 ? (
+                        <div className="receivables-empty">Belum ada piutang.</div>
+                    ) : (
+                        <>
+                            <div className="cashier-table-wrap receivables-table-wrap">
+                                <table className="history-table receivables-table">
+                                    <thead>
+                                        <tr>
+                                            {COLUMNS.map((label) => (
+                                                <th key={label}>{label}</th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {rows.map((order) => (
+                                            <ReceivableRow
+                                                key={order.id}
+                                                order={order}
+                                                expanded={expandedId === order.id}
+                                                onToggle={() => toggleRow(order.id)}
+                                                onPay={setPayTarget}
+                                            />
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {rows.length === 0 ? (
-                            <div style={{ padding: 48, textAlign: 'center', color: SLATE_500, fontSize: 14 }}>Belum ada piutang.</div>
-                        ) : rows.map((order) => (
-                            <OrderRow
-                                key={order.id}
-                                order={order}
-                                expanded={expandedId === order.id}
-                                onToggle={() => setExpandedId(expandedId === order.id ? null : order.id)}
-                                onPay={setPayTarget}
-                            />
-                        ))}
-                    </div>
-
-                    {orders?.links?.length > 3 && (
-                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 18, flexWrap: 'wrap' }}>
-                            {orders.links.map((link, index) => (
-                                link.url ? (
-                                    <button
-                                        key={index}
-                                        type="button"
-                                        onClick={() => router.get(link.url, {}, { preserveState: true, preserveScroll: true })}
-                                        disabled={!link.url}
-                                        style={{
-                                            minWidth: 34, height: 34, padding: '0 10px', borderRadius: 8, cursor: 'pointer',
-                                            border: `1px solid ${link.active ? BLUE : SLATE_200}`,
-                                            background: link.active ? BLUE : WHITE,
-                                            color: link.active ? WHITE : SLATE_700,
-                                            fontSize: 12, fontWeight: 600,
-                                        }}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                            <div className="receivables-cards">
+                                {rows.map((order) => (
+                                    <ReceivableCard
+                                        key={order.id}
+                                        order={order}
+                                        expanded={expandedId === order.id}
+                                        onToggle={() => toggleRow(order.id)}
+                                        onPay={setPayTarget}
                                     />
-                                ) : (
-                                    <span key={index} style={{ minWidth: 34, height: 34, padding: '0 10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: SLATE_500, fontSize: 12 }} dangerouslySetInnerHTML={{ __html: link.label }} />
-                                )
-                            ))}
-                        </div>
+                                ))}
+                            </div>
+                        </>
                     )}
+
+                    <Pagination paginator={orders} className="cashier-pagination" />
                 </div>
             </div>
 
-            {payTarget && (
-                <PaymentModal order={payTarget} onClose={() => setPayTarget(null)} />
-            )}
+            {payTarget && <PaymentModal order={payTarget} onClose={() => setPayTarget(null)} />}
         </>
     );
 }

@@ -41,11 +41,12 @@ class ReceivableTableFiltersTest extends TestCase
         ], $attributes));
     }
 
-    public function test_receivable_table_exposes_order_and_payment_date_filters(): void
+    public function test_receivable_table_exposes_order_date_filter_only(): void
     {
-        Livewire::test(ListReceivables::class)
-            ->assertTableFilterExists('created_at')
-            ->assertTableFilterExists('payment_date');
+        $component = Livewire::test(ListReceivables::class)
+            ->assertTableFilterExists('created_at');
+
+        $this->assertNull($component->instance()->getTable()->getFilter('payment_date'));
     }
 
     public function test_order_date_filter_narrows_the_receivable_table(): void
@@ -60,41 +61,5 @@ class ReceivableTableFiltersTest extends TestCase
             ])
             ->assertCanSeeTableRecords([$inRange])
             ->assertCanNotSeeTableRecords([$outsideRange]);
-    }
-
-    public function test_payment_date_filter_matches_active_payments_in_range(): void
-    {
-        $inRange = $this->receivable();
-        $inRange->orderPayments()->create([
-            'amount' => 10000,
-            'payment_date' => '2026-02-10',
-            'payment_method' => 'cash',
-            'cashier_id' => $this->admin->id,
-        ]);
-
-        $outsideRange = $this->receivable();
-        $outsideRange->orderPayments()->create([
-            'amount' => 10000,
-            'payment_date' => '2026-01-10',
-            'payment_method' => 'cash',
-            'cashier_id' => $this->admin->id,
-        ]);
-
-        $voided = $this->receivable();
-        $voided->orderPayments()->create([
-            'amount' => 10000,
-            'payment_date' => '2026-02-11',
-            'payment_method' => 'cash',
-            'cashier_id' => $this->admin->id,
-            'voided_at' => now(),
-        ]);
-
-        Livewire::test(ListReceivables::class)
-            ->filterTable('payment_date', [
-                'payment_from' => '2026-02-01',
-                'payment_to' => '2026-02-28',
-            ])
-            ->assertCanSeeTableRecords([$inRange])
-            ->assertCanNotSeeTableRecords([$outsideRange, $voided]);
     }
 }

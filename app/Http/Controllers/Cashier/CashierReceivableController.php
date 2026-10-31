@@ -23,18 +23,12 @@ class CashierReceivableController extends Controller
             'status' => ['nullable', 'in:unpaid,paid'],
             'order_from' => ['nullable', 'date'],
             'order_to' => ['nullable', 'date'],
-            'payment_from' => ['nullable', 'date'],
-            'payment_to' => ['nullable', 'date'],
         ];
 
         // Bandingkan rentang hanya jika batas awal diisi; after_or_equal
         // terhadap field kosong akan selalu gagal.
         if ($request->filled('order_from')) {
             $rules['order_to'][] = 'after_or_equal:order_from';
-        }
-
-        if ($request->filled('payment_from')) {
-            $rules['payment_to'][] = 'after_or_equal:payment_from';
         }
 
         $request->validate($rules);
@@ -53,17 +47,9 @@ class CashierReceivableController extends Controller
                     ->orWhere('customer_name', 'like', $term)
                     ->orWhere('phone', 'like', $term);
             }))
-            // Tanggal pesanan adalah dasar utama filter piutang.
+            // Tanggal pesanan adalah satu-satunya rentang tanggal pada piutang.
             ->when($request->order_from, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
-            ->when($request->order_to, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
-            // Filter tambahan: piutang yang memiliki pembayaran aktif pada rentang itu.
-            ->when($request->payment_from || $request->payment_to, fn ($q) => $q->whereHas(
-                'orderPayments',
-                fn ($payment) => $payment
-                    ->whereNull('voided_at')
-                    ->when($request->payment_from, fn ($p, $date) => $p->whereDate('payment_date', '>=', $date))
-                    ->when($request->payment_to, fn ($p, $date) => $p->whereDate('payment_date', '<=', $date))
-            ));
+            ->when($request->order_to, fn ($q, $date) => $q->whereDate('created_at', '<=', $date));
 
         // paid_amount adalah agregat, jadi filter memakai subquery portabel
         // yang sama dengan hitungan pesanan aktif.
@@ -114,8 +100,6 @@ class CashierReceivableController extends Controller
                 'status',
                 'order_from',
                 'order_to',
-                'payment_from',
-                'payment_to',
             ]),
         ]);
     }

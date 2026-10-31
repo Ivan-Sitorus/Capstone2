@@ -7,10 +7,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
 import axios from 'axios';
-import { X, QrCode, Search, Calendar, CreditCard, ChevronDown } from 'lucide-react';
+import { X, QrCode, Calendar, CreditCard, ChevronDown } from 'lucide-react';
 import OrderCard from '@/features/cashier/components/OrderCard';
 import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Pagination from '@/Components/Common/Pagination';
+import SearchBox from '@/Components/Common/SearchBox';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
 
 export default function ActiveOrders({ orders: initialOrders, counts, filters = {} }) {
@@ -75,8 +76,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
         });
     }
 
-    function handleSearch(event) {
-        const value = event.target.value;
+    function handleSearch(value) {
         setSearch(value);
         clearTimeout(searchTimer.current);
         searchTimer.current = setTimeout(() => apply({ search: value }), 400);
@@ -222,19 +222,13 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
 
                     {/* ── Filter Bilah Alat ── */}
                     <div className="history__toolbar">
-                        <div className="history__search">
-                            <span className="history__icon" aria-hidden="true">
-                                <Search size={18} />
-                            </span>
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={handleSearch}
-                                placeholder="Cari ID pesanan"
-                                aria-label="Cari ID pesanan"
-                                className="cashier-input"
-                            />
-                        </div>
+                        <SearchBox
+                            className="history__search"
+                            value={search}
+                            onChange={handleSearch}
+                            placeholder="Cari ID pesanan"
+                            label="Cari ID pesanan"
+                        />
 
                         <div className="history__field">
                             <span className="history__icon" aria-hidden="true">
