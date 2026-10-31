@@ -212,13 +212,20 @@
 .cashier-sidebar[data-collapsed='true'] .cashier-nav__link {
     justify-content: center;
     gap: 0;
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
 }
 
 .cashier-nav__icon {
     position: relative;
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
+}
+
+.cashier-sidebar[data-collapsed='true'] .cashier-nav__icon {
+    width: 40px;
+    height: 28px;
 }
 
 .cashier-nav__label {
@@ -228,31 +235,10 @@
     text-overflow: ellipsis;
 }
 
-.cashier-nav__badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    border-radius: var(--radius-pill);
-    background: var(--c-danger-soft);
-    color: #ffffff;
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    line-height: 1;
-}
-
 .cashier-sidebar[data-collapsed='true'] .cashier-nav__badge {
     position: absolute;
-    top: -8px;
-    right: -10px;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    background: var(--c-danger-hover);
-    font-size: 11px;
+    top: -6px;
+    right: -12px;
 }
 
 .cashier-sidebar__footer {

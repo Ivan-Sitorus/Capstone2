@@ -370,6 +370,27 @@
     color: #ffffff;
 }
 
+/* ── Navigation count badge ─────────────────────────────────── */
+.nav-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 2px;
+    border-radius: var(--radius-pill);
+    background: var(--color-red-700);
+    box-shadow: 0 0 0 1.5px var(--surface-raised);
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: var(--weight-bold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+}
+
 /* ── Modal / Sheet ──────────────────────────────────────────── */
 .ds-modal {
     position: fixed;

@@ -17,6 +17,7 @@ import {
     X as CloseIcon,
 } from 'lucide-react';
 import { Drawer } from '@base-ui/react/drawer';
+import NavCountBadge from '@/Components/Common/NavCountBadge';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import '../../css/cashier.css';
 import '../../css/cashier-mobile.css';
@@ -86,7 +87,6 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
                 {navItems.map(({ label, href, icon: Icon }) => {
                     const active = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') === window.location.pathname.replace(/\/+$/, '');
                     const showBadge = label === 'Pesanan Aktif' && pendingOrderCount > 0;
-                    const badgeCount = pendingOrderCount > 99 ? '99+' : pendingOrderCount;
                     const badgeLabel = `${pendingOrderCount} pesanan tertunda`;
                     return (
                         <Link
@@ -97,21 +97,20 @@ function SidebarContent({ collapsed, showCollapseControl, onToggleCollapse, pend
                             onClick={onNavigate}
                             className="cashier-nav__link"
                             data-active={active ? 'true' : 'false'}
-                            aria-label={collapsed ? (showBadge ? `${label}, ${badgeLabel}` : label) : undefined}
+                            aria-label={showBadge ? `${label}, ${badgeLabel}` : label}
                         >
                             <span className="cashier-nav__icon">
                                 <Icon size={20} />
                                 {collapsed && showBadge && (
-                                    <span className="cashier-nav__badge" aria-label={badgeLabel}>
-                                        {badgeCount}
-                                    </span>
+                                    <NavCountBadge
+                                        count={pendingOrderCount}
+                                        className="cashier-nav__badge"
+                                    />
                                 )}
                             </span>
                             {!collapsed && <span className="cashier-nav__label">{label}</span>}
                             {showBadge && !collapsed && (
-                                <span className="cashier-nav__badge">
-                                    {badgeCount}
-                                </span>
+                                <NavCountBadge count={pendingOrderCount} />
                             )}
                         </Link>
                     );

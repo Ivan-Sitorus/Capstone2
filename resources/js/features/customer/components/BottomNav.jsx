@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Home, ShoppingCart, Clock, Info } from 'lucide-react';
+import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
 
 export default function BottomNav({ activeTab }) {
@@ -25,6 +26,7 @@ export default function BottomNav({ activeTab }) {
                                 href={href}
                                 className="bottom-nav__link"
                                 aria-current={active ? 'page' : undefined}
+                                aria-label={showBadge ? `${label}, ${count} item` : undefined}
                             >
                                 <span className="bottom-nav__icon-wrap">
                                     <span className="bottom-nav__icon">
@@ -35,17 +37,10 @@ export default function BottomNav({ activeTab }) {
                                         />
                                     </span>
                                     {showBadge && (
-                                        <span className="bottom-nav__badge" aria-hidden="true">
-                                            {count > 9 ? '9+' : count}
-                                        </span>
+                                        <NavCountBadge count={count} className="bottom-nav__badge" />
                                     )}
                                 </span>
-                                <span className="bottom-nav__label">
-                                    {label}
-                                    {showBadge && (
-                                        <span className="visually-hidden">, {count} item</span>
-                                    )}
-                                </span>
+                                <span className="bottom-nav__label">{label}</span>
                             </Link>
                         </li>
                     );
