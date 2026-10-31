@@ -61,6 +61,11 @@ class HandleInertiaRequests extends Middleware
             // Service sudah memakai Cache::remember dengan forget bertarget.
             'cafe' => fn () => app(CafeProfileService::class)->profile(),
             'about' => fn () => app(AboutService::class)->content(),
+            // Batas input pelanggan dibagikan dari config yang sama dengan
+            // validasi backend agar UI dan server tidak pernah berbeda angka.
+            'limits' => [
+                'customer_max_item_quantity' => (int) config('limits.customer_max_item_quantity'),
+            ],
             // Lazy closure: dihitung langsung tanpa cache agar badge selalu
             // akurat setiap navigasi (query COUNT ringan, satu sumber kebenaran)
             'pendingOrderCount' => fn () => $user && in_array($user->role, [UserRole::Cashier, UserRole::Admin])

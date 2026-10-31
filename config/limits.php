@@ -29,6 +29,12 @@ return [
     // riwayat, piutang, riwayat pelanggan).
     'per_page' => (int) env('LIMIT_PER_PAGE', 25),
 
+    // Batas jumlah per item pada pesanan QR pelanggan. Disamakan dengan
+    // batas kasir (`StoreOrderRequest`) dan dibagikan ke frontend lewat prop
+    // Inertia `limits.customer_max_item_quantity`. Stok tetap menjadi batas
+    // sebenarnya untuk menu yang memiliki resep.
+    'customer_max_item_quantity' => (int) env('LIMIT_CUSTOMER_MAX_ITEM_QUANTITY', 999999),
+
     // Ukuran halaman katalog menu admin/kasir. `menu_per_page_options` adalah
     // allowlist: nilai `per_page` di luar daftar ini tidak boleh diteruskan ke
     // query dan jatuh ke `menu_per_page`.

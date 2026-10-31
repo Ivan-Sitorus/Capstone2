@@ -40,6 +40,10 @@ class PlaceCustomerOrderAction
             'phone' => $request->input('phone', $request->input('customer_phone')),
         ]);
 
+        // Satu sumber batas jumlah: config yang sama dibagikan ke frontend.
+        $maxItemQuantity = (int) config('limits.customer_max_item_quantity');
+        $maxItemQuantityLabel = number_format($maxItemQuantity, 0, ',', '.');
+
         $request->validate([
             'customer_name' => 'required|string|min:2|max:255',
             'phone' => ['nullable', 'string', 'regex:/^[0-9]{10,15}$/'],
@@ -54,12 +58,16 @@ class PlaceCustomerOrderAction
                 'integer',
                 Rule::exists('menus', 'id')->whereNull('deleted_at'),
             ],
-            'items.*.quantity' => 'required|integer|min:1|max:20',
+            'items.*.quantity' => "required|integer|min:1|max:{$maxItemQuantity}",
         ], [
             'customer_name.required' => 'Nama wajib diisi.',
             'phone.regex' => 'Nomor telepon harus 10–15 digit angka, contoh 081234567890.',
             'items.required' => 'Pesanan tidak boleh kosong.',
             'items.min' => 'Minimal 1 item dalam pesanan.',
+            // Pesan sengaja tidak memakai :max mentah dan tidak menyebut
+            // path seperti `items.0.quantity` yang membingungkan pelanggan.
+            'items.*.quantity.max' => "Jumlah per menu maksimal {$maxItemQuantityLabel}.",
+            'items.*.quantity.min' => 'Jumlah per menu minimal 1.',
             'table_id.prohibited' => 'Meja ditentukan server dari QR yang discan.',
         ]);
 
