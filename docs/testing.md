@@ -80,11 +80,11 @@ PASS/FAIL and link the corresponding artefact.
 ## Security scan evidence (2026-10-29)
 
 Full report: `.omo/evidence/security/summary.md`. No application code was changed
-by these scans (read-only run against `capstone2-app-1`, port 8081).
+by these scans (read-only run against `minepos-app-1`, port 8081).
 
 | Scan | Command | Result |
 |---|---|---|
-| Composer audit | `docker exec capstone2-app-1 composer audit --locked --format=json` | PASS: 0 advisories (3 abandoned, no CVE) |
+| Composer audit | `docker exec minepos-app-1 composer audit --locked --format=json` | PASS: 0 advisories (3 abandoned, no CVE) |
 | npm audit | `npm audit --audit-level=high --json` | PASS: 0 high/critical/moderate |
 | pip-audit | `docker run --rm --entrypoint sh minepos-datamining:latest -c "pip install -q pip-audit; pip-audit -r /app/requirements.txt --format=json"` | PASS: 0 vulnerabilities (40 pinned) |
 | Gitleaks | `docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:latest detect --source=/repo --config=/repo/.gitleaks.toml --report-format=json --report-path=/out/gitleaks.json --exit-code=0` | FAIL (historical): 1 XSRF token in deleted `.sisyphus/ralph-loop.local.md` (commit `4e21d47`), redacted in evidence |
@@ -117,8 +117,9 @@ missing CSP (medium). Everything else is hardening or no-fix tracking.
 
 ## Browser QA run — 2026-10-29
 
-Environment: `docker compose --profile prod up -d app` (`capstone2-app-1`) plus
-`capstone2-pgsql-1`. `GET /up` returned 200. Six pending migrations were applied
+Environment: `docker compose up -d app` (`minepos-app-1`) plus
+`minepos-pgsql-1` (dev; `docker-compose.override.yml` dimuat otomatis). `GET /up`
+returned 200. Six pending migrations were applied
 inside the container (`php artisan migrate --force`) because `app_settings` did
 not exist yet and every Inertia page returned 500.
 

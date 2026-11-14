@@ -70,8 +70,8 @@ Kelima pipeline identik secara fungsional di kedua implementasi:
 
 ### 3.2 Environment
 
-- DB PostgreSQL 18, database `pos_cafe`, container `capstone2-pgsql-1`.
-- Service mining FastAPI, container `capstone2-datamining-1` (Python 3.13, scikit-learn + Prophet + mlxtend).
+- DB PostgreSQL 18, database `pos_cafe`, container `minepos-pgsql-1`.
+- Service mining FastAPI, container `minepos-datamining-1` (Python 3.13, scikit-learn + Prophet + mlxtend).
 - Kedua versi (original & optimized) dijalankan **di container yang sama, DB yang sama, rentang yang sama**
   → perbandingan apple-to-apple.
 - Repo original dijalankan *apa adanya* (chart base64, fetch mentah, algoritma utuh). Hanya lapisan DB

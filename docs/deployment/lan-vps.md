@@ -1,8 +1,8 @@
-# Profil `prod-postgres`: LAN cafe atau VPS
+# Produksi (LAN cafe atau VPS)
 
-Profil produksi utama: PostgreSQL 18 di Compose, Laravel di belakang
-FrankenPHP, FastAPI untuk data mining, dan Caddy untuk TLS. Cocok untuk server
-LAN kafe atau VPS kecil.
+Stack produksi utama: PostgreSQL 18 di Compose, Laravel di belakang
+FrankenPHP, worker queue, FastAPI untuk data mining (opsional lewat profile
+`mining`), dan Caddy untuk TLS. Cocok untuk server LAN kafe atau VPS kecil.
 
 ## Stack Compose
 
@@ -11,18 +11,24 @@ LAN kafe atau VPS kecil.
 | Service | Peran | Profile |
 |---|---|---|
 | `pgsql` | PostgreSQL 18 + healthcheck | selalu |
-| `app` | image FrankenPHP/NGINX di port 80 | `prod` |
-| `datamining-worker` | `queue:work --queue=datamining` (concurrency 1) | `prod` |
-| `datamining` | FastAPI di 8001, limit memori 1 GB | selalu |
+| `app` | image FrankenPHP/NGINX di port 80 | selalu |
+| `datamining-worker` | `queue:work --queue=datamining` (concurrency 1) | selalu |
+| `worker` | `queue:work --queue=default,exports` (ekspor laporan) | selalu |
+| `datamining` | FastAPI di 8001, limit memori 1 GB | `mining` (opsional) |
 
 Mulai semuanya:
 
 ```bash
 cp .env.example .env
 # isi nilai produksi (lihat di bawah)
-docker compose --profile prod up -d --build
-docker compose --profile prod ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
+
+> `docker-compose.override.yml` (development) dimuat otomatis oleh
+> `docker compose up`. Di server, wajib pakai `-f docker-compose.yml
+> -f docker-compose.prod.yml` eksplisit. Aktifkan data mining dengan
+> `--profile mining` bila fitur FastAPI dibutuhkan.
 
 Minimum `.env` produksi:
 
@@ -62,17 +68,17 @@ FORWARD_DB_PORT=127.0.0.1:5432
 Jalankan migrasi setelah database sehat:
 
 ```bash
-docker compose --profile prod exec app php artisan migrate --force
-docker compose --profile prod exec app php artisan db:seed --class=SettingSeeder --force
-docker compose --profile prod exec app php artisan make:filament-user
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan migrate --force
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan db:seed --class=SettingSeeder --force
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan make:filament-user
 ```
 
 Jangan jalankan `DatabaseSeeder`, `DemoCafeSeeder`, atau `UserSeeder` di
 instalasi kafe sungguhan.
 
-Catatan Compose: `app` mem-bind seluruh repo (`.:/var/www/html`), jadi
-perubahan kode langsung terlihat tanpa rebuild. Untuk produksi yang lebih
-ketat, ganti dengan image immutable dan hanya mount `storage/`.
+Catatan Compose: overlay prod menjalankan kode dari image immutable dan hanya
+memakai named volume `storage-data`. Bind mount seluruh repo
+(`.:/var/www/html`) hanya ada di `docker-compose.override.yml` (development).
 
 ## Caddy TLS
 
@@ -168,7 +174,7 @@ Caddy, bukan 8081.
 Periksa hasil binding (8001 tidak boleh muncul):
 
 ```bash
-docker compose --profile prod ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ss -lntp | grep -E ':(80|443|8081|5432)\b'
 ```
 
@@ -180,9 +186,10 @@ order yang sedang berjalan.
 - Pakai UPS USB/serial dengan NUT (`nut-client`/`upsmon`) atau apcupsd.
 - Konfigurasi `MONITOR ups@localhost 1 admin <password> primary` dan perintah
   shutdown saat baterai lemah yang menghentikan stack dengan rapi:
-  `cd /opt/minepos && docker compose --profile prod stop`.
+  `cd /opt/minepos && docker compose -f docker-compose.yml -f docker-compose.prod.yml stop`.
 - Biarkan PostgreSQL shutdown sebelum OS. Jangan cabut daya paksa.
-- Uji di lab: simulasi `upsmon -c fsd`, pastikan `docker compose ps`
+- Uji di lab: simulasi `upsmon -c fsd`, pastikan
+  `docker compose -f docker-compose.yml -f docker-compose.prod.yml ps`
   menunjukkan stack berhenti dan mesin mati dengan bersih.
 - Setelah daya kembali, start stack dan cek `/up`, `/health`, serta
   `migrate:status`.
@@ -201,7 +208,7 @@ PG_COMPOSE_SERVICE=pgsql ./scripts/backup-postgres.sh
 
 # Verifikasi arsip
 sha256sum -c storage/backups/postgres-minepos-<ts>.dump.sha256
-docker compose exec -T pgsql pg_restore -l < storage/backups/postgres-minepos-<ts>.dump | head
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T pgsql pg_restore -l < storage/backups/postgres-minepos-<ts>.dump | head
 ```
 
 Cron harian (host):
@@ -217,7 +224,7 @@ Restore ke database baru dulu, lalu switch:
 
 ```bash
 ./scripts/restore-postgres.sh storage/backups/postgres-minepos-<ts>.dump minepos_restore
-docker compose --profile prod exec app php artisan migrate --force
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan migrate --force
 # verifikasi, lalu arahkan DB_DATABASE ke database hasil restore
 ```
 
@@ -231,9 +238,9 @@ Jalankan berurutan di server dan di satu perangkat staf:
 
 ```bash
 curl -fsS https://pos.example.com/up
-docker compose --profile prod exec datamining python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"
-docker compose --profile prod exec pgsql pg_isready -U "$DB_USERNAME" -d "$DB_DATABASE"
-docker compose --profile prod ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile mining exec datamining python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec pgsql pg_isready -U "$DB_USERNAME" -d "$DB_DATABASE"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
 
 Checklist manual:
@@ -252,9 +259,9 @@ Checklist manual:
 
 ```bash
 curl -fsS https://pos.example.com/up
-docker compose --profile prod exec datamining python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"
-docker compose --profile prod exec pgsql pg_isready -U "$DB_USERNAME" -d "$DB_DATABASE"
-docker compose --profile prod ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile mining exec datamining python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec pgsql pg_isready -U "$DB_USERNAME" -d "$DB_DATABASE"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
 
 Tambahkan uptime check eksternal untuk `https://pos.example.com/up` dan alert
@@ -266,10 +273,9 @@ untuk:
 - Kedalaman queue (`php artisan queue:monitor datamining`) dan failed jobs.
 - Umur file backup > 26 jam.
 
-Catatan: service `datamining` di Compose utama belum punya healthcheck dan
-memakai `restart: "no"`. Kalau container itu mati, data mining berhenti tanpa
-restart otomatis. Pertimbangkan menambah healthcheck dan `restart:
-unless-stopped` sebelum produksi.
+Catatan: service `datamining` hanya aktif dengan `--profile mining`. Healthcheck
+`/health` didefinisikan di base, dan overlay prod memberinya
+`restart: unless-stopped`.
 
 ## Upgrade dan rollback
 
@@ -278,8 +284,8 @@ unless-stopped` sebelum produksi.
 tag=$(date +%Y%m%d)
 docker tag minepos-pos:latest minepos-pos:before-$tag
 git pull
-docker compose --profile prod up -d --build
-docker compose --profile prod exec app php artisan migrate --force
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan migrate --force
 # smoke test: login, satu order, satu data mining
 ```
 
@@ -291,7 +297,7 @@ yang lebih baru.
 
 | Item | Status | Bukti |
 |---|---|---|
-| `docker compose --profile prod config` | PASS lokal | exit 0 |
+| `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` | PASS lokal | exit 0 |
 | `bash -n` script backup/restore | PASS lokal | 4 script |
 | Smoke test LAN nyata | BELUM | butuh server + perangkat |
 | Caddy TLS nyata | BELUM | butuh domain/DNS |

@@ -30,8 +30,8 @@ storage/backups/20261030-T24/
 Restore a PostgreSQL backup with:
 
 ```bash
-docker exec capstone2-pgsql-1 createdb -U postgres minepos_restore
-docker exec -i capstone2-pgsql-1 pg_restore -U postgres -d minepos_restore \
+docker exec minepos-pgsql-1 createdb -U postgres minepos_restore
+docker exec -i minepos-pgsql-1 pg_restore -U postgres -d minepos_restore \
   --no-owner < storage/backups/20261030-T24/minepos-pre-squash.dump
 ```
 

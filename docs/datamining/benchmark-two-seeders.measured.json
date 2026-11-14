@@ -4,8 +4,8 @@
   "status": "measured",
   "generated_at": "2026-09-25",
   "environment": {
-    "app": "Laravel 13 + Filament 5 (container capstone2-app-1)",
-    "datamining": "FastAPI + scikit-learn + Prophet (container capstone2-datamining-1)",
+    "app": "Laravel 13 + Filament 5 (container minepos-app-1)",
+    "datamining": "FastAPI + scikit-learn + Prophet (container minepos-datamining-1)",
     "database": "PostgreSQL 18 (pos_cafe)",
     "python": "3.13"
   },

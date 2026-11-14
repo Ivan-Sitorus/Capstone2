@@ -71,11 +71,11 @@ npm run build
 npm run lint
 
 # test backend (wajib lewat Docker)
-NET=$(docker network ls --format '{{.Name}}' | grep -i capstone | head -1)
-docker run --rm --network "$NET" -v "$PWD":/var/www/html -w /var/www/html posmine-pos:latest php artisan test
+NET=$(docker network ls --format '{{.Name}}' | grep -x 'minepos_pos' | head -1)
+docker run --rm --network "$NET" -v "$PWD":/var/www/html -w /var/www/html minepos-pos:latest php artisan test
 ```
 
-- Database dev: `minepos`; database test: `minepos_testing` (container `capstone2-pgsql-1`).
+- Database dev: `minepos`; database test: `minepos_testing` (container `minepos-pgsql-1`).
 - Backup dan restore: `docs/deployment/database-backup-restore.md`. Backup pre-overhaul ada di `storage/backups/pos_cafe-*.dump`.
 
 ## Catatan saat kembali ke `integrasi-datamining-frontend`
@@ -83,7 +83,7 @@ docker run --rm --network "$NET" -v "$PWD":/var/www/html -w /var/www/html posmin
 - Database dev sudah berada di skema overhaul (`app_settings` sudah di-rename, `notifications` dihapus). Versi lama mengharapkan skema `pos_cafe` yang lama.
 - Untuk menjalankan versi lama, restore backup pre-overhaul menjadi database `pos_cafe` lalu set `DB_DATABASE=pos_cafe`:
   ```bash
-  docker exec capstone2-pgsql-1 createdb -U postgres pos_cafe
-  docker exec -i capstone2-pgsql-1 pg_restore -U postgres -d pos_cafe --no-owner < storage/backups/pos_cafe-<TS>.dump
+  docker exec minepos-pgsql-1 createdb -U postgres pos_cafe
+  docker exec -i minepos-pgsql-1 pg_restore -U postgres -d pos_cafe --no-owner < storage/backups/pos_cafe-<TS>.dump
   ```
 - Perubahan pada `.env` (gitignored) tetap berlaku lintas branch, jadi periksa `DB_DATABASE` sesuai branch yang dijalankan.

@@ -137,8 +137,11 @@ tidak ada perubahan setengah jadi.
 
 Setelah restore, jalankan migrasi:
 
+> Di server, sebutkan overlay prod secara eksplisit: `docker-compose.override.yml`
+> dimuat otomatis bila `-f` tidak diberikan.
+
 ```bash
-docker compose --profile prod exec app php artisan migrate --force
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan migrate --force
 ```
 
 ## SQLite
@@ -278,8 +281,8 @@ Jika salah satu gagal, backup dianggap tidak valid. Perbaiki sebelum go-live.
 
 ```bash
 # PostgreSQL
-docker compose --profile prod exec app php artisan migrate:status
-docker compose --profile prod exec pgsql psql -U "$DB_USERNAME" -d "$DB_DATABASE" \
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan migrate:status
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec pgsql psql -U "$DB_USERNAME" -d "$DB_DATABASE" \
     -c "SELECT count(*) FROM orders;"
 
 # SQLite

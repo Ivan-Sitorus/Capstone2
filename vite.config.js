@@ -21,6 +21,7 @@ export default defineConfig({
         tailwindcss(),
     ],
     resolve: { alias: { '@': '/resources/js' } },
+    optimizeDeps: { include: ['agentation'] },
     build: {
         rollupOptions: {
             output: {

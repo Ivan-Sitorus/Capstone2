@@ -3,6 +3,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { route } from 'ziggy-js';
 import { ORANGE } from '@/theme';
+import AgentationToolbar from '@/Components/dev/AgentationToolbar';
 import CashierLayout from '@/Layouts/CashierLayout';
 import '../css/app.css';
 import '../css/system/tokens.css';
@@ -18,7 +19,7 @@ const pages = import.meta.glob('./Pages/**/*.jsx');
 // Layout persisten per area; layout milik halaman sendiri tidak ditimpa.
 // Area Customer sengaja dilewatkan karena halamannya masih inline CustomerLayout.
 const areaLayouts = {
-    Cashier: page => <CashierLayout fullscreen>{page}</CashierLayout>,
+    Cashier: (page) => <CashierLayout fullscreen>{page}</CashierLayout>,
 };
 
 createInertiaApp({
@@ -34,7 +35,12 @@ createInertiaApp({
         return page;
     },
     setup({ el, App, props }) {
-        createRoot(el).render(<App {...props} />);
+        createRoot(el).render(
+            <>
+                <App {...props} />
+                <AgentationToolbar />
+            </>,
+        );
     },
     progress: { color: ORANGE },
 });

@@ -1,32 +1,23 @@
-# Override compose untuk worker Laravel yang mengonsumsi queue `default`
-# dan `exports`. Jalankan bersama docker-compose.yml tanpa mengubah berkas
-# dasarnya:
+# ---------------------------------------------------------------------------
+# DEPRECATED — berkas ini tidak lagi mendefinisikan service apa pun.
 #
-#   docker compose -f docker-compose.yml -f docker-compose.worker.yml \
-#     --profile prod up -d
+# Service `worker` sekarang bagian dari pola base + overlay:
 #
-# Volume project di-bind ke path yang sama dengan service `app` sehingga
-# storage/app/exports (disk privat `exports`) terlihat oleh keduanya. Untuk
-# deployment multi-host, arahkan EXPORT_DISK ke S3.
-services:
-    worker:
-        build:
-            context: .
-            dockerfile: Dockerfile
-        image: 'minepos-pos:latest'
-        profiles:
-            - prod
-        command: ["php", "artisan", "queue:work", "--queue=default,exports", "--tries=1", "--timeout=1800", "--sleep=2"]
-        environment:
-            APP_ENV: '${APP_ENV:-production}'
-            APP_DEBUG: '${APP_DEBUG:-false}'
-            APP_URL: '${APP_URL:-http://localhost:8081}'
-            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
-        volumes:
-            - '.:/var/www/html'
-        networks:
-            - pos
-        depends_on:
-            pgsql:
-                condition: service_healthy
-        restart: unless-stopped
+#   development : docker-compose.yml + docker-compose.override.yml (otomatis)
+#   production  : docker-compose.yml + docker-compose.prod.yml (pakai -f)
+#
+#   docker compose up -d
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Berkas ini dipertahankan sebagai shim kompatibilitas agar pemanggilan lama
+# `-f docker-compose.worker.yml` tidak gagal, dan agar dua feature test yang
+# membaca berkas ini (ExportStreamingTest, ReportExportQueueTest) tetap
+# menemukan flag worker kanonik. Sumber kebenaran command worker ada di
+# docker-compose.yml:
+#
+#   php artisan queue:work --queue=default,exports --tries=1 --timeout=1800 --sleep=2
+#
+# `services: {}` membuat merge menjadi no-op; tidak ada image, volume, profile,
+# atau restart policy yang di-override dari sini.
+# ---------------------------------------------------------------------------
+services: {}

@@ -1,0 +1,64 @@
+# ---------------------------------------------------------------------------
+# Development overlay. Dimuat otomatis oleh `docker compose up` /
+# `docker compose up -d`. JANGAN dipakai untuk produksi.
+#
+#   docker compose up -d
+#
+# Vite dev server berjalan di host (`npm run dev`, port 5173). Image PHP tidak
+# memuat Node, jadi VITE_* tidak dibaca container; konfigurasi Vite tetap di
+# .env host.
+# ---------------------------------------------------------------------------
+
+services:
+    pgsql:
+        # Tool lokal (psql, GUI) boleh terhubung. Mengikuti FORWARD_DB_PORT;
+        # set 127.0.0.1:5432 di .env agar hanya loopback yang terbuka.
+        ports:
+            - '${FORWARD_DB_PORT:-127.0.0.1:5432}:5432'
+
+    app:
+        # Service inti: tidak memakai profile, selalu berjalan.
+        environment:
+            APP_ENV: local
+            APP_DEBUG: 'true'
+            APP_URL: '${APP_URL:-http://localhost:8081}'
+            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
+            # VITE_* bersifat build-time dan dibaca Vite di host
+            # (`npm run dev`), bukan runtime PHP. Bila Vite nanti dijalankan
+            # di dalam container, aktifkan mis.:
+            # VITE_APP_NAME: '${APP_NAME:-MinePOS}'
+        volumes:
+            # Bind mount kode untuk hot reload PHP/Blade/Filament.
+            - '.:/var/www/html'
+        ports:
+            - '${PROD_APP_PORT:-8081}:80'
+
+    datamining-worker:
+        # Service inti: selalu berjalan agar queue `datamining` diproses.
+        environment:
+            APP_ENV: local
+            APP_DEBUG: 'true'
+            APP_URL: '${APP_URL:-http://localhost:8081}'
+            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
+        volumes:
+            - '.:/var/www/html'
+
+    worker:
+        # Service inti: mengonsumsi queue `default` dan `exports`.
+        environment:
+            APP_ENV: local
+            APP_DEBUG: 'true'
+            APP_URL: '${APP_URL:-http://localhost:8081}'
+            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
+        volumes:
+            # Bind mount kode, sama dengan `app`, agar
+            # storage/app/exports yang ditulis worker langsung terlihat oleh
+            # proses download di `app`.
+            - '.:/var/www/html'
+
+    datamining:
+        # Hanya aktif dengan `--profile mining`. Port loopback untuk
+        # curl/inspeksi manual; Laravel tetap memakai
+        # http://datamining:8001 lewat network `pos`.
+        ports:
+            - '${FORWARD_DATAMINING_PORT:-127.0.0.1:8001}:8001'

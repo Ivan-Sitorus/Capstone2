@@ -47,13 +47,20 @@ php artisan serve
 ### Docker
 
 ```bash
-docker compose --profile prod up -d
+# Development: docker-compose.override.yml dimuat otomatis
+docker compose up -d
 docker compose exec -T app php artisan migrate:fresh --seed
+
+# Production: sertakan overlay prod secara eksplisit (override dev tidak dimuat)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
+
+> `docker-compose.override.yml` dimuat otomatis oleh `docker compose up`. Di
+> server, wajib pakai `-f docker-compose.yml -f docker-compose.prod.yml`.
 
 - **app**: FrankenPHP/NGINX + PHP-FPM (port 8081)
 - **pgsql**: PostgreSQL 18 (port 5432)
-- **datamining**: FastAPI data mining (port 8001)
+- **datamining**: FastAPI data mining (port 8001; opsional, aktif dengan `--profile mining`)
 
 ---
 

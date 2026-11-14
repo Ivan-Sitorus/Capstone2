@@ -1,7 +1,7 @@
 # Ukuran Hasil Data Mining (Cache Blob) — Pengukuran Nyata
 
 > **Status: TERUKUR.** Semua angka pada §5–§6 diukur langsung dari tabel `cache` PostgreSQL
-> (database `pos_cafe`, container `capstone2-pgsql-1`) pada 2026-09-27. Tidak ada angka rekaan.
+> (database `pos_cafe`, container `minepos-pgsql-1`) pada 2026-09-27. Tidak ada angka rekaan.
 > Angka yang **diestimasi** selalu ditandai `ESTIMASI` beserta dasar perhitungannya (§7).
 > Dokumen ini melengkapi `benchmark-two-seeders.md` (metodologi & gaya mengikuti dokumen itu).
 
@@ -52,7 +52,7 @@ Ukuran nyata per kunci diukur pada §5; ukurannya didorong oleh **chart base64**
 
 ### 3.1 Environment
 
-- DB PostgreSQL 18, container `capstone2-pgsql-1`; database aktif per `.env` = **`pos_cafe`**
+- DB PostgreSQL 18, container `minepos-pgsql-1`; database aktif per `.env` = **`pos_cafe`**
   (`DB_CONNECTION=pgsql`, `DB_DATABASE=pos_cafe`).
 - `CACHE_STORE=database` (`.env`), `config/cache.php` → `driver: database`, `table: cache`,
   prefix default `Str::slug(APP_NAME).'-cache-'`. `APP_NAME=MinePOS` → prefix runtime
@@ -71,14 +71,14 @@ Ukuran nyata per kunci diukur pada §5; ukurannya didorong oleh **chart base64**
 **a. Ukuran kolom & metadata (query langsung):**
 
 ```bash
-docker exec capstone2-pgsql-1 psql -U postgres -d pos_cafe -c \
+docker exec minepos-pgsql-1 psql -U postgres -d pos_cafe -c \
   "SELECT key,
           pg_size_pretty(pg_column_size(value)::bigint) AS val_size,
           pg_column_size(value) AS bytes,
           to_timestamp(expiration) AS expires_at
      FROM cache ORDER BY pg_column_size(value) DESC;"
 
-docker exec capstone2-pgsql-1 psql -U postgres -d pos_cafe -c \
+docker exec minepos-pgsql-1 psql -U postgres -d pos_cafe -c \
   "SELECT pg_size_pretty(pg_total_relation_size('cache')) AS cache_table,
           pg_size_pretty(pg_database_size('pos_cafe'))       AS db_total;"
 ```
@@ -88,7 +88,7 @@ di-`unserialize()` dengan PHP 8.5 (host) dan ditelusuri rekursif; setiap string 
 (penanda PNG `iVBORw0KGgo`) dijumlahkan panjangnya.
 
 ```bash
-docker exec capstone2-pgsql-1 psql -U postgres -d pos_cafe -Atc \
+docker exec minepos-pgsql-1 psql -U postgres -d pos_cafe -Atc \
   "SELECT value FROM cache WHERE key='posmine-cache-prediksi_menu_last_result';" \
   > /tmp/dmcache/prediksi_menu_last_result.ser
 php /tmp/dmcache/analyze.php     # unserialize + hitung byte per sub-pohon & total base64
@@ -355,13 +355,13 @@ kedaluwarsa/yatim tidak dibersihkan otomatis.
 
 ```bash
 # 1. Ukuran & TTL per kunci
-docker exec capstone2-pgsql-1 psql -U postgres -d pos_cafe -c \
+docker exec minepos-pgsql-1 psql -U postgres -d pos_cafe -c \
   "SELECT key, pg_size_pretty(pg_column_size(value)::bigint) s,
           pg_column_size(value) b, to_timestamp(expiration) exp
      FROM cache ORDER BY b DESC;"
 
 # 2. Ukuran tabel cache & DB
-docker exec capstone2-pgsql-1 psql -U postgres -d pos_cafe -c \
+docker exec minepos-pgsql-1 psql -U postgres -d pos_cafe -c \
   "SELECT pg_size_pretty(pg_total_relation_size('cache')),
           pg_size_pretty(pg_database_size('pos_cafe'));"
 
@@ -369,7 +369,7 @@ docker exec capstone2-pgsql-1 psql -U postgres -d pos_cafe -c \
 for k in prediksi_menu_last_result prediksi_menu_results_history \
          prediksi_bahan_baku_results_history klasterisasi_menu_results \
          klasterisasi_bahan_baku_results_history asosiatif_menu_results; do
-  docker exec capstone2-pgsql-1 psql -U postgres -d pos_cafe -Atc \
+  docker exec minepos-pgsql-1 psql -U postgres -d pos_cafe -Atc \
     "SELECT value FROM cache WHERE key='posmine-cache-$k';" > /tmp/dmcache/$k.ser
 done
 php /tmp/dmcache/analyze.php     # unserialize rekursif + jumlah byte base64

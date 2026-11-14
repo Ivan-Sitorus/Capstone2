@@ -91,12 +91,16 @@ characters. Set `QUEUE_CONNECTION=database` (or another async driver) so the
 export runs on a worker:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.worker.yml \
-  --profile prod up -d
+# Dev: docker-compose.override.yml dimuat otomatis, worker ikut berjalan
+docker compose up -d
+
+# Prod: overlay prod eksplisit (override dev tidak dimuat)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
 
-The worker consumes `--queue=default,exports`. Both containers bind the same
-project directory, so `storage/app/exports` is shared. Set `EXPORT_DISK` to a
+The worker consumes `--queue=default,exports`. In dev, the code bind mount shares
+`storage/app/exports`; in prod, the `exports-data` named volume is mounted into
+both `app` and `worker`. Set `EXPORT_DISK` to a
 different configured disk (for example `s3`) for multi-host deployments.
 
 Downloads use a short-lived **signed URL** (`/admin/exports/{id}/download`)

@@ -37,3 +37,4 @@ Thumbs.db
 /datamining/.venv/
 /supervisord.pid
 .vercel
+graphify-out/

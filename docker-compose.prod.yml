@@ -1,0 +1,98 @@
+# ---------------------------------------------------------------------------
+# Production overlay. Selalu dipakai eksplisit bersama base:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Memberikan `-f` menonaktifkan pemuatan otomatis
+# docker-compose.override.yml (development). Jangan pernah mengandalkan
+# `docker compose up` biasa untuk produksi.
+# ---------------------------------------------------------------------------
+
+x-prod-app-env: &prod-app-env
+    APP_ENV: production
+    APP_DEBUG: 'false'
+    APP_URL: '${APP_URL:-http://localhost:8081}'
+    # Log rendah dan terpusat ke stdout container.
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: warning
+    QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
+    # Topologi container: jangan bergantung pada DB_HOST di .env host.
+    DB_HOST: pgsql
+    DB_PORT: '5432'
+    DB_DATABASE: '${DB_DATABASE:-minepos}'
+    DB_USERNAME: '${DB_USERNAME:-postgres}'
+    DB_PASSWORD: '${DB_PASSWORD:?DB_PASSWORD must be set in .env}'
+    DATAMINING_URL: 'http://datamining:8001'
+    DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
+
+x-prod-logging: &prod-logging
+    driver: json-file
+    options:
+        max-size: '10m'
+        max-file: '3'
+
+services:
+    pgsql:
+        restart: unless-stopped
+        logging: *prod-logging
+
+    app:
+        # Image immutable bertag; build dari base tetap tersedia sebagai
+        # fallback lokal. Untuk registry: POS_IMAGE=registry/team/minepos-pos.
+        image: '${POS_IMAGE:-minepos-pos}:${IMAGE_TAG:-latest}'
+        # Service inti: tidak memakai profile, selalu berjalan.
+        restart: unless-stopped
+        # Runtime env (APP_KEY, session, mail, dsb.) dari .env. Nilai di
+        # `environment` menang atas isi env_file.
+        env_file:
+            - .env
+        environment:
+            <<: *prod-app-env
+        # Hanya port app yang dipublikasikan. Default loopback untuk dipasang
+        # di belakang Caddy/reverse proxy; set PROD_APP_PORT=80 untuk ekspos
+        # langsung (tidak disarankan tanpa TLS).
+        ports:
+            - '${PROD_APP_PORT:-127.0.0.1:8081}:80'
+        volumes:
+            # Disk privat `exports` ditulis oleh service `worker`, jadi harus
+            # berupa volume bersama: tanpa bind mount, filesystem image app dan
+            # worker terpisah dan unduhan ekspor akan 404.
+            - 'exports-data:/var/www/html/storage/app/exports'
+        logging: *prod-logging
+
+    datamining-worker:
+        image: '${POS_IMAGE:-minepos-pos}:${IMAGE_TAG:-latest}'
+        # Service inti: tidak memakai profile, selalu berjalan.
+        restart: unless-stopped
+        env_file:
+            - .env
+        environment:
+            <<: *prod-app-env
+        logging: *prod-logging
+
+    worker:
+        image: '${POS_IMAGE:-minepos-pos}:${IMAGE_TAG:-latest}'
+        # Service inti: tidak memakai profile, selalu berjalan.
+        restart: unless-stopped
+        env_file:
+            - .env
+        environment:
+            <<: *prod-app-env
+        # Tanpa bind mount kode: kode berasal dari image immutable.
+        volumes:
+            - 'exports-data:/var/www/html/storage/app/exports'
+        logging: *prod-logging
+
+    datamining:
+        # Hanya aktif dengan `--profile mining` (profile didefinisikan di base).
+        image: '${DATAMINING_IMAGE:-minepos-datamining}:${IMAGE_TAG:-latest}'
+        restart: unless-stopped
+        # Uvicorn default-nya info; turunkan verbosity tanpa mengubah image.
+        command: ["uvicorn", "minepos_mining.api:app", "--host", "0.0.0.0", "--port", "8001", "--log-level", "warning"]
+        logging: *prod-logging
+
+volumes:
+    # Hanya dipakai overlay produksi. Di dev, bind mount kode sudah membagi
+    # storage/app/exports lewat host, jadi volume ini tidak dibuat.
+    exports-data:
+        driver: local
