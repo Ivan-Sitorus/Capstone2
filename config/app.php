@@ -59,13 +59,26 @@ return [
     | Application Timezone
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. The timezone
-    | is set to "UTC" by default as it is suitable for most use cases.
+    | All persisted timestamps are stored in UTC as "Y-m-d H:i:s". This
+    | timezone is used by PHP and Laravel's date serialization; do not
+    | change it to a business timezone. Use App\Support\BusinessTime for
+    | conversions, boundaries, and display formatting.
     |
     */
 
-    'timezone' => 'Asia/Jakarta',
+    'timezone' => 'UTC',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Display Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Business dates (reports, widgets, and SQL date grouping) are evaluated
+    | in this timezone. Storage stays UTC. Asia/Jakarta is UTC+7 without DST.
+    |
+    */
+
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Jakarta'),
 
     /*
     |--------------------------------------------------------------------------
