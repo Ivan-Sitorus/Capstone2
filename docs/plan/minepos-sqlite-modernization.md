@@ -36,7 +36,7 @@
 | Field | Isi |
 |---|---|
 | Status dokumen | **Draft for review — belum disetujui, belum dieksekusi** |
-| Versi | 1.10 (P2 final — public_id command release before backfill; null summary keys not zero; unique-index migration idempotent/down/NULL abort) |
+| Versi | 1.11 (P0-06 reconciliation — NativePHP 4.9.0/PHP 8.4.28, Android 13+, mobile-ui/axios/ICU, Vercel Hobby one-daemon, Turso B-only, Blob docs correction) |
 | Tanggal | 2026-12-06 |
 | Base commit | `2e353030` (detached HEAD saat verifikasi) |
 | Owner plan | Orchest |
@@ -63,13 +63,14 @@ Plan ini belum disetujui. Approval diberikan per baris, bukan sebagai satu blok 
 | A1 | Approve plan final dan urutan gate G0–G8 | Product Owner + Tech Lead | Pending | — |
 | A2 | Approve exception Android tanpa login aplikasi (D8) | Product Owner + Security | Pending | — |
 | A3 | Approve kompatibilitas PHP 8.4 dan perubahan `composer.json` ke `^8.4` | Tech Lead + Security | Pending | — |
-| A4 | Approve plan Vercel: Pro sebagai default deployment selalu-on, Hobby hanya pilot timeboxed <±9 hari pada default 2 GiB (420 GB-hours; pada 1 GiB cap teoretis ~17,5 hari, pilot tetap 9 hari), dan Vercel Daemons | Product Owner + DevOps | Pending | — |
+| A4 | Approve plan Vercel: Pro sebagai default deployment selalu-on dengan dua daemon; Hobby hanya pilot **satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work` ≤9 hari** (420 GB-hours + 5 Active CPU-hours/bulan; dua 2 GiB daemon hanya ~4,4 hari), dan Vercel Daemons | Product Owner + DevOps | Pending | — |
 | A5 | Approve provider object storage Vercel (R2/S3) | DevOps + Product Owner | Pending | — |
 | A6 | Approve pemotongan **UI** export/import Android v1 (Q1); CLI export/import masuk v1 dengan import di VPS | Product Owner | Pending | — |
 | A7 | Approve spesifikasi VPS minimum/rekomendasi | DevOps + Product Owner | Pending | — |
-| A8 | Approve cut list fitur Android (customer, mining, upload gambar, struk, user management) | Product Owner | Pending | — |
+| A8 | Approve cut list fitur Android (customer, mining, upload gambar, struk, user management) dan target **Android 13+ (API 33+)** | Product Owner | Pending | — |
+| A9 | Approve keputusan Android 10–12: tetap **tidak didukung/blocked** atau perluasan target dengan uji perangkat | Product Owner + Android | Pending | — |
 
-**Aturan:** implementasi hanya dimulai setelah A1–A8 berstatus Approved dan approval checklist di akhir dokumen ditandatangani. Approval bersifat tertulis (issue/PR/berkas tanda tangan), bukan asumsi dari diskusi.
+**Aturan:** implementasi hanya dimulai setelah A1–A9 berstatus Approved dan approval checklist di akhir dokumen ditandatangani. Approval bersifat tertulis (issue/PR/berkas tanda tangan), bukan asumsi dari diskusi.
 
 ### 0.3 Change log
 
@@ -87,6 +88,7 @@ Plan ini belum disetujui. Approval diberikan per baris, bukan sebagai satu blok 
 | 1.8 | 2026-12-06 | Orchest | Review fixes P1/P2: public_id backfill via command + additive unique-index migration; 22-widget inventory + 7 table widgets; optional `summary.horizon_days`; P2-02/P2-06 split; P3-12 deps; date 2026-12-06 | Draft for review |
 | 1.9 | 2026-12-06 | Orchest | P2 cleanup: P3-12 deps/mermaid, P2-09 -> P2-11, public_id deploy order + NULL guard, summary run-type matrix (horizon_days required prediction/null otherwise), add/modify vs destructive gate | Draft for review |
 | 1.10 | 2026-12-06 | Orchest | P2 final: public_id command release B before backfill, null summary keys not rendered as 0, unique-index migration idempotent/down/NULL abort tests | Draft for review |
+| 1.11 | 2026-12-06 | Orchest | P0-06 reconciliation: NativePHP 4.9.0/PHP 8.4.28 + mobile-ui/axios/ICU, Android 13+; Vercel Hobby one 1 GiB daemon + mining binding; Turso candidate B only; Blob docs correction | Draft for review |
 
 ### 0.4 Konvensi penanda
 
@@ -107,14 +109,14 @@ Targetnya satu basis kode Laravel dengan **tepat tiga profil**:
 |---|---|---|---|---|---|
 | `vps` | NGINX + PHP-FPM, PHP 8.5.12 (image `Dockerfile` existing) | `sqlite` file di disk persisten | Ya, volume VPS | Worker queue + `schedule:work` | Semua fitur server |
 | `vercel` | Container FrankenPHP (`Dockerfile.vercel` + `vercel.json`) | `libsql` remote Turso | Tidak ada; object storage | Vercel Daemons `worker` + `scheduler` (public beta; Pro default untuk selalu-on) | Fitur server yang lulus gate G6 |
-| `android` | NativePHP for Mobile v4.x, PHP 8.4.x bundled, satu tablet | `sqlite` file aplikasi | Ya, di perangkat | Tidak ada; `sync` queue | Kasir inti + Filament whitelist; tanpa customer, mining run, upload gambar, cetak struk, dan login aplikasi v1 |
+| `android` | NativePHP for Mobile 4.9.0, PHP 8.4.28 bundled, satu tablet Android 13+ | `sqlite` file aplikasi | Ya, di perangkat | Tidak ada; `sync` queue | Kasir inti + Filament whitelist; tanpa customer, mining run, upload gambar, cetak struk, dan login aplikasi v1 |
 
 ### 1.1 Key findings from verification
 
 Temuan berikut mengubah draft dan menjadi dasar rekonsiliasi:
 
-1. **Vercel Daemons adalah public beta sejak 15 Oktober 2026** dan menjalankan container worker selalu-on. Target `vercel` karena itu memakai `worker` daemon (`queue:work --queue=default,exports,datamining`) dan `scheduler` daemon (`schedule:work`), bukan lagi “Vercel tidak punya worker”. Batas beta: production only, tanpa autoscale, fixed instances, storage ephemeral, kuota Hobby/Pro. `[PERLU VERIFIKASI: DevOps, G6]` untuk perilaku aktual pada akun Vercel yang dipakai.
-2. **NativePHP for Mobile v4.x membawa PHP 8.4.x**, sedangkan server VPS/Vercel tetap PHP 8.5.12. Karena itu `composer.json` berubah ke `php: ^8.4` dan `config.platform.php` ke patch 8.4 terbaru; lock harus resolve di 8.4 dan 8.5; kode aplikasi wajib 8.4-compatible. Gerbang Android adalah **8.4 compatibility + security patch gate**.
+1. **Vercel Daemons adalah public beta sejak 15 Oktober 2026** dan menjalankan container worker selalu-on. Target `vercel` karena itu memakai `worker` daemon (`queue:work --queue=default,exports,datamining`) dan `scheduler` daemon (`schedule:work`), bukan lagi “Vercel tidak punya worker”. Pro default untuk produksi; Hobby hanya pilot satu 1 GiB daemon + Supervisor `queue:work` + `schedule:work` ≤9 hari (dua 2 GiB daemon menghabiskan 420 GB-hours ~4,4 hari). Batas beta: production only, tanpa autoscale, fixed instances, storage ephemeral, kuota Hobby/Pro. `[PERLU VERIFIKASI: DevOps, G6]` untuk perilaku aktual pada akun Vercel yang dipakai.
+2. **NativePHP for Mobile v4.x membawa PHP 8.4.x**, sedangkan server VPS/Vercel tetap PHP 8.5.12. P0-06 mencatat `nativephp/mobile` 4.9.0 → binary release 4.2.2 → **PHP 8.4.28**, di atas fixed 8.4.27; CVE-2026-109618/109619 bukan blocker pada manifest, tetapi artefak terpasang tetap wajib diverifikasi P7-01. Karena itu `composer.json` berubah ke `php: ^8.4` dan `config.platform.php` ke patch 8.4 terbaru; lock harus resolve di 8.4 dan 8.5; kode aplikasi wajib 8.4-compatible. Gerbang Android adalah **8.4 compatibility + exact-artifact security patch gate**; target Android 13+ (API 33+).
 3. **Runtime VPS existing adalah NGINX + PHP-FPM**, bukan FrankenPHP (`Dockerfile`). VPS v1 tetap memakai image itu; FrankenPHP hanya untuk Vercel. Migrasi VPS ke FrankenPHP menjadi non-goal v1.
 4. **`phpunit.xml` default memaksa PostgreSQL** (`DB_HOST=pgsql`, port 5432, database `minepos_testing`), sedangkan `phpunit.sqlite.xml` adalah SQLite in-memory. Target default adalah SQLite file-backed, ditambah subset memory dan kontrak Turso nightly.
 5. **Filament memiliki 14 resource, 5 page, dan 27 widget** (22 widget mining + 5 widget dashboard). Auto-discovery di `AdminPanelProvider` harus diganti registry eksplisit di Android.
@@ -128,8 +130,8 @@ Temuan berikut mengubah draft dan menjadi dasar rekonsiliasi:
 
 1. Konsolidasi database ke satu keluarga SQLite: `sqlite` untuk `vps`, `android`, dan tes; `libsql`/Turso untuk `vercel`. Tidak ada PostgreSQL, MySQL, TiDB, MariaDB, SQL Server, atau database keempat.
 2. Vercel memakai container FrankenPHP existing; runtime komunitas `vercel-php` tidak dipakai. Image Vercel dibersihkan dari driver database mati dan diberi driver libSQL yang dipilih lewat spike.
-3. Turso adalah libSQL remote. Pilihan driver (`turso/libsql-laravel` official preview vs `tursodatabase/turso-driver-laravel` native extension) adalah spike G1, bukan asumsi.
-4. Android memakai NativePHP for Mobile v4.x, satu tablet, tanpa sinkronisasi multi-tablet, dengan PHP 8.4 bundled dan security patch gate.
+3. Turso adalah libSQL remote. **Candidate A `turso/libsql-laravel` v0.2.0 ditolak untuk Laravel 13** karena `illuminate/database ^11|^12`; hanya **candidate B `tursodatabase/turso-driver-laravel` v1.7.1** yang masuk spike G1. Klaim Laravel 13/PHP 8.5 B tetap harus dibuktikan di codebase ini, bukan hanya README. `[PERLU VERIFIKASI: DB Engineer, G1]`
+4. Android memakai NativePHP for Mobile v4.x (pin ≥4.6.1; target 4.9.0), satu tablet **Android 13+ (API 33+)**, tanpa sinkronisasi multi-tablet, dengan PHP 8.4.28 bundled dan exact-artifact security patch gate.
 5. Admin Android memakai Filament whitelist eksplisit: 7 resource (2 read-only), 3 page + 1 snapshot page, 5 widget; 7 resource, 2 page, dan 22 widget mining dipotong.
 6. Fitur pelanggan tetap di `vps`/`vercel` dan dipotong di `android`; `/api/pesanan*` diblokir eksplisit karena flag `feature:customer_web` existing tidak mencakup API.
 7. Data mining menjadi **stateless compute**: Laravel memegang database dan batas data; FastAPI menerima dataset terbatas dan mengembalikan `summary`/`tables` + chart spec (JSON); tidak ada gambar chart. Payload kanonis **v2-only** memuat `summary`/`tables`/`charts`; payload v1 lama tidak didukung. Data dev direset dengan `migrate:fresh --seed`; tidak ada fallback/purge/backfill. Python tidak punya akses DB, tidak punya adapter Turso, dan tidak menulis tabel aplikasi.
@@ -144,8 +146,8 @@ Temuan berikut mengubah draft dan menjadi dasar rekonsiliasi:
 | Profil | 3 profil persis: `vps`, `vercel`, `android`; `APP_PROFILE` wajib | §5, G3 |
 | Migrasi | 23 create-only baseline dipertahankan; 3 legacy data migration dihapus/diarsipkan; additive schema migration boleh (nullable column/index; unique index setelah backfill command); 0 data migration (data-writing), backfill via command; data fix di seeder/command; backfill command tested; 0 squash | §6.7, G2 |
 | VPS | NGINX + PHP-FPM + SQLite persisten + worker + scheduler + backup drill | §7.1, G5 |
-| Vercel | Turso + object storage + Daemons + cookie session + rate limit DB | §7.2, G6 |
-| Android | Build NativePHP PHP 8.4 dengan patch CVE, SQLite lokal, whitelist, no-login sign-off | §7.3, G7 |
+| Vercel | Turso + object storage + Daemons + cookie session + rate limit DB; Pro default dua daemon; Hobby pilot satu 1 GiB daemon + Supervisor ≤9 hari | §7.2, G6 |
+| Android | Build NativePHP 4.9.0/PHP 8.4.28 dengan exact-artifact patch CVE, Android 13+, mobile-ui/ICU/axiosAdapter, SQLite lokal, whitelist, no-login sign-off | §7.3, G7 |
 | Frontend | 105 file menjadi TypeScript strict; 0 `.jsx`/`.js`; `tsc --noEmit` di CI | §10, G8 |
 | Data mining | Server run + `summary`/`tables`/`charts` spec yang dirender widget Filament chart dan summary/stat (P4-13); payload **v2-only** (`payload_schema_version` 2); payload v1 lama tidak didukung; dev reset `migrate:fresh --seed`; `all_items` 44-subplot dipecah ≤20 series sebagai default; tanpa file gambar | §6.11, §8.5, G4 |
 | Tes | 526 method tetap relevan; default SQLite file-backed; matrix 8.4 + 8.5 | §13, G8 |
@@ -176,7 +178,7 @@ Belum ada kode yang diubah, belum ada server yang diprovision, belum ada APK yan
 | G1 | Satu basis kode Laravel, tiga profil; database satu keluarga SQLite | Hanya `vps`/`vercel`/`android`; config hanya `sqlite` + `libsql`; env/CI/docs bersih | G1/G3 |
 | G3 | `vps` siap produksi | NGINX + PHP-FPM + SQLite persisten; worker + scheduler; backup/restore drill | G5 |
 | G4 | `vercel` dapat deploy tanpa FS lokal | Turso terhubung; file ke object storage; cookie session; Daemons mengonsumsi job | G6 |
-| G5 | `android` v1 offline satu tablet | Build NativePHP PHP 8.4 lulus security patch gate; SQLite lokal; tanpa server | G7 |
+| G5 | `android` v1 offline satu tablet | Build NativePHP 4.9.0/PHP 8.4.28 lulus exact-artifact security patch gate; Android 13+; mobile-ui/ICU/axiosAdapter; SQLite lokal; tanpa server | G7 |
 | G6 | Pemotongan fitur Android benar di route dan UI | `/pelanggan/*` dan `/api/pesanan*` 404; tidak ada customer/mining/upload/print | G3/G7 |
 | G7 | Admin Android terkendali | Whitelist eksplisit; performance gate; fallback `admin-lite` disiapkan | G7 |
 | O8 | Frontend TypeScript strict | 105 file `.ts`/`.tsx`; `tsc --noEmit`; tidak ada `any` implisit | G8 |
@@ -209,35 +211,35 @@ Catatan: O8–O10 adalah outcome (goal), bukan gate; gate final tetap G8. ID G11
 | ID | Constraint | Bukti/dampak | Verifikasi |
 |---|---|---|---|
 | C1 | Server VPS/Vercel PHP 8.5.12 | `Dockerfile` `php:8.5.12-fpm-alpine3.24`; `Dockerfile.vercel` `frankenphp:1.13.3-php8.5.12`; `php -v` lokal 8.5.12 | P1-11, G1 |
-| C2 | Android NativePHP v4 membawa PHP 8.4.x | Dokumentasi NativePHP v4; belum terpasang di repo | P7-01, G7 |
+| C2 | Android NativePHP `mobile` 4.9.0 → binary 4.2.2 → PHP 8.4.28 | P0-06 registry/manifest; belum terpasang di repo; exact artifact P7-01 | P7-01, G7 |
 | C3 | `composer.json` saat ini `^8.5`, platform `8.5.12` | `composer.json` | P1-11 |
 | C4 | Vercel ephemeral filesystem | `Dockerfile.vercel`; tidak ada volume persisten | G6 |
 | C5 | Turso remote, ada network latency | D3; driver dan transaksi harus diuji | G1 |
-| C6 | Android 10+/RAM 4 GB | D5; performance gate dan fallback `admin-lite` | G7 |
+| C6 | Android 13+ (API 33+), RAM 4 GB | D5; NativePHP support policy; performance gate dan fallback `admin-lite` | G7 |
 | C7 | Satu tablet, satu penulis | D15; SQLite WAL + `busy_timeout`; tanpa outbox | G7 |
 | C8 | Data seed-only | `database/seeders/DatabaseSeeder.php` demo-only | G2 |
 | C9 | VPS belum diprovision | Tidak ada server/DNS/TLS/backup target | G5 |
 | C10 | 526 test method existing | `grep -rn "public function test" tests` | G0 |
 | C11 | Docs berbahasa Indonesia | Nama identifier/path tetap English | G8 |
 | C12 | Tidak ada DB ketiga | D1; semua solusi memakai `sqlite` atau `libsql` | G1 |
-| C13 | Vercel Daemons public beta | Production only, tanpa autoscale, fixed instances, kuota plan; daemon berhenti saat kuota habis. Hobby = 420 GB-hours/bulan | G6 |
-| C14 | Vercel Cron per menit butuh Pro; Hobby sekali/hari | Deployment selalu-on sebulan wajib Pro; Hobby: pilot <±9 hari pada default 2 GiB (420 GB-hours/bulan); pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari | Q2, G6 |
+| C13 | Vercel Daemons public beta | Production only, tanpa autoscale, fixed instances, kuota plan; daemon berhenti saat kuota habis. Hobby = 420 GB-hours + 5 Active CPU-hours/bulan; Hobby pilot memakai satu 1 GiB daemon + Supervisor | G6 |
+| C14 | Vercel Cron per menit butuh Pro; Hobby sekali/hari | Deployment selalu-on sebulan wajib Pro dua daemon. Hobby hanya pilot satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work`, konservatif ≤9 hari (cap teoretis ~17,5 hari); dua 2 GiB daemon hanya ~4,4 hari dan tidak dipakai | Q2, G6 |
 
 ### 2.4 Asumsi
 
 | ID | Asumsi | Dampak jika salah | Verifikasi |
 |---|---|---|---|
 | A1 | Turso dapat diakses dari Vercel dengan latensi/stabilitas yang dapat diterima | `vercel` tidak layak | P1-10, G1 |
-| A2 | NativePHP v4 dapat dibangun dengan PHP 8.4 yang sudah dipatch untuk CVE-2026-109618/109619 | Android diblokir | P7-01, G7 |
-| A3 | Tablet Android 10+/4 GB tersedia untuk uji fisik | Performance gate tidak dapat dijalankan | P7-05, G7 |
-| A4 | Object storage S3-compatible (R2/S3) tersedia untuk `vercel`; Vercel Blob tidak dipakai karena bukan S3-compatible | Upload/export tidak dapat dipakai; perlu adapter terpisah | P6-04, G6 |
+| A2 | NativePHP `mobile` 4.9.0 → binary 4.2.2 → PHP 8.4.28 (≥ fixed 8.4.27) dapat dibangun; exact installed artifact diverifikasi P7-01 | Android diblokir jika artifact < 4.6.1/< 8.4.27 atau berbeda dari manifest | P7-01, G7 |
+| A3 | Tablet Android 13+ (API 33+)/4 GB tersedia untuk uji fisik | Performance gate tidak dapat dijalankan; Android 10–12 tidak didukung tanpa keputusan A9 | P7-05, G7 |
+| A4 | Object storage S3-compatible (R2/S3) tersedia untuk `vercel`; Vercel Blob **bukan** S3-compatible dan tidak dipakai; `.env.vercel.example`/`docs/deployment/tidb-vercel.md` dikoreksi di P9-01 | Upload/export tidak dapat dipakai; perlu adapter terpisah | P6-04, P9-01, G6 |
 | A5 | FastAPI stateless dapat mengembalikan payload v2 (`summary`/`tables`/`charts` spec JSON) dalam batas durasi/memori Vercel | Mining Vercel dimatikan, VPS-only | P4-05/P4-06, G4/G6 |
 | A6 | SQLite WAL pada disk VPS stabil untuk satu penulis | Korupsi/lock | P5-06 soak + drill, G5 |
-| A7 | Satu tablet cukup untuk operasi cafe target | Butuh multi-tablet | D15 review produk |
+| A7 | Satu tablet Android 13+ cukup untuk operasi cafe target | Butuh multi-tablet | D15 review produk |
 | A8 | Auth server existing dipertahankan di `vps`/`vercel` | Perubahan scope keamanan | P9-02, G8 |
 | A9 | Reset schema + seed dapat diterima karena tidak ada data produksi | Butuh migrasi data | Konfirmasi Product Owner, A1 |
 | A10 | Dokumentasi lama boleh ditulis ulang tanpa komitmen eksternal | Docs drift berlanjut | P9-01, G8 |
-| A11 | Vercel Daemons tersedia pada plan yang dipilih dalam kuota | Queue/scheduler gagal; perlu worker eksternal | P6-05, G6 |
+| A11 | Vercel Daemons Pro (dua daemon) atau Hobby satu 1 GiB daemon + Supervisor tersedia dalam kuota; Hobby dua 2 GiB hanya ~4,4 hari | Queue/scheduler gagal; perlu worker eksternal | P6-05, G6 |
 
 ## 3. Keputusan terkunci D1–D15 dan sub-keputusan
 
@@ -249,9 +251,9 @@ Catatan: O8–O10 adalah outcome (goal), bukan gate; gate final tetap G8. ID G11
 |---|---|---|---|---|---|
 | D1 | Konsolidasi ke keluarga SQLite: `sqlite` untuk `vps`, `android`, tes; `libsql`/Turso untuk `vercel`. Hapus PostgreSQL, MySQL, TiDB, MariaDB, SQL Server dari runtime/config/docs. Tidak ada DB ketiga. | Satu dialek SQL, operasional lebih sederhana, menghapus matrix driver yang tidak terpakai | Hapus koneksi/dependensi; CI matrix berubah; semua SQL diuji SQLite; Turso butuh G1 | Orchest | Terkunci |
 | D2 | `vercel` memakai container FrankenPHP (`Dockerfile.vercel` + `vercel.json`), bukan runtime komunitas `vercel-php`. `vps` tetap memakai `Dockerfile` NGINX + PHP-FPM. | Repo sudah punya dua image yang tepat; kontrol PHP/ekstensi; menghindari migrasi runtime VPS tanpa manfaat | Vercel: pertahankan service container, hapus `pdo_pgsql`/`pdo_mysql`. VPS: tidak migrasi ke FrankenPHP | Orchest | Terkunci |
-| D3 | Turso adalah libSQL remote, bukan file lokal. Driver (`turso/libsql-laravel` official preview vs `tursodatabase/turso-driver-laravel` native extension) dipilih lewat spike G1, bukan asumsi. | Vercel tidak punya disk persisten; dua driver punya risiko berbeda | Spike G1; tidak ada kode yang mengasumsikan driver sebelum lulus; fallback bukan DB ketiga | Orchest | Terkunci |
-| D4 | `android` memakai NativePHP for Mobile v4.x, satu tablet, tanpa server, tanpa sinkronisasi multi-tablet, dengan PHP 8.4.x bundled. | Mode offline satu cafe/tablet; menghindari replikasi/konflik; PHP 8.4 adalah runtime yang tersedia | Gate 8.4 compatibility + security patch; build APK; tanpa multi-tablet | Orchest | Terkunci |
-| D5 | Admin Android mendekati penuh lewat Filament whitelist eksplisit (7 resource, 2 read-only), bukan auto-discovery. Performance gate Android 10+/4 GB; fallback `admin-lite`. | Auto-discovery membawa 14 resource/5 page/27 widget; tidak semua layak di tablet | Daftar resource/page/widget per profil; uji performa; siapkan `admin-lite` | Orchest | Terkunci |
+| D3 | Turso adalah libSQL remote, bukan file lokal. **Candidate A `turso/libsql-laravel` v0.2.0 ditolak** (butuh `illuminate/database ^11\|^12`; tidak mendukung Laravel 13). **Candidate B `tursodatabase/turso-driver-laravel` v1.7.1** adalah satu-satunya kandidat spike G1; klaim Laravel 13/PHP 8.5 diverifikasi di codebase. | Vercel tidak punya disk persisten; hanya B yang kompatibel dengan Laravel 13 dari registry saat ini | Spike G1 B-only; tidak ada kode yang mengasumsikan driver sebelum lulus; fallback bukan DB ketiga | Orchest | Terkunci |
+| D4 | `android` memakai NativePHP for Mobile v4.x (pin ≥4.6.1; target 4.9.0), satu tablet **Android 13+ (API 33+)**, tanpa server, tanpa sinkronisasi multi-tablet, dengan PHP 8.4.28 bundled. | Mode offline satu cafe/tablet; Android 13+ adalah support policy NativePHP v4; PHP 8.4 adalah runtime yang tersedia | Gate 8.4 compatibility + exact-artifact security patch; build APK; tanpa multi-tablet; Android 10–12 blocked until Product A9 | Orchest | Terkunci |
+| D5 | Admin Android mendekati penuh lewat Filament whitelist eksplisit (7 resource, 2 read-only), bukan auto-discovery. Performance gate Android 13+ (API 33+)/4 GB; fallback `admin-lite`. | Auto-discovery membawa 14 resource/5 page/27 widget; tidak semua layak di tablet; Android 13+ adalah baseline resmi | Daftar resource/page/widget per profil; uji performa; siapkan `admin-lite`; Android 10–12 `[PERLU KEPUTUSAN: Product, A9]` | Orchest | Terkunci |
 | D6 | Customer features (customer web, QR meja, akun pelanggan, customer order/payment API, bukti QRIS, struk publik) tetap di `vps`/`vercel`, dipotong di `android`. Flag `feature:customer_web` tidak menutup `/api/pesanan*`; route itu diblokir eksplisit. | Fitur pelanggan butuh server, HTTPS, dan banyak perangkat | Route group/API diblokir di Android; UI customer tidak dirender; tes 404 | Orchest | Terkunci |
 | D7 | Data mining tetap di `vps` + `vercel`; `android` hanya membaca snapshot kecil atau tanpa mining. Python on-device keluar. | Pipeline Python/Prophet berat; payload besar; tablet tidak layak | Snapshot read-only dengan batas ukuran; tanpa UI mining run; tanpa Chaquopy | Orchest | Terkunci |
 | D8 | Android v1 tidak punya login/PIN aplikasi; keamanan mengandalkan kunci perangkat Android. Exception keamanan sementara, risiko diterima dan didokumentasikan. | Mengurangi friksi operasional tablet tunggal; perangkat dikendalikan fisik | Threat model + risk acceptance; kunci perangkat wajib; tidak ada auth server di perangkat | Orchest | Terkunci |
@@ -272,7 +274,7 @@ Catatan: O8–O10 adalah outcome (goal), bukan gate; gate final tetap G8. ID G11
 | D2a | Hapus `pdo_pgsql`, `pgsql`, `pdo_mysql` dari `Dockerfile` dan `Dockerfile.vercel`. | Image lebih kecil; mencegah driver lama dipakai tanpa sengaja. | DevOps |
 | D2b | VPS v1 memakai `Dockerfile` NGINX + PHP-FPM + Supervisor existing; FrankenPHP VPS adalah non-goal. | Menghindari migrasi runtime yang tidak dibutuhkan; fokus pada SQLite/queue/backup. | DevOps |
 | D2c | TLS VPS di level host: Caddy, NGINX, atau Certbot di depan container. | Container app tidak perlu menangani TLS; pilihan host tidak mengunci arsitektur. | DevOps |
-| D3a | Spike driver Turso menguji 23 create-only migration + additive yang ada, transaksi, `lockForUpdate`, queue/session, JSON, date function, concurrent write, latency, backup, PHP 8.4/8.5. | Gate G1; keputusan driver berdasarkan bukti. | DB Engineer |
+| D3a | Spike driver Turso **B-only** (`tursodatabase/turso-driver-laravel` v1.7.1) menguji 23 create-only migration + additive yang ada, transaksi, `lockForUpdate`, queue/session, JSON, date function, concurrent write, latency, backup, PHP 8.4/8.5; candidate A dicatat NO-GO untuk Laravel 13 dan tidak dispike. | Gate G1; keputusan driver berdasarkan bukti; waktu spike tidak dipakai untuk A yang tidak kompatibel. | DB Engineer |
 | D4a | `composer.json` `php: ^8.4`; `config.platform.php` = patch 8.4 terbaru; lock resolve di 8.4 dan 8.5; tanpa `--ignore-platform-req`. | NativePHP membawa 8.4; server tetap 8.5.12; kode harus kompatibel keduanya. | Tech Lead |
 | D4b | Dilarang sintaks/API 8.5-only di `app/`, `database/`, `routes/`, `config/`; PHPCompatibility di CI. | Mencegah Android build gagal pada runtime 8.4. | Backend |
 | D5a | `AdminPanelProvider` memakai registrasi eksplisit per profil; `discover*` hanya untuk `vps`/`vercel`. | Mencegah resource customer/mining/export terbawa ke Android. | Filament Engineer |
@@ -504,7 +506,7 @@ Audit kredensial hanya log, dan D9 mengizinkan pruning log; karena itu schema `a
 
 ### 4.9 Docs drift
 
-`README.md` masih menyebut Inertia v2, Bootstrap 5.3, PostgreSQL 18, dan FrankenPHP/NGINX; `.env.example` memakai `pgsql`; `.env.vercel.example` memakai MySQL/TiDB + session/cache database; `docs/deployment/README.md` memuat 4 profil lama; `docs/deployment/tidb-vercel.md`, `lan-vps.md`, `lite-sqlite.md`, `database-backup-restore.md`, `docs/testing.md`, `database-portability.md`, `migrations-baseline.md`, `nativephp-cut-features.md`, `comment-style.md`, `overhaul-status.md`, dan dua dokumen design system sudah tidak cocok. Baseline draft menyebut sekitar 140 penyebutan PostgreSQL/MySQL/TiDB/MariaDB/SQL Server di dokumen aktif; target 0 dan hitung ulang di P9-01. `[PERLU VERIFIKASI: Tech Writer, G8]` Peta rewrite ada di §14.8.
+`README.md` masih menyebut Inertia v2, Bootstrap 5.3, PostgreSQL 18, dan FrankenPHP/NGINX; `.env.example` memakai `pgsql`; `.env.vercel.example` memakai MySQL/TiDB + session/cache database dan menyebut Vercel Blob S3-compatible (salah); `docs/deployment/README.md` memuat 4 profil lama; `docs/deployment/tidb-vercel.md` menyebut Vercel Blob S3 API (salah), `lan-vps.md`, `lite-sqlite.md`, `database-backup-restore.md`, `docs/testing.md`, `database-portability.md`, `migrations-baseline.md`, `nativephp-cut-features.md`, `comment-style.md`, `overhaul-status.md`, dan dua dokumen design system sudah tidak cocok. Baseline draft menyebut sekitar 140 penyebutan PostgreSQL/MySQL/TiDB/MariaDB/SQL Server di dokumen aktif; target 0 dan hitung ulang di P9-01. `[PERLU VERIFIKASI: Tech Writer, G8]` Peta rewrite ada di §14.8.
 
 ## 5. Arsitektur target
 
@@ -589,8 +591,8 @@ Filesystem ephemeral: tanpa `storage:link`, SQLite file, atau file bisnis di con
 #### Android
 
 ```text
-Tablet Android 10+ (arm64, RAM 4 GB)
-  → NativePHP v4.x (PHP 8.4.x bundled) → Laravel + Inertia/React WebView
+Tablet Android 13+ (arm64, RAM 4 GB)
+  → NativePHP 4.9.0 (PHP 8.4.28) → Laravel + Inertia/React WebView
      ├── SQLite app storage (WAL, busy_timeout, IMMEDIATE)
      ├── local app storage (media, private, backup)
      ├── auto-login owner (guard web + admin)
@@ -629,14 +631,14 @@ Aturan:
 |---|---|---|
 | VPS | PHP 8.5.12 | Image `Dockerfile`; patch keamanan 8.5.x terbaru |
 | Vercel | PHP 8.5.12 | FrankenPHP `1.13.3-php8.5.12-bookworm` |
-| Android | PHP 8.4.x bundled NativePHP v4 | Tidak dapat diganti tanpa build kustom |
+| Android | PHP 8.4.28 bundled NativePHP 4.9.0 | Tidak dapat diganti tanpa build kustom; ICU binary wajib untuk Filament |
 | CI | 8.4 terbaru + 8.5 terbaru | Dua job; SQLite file + memory |
 | Composer platform | 8.4 terbaru | Lock harus resolve di 8.4 dan 8.5 |
 
 1. `composer.json` berubah ke `php: ^8.4`; `config.platform.php` ke patch 8.4 terbaru; resolusi dependency diulang tanpa `--ignore-platform-req`.
 2. Dilarang sintaks/API 8.5-only di `app/`, `database/`, `routes/`, `config/` (pipe operator, `clone with`, `#[\NoDiscard]`, dan fitur lain yang terdeteksi PHPCompatibility). `[PERLU VERIFIKASI: Backend, G1]` untuk daftar pasti versi PHPCompatibility.
 3. CI: `phpunit.xml` (file SQLite) di 8.4 dan 8.5; `php -l` seluruh `app/`, `database/`, `routes/`, `config/` dengan binary 8.4; job PostgreSQL/MySQL dihapus.
-4. Gate patch: CVE critical ≤7 hari di kedua runtime. NativePHP harus membawa build 8.4 yang sudah dipatch untuk **CVE-2026-109618/109619**. Jika NativePHP tidak menyediakan 8.4 yang dipatch, Android diblokir (P7-01). `[PERLU VERIFIKASI: Security, G7]`
+4. Gate patch: CVE critical ≤7 hari di kedua runtime. P0-06 mencatat `nativephp/mobile` 4.9.0 → binary 4.2.2 → **PHP 8.4.28** (di atas fixed 8.4.27), jadi CVE-2026-109618/109619 bukan blocker pada manifest. P7-01 tetap harus merekam versi paket (pin ≥4.6.1), URL/checksum manifest, output `native:install`, dan `php -v` artefak terpasang; jika <4.6.1/<8.4.27 atau berbeda dari manifest, Android diblokir. `[PERLU VERIFIKASI: Security, G7]`
 5. Jangan menurunkan server ke 8.4 demi parity; yang disamakan adalah kode dan lock, bukan runtime.
 6. Tidak ada gerbang versi 8.5 di plan ini; gerbangnya adalah 8.4 compatibility + security patch gate.
 
@@ -669,7 +671,7 @@ Aturan:
 | `scheduler` | `php artisan schedule:work` | Menjalankan `routes/console.php` | Alternatif: Vercel Cron harian; per-minute butuh Pro |
 
 1. VPS: satu worker biasa, satu mining (concurrency 1), satu scheduler; jangan jalankan `schedule:work` dan cron `schedule:run` bersamaan. `routes/console.php` (P3-12) menjadwalkan `exports:cleanup`, `stock:release-expired-reservations`, `datamining:prune`, `ops:prune`, `qris:prune`, `backup:verify`; pembuatan backup DB dijalankan host cron/script, bukan Laravel scheduler, sedangkan `backup:verify` hanya memverifikasi backup (P5-09).
-2. Vercel: **Pro default** untuk daemon selalu-on sebulan; Hobby 420 GB-hours/bulan dan daemon berhenti saat kuota habis, jadi Hobby hanya pilot <±9 hari pada default 2 GiB; pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari. Fallback jika dua daemon tidak tersedia/kuota: satu daemon dengan Supervisor menjalankan `queue:work` + `schedule:work`; worker eksternal (Fly/Railway/VPS kecil); atau VPS-only untuk mining/export berat. Jangan memakai `QUEUE_CONNECTION=sync` di produksi Vercel.
+2. Vercel: **Pro default** untuk dua daemon selalu-on sebulan. Hobby 420 GB-hours + 5 Active CPU-hours/bulan; pilot Hobby hanya **satu 1 GiB daemon** dengan Supervisor menjalankan `queue:work` + `schedule:work`, konservatif ≤9 hari (cap teoretis ~17,5 hari pada 1 GiB). Dua 2 GiB daemon hanya ~4,4 hari dan **tidak** dipakai untuk pilot. Fallback bila tidak layak: worker eksternal (Fly/Railway/VPS kecil) atau VPS-only untuk mining/export berat; jangan memakai `QUEUE_CONNECTION=sync` di produksi Vercel. Worker daemon harus punya binding ke service `mining` (`DATAMINING_URL`); daemon tidak mewarisi binding web. `[PERLU VERIFIKASI: DevOps, G6]` untuk sintaks daemon/binding.
 3. Android: pekerjaan waktu opportunistik saat boot/sebelum transaksi (reservasi, sesi idle, checkpoint/prune). Semua job idempotent dan memeriksa status record sebelum menulis; `schedule:work`/daemon `scheduler` tidak bersamaan dengan cron `schedule:run` untuk job yang sama.
 
 ### 5.7 Session dan cache per profil
@@ -745,7 +747,7 @@ Android memakai whitelist 7 resource/4 page/5 widget; vps/vercel auto-discovery 
 | Profil | `DB_CONNECTION` | Lokasi | Catatan |
 |---|---|---|---|
 | `vps` | `sqlite` | `/data/database.sqlite` (volume `minepos-data:/data`; host backup terpisah) | WAL, file persisten, satu instance |
-| `vercel` | `libsql` | Turso remote | Tanpa file; nama kunci mengikuti driver pemenang |
+| `vercel` | `libsql` | Turso remote | Tanpa file; kunci `libsql` mengikuti candidate B bila GO |
 | `android` | `sqlite` | app storage | Satu tablet, satu writer |
 | Tes default | `sqlite` | `database/testing.sqlite` | File-backed, WAL, busy timeout |
 | Tes cepat | `sqlite` | `:memory:` | Subset Unit/Feature |
@@ -763,17 +765,21 @@ Perubahan config:
 
 ### 6.2 Keputusan driver Turso dan spike G1
 
-| Kriteria | A: `turso/libsql-laravel` (official preview) | B: `tursodatabase/turso-driver-laravel` (native extension) |
-|---|---|---|
-| Bentuk | Paket Composer | Ekstensi PHP native/FFI + paket |
-| Image | Kemungkinan tanpa ekstensi; verifikasi | Compile/install `turso` di `Dockerfile.vercel` |
-| Risiko | Preview, API berubah, dukungan Laravel 13 | ABI/image, ukuran, patch ekstensi, FFI |
-| Sync/replica | Verifikasi | Kemungkinan fitur utama; verifikasi |
-| Fallback | Paket resmi | Build ekstensi di image |
+**Candidate A — `turso/libsql-laravel` v0.2.0 — NO-GO untuk repo ini.** Composer-nya membutuhkan `illuminate/database ^11|^12`, sedangkan repo memakai Laravel 13.40; rilis terakhir 2025-06-18 dan masih memakai `turso/libsql` `dev-master` + `ext-ffi`. **Jangan dispike**; hanya dipertimbangkan ulang jika upstream merilis dukungan Laravel 13 dengan client yang dipin.
 
-Spike timebox 3 hari, satu branch, tanpa mengubah produksi:
+**Candidate B — `tursodatabase/turso-driver-laravel` v1.7.1 — satu-satunya kandidat spike.** Native libSQL extension; README mengklaim Laravel 13/PHP 8.5. Klaim itu harus dibuktikan pada codebase ini, bukan hanya README. Pin driver, installer (`darkterminal/turso-php-installer ^2.2`), dan extension; tanpa `dev-master`.
 
-1. Pasang kandidat di `Dockerfile.vercel` (PHP 8.5.12, bookworm, FrankenPHP 1.13.3) dan job CI PHP 8.4/8.5.
+| Kriteria | B: `tursodatabase/turso-driver-laravel` (native extension) |
+|---|---|
+| Bentuk | Ekstensi PHP native libSQL + paket Composer; installer `darkterminal/turso-php-installer ^2.2` |
+| Image | Compile/install extension `libsql` di `Dockerfile.vercel`; cocokkan NTS/TS dengan PHP 8.5.12; verifikasi `php -m` |
+| Risiko | ABI/image, ukuran, patch extension, klaim Laravel 13 README belum diverifikasi |
+| Sync/replica | Verifikasi; bukan asumsi |
+| Fallback | Build extension di image; jika NO-GO, Vercel ditunda/VPS-only; **bukan** candidate A |
+
+Spike timebox 3 hari, satu branch, **B-only**, tanpa mengubah produksi:
+
+1. Pasang hanya candidate B di `Dockerfile.vercel` (PHP 8.5.12, bookworm, FrankenPHP 1.13.3) dan job CI PHP 8.4/8.5. Catat candidate A sebagai NO-GO di ADR; jangan mengalokasikan waktu spike untuk A.
 2. Buat database Turso; jalankan 23 create-only migration dari nol.
 3. Jalankan tes SQLite file yang diarahkan ke `libsql` (subset Feature + contract).
 4. Uji FK cascade/set null/restrict, unique violation + nama kolom, decimal, JSON TEXT, `useCurrent()`, datetime, `BEGIN IMMEDIATE`, `lockForUpdate` (harus tidak error walau no-op), batch insert 1.000, `chunkById`.
@@ -784,7 +790,7 @@ Spike timebox 3 hari, satu branch, tanpa mengubah produksi:
 
 Lulus minimum: 23/23 create-only migration (plus additive yang ada), FK/unique ditegakkan, 100 transaksi tanpa kehilangan data, semua tes SQLite lulus, retry locking terbukti, image/cold start dalam anggaran.
 
-Keputusan: **GO** salah satu kandidat → masuk `composer.json`. **NO-GO keduanya** → Vercel tidak dirilis; jangan diam-diam pindah ke PostgreSQL/MySQL/TiDB. Opsi: VPS-only atau tunda Vercel. Nama kunci config `libsql` mengikuti paket yang menang. `[PERLU VERIFIKASI: DB Engineer, G1]`
+Keputusan: **GO B** → masuk `composer.json`. **NO-GO B** → Vercel tidak dirilis; jangan diam-diam pindah ke PostgreSQL/MySQL/TiDB dan jangan fallback ke candidate A. Opsi: VPS-only atau tunda Vercel. Nama kunci config `libsql` mengikuti paket B. `[PERLU VERIFIKASI: DB Engineer, G1]`
 
 ### 6.3 Aturan portabilitas schema
 
@@ -1034,7 +1040,7 @@ Internet :443
 
 ### 7.2 Vercel
 
-`vercel.json` target: service `web` (container `Dockerfile.vercel`) + service `mining` (FastAPI), plus dua Daemon `worker` dan `scheduler`, plus wilayah `sin1`. Skema persis `daemons` mengikuti dokumentasi Vercel saat implementasi. `[PERLU VERIFIKASI: DevOps, G6]`
+`vercel.json` target: service `web` (container `Dockerfile.vercel`) + service `mining` (FastAPI), plus dua Daemon `worker` dan `scheduler`, plus wilayah `sin1`. P0-06 mengonfirmasi nama field `daemons`: `root`, `entrypoint`, `instances`, `command`, `resources`, `livenessProbe`, `terminationGracePeriodSeconds`, `bindings` (Vercel config reference, 2026-12-06). Perilaku runtime, validasi shared `root: "."`/`Dockerfile.vercel`, dan sintaks binding tetap `[PERLU VERIFIKASI: DevOps, G6]`.
 
 | Komponen | Target |
 |---|---|
@@ -1048,11 +1054,11 @@ Internet :443
 | Worker | Daemon `worker`: `queue:work --queue=default,exports,datamining --sleep=3 --tries=1 --timeout=1800` |
 | Scheduler | Daemon `scheduler`: `schedule:work`; Cron harian sebagai fallback |
 | Region | `sin1` (Singapore) direkomendasikan untuk Indonesia; Turso region terdekat. `[PERLU VERIFIKASI: DevOps, G6]` |
-| Plan | **Pro default** untuk deployment selalu-on sebulan. Hobby (420 GB-hours/bulan; daemon berhenti saat kuota habis) hanya untuk pilot <±9 hari pada default 2 GiB; pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari, atau pakai worker eksternal/VPS-only |
+| Plan | **Pro default** dua daemon untuk deployment selalu-on sebulan. Hobby hanya pilot **satu 1 GiB daemon** + Supervisor `queue:work`+`schedule:work`, konservatif ≤9 hari (cap teoretis ~17,5 hari pada 1 GiB); dua 2 GiB daemon hanya ~4,4 hari dan tidak dipakai. Budget 5 Active CPU-hours/bulan juga dipantau |
 
-**Vercel Daemons (public beta):** tersedia di semua plan dalam kuota; production only, tanpa autoscale, fixed instances, ephemeral storage, kuota per plan. **Hobby = 420 GB-hours/bulan dan daemon berhenti saat kuota habis**; karena itu Pro adalah default untuk deployment selalu-on sebulan, dan Hobby hanya pilot <±9 hari pada default 2 GiB; pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari. Fallback bila tidak layak: satu daemon dengan Supervisor menjalankan queue + schedule; worker eksternal (Fly/Railway/VPS kecil); atau VPS-only untuk mining/export berat. Jangan memakai Vercel Cron per menit di Hobby (hanya sekali/hari); per-minute butuh Pro.
+**Vercel Daemons (public beta):** tersedia di semua plan dalam kuota; production only, tanpa autoscale, fixed instances, ephemeral storage, kuota per plan. **Hobby = 420 GB-hours + 5 Active CPU-hours/bulan dan daemon berhenti saat kuota habis**; Pro adalah default untuk dua daemon selalu-on. Hobby hanya pilot **satu 1 GiB daemon** dengan Supervisor menjalankan `queue:work` + `schedule:work`, konservatif ≤9 hari; dua 2 GiB daemon hanya ~4,4 hari dan tidak dipakai. Daemon berjalan hanya di production (preview dan `vercel dev` tidak menjalankan daemon), jadi P6-05 harus menguji production atau image lokal via Docker. Worker daemon wajib punya binding ke service `mining` (`DATAMINING_URL`); daemon tidak mewarisi binding web. Fallback bila tidak layak: worker eksternal (Fly/Railway/VPS kecil); atau VPS-only untuk mining/export berat. Jangan memakai Vercel Cron per menit di Hobby (hanya sekali/hari); per-minute butuh Pro. `[PERLU VERIFIKASI: DevOps, G6]` untuk validasi shared root, binding, dan perilaku runtime.
 
-Fragmen `vercel.json` target (nama field persis mengikuti skema Vercel saat implementasi) `[PERLU VERIFIKASI: DevOps, G6]`:
+Fragmen `vercel.json` target (nama field `root`/`entrypoint`/`instances`/`command`/`terminationGracePeriodSeconds`/`bindings` confirmed; validasi shared `root: "."`/Dockerfile dan bentuk `bindings` `[PERLU VERIFIKASI: DevOps, G6]`):
 
 ```json
 "daemons": {
@@ -1061,6 +1067,9 @@ Fragmen `vercel.json` target (nama field persis mengikuti skema Vercel saat impl
     "entrypoint": "Dockerfile.vercel",
     "instances": {"sin1": 1},
     "command": ["php", "artisan", "queue:work", "--queue=default,exports,datamining", "--sleep=3", "--tries=1", "--timeout=1800"],
+    "bindings": [
+      {"type": "service", "service": "mining", "env": "DATAMINING_URL"}
+    ],
     "terminationGracePeriodSeconds": 60
   },
   "scheduler": {
@@ -1073,9 +1082,9 @@ Fragmen `vercel.json` target (nama field persis mengikuti skema Vercel saat impl
 }
 ```
 
-Env target lengkap ada di Appendix A (satu-satunya matriks env); nilai kunci Vercel: `APP_PROFILE=vercel`, `DB_CONNECTION=libsql`, `SESSION_DRIVER=cookie`, `CACHE_STORE=array`, `QUEUE_CONNECTION=database`, `RATE_LIMIT_STORE=database`, dan disk `s3` `[PERLU VERIFIKASI: DevOps, G6]`. Region `sin1` adalah konfigurasi project/`vercel.json`, **bukan** env variable.
+Env target lengkap ada di Appendix A (satu-satunya matriks env); nilai kunci Vercel: `APP_PROFILE=vercel`, `DB_CONNECTION=libsql`, `SESSION_DRIVER=cookie`, `CACHE_STORE=array`, `QUEUE_CONNECTION=database`, `RATE_LIMIT_STORE=database`, dan disk `s3` `[PERLU VERIFIKASI: DevOps, G6]`. Region `sin1` adalah konfigurasi project/`vercel.json`, **bukan** env variable. Worker daemon memakai binding ke service `mining` dan harus menerima `DATAMINING_URL`; daemon tidak mewarisi binding web. Bentuk persis `bindings`/env `[PERLU VERIFIKASI: DevOps, G6]`.
 
-1. `Dockerfile.vercel` dibersihkan dari `pdo_pgsql`/`pgsql`/`pdo_mysql`; pasang driver libSQL pemenang; pin versi; healthcheck.
+1. `Dockerfile.vercel` dibersihkan dari `pdo_pgsql`/`pgsql`/`pdo_mysql`; pasang **candidate B** native libSQL extension jika spike GO (candidate A tidak dipakai); pin versi; healthcheck.
 2. `SESSION_DRIVER=database`, `CACHE_STORE=database`, dan `FILESYSTEM_DISK=local` **dihapus/di-override** di target Vercel, termasuk ENV default di `Dockerfile.vercel`. Target runtime: cookie session, array cache, disk default S3/R2. Queue tetap `database`; rate limit memakai `rate_limits`, bukan array cache.
 3. Filament/Livewire dengan cookie session wajib diuji: ukuran cookie, CSRF, livewire update, login admin, table pagination.
 4. Storage: R2/S3. **Vercel Blob tidak dipakai** karena bukan S3-compatible; memakai Blob butuh adapter/spike terpisah. `[PERLU KEPUTUSAN: DevOps, Q3]`. Dependency `league/flysystem-aws-s3-v3` wajib untuk R2/S3.
@@ -1086,17 +1095,17 @@ Env target lengkap ada di Appendix A (satu-satunya matriks env); nilai kunci Ver
 
 ### 7.3 Android
 
-Target: NativePHP for Mobile v4.x, PHP 8.4.x bundled, satu tablet Android 10+ (API 29+), arm64, RAM 4 GB, storage 64 GB.
+Target: NativePHP for Mobile v4.x (`nativephp/mobile` 4.9.0, pin ≥4.6.1), PHP 8.4.28 bundled, satu tablet **Android 13+ (API 33+)**, arm64, RAM 4 GB, storage 64 GB. Android 10–12 **tidak didukung** oleh support policy NativePHP; jika Product memerlukan Android 10–12, tandai `[PERLU KEPUTUSAN: Product, A9]` dan **blokir Android build** sampai diputuskan. Jangan mengklaim dukungan 10–12.
 
-1. `composer require nativephp/mobile:^4.0` (nama/versi final `[PERLU VERIFIKASI: Android, G7]`); `php artisan native:install`; toolchain Android Studio, SDK 35+, NDK, JDK 17, Gradle, device arm64.
-2. Env `APP_PROFILE=android`, `APP_URL` lokal, `SESSION_SECURE_COOKIE=false`, `FILESYSTEM_DISK=local`, `QUEUE_CONNECTION=sync`; build `php artisan native:build android`; sign keystore di secret store; `apksigner verify`; install via adb/MDM.
+1. `composer require nativephp/mobile:4.9.0 nativephp/mobile-ui:^0.11` (pin `mobile` ≥4.6.1; exact `mobile-ui` version `[PERLU VERIFIKASI: Android, P7-00]`); `php artisan native:install` dan pilih **ICU-enabled binary** (Filament requires `ext-intl`), register plugin/WebView renderer `nativephp/mobile-ui`; toolchain Android Studio 2024.2.1+, SDK API 33+ (build 35+), JDK 17/Gradle, device arm64. NDK bukan prerequisite resmi; catat versi Gradle/AGP/NDK aktual di P7-02. `[PERLU VERIFIKASI: Android, G7]`
+2. Env `APP_PROFILE=android`, `APP_URL` lokal, `SESSION_SECURE_COOKIE=false`, `FILESYSTEM_DISK=local`, `QUEUE_CONNECTION=sync`; tambahkan `http: axiosAdapter()` di `resources/js/app.jsx` dan plugin `nativephpMobile()` di `vite.config` sebelum build; `npm run build -- --mode=android`; build `php artisan native:build android`; sign keystore di secret store; `apksigner verify`; install via adb/MDM. Inertia 3 axiosAdapter wajib agar request WebView melewati embedded runtime. `[PERLU VERIFIKASI: Android, P7-02]`
 3. DB di app storage (contoh `/data/user/0/<package>/files/database.sqlite`), bukan `database/` di APK; verifikasi path aktual. `[PERLU VERIFIKASI: Android, G7]` Boot: cek `migrations`/`schema_version`; backup DB → `migrate --force` → tulis versi; gagal = layar error, jangan lanjut.
 4. Auto-login owner (§5.8); panel tanpa `->login()`/`passwordReset()`; whitelist §8.4; `EnsurePasswordChanged` bypass.
-5. Cut: customer web/API, receipt/WhatsApp, image upload, QRIS proof, export, mining run, printing, user management, QR meja.
+5. Cut: customer web/API, receipt/WhatsApp, image upload, QRIS proof, export, mining run, printing, user management, QR meja. Bundle NativePHP tidak membawa `gd`/`imagick`/`exif`; image processing harus benar-benar tidak dipanggil di Android (verifikasi P7-06).
 6. Tanpa queue/scheduler; pekerjaan waktu saat boot/sebelum transaksi; `wal_checkpoint` saat boot; `integrity_check` setelah crash.
 7. Backup `VACUUM INTO` ke app storage, **enkripsi dengan age/gpg atau platform-equivalent sebelum keluar perangkat**, key disimpan di luar perangkat, share ke PC, pra-update APK, uji restore; lock OS/DPC wajib dan diuji (screen lock, FBE, MDM/kiosk, remote wipe). **SQLite tidak terenkripsi**; lihat §12.2/§12.4.
-8. Performance gate: cold start ≤8 s; menu 100 item ≤1,5 s; order 5 item ≤1,5 s p95; dashboard ≤3 s; Filament list 100 baris ≤3 s; RSS ≤512 MB; 8 jam shift tanpa ANR; DB 100k order query utama <500 ms.
-9. Fallback `admin-lite`: jika Filament gagal performance gate, matikan panel; sisakan layar kasir React + setting sederhana tanpa Livewire/Filament. Build/sign/install: versionCode naik, package id tetap, update tidak menghapus data; dokumentasi rollback APK.
+8. Performance gate pada tablet **Android 13+ (API 33+)**/4 GB: cold start ≤8 s; menu 100 item ≤1,5 s; order 5 item ≤1,5 s p95; dashboard ≤3 s; Filament list 100 baris ≤3 s; RSS ≤512 MB; 8 jam shift tanpa ANR; DB 100k order query utama <500 ms. Jika Filament/ICU build gagal atau performance gate gagal, `admin-lite` aktif.
+9. Fallback `admin-lite`: jika Filament gagal performance gate, ICU build tidak tersedia, atau ada boot/panel path yang memanggil image processing (`gd`/`imagick`/`exif`), matikan panel; sisakan layar kasir React + setting sederhana tanpa Livewire/Filament. Build/sign/install: versionCode naik, package id tetap, update tidak menghapus data; dokumentasi rollback APK.
 10. 16 KB page size: `zipalign -c -P 16`, cek ELF alignment; jangan rilis jika native lib belum align. `[PERLU VERIFIKASI: Android, G7]`
 
 ## 8. Feature scope dan master capability matrix
@@ -1781,7 +1790,7 @@ ADR wajib:
 |---|---|---|
 | `docs/deployment/vps.md` | NGINX + PHP-FPM, SQLite `/data/database.sqlite` (volume `minepos-data:/data`), host TLS (Caddy/NGINX/Certbot via `docker/host/Caddyfile`), Compose, worker, scheduler, backup, upgrade, firewall, `/up` | `lan-vps.md`, `lite-sqlite.md` |
 | `docs/deployment/vercel.md` | Turso, env, object storage R2/S3 (bukan Blob), cookie/array, Daemons + cron, cold start, deploy/rollback, Pro default/Hobby pilot, limitasi beta | `tidb-vercel.md` |
-| `docs/deployment/android.md` | NativePHP build, PHP 8.4, SQLite path, no-login, OS/DPC kiosk lock, `APP_KEY` lokal/non-secret, admin whitelist, backup terenkripsi, no-print, perf gate, 16 KB | `nativephp-cut-features.md` |
+| `docs/deployment/android.md` | NativePHP 4.9.0/PHP 8.4.28 build, Android 13+, ICU binary, `mobile-ui` WebView, Inertia 3 `axiosAdapter`, SQLite path, no-login, OS/DPC kiosk lock, `APP_KEY` lokal/non-secret, admin whitelist, backup terenkripsi, no-print, perf gate, 16 KB; tanpa gd/imagick/exif | `nativephp-cut-features.md` |
 
 Setiap runbook memuat prasyarat, env table (nama/contoh/rahasia), install, migrasi/seed, health, backup, upgrade, rollback, smoke, known limits. Jangan mencampur profil dalam satu dokumen.
 
@@ -1823,7 +1832,7 @@ Setiap dokumen punya owner + `last_verified`; perintahnya harus bisa dijalankan.
 | `README.md` | Bootstrap 5.3, PostgreSQL 18, Zustand + IndexedDB, Inertia v2 | Tulis ulang: Laravel 13/PHP 8.5 + 8.4 Android, Filament 5, Inertia 3, React 19, Node 24, SQLite/Turso, 3 profil | `README.md` |
 | `CLAUDE.md` | Bootstrap 5, PostgreSQL, IndexedDB, fase lama | Tulis ulang aturan proyek + link docs | `CLAUDE.md` |
 | `docs/deployment/README.md` | 4 profil lama | Ganti 3 profil + status live jujur | `docs/deployment/README.md` |
-| `docs/deployment/tidb-vercel.md` | TiDB/Vercel; tanpa worker | Hapus/ganti | `docs/deployment/vercel.md` |
+| `docs/deployment/tidb-vercel.md` | TiDB/Vercel; tanpa worker; klaim Vercel Blob S3-compatible (salah) | Hapus/ganti; koreksi Blob bukan S3-compatible | `docs/deployment/vercel.md` |
 | `docs/deployment/lan-vps.md` + `lite-sqlite.md` | PostgreSQL 18 + Compose; FrankenPHP; SQLite satu server | Hapus/gabung | `docs/deployment/vps.md` |
 | `docs/deployment/database-backup-restore.md` + `docs/backup-restore.md` | Container hardcoded; backup SQLite | Hapus/gabung | `docs/operations/backup-restore.md` |
 | `docs/testing.md` | PostgreSQL matrix | Ganti | `docs/development/testing.md` |
@@ -1954,7 +1963,7 @@ flowchart LR
 Critical path:
 
 1. **Vercel:** `G0` → `P0-03` → `P1-01` → `P1-02` → `P1-10` → `P1-13` → `P1-14` → `P2-04` → `P3-01` → `P3-03` → `P3-10` → `P6-01` → `P6-02` → `P6-04` (storage: `P4-02` → `P4-08`) → `P6-05` → `P6-06` → `P6-07` → `P6-08` → `G6`. Mining adalah **jalur conditional** `P4-04/P4-05/P4-13` → `G4` → `G6`; mining bukan prasyarat worker daemon Vercel.
-2. **Android:** `P1-11` → `P3-03` → `P7-01` (preflight PHP 8.4/CVE, tanpa build) → `P7-00/P7-02` (install + first webview smoke) → `P7-03` → `P7-04/P7-05/P7-06/P7-07` → `P7-08` → `P7-09` → `G7`. `P7-01` hard stop; G7 memverifikasi **APK hasil build**, bukan hanya preflight.
+2. **Android:** `P1-11` → `P3-03` → `P7-01` (preflight PHP 8.4/CVE, tanpa build) → `P7-00/P7-02` (install NativePHP+mobile-ui + first WebView/axios smoke) → `P7-03` → `P7-04/P7-05/P7-06/P7-07` → `P7-08` → `P7-09` → `G7`. `P7-01` hard stop; G7 memverifikasi **APK hasil build**, bukan hanya preflight.
 3. **Frontend:** `P8-01` → `P8-02` → `P8-03` → `P8-04/05` → `P8-06` → `P8-07` (read-only verification) → `P8-08` → `G8`, paralel dengan DB kecuali tipe props yang berubah di `P3`. `P8-07` tidak mengedit file aplikasi; sisa temuan dibuka sebagai task cleanup per lane.
 
 Aturan dependency:
@@ -1968,7 +1977,7 @@ Aturan dependency:
 - `P4-13` (L-FILAMENT) adalah render gate 22 widget mining (chart + summary/stat/preprocessing) dan bergantung pada kontrak payload v2 `P4-04`; `P4-04` memiliki `app/Support/DataminingSummary.php` dan tidak lagi memiliki acceptance render widget. `P4-12` tetap snapshot summary-only dan tidak memakai chart spec. `L-MINING` tidak mengedit `app/Filament/**`; `L-FILAMENT` tidak mengedit `app/Support/**`.
 - `P8-04`/`P8-05` tidak boleh berjalan bersamaan pada file yang sama; masing-masing lane memegang direktorinya. `Pages/**` dan `app.*` hanya `L-FE-TOOL`. `P8-07` read-only; `P8-08` memakai `tests/js/**` milik `L-FE-TOOL`.
 - `P5/P6/P7` masing-masing memiliki Docker/vercel/nativephp file; perubahan `composer.json`/`composer.lock` hanya lewat slot `L-INTEGRATION` (`P1-14`, `P4-08`, `P7-00`).
-- `P6-05` (Daemons) bergantung pada plan Vercel Q2. **Pro default**; Hobby hanya pilot <±9 hari pada default 2 GiB (420 GB-hours/bulan); pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari, atau worker eksternal/VPS-only.
+- `P6-05` (Daemons) bergantung pada plan Vercel Q2. **Pro default** dua daemon untuk selalu-on; Hobby hanya pilot **satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work` ≤9 hari** (cap teoretis ~17,5 hari; dua 2 GiB hanya ~4,4 hari dan tidak dipakai), atau worker eksternal/VPS-only.
 - `P10-01`/`P10-02`/`P10-03` bergantung pada gate `G4/G6/G7` atau task konkret `P5-08`/`P6-08`/`P7-09`; **tidak** bergantung pada `G8`. `P10-05` feeds `G8`. Tidak ada edge `G8 → P10`.
 
 ### 15.4 Master task table
@@ -1994,11 +2003,11 @@ Kolom `Fase` memakai nomor fase; ID task unik dan tidak dipakai ulang. Semua pat
 | 1 | P1-07 | L-DB | DB Engineer | `tests/Feature/Concurrency/**` | P1-01 | Harness race generator kode: order `MAX(SUBSTR)`, batch `MAX(SUBSTR)`, adjustment `COUNT`; model dibaca read-only | Harness membuktikan duplikat/gap sebelum fix; tidak ada perubahan produksi | `vendor/bin/phpunit --filter=CodeGenerationRaceTest` (diharapkan gagal sebelum P2-05) |
 | 1 | P1-08 | L-DB | DB Engineer | `config/cache.php`, `config/queue.php`, `config/database.php`, `tests/Feature/Concurrency/**` | P1-01 | Cache/queue memakai koneksi SQLite; `after_commit`; retry job; session didelegasikan ke L-AUTH P3-10 | Job tidak hilang saat rollback; cache/queue SQLite; tidak mengubah `config/session.php` | `vendor/bin/phpunit --filter=SessionQueueTest`; cek tabel `cache`, `jobs` |
 | 1 | P1-09 | L-DB | DB Engineer | `app/Console/Commands/DbDoctor.php`, `app/Support/DbHealth.php`, `tests/Feature/Concurrency/**` | P1-01 | `php artisan db:doctor`: journal, busy timeout, FK, integrity, WAL size | Exit 0 sehat; exit 1 dengan pesan actionable | `php artisan db:doctor`; `PRAGMA journal_mode;`; `PRAGMA integrity_check;` |
-| 1 | P1-10 | L-DB | DB Engineer + DevOps | — (spike branch, tanpa merge) | P1-01/P1-02 | Spike Turso dua kandidat; ukur install, migrasi, transaksi, latency, rollback; ADR content ke L-DOCS | Satu driver dipilih dengan bukti; requirement FFI/extension jelas; tidak ada edit repo utama | Spike branch; 23 create-only migration; `turso db shell ... "PRAGMA integrity_check"`; evidence |
+| 1 | P1-10 | L-DB | DB Engineer + DevOps | — (spike branch, tanpa merge) | P1-01/P1-02 | Spike Turso **candidate B only** (`tursodatabase/turso-driver-laravel` v1.7.1); candidate A dicatat NO-GO karena Laravel 11/12-only; ukur install extension, migrasi, transaksi, latency, rollback; ADR content ke L-DOCS | Satu driver B dipilih/ditolak dengan bukti; candidate A NO-GO tercatat; requirement extension/ABI jelas; tidak ada edit repo utama | Spike branch; 23 create-only migration; `php -m` libsql; `turso db shell ... "PRAGMA integrity_check"`; evidence |
 | 1 | P1-11 | L-INTEGRATION | Tech Lead | `composer.json`, `composer.lock` | P1-01 | `php: ^8.4`, platform 8.4 terbaru, PHPCompatibility; baseline memakai `phpunit.sqlite.xml`, bukan `phpunit.xml` | Lock resolve di 8.4 dan 8.5; tidak ada sintaks 8.5-only; baseline dijalankan dengan config SQLite eksplisit | `composer validate`; `composer install --no-interaction` di 8.4; `vendor/bin/phpunit -c phpunit.sqlite.xml` |
 | 1 | P1-12 | L-QA | QA Engineer | `phpunit*.xml`, `.github/workflows/ci.yml` | P1-01/P1-11 | File SQLite default, memory subset, Turso contract; job PHP 8.4/8.5 | Default file-backed; memory subset jalan; Turso hanya dengan secret; `phpunit.xml` tidak lagi PostgreSQL | `php artisan test --configuration=phpunit.sqlite.xml`; `php artisan test -c phpunit.memory.xml`; `php artisan test -c phpunit.turso.xml` |
 | 1 | P1-13 | L-DB | DB Engineer | `config/database.php`, `config/cache.php`, `config/queue.php` | P1-01/P1-10 | Koneksi `libsql` + default cache/queue profile-aware untuk Vercel/Android; dikonsumsi P6-02/P7-03 | Nama koneksi `libsql` ada; tidak ada `CACHE_STORE=database` yang dipaksakan ke Vercel; config tidak menyentuh session | `php artisan config:show database`; test config profile; `rg -n "libsql" config/database.php` |
-| 1 | P1-14 | L-INTEGRATION | Integrator | `composer.json`, `composer.lock` | P1-10 | Slot Composer: tambah driver libSQL pemenang; satu perubahan per PR | Hanya satu driver; versi dipin; `composer validate` lulus | `composer validate`; `composer show` driver; image build check |
+| 1 | P1-14 | L-INTEGRATION | Integrator | `composer.json`, `composer.lock` | P1-10 | Slot Composer: tambah hanya driver B `tursodatabase/turso-driver-laravel` jika spike GO; candidate A tidak dipakai; satu perubahan per PR | Hanya B; versi driver/installer/extension dipin; candidate A tidak masuk lock; `composer validate` lulus | `composer validate`; `composer show` driver; image build check |
 | 1 | P1-15 | L-DB | DB Engineer | `app/Console/Commands/OpsPrune.php`, `tests/Feature/Database/OpsPruneTest.php` | P2-04/P2-01 | Command `ops:prune`: hapus hanya tabel operasional (`sessions`, `cache`, `jobs`, `failed_jobs`, `audit_events` 365 hari, `rate_limits`, `idempotency_keys`, `password_recovery_codes`, `password_reset_tokens`, `cashier_histories` 24 bulan); dry-run + batch; tanpa cascade ke tabel bisnis | Dry-run melaporkan baris; tabel bisnis utuh; `receipt_token` tetap valid; exit 0 | `php artisan ops:prune --dry-run`; `vendor/bin/phpunit --filter=OpsPruneTest`; row count tabel bisnis sebelum/sesudah |
 | 1 | P1-16 | L-SCHEMA | Backend Engineer | `app/Services/Stock/**`, `app/Services/InventoryService.php`, `app/Services/StockReconciliationService.php` | P1-03 | Ganti `lockForUpdate` di call site stok/order dengan conditional update/unique retry/`BEGIN IMMEDIATE` | Tidak ada ketergantungan row lock; 20 proses paralel lulus; tidak mengubah schema | `vendor/bin/phpunit --filter=Concurrency`; `rg -n "lockForUpdate" app/Services` |
 | 2 | P2-01 | L-SCHEMA | DB Engineer | `database/migrations/**`, `tests/Feature/Migrations/**` | P1-02 | Audit 23 create-only migration: portabilitas, FK order, index, timestamp, JSON, decimal; dokumentasikan exception `useCurrent()`; 3 data migration diidentifikasi untuk dihapus P2-02, bukan diaudit | `migrate:fresh` dan rollback step 1 lulus di SQLite pada kondisi current (23 create-only + 3 data migration sebelum removal); tanpa SQL driver; 23 file create-only tidak diubah untuk `useCurrent()`; tidak ada acceptance untuk 3 data migration | `php artisan migrate:fresh`; `php artisan migrate:rollback --step=1`; `rg -n "DB::statement" database/migrations` = 0; review audit hanya 23 create-only |
@@ -2046,22 +2055,22 @@ Kolom `Fase` memakai nomor fase; ID task unik dan tidak dipakai ulang. Semua pat
 | 5 | P5-07 | L-VPS | DevOps | `docker/monitoring/**`, `tests/Feature/Vps/**` | P5-02 | Monitoring health, disk, WAL, `SQLITE_BUSY`, queue backlog, backup age; tidak mengedit app/docs | Alert punya ambang dan aksi; tidak ada alert tanpa runbook | Review; `php artisan db:doctor`; simulasi WAL besar |
 | 5 | P5-08 | L-VPS | DevOps + QA | `scripts/deploy-vps.sh`, `scripts/rollback-vps.sh`, `tests/Feature/Vps/**` | P5-03/P5-06 | Deploy/rollback: image digest, backup pra-migrate, smoke, rollback | Deploy dari host bersih lulus; rollback image+snapshot lulus; downtime dicatat | `bash scripts/deploy-vps.sh`; `bash scripts/rollback-vps.sh`; smoke `curl` |
 | 5 | P5-09 | L-VPS | DevOps | `app/Console/Commands/BackupVerify.php`, `scripts/backup-verify.sh`, `tests/Feature/Vps/BackupVerifyTest.php` | P5-06 | Command/script `backup:verify`: verifikasi backup terbaru (checksum, ukuran >0, `integrity_check`, `foreign_key_check`, umur backup) tanpa menimpa DB aktif; exit non-zero + alert | Backup baik exit 0; backup rusak/terlalu tua exit 1; tidak mengubah DB produksi | `php artisan backup:verify --path=<backup>`; `bash scripts/backup-verify.sh <backup>`; `vendor/bin/phpunit --filter=BackupVerifyTest` |
-| 6 | P6-01 | L-VERCEL | DevOps | `Dockerfile.vercel`, `tests/Feature/Vercel/**` | P1-10/P1-14 | Image Vercel: hapus pgsql/mysql; pasang driver libSQL pemenang; pin versi; healthcheck; hapus ENV default `SESSION_DRIVER=database`/`CACHE_STORE=database`/`FILESYSTEM_DISK=local` | Build sukses; `php -m` sesuai; image tanpa driver mati; ENV default tidak memaksa session/cache DB/local disk | `docker build -f Dockerfile.vercel .`; `docker run --rm ... php -m`; `composer check-platform-reqs` |
+| 6 | P6-01 | L-VERCEL | DevOps | `Dockerfile.vercel`, `tests/Feature/Vercel/**` | P1-10/P1-14 | Image Vercel: hapus pgsql/mysql; pasang **candidate B** `tursodatabase/turso-driver-laravel` native extension jika spike GO (candidate A tidak dipakai); pin versi; healthcheck; hapus ENV default `SESSION_DRIVER=database`/`CACHE_STORE=database`/`FILESYSTEM_DISK=local` | Build sukses; `php -m` memuat `libsql`; image tanpa driver mati; ENV default tidak memaksa session/cache DB/local disk | `docker build -f Dockerfile.vercel .`; `docker run --rm ... php -m`; `composer check-platform-reqs` |
 | 6 | P6-02 | L-VERCEL | DB + Backend | `.env.vercel.example`, `Dockerfile.vercel`, `tests/Feature/Vercel/**` | P1-13/P3-10/P6-01 | Env Vercel: libSQL, cookie session, array cache, queue database, `rate_limits`, disk S3/R2; smoke assertion `config('session.driver')`, `config('cache.default')`, default disk | 23 create-only migration + additive; session bertahan; rate limit 429 konsisten; tidak ada session/cache database; default disk S3 | `php artisan migrate --force`; `VercelConfigTest`; smoke Livewire; assert config |
 | 6 | P6-03 | L-VERCEL | DevOps | `tests/Feature/Vercel/**` (runbook content ke L-DOCS) | P6-02 | Runbook Turso: database, token, region, branch/PITR, rotasi, kuota; tidak mengedit docs | Runbook diverifikasi atau `[PERLU VERIFIKASI: DevOps, G6]`; tidak ada token di repo; konten diserahkan L-DOCS | `turso db show`; `turso db shell ... ".tables"`; secret scan |
 | 6 | P6-04 | L-VERCEL | DevOps + Backend | `.env.vercel.example`, `Dockerfile.vercel`, `tests/Feature/Vercel/**` | P4-02/P4-08 | R2/S3 hanya untuk media/private/exports; tanpa disk `datamining`/object storage chart; signed URL; lifecycle; **tidak** mengedit `config/filesystems.php` | Upload bertahan setelah redeploy; export dapat diunduh; tanpa file lokal; tidak ada bucket/disk chart; Blob tidak dipakai | Smoke upload media/private/exports; `curl` signed URL; redeploy lalu cek file; `rg -n "datamining.*disk\|disk.*datamining" .env.vercel.example tests/Feature/Vercel` = 0 |
-| 6 | P6-05 | L-VERCEL | DevOps | `vercel.json`, `tests/Feature/Vercel/**` | P6-02/P6-04 | Daemon `worker` queue `default,exports,datamining`; plan Pro default; Hobby pilot <±9 hari pada default 2 GiB (1 GiB cap teoretis ~17,5 hari); fallback worker eksternal/VPS-only | Job dieksekusi di luar request; tidak ada `QUEUE_CONNECTION=sync`; retry terlihat; kuota Hobby dipahami | Review `vercel.json`; kirim job; cek `jobs`/`failed_jobs`; log daemon |
+| 6 | P6-05 | L-VERCEL | DevOps | `vercel.json`, `tests/Feature/Vercel/**` | P6-02/P6-04 | Daemon `worker` queue `default,exports,datamining` + **binding `mining`/`DATAMINING_URL`**; `scheduler`; Pro default dua daemon; Hobby pilot **satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work` ≤9 hari** (dua 2 GiB ~4,4 hari); production-only test atau local Docker; validasi shared root/Dockerfile dan bentuk binding | Job dieksekusi di luar request; tidak ada `QUEUE_CONNECTION=sync`; retry terlihat; binding `DATAMINING_URL` ada di worker; Hobby 420 GB-hours + 5 CPU-hours dipahami; `vercel build`/shared root valid atau gap dicatat | Review `vercel.json`; `vercel build`; production daemon log atau Docker daemon; kirim job; cek `jobs`/`failed_jobs`; cek `DATAMINING_URL`; `[PERLU VERIFIKASI: DevOps, G6]` |
 | 6 | P6-06 | L-VERCEL | DevOps | `vercel.json`, `tests/Feature/Vercel/**` | P3-11/P6-02 | Daemon `scheduler` `schedule:work`; cron harian fallback; cleanup + reservation release; **tidak** mengedit `routes/api.php` | Cron/daemon hanya production; endpoint menolak tanpa secret; tidak ada duplicate run | `vercel crons ls`; `curl` tanpa secret = 401; cek log |
-| 6 | P6-07 | L-VERCEL | DevOps | `vercel.json`, `Caddyfile`, `Dockerfile.vercel`, `tests/Feature/Vercel/**` | P6-01/P6-05/P6-06 | `vercel.json`: web+mining, daemons, region `sin1`, rewrites; `Caddyfile` hanya app config Vercel | `vercel build` sukses; config tervalidasi; region/plan sesuai Q2/Q4 | `vercel build`; `vercel deploy --prebuilt`; review `vercel.json` |
+| 6 | P6-07 | L-VERCEL | DevOps | `vercel.json`, `Caddyfile`, `Dockerfile.vercel`, `tests/Feature/Vercel/**` | P6-01/P6-05/P6-06 | `vercel.json`: web+mining, daemons, **worker binding `mining`/`DATAMINING_URL`**, region `sin1`, rewrites; validasi shared `root: "."`/Dockerfile; `Caddyfile` hanya app config Vercel | `vercel build` sukses; config tervalidasi; binding mining ada; region/plan Q2/Q4; gap shared root/binding dicatat `[PERLU VERIFIKASI: DevOps, G6]` | `vercel build`; `vercel deploy --prebuilt`; review `vercel.json`; cek binding/env |
 | 6 | P6-08 | L-VERCEL | QA + DevOps | `tests/Feature/Vercel/**` | P6-07 | Smoke Vercel: login, order, upload, export, mining, daemon/cron; config session/cache/disk; cold start; rollback | Semua smoke lulus atau gap dicatat; `config('session.driver')=cookie`, `config('cache.default')=array`, default disk S3; rollback deployment lulus; latency Turso dicatat | `curl /up`; `VercelConfigTest`; Playwright smoke; `vercel rollback`; `vercel inspect` |
 | 6 | P6-09 | L-VERCEL | DevOps | `.env.vercel.example`, `tests/Feature/Vercel/**` | P6-02/P9-03 | Template env/secret Vercel (split P9-03): daftar key, rotasi, tanpa nilai asli | Semua key Appendix A ada; tidak ada secret; cookie/array/s3 konsisten | `gitleaks detect`; review env template; `VercelEnvTest` |
-| 7 | P7-00 | L-INTEGRATION | Integrator | `composer.json`, `composer.lock` | P7-01 | Slot Composer NativePHP (`nativephp/mobile:^4.0`); satu perubahan per PR | Paket terpasang; `composer validate` lulus; `composer show nativephp/mobile` dijalankan segera setelah require/install; tidak ada perubahan lain | `composer validate`; `composer show nativephp/mobile` (segera setelah require/install) |
-| 7 | P7-01 | L-ANDROID | Android + Security | `tests/Feature/Android/**` | G3/P1-11 | **Preflight/security gate**: verifikasi versi paket, bundled PHP 8.4 patch level, evidence CVE-2026-109618/109619, build inputs; **tidak build APK** dan **tidak** menjalankan `composer show` seolah terpasang; boleh baca docs/registry | Evidence lengkap; jika bundled 8.4 belum dipatch, gate FAIL dan Android diblokir; tidak ada klaim siap | Docs resmi/registry; evidence; security review |
-| 7 | P7-02 | L-ANDROID | Android Engineer | `config/nativephp.php`, `app/Providers/NativeAppServiceProvider.php`, `nativephp/**`, `tests/Feature/Android/**` | P7-00/P7-01 | Install NativePHP v4, `native:install`, `native:run`, WebView/Inertia 3 smoke pertama; `composer require` lewat P7-00 | App boot; halaman kasir tampil; navigasi Inertia jalan; tanpa error bridge | `php artisan native:install`; `npm run build -- --mode=android`; `php artisan native:run android` |
-| 7 | P7-03 | L-ANDROID | Android Engineer | `config/nativephp.php`, `app/Support/Android*`, `nativephp/**`, `tests/Feature/Android/**` | P1-13/P3-05/P7-02 | SQLite lokal, path DB, auto-login owner (kontrak P3-05), terminal `T01`, seed produksi lokal; **tidak** mengedit `config/database.php`/`AndroidOwnerLogin.php` | DB dibuat first boot; auto-login; tanpa login page; terminal tercatat | `adb shell run-as <pkg> ls databases`; test auto-login; `php artisan migrate --force` |
+| 7 | P7-00 | L-INTEGRATION | Integrator | `composer.json`, `composer.lock` | P7-01 | Slot Composer NativePHP: `nativephp/mobile` **4.9.0** (pin ≥4.6.1) + `nativephp/mobile-ui` (0.11.x yang kompatibel dengan mobile ^4.9; exact `[PERLU VERIFIKASI: Android, P7-00]`); ICU-enabled binary dicatat untuk P7-02; satu perubahan per PR | Kedua paket terpasang; `nativephp/mobile` ≥4.6.1; `mobile-ui` tersedia/kompatibel; `composer validate` lulus; tidak ada perubahan lain | `composer validate`; `composer show nativephp/mobile nativephp/mobile-ui` (segera setelah require/install) |
+| 7 | P7-01 | L-ANDROID | Android + Security | `tests/Feature/Android/**` | G3/P1-11 | **Preflight/security gate**: verifikasi `nativephp/mobile` 4.9.0 (pin ≥4.6.1), binary manifest 4.2.2 → PHP 8.4.28, checksum manifest, output `native:install`, `php -v` artefak, **ICU-enabled binary**, `nativephp/mobile-ui` version/kompatibilitas registry, Android 13+ device; **tidak build APK** dan **tidak** menjalankan `composer show` seolah terpasang; boleh baca docs/registry | Evidence lengkap dan artefak ≥4.6.1/≥8.4.27; jika tidak, gate FAIL dan Android diblokir; Android 10–12 tidak diklaim | Docs resmi/registry; evidence; security review |
+| 7 | P7-02 | L-ANDROID | Android Engineer | `config/nativephp.php`, `app/Providers/NativeAppServiceProvider.php`, `nativephp/**`, `tests/Feature/Android/**` | P7-00/P7-01 | Install NativePHP v4 + **`nativephp/mobile-ui` plugin/WebView renderer**, `native:install` dengan **ICU-enabled binary**, `native:run`; minta L-FE-TOOL menerapkan Inertia 3 `http: axiosAdapter()` di `resources/js/app.jsx` dan plugin `nativephpMobile()` di `vite.config` lewat shared-file contract; first WebView/Inertia 3 smoke; `composer require` lewat P7-00 | App boot di Android 13+; halaman kasir tampil; navigasi Inertia jalan; WebView renderer mobile-ui terdaftar; `axiosAdapter()`/Vite plugin aktif dan diverifikasi; tanpa error bridge | `php artisan native:install`; `npm run build -- --mode=android`; `php artisan native:run android`; cek plugin/WebView; `rg -n "axiosAdapter\|nativephpMobile" resources/js/app.jsx vite.config.*`; `[PERLU VERIFIKASI: Android, P7-02]` |
+| 7 | P7-03 | L-ANDROID | Android Engineer | `config/nativephp.php`, `app/Support/Android*`, `nativephp/**`, `tests/Feature/Android/**` | P1-13/P3-05/P7-02 | SQLite lokal, path DB, auto-login owner (kontrak P3-05), terminal `T01`, seed produksi lokal; **tidak** mengedit `config/database.php`/`AndroidOwnerLogin.php`; target perangkat Android 13+ | DB dibuat first boot; auto-login; tanpa login page; terminal tercatat; device API 33+ | `adb shell run-as <pkg> ls databases`; test auto-login; `php artisan migrate --force` |
 | 7 | P7-04 | L-ANDROID | Backend Engineer | `tests/Feature/Android/**`, `nativephp/**` | P3-04/P3-06/P7-03 | Verifikasi/build cut list Android: customer web/API, QRIS proof, receipt, printing, mining run, user/QR table; **tidak** mengedit `routes/*.php`, `Capability.php`, `AdminPanelProvider.php` | Semua route cut 404; tanpa tautan mati; whitelist termuat | Test route; `adb shell am start` deep link; UI smoke |
-| 7 | P7-05 | L-ANDROID | Android + QA | `tests/Feature/Android/**`, `nativephp/**` | P7-03 | Performance gate tablet Android 10+/4 GB: cold start, dashboard, order, RAM, APK, ANR; `app/Filament/**` read-only | Ambang §7.3 terpenuhi atau fallback `admin-lite`; hasil perangkat fisik | `adb shell dumpsys meminfo`; `adb shell am start -W`; macrobenchmark/manual |
-| 7 | P7-06 | L-ANDROID | Android Engineer | `tests/Feature/Android/**`, `nativephp/**` | P4-03 | Verifikasi ekstensi: gd/imagick/exif; disable image processing; QR SVG; placeholder; **tidak** mengedit `MenuImageService`/`CafeProfileService` | Upload/resize tidak dipanggil; QR tetap tampil; tanpa fatal | `php -m` di app; test render QR; cek log |
+| 7 | P7-05 | L-ANDROID | Android + QA | `tests/Feature/Android/**`, `nativephp/**` | P7-03 | Performance gate tablet **Android 13+ (API 33+)**/4 GB: cold start, dashboard, order, RAM, APK, ANR; `app/Filament/**` read-only | Ambang §7.3 terpenuhi atau fallback `admin-lite`; hasil perangkat fisik Android 13+ | `adb shell dumpsys meminfo`; `adb shell am start -W`; macrobenchmark/manual |
+| 7 | P7-06 | L-ANDROID | Android Engineer | `tests/Feature/Android/**`, `nativephp/**` | P4-03 | Verifikasi eksplisit bundle tidak memuat `gd`/`imagick`/`exif`; scan boot/panel path untuk `Intervention\Image`; disable image processing; QR SVG; placeholder; jika ada path yang memanggil image, aktifkan `admin-lite`; **tidak** mengedit `MenuImageService`/`CafeProfileService` | `php -m` mengonfirmasi ketiadaan gd/imagick/exif; upload/resize tidak dipanggil; QR tetap tampil; tanpa fatal; tidak ada boot/panel path image | `php -m` di app; `rg -n "Intervention" app`; test render QR; cek log; `[PERLU VERIFIKASI: Android, G7]` |
 | 7 | P7-07 | L-ANDROID | Backend Engineer | `nativephp/**`, `tests/Feature/Android/**` | P2-08/P7-03 | Backup/export Android-side saja (DB + payload v2 `summary`/`tables`/`charts` spec); tanpa file gambar chart; tanpa UI import; import VPS CLI; enkripsi `age`/`gpg` atau platform-equivalent, key di luar perangkat, restore test | Export menghasilkan manifest + checksum; tidak ada file PNG/SVG/chart; backup terenkripsi; restore test lulus; UI tidak tersedia | `php artisan offline:export`; `age`/`gpg` encrypt/decrypt; `adb pull`; verifikasi checksum; `rg -n "\.png\|\.svg" <export-dir>` = 0 |
 | 7 | P7-08 | L-ANDROID | Android Engineer | `nativephp/**`, `tests/Feature/Android/**` | P7-04/P7-05/P7-06/P7-07 | APK release: signing, versionCode, 16 KB alignment, install perangkat | `zipalign` sukses; ELF align; install/upgrade lulus; tanpa crash 10 run | `zipalign -c -P 16 -v 4 app-release.apk`; `check_elf_alignment.sh`; `adb install -r` |
 | 7 | P7-09 | L-ANDROID | Security + Tech Lead | `tests/Feature/Android/**` (konten sign-off ke L-DOCS) | P7-08 | Risk acceptance no-login: OS/DPC lock, no customer API, DB unencrypted, APP_KEY lokal/non-secret, backup, lost device; tidak mengedit docs | Sign-off; user paham konsekuensi; logout bukan security boundary; tidak ada klaim secure | Review dokumen; checklist sign-off; uji device lock |
@@ -2080,7 +2089,7 @@ Kolom `Fase` memakai nomor fase; ID task unik dan tidak dipakai ulang. Semua pat
 | 8 | P8-13 | L-CASHIER | Frontend Engineer | `resources/css/cashier*.css`, `resources/js/features/cashier/**/*.css` | P8-11 | Pecah cashier menjadi **10 file ≤400 baris** (kapasitas 4.000 untuk 3.758 baris); hapus Tailwind/inline | Tidak ada file cashier >400 baris; 0 inline struktural; visual sama | `wc -l` file cashier; `rg -n "style={{" resources/js/features/cashier`; Playwright screenshot |
 | 8 | P8-14 | L-CUSTOMER | Frontend Engineer | `resources/css/system/customer.css`, `resources/js/features/customer/**/*.css` | P8-11 | Pecah customer menjadi **8 file ≤400 baris** (2.335 baris ≈292/file); hanya L-CUSTOMER | Tidak ada file customer >400 baris; 0 inline struktural; visual sama | `wc -l` file customer; `rg -n "style={{" resources/js/features/customer`; Playwright screenshot |
 | 8 | P8-15 | L-CUSTOMER | Frontend Engineer | `resources/js/features/receipt/**` | P8-03 | Receipt feature ke TSX; bukan `Pages/**`/`app.*` | 0 `.jsx` receipt; E2E struk tetap hijau | `npm run typecheck`; `rg --files resources/js/features/receipt -g '*.jsx'` = 0; Playwright receipt |
-| 9 | P9-01 | L-DOCS | Tech Writer | `docs/**`, `README.md`, `CLAUDE.md`, `CHANGELOG.md` | G3/G4 | Rewrite map §14.8 dieksekusi; docs index; status live jujur | Tidak ada dua dokumen bertentangan; path/perintah valid; 0 klaim driver lama | `bash tools/check-docs.sh`; link check; grep versi/driver lama |
+| 9 | P9-01 | L-DOCS | Tech Writer | `docs/**`, `README.md`, `CLAUDE.md`, `CHANGELOG.md` | G3/G4 | Rewrite map §14.8 dieksekusi; docs index; status live jujur; koreksi klaim **Vercel Blob S3-compatible** di `docs/deployment/tidb-vercel.md` dan `.env.vercel.example` (perubahan env template diterapkan L-VERCEL lewat request) | Tidak ada dua dokumen bertentangan; path/perintah valid; 0 klaim driver lama; 0 klaim Blob S3-compatible di dua file | `bash tools/check-docs.sh`; link check; grep versi/driver lama; `rg -n "Blob.*S3\|S3.*Blob" docs/deployment/tidb-vercel.md .env.vercel.example` = 0 |
 | 9 | P9-02 | L-AUTH | Security + Backend | `app/Services/Auth/**`, `app/Http/Controllers/Auth/**`, `app/Http/Middleware/EnsureIdempotent.php`, `tests/Feature/Auth/**`, `tests/Feature/Security/**` | P2-04 | Expiry recovery, admin recovery, konsumsi `audit_events`, rate limit seragam, idempotency keys, layer refactor; **tanpa migrasi `audit_events`** dan tanpa edit model (cast/accessor `User`/`PasswordRecoveryCode` lewat L-SCHEMA) | Kode kedaluwarsa ditolak; admin recovery jalan; audit DB; 422/409 konsisten | `RecoveryCodeExpiryTest`, `AdminRecoveryTest`, `RateLimitTest`, `IdempotencyTest`; query `audit_events` |
 | 9 | P9-03 | L-AUTH | Security Engineer | `config/session.php`, `tests/Feature/Security/**` | P3-10/P9-02 | Cookie secure/encrypt, `APP_KEY` rotation, session lifetime; trusted-proxy diverifikasi lewat kontrak L-PROFILE (bukan edit `bootstrap/app.php`); **tanpa** `.env.example`, `.env.vercel.example`, docs | Cookie produksi secure+encrypted; sesi invalid setelah reset; tidak ada secret repo | `gitleaks detect`; `SessionSecurityTest`; review config |
 | 9 | P9-04 | L-DOCS | Security + Tech Lead | `docs/security/**` | P7-09/P9-02 | Threat model per profile, no-login risk, PII/retention, lost-device runbook | Risiko diterima/ditolak eksplisit; retensi §3.3; tidak ada klaim enkripsi SQLite | Review; sign-off checklist; `PRAGMA` bukti tidak terenkripsi |
@@ -2104,8 +2113,8 @@ Satu tabel gate dipakai di seluruh plan. Alias lama dipetakan ke gate baru; tida
 | G3 | Profile/capability | G2; capability matrix §8.2 beku | Android `/api/pesanan*` 404; Filament whitelist; auto-login test; `profile:check` lulus 3 profil | Route test, registry test, profile check | Fase 5/6/7 ditahan | Backend Lead |
 | G4 | Storage/mining | G1/G2; storage dan payload plan | Tidak ada hardcode storage; S3/R2 adapter lulus fake test; payload v2-only (`payload_schema_version` 2; payload lama tidak didukung), `summary`/`tables`/`charts` <256 KB; hard row <1 MiB; `options` chart JSON-safe; chart sebagai spec di payload, tanpa file gambar; `all_items` 44-subplot default split ≤20 series (bounded summary/tabel bila perlu); widget chart + summary/stat mining merender spec melalui P4-13; Python stateless handoff diputuskan | Test storage, SQL size, ADR mining, pytest, `DataminingChartSpecTest`, widget render P4-13 (chart + summary/stat), `DataminingSummaryTest` | Vercel mining dan Android snapshot ditahan | Backend Lead |
 | G5 | G-VPS-01 | G3; host VPS atau environment setara tersedia | Compose VPS lulus; app+worker+scheduler sehat; backup/restore drill dengan row count + `integrity_check` + `foreign_key_check`; rollback image; host TLS | Compose ps, backup checksum, restore row count/integrity, deploy log | VPS rilis ditahan; status `UNVERIFIED LIVE` | DevOps |
-| G6 | G-VER-01 | G3; project Vercel + Turso + storage + plan Pro dipilih; G4 hanya untuk mining conditional | Deploy Vercel sukses; Daemon/cron mengonsumsi job; cookie session/array cache/S3 disk terbukti; upload/export bertahan; rollback deployment; Turso PITR/branch terbukti; mining hanya jika G4 lulus | `vercel inspect`, daemon/cron log, storage smoke, config assert, Turso evidence | Vercel rilis dan mining Vercel ditahan | DevOps |
-| G7 | G-AND-01, G-AND-02, G-SEC-01 | G3/G4; perangkat Android 10+/4 GB; **P7-01 preflight PASS**; APK dibangun oleh P7-02 lalu release build P7-08 | **APK hasil build diverifikasi**: PHP 8.4.x dengan patch CVE, 16 KB alignment, performance gate, cut list 404, no-login sign-off | APK hash, zipalign, benchmark, route test, risk sign-off | Android rilis ditahan; VPS/Vercel tidak terpengaruh | Android Lead |
+| G6 | G-VER-01 | G3; project Vercel + Turso + storage + plan Pro dipilih; G4 hanya untuk mining conditional | Deploy Vercel sukses; Daemon/cron mengonsumsi job; worker daemon punya binding `mining`/`DATAMINING_URL`; cookie session/array cache/S3 disk terbukti; upload/export bertahan; rollback deployment; Turso PITR/branch terbukti; mining hanya jika G4 lulus | `vercel inspect`, daemon/cron log, storage smoke, config assert, binding evidence, Turso evidence | Vercel rilis dan mining Vercel ditahan | DevOps |
+| G7 | G-AND-01, G-AND-02, G-SEC-01 | G3/G4; perangkat **Android 13+ (API 33+)**/4 GB; **P7-01 preflight PASS**; APK dibangun oleh P7-02 lalu release build P7-08 | **APK hasil build diverifikasi**: PHP 8.4.28/artefak ≥8.4.27, 16 KB alignment, performance gate, cut list 404, no-login sign-off, mobile-ui/ICU/axiosAdapter | APK hash, zipalign, benchmark, route test, risk sign-off | Android rilis ditahan; VPS/Vercel tidak terpengaruh | Android Lead |
 | G8 | G-FE-01, G-TEST-01 | **P10-01..P10-05 selesai**; G5/G6/G7 PASS atau waiver eksplisit; docs/security selesai | TS strict 0 error; 0 JS/JSX; Vitest/Playwright/CI hijau; docs source of truth; sign-off lengkap; rollback drill; P10-05 checklist | CI run, tsc log, Playwright report, docs check, checklist | Rilis penuh ditahan | Tech Lead + QA |
 
 Gate tidak boleh “PASS sebagian” tanpa waiver tertulis (§15.9). Alias lama tidak boleh dipakai lagi di dokumen baru.
@@ -2215,10 +2224,10 @@ Skala: **P** = probabilitas, **I** = dampak (`T` tinggi, `S` sedang, `R` rendah)
 
 | ID | Risiko | P | I | Trigger | Mitigasi | Owner | Gate |
 |---|---|---|---|---|---|---|---|
-| R-01 | NativePHP v4 membawa PHP 8.4.x; build 8.4 yang tersedia belum memuat patch CVE-2026-109618/109619; kode memakai sintaks 8.5 | T | T | `php -v` di app = 8.4.x tanpa patch; `composer install` gagal di 8.4; PHPCompatibility menemukan sintaks 8.5 | `composer.json` `^8.4` + platform 8.4; CI 8.4/8.5; P7-01 security patch gate; jika unpatched Android diblokir; jangan memaksa server turun ke 8.4 | Android Lead + Security | G7 |
-| R-02 | NativePHP v4 + Inertia 3 WebView + Filament 5 tidak kompatibel | T | T | Layar putih, bridge JS error, Livewire request gagal, Inertia navigation rusak | Spike P7-02 sebelum fitur; uji Inertia/axios; fallback `admin-lite`; jangan membangun 14 resource sebelum smoke lulus | Android Lead | G7 |
-| R-03 | Turso driver masih preview/FFI atau native extension belum stabil | T | T | Migrasi gagal, transaksi tidak tersedia, FFI tidak aktif, error produksi | Spike P1-10 dua kandidat; pin versi; wrapper `DbDialect`; gate G1; NO-GO = Vercel ditunda | DB Engineer | G1 |
-| R-04 | Vercel Daemons masih public beta; kuota/plan/perilaku berubah; tanpa autoscale; Hobby 420 GB-hours/bulan dan daemon berhenti saat habis | T | T | Daemon tidak start, job tidak diproses, daemon dibatasi kuota, cron tidak jalan | P6-05/P6-06; **Pro default** untuk deployment selalu-on; Hobby hanya pilot <±9 hari pada default 2 GiB (pada 1 GiB cap teoretis ~17,5 hari, pilot tetap 9 hari); fallback satu daemon Supervisor, worker eksternal, atau VPS-only; gate G6 | DevOps | G6 |
+| R-01 | NativePHP `mobile` 4.9.0/binary 4.2.2/PHP 8.4.28 sudah di atas fixed 8.4.27 di manifest, tetapi artefak terpasang bisa berbeda atau kode memakai sintaks 8.5 | T | T | `php -v` artefak < 8.4.27 atau berbeda dari manifest; `composer install` gagal di 8.4; PHPCompatibility menemukan sintaks 8.5 | `composer.json` `^8.4` + platform 8.4; pin `nativephp/mobile` ≥4.6.1; P7-01 manifest checksum + artifact `php -v`; CI 8.4/8.5; jika mismatch Android diblokir; jangan memaksa server turun ke 8.4 | Android Lead + Security | G7 |
+| R-02 | NativePHP v4 + Inertia 3 WebView + Filament 5 tidak kompatibel | T | T | Layar putih, bridge JS error, WebView renderer tidak terdaftar, `axiosAdapter` tidak aktif, Livewire/Filament gagal karena non-ICU, Inertia navigation rusak | P7-02: `mobile-ui` renderer terdaftar, `nativephpMobile()` + `http: axiosAdapter()`, ICU binary; uji Inertia/axios; fallback `admin-lite`; jangan membangun 14 resource sebelum smoke lulus | Android Lead | G7 |
+| R-03 | Turso candidate B klaim Laravel 13/PHP 8.5 belum terbukti; native extension ABI/image belum stabil | T | T | Migrasi gagal, extension tidak load, transaksi tidak tersedia, error produksi | Spike P1-10 B-only; candidate A NO-GO; pin driver/installer/extension; wrapper `DbDialect`; gate G1; NO-GO B = Vercel ditunda | DB Engineer | G1 |
+| R-04 | Vercel Daemons masih public beta; kuota/plan/perilaku berubah; tanpa autoscale; Hobby 420 GB-hours + 5 Active CPU-hours/bulan dan daemon berhenti saat habis | T | T | Daemon tidak start, job tidak diproses, daemon dibatasi kuota, cron tidak jalan | P6-05/P6-06; **Pro default dua daemon** untuk selalu-on; Hobby hanya pilot **satu 1 GiB daemon + Supervisor ≤9 hari** (dua 2 GiB hanya ~4,4 hari); fallback worker eksternal atau VPS-only; gate G6 | DevOps | G6 |
 | R-05 | SQLite single-writer contention pada VPS/Android | T | T | `SQLITE_BUSY`, request timeout, antrean tulis panjang | `BEGIN IMMEDIATE`, busy timeout 5 detik, transaksi pendek, retry terbatas, satu writer Android, monitoring WAL | DB Engineer | G1/G5 |
 | R-06 | Turso write amplification/kuota rows read/write | T | S | Tagihan naik, error `BLOCKED`, query scan besar | Index untuk filter/sort, pagination, cache, hindari `COUNT(*)` mahal, monitor kuota, prune | DB Engineer + DevOps | G6 |
 | R-07 | Payload mining 19,43 MB/23,08 MB; hard row cap Turso belum diketahui | T | T | `MAX(LENGTH(payload))` > 1 MiB, timeout transfer, cache penuh | Payload v2-only; payload lama tidak didukung (dev reset `migrate:fresh --seed`); chart data-only; no image; payload cap (summary + tables + charts <256 KB, hard row <1 MiB); cap 3 run/tipe; prune 90 hari; batasi run Vercel | Backend + Python | G4 |
@@ -2231,8 +2240,8 @@ Skala: **P** = probabilitas, **I** = dampak (`T` tinggi, `S` sedang, `R` rendah)
 | R-14 | VPS belum tersedia sehingga gate live tidak bisa dijalankan | T | T | Tidak ada host/kredensial; hanya lokal | Spec/runbook sekarang; simulasi compose + restore; status `UNVERIFIED LIVE`; jangan klaim produksi | DevOps | G5 |
 | R-15 | Backup/restore gagal saat dibutuhkan | S | T | Checksum salah, `integrity_check` gagal, file kosong, restore tidak boot | `.backup`/`VACUUM INTO`, checksum, offsite, drill restore, retensi 3-2-1, alert umur backup | DevOps | G5/G6 |
 | R-16 | Vendor lock-in Turso/Vercel/NativePHP | S | T | Sulit pindah, biaya naik, fitur beta berubah | SQLite family + export/import, ADR exit plan, storage S3-compatible, jangan pakai fitur eksklusif tanpa fallback | Tech Lead | G6/G7 |
-| R-17 | Android 16 KB page size: native lib PHP/NativePHP belum align | S | T | `zipalign -P 16` gagal; ELF `align 2**13`; crash di perangkat 16 KB | P7-08 verifikasi `zipalign` + `llvm-objdump`; minta build NativePHP 16 KB; jangan rilis jika unaligned | Android Lead | G7 |
-| R-18 | NativePHP tidak membawa `gd`/`imagick`/`exif` | T | T | Upload/resize gambar fatal; QR PNG gagal | Audit ekstensi; disable image processing; QR SVG; placeholder; pre-sized seed image; fallback `admin-lite` | Android Lead | G7 |
+| R-17 | Android 16 KB page size: APK aktual belum diverifikasi meski NativePHP mengklaim 16 KB-compatible sejak 1.8.0 | S | T | `zipalign -P 16` gagal; ELF `align 2**13`; crash di perangkat 16 KB | P7-08 verifikasi `zipalign` + `llvm-objdump` pada APK hasil build; jangan rilis jika unaligned | Android Lead | G7 |
+| R-18 | NativePHP tidak membawa `gd`/`imagick`/`exif` | T | T | Upload/resize gambar fatal; QR PNG gagal; boot/panel memanggil `Intervention\Image` | P7-06 `php -m` + scan `Intervention\Image`; disable image processing; QR SVG; placeholder; pre-sized seed image; fallback `admin-lite` | Android Lead | G7 |
 | R-19 | SQLite Android tidak terenkripsi | T | T | Perangkat hilang/root; DB terbaca | Android FBE + device lock, app sandbox, `allowBackup=false` `[PERLU VERIFIKASI: Android, G7]`, larang root, risk acceptance, tanpa customer data | Security | G7 |
 | R-20 | Handoff Python stateless gagal: dataset terlalu besar, durasi/memori Vercel tidak cukup, chart tidak dapat direpresentasikan sebagai data | T | T | FastAPI timeout/OOM; payload melebihi batas; chart spec tidak valid | P4-05 bounded dataset + chart spec; gate G4; payload v2-only; payload lama tidak didukung (dev reset `migrate:fresh --seed`); chart data-only tanpa gambar; chart yang tidak dapat menjadi data di-stream on demand tanpa dipersist; jika gagal, mining live VPS-only atau snapshot; **jangan** menambah adapter Turso langsung | Backend + Python | G4/G6 |
 | R-21 | Cold start Vercel/Turso latency | S | S | Request pertama >5 detik; login lambat | Region `sin1`/Turso terdekat, `config:cache`/`filament:optimize`, index, connection reuse, ukur p95 | DevOps | G6 |
@@ -2328,6 +2337,8 @@ Flag dibaca lewat `Feature`/`Profile`, bukan `env()` di call site. Setelah env b
 | Kasir | Order, item, stok, pembayaran tunai/QRIS/piutang, riwayat | Playwright + JUnit |
 | Customer | `/pelanggan/*` + `/api/pesanan*` di server; 404 di Android | Route test |
 | Admin | Filament VPS/Vercel 14/5/27; Android 7 resource/4 page/5 widget; cut tidak termuat | Registry test |
+| Android platform | `nativephp/mobile` 4.9.0/binary 4.2.2/PHP 8.4.28, Android 13+, `mobile-ui`/ICU/`axiosAdapter`, gd/imagick/exif absent, no image path | P7-01/P7-02/P7-06 + device test |
+| Vercel platform | Pro dua daemon; Hobby pilot satu 1 GiB + Supervisor ≤9 hari; worker binding `mining`/`DATAMINING_URL`; Vercel Blob tidak dipakai | `vercel` config + daemon log + G6 |
 | Migration/seed | 23/23 create-only migration + additive schema migrations (nullable column/index; unique index setelah backfill command) jalan di SQLite/Turso; 0 legacy data migration / 0 data migration (data-writing); `migrate:fresh --seed` mereproduksi batch code/MinePOS/menu unit benar; `public_ids:backfill --dry-run` + `public_ids:verify` + unique-index migration tested; NULL count 0 sebelum unique index | Migration/seed test + `PRAGMA integrity_check` |
 | Mining | Server run + `summary`/`tables`/`charts` spec yang dirender widget Filament chart dan summary/stat (P4-13); payload **v2-only** (`payload_schema_version` 2; payload v1 lama tidak didukung; dev reset `migrate:fresh --seed`); `all_items` 44-subplot default split ≤20 series; Android snapshot summary/tables only; tanpa gambar chart; summary + tables + chart <256 KB, row <1 MiB; test `DataminingSummary` + chart + summary/stat + table + horizon widget | SQL + fixture test + UI test |
 | Export/receipt | XLSX, struk digital, dan CLI `offline:export`/`offline:import` di server/VPS; Android UI export/import cut | Smoke + route test + round-trip CLI |
@@ -2341,7 +2352,7 @@ Flag dibaca lewat `Feature`/`Profile`, bukan `env()` di call site. Setelah env b
 | VPS DB write p95 | ≤200 ms | Log query; `SQLITE_BUSY` = 0 |
 | Vercel cold start | ≤5 s | `curl -w`; 5 request pertama |
 | Vercel non-mining p95 | ≤1.000 ms | k6; region sama |
-| Android cold start | ≤8 s | `adb shell am start -W` |
+| Android 13+ cold start | ≤8 s | `adb shell am start -W` |
 | Android order create | ≤1,5 s | Macrobenchmark/manual 10x |
 | Android Filament dashboard | ≤3 s | Perangkat 4 GB |
 | Android RAM peak | ≤512 MB | `dumpsys meminfo` |
@@ -2364,7 +2375,7 @@ Angka ini adalah **target gate**, bukan hasil pengukuran. Jika gagal, tulis devi
 | Security | Tidak ada secret repo; `APP_DEBUG=false`; cookie Secure/HttpOnly/SameSite; `SESSION_ENCRYPT=true` VPS/Vercel; rate limit/recovery/audit/IDOR/QRIS teruji; `/api/pesanan*` 404 Android; Android no-login + SQLite unencrypted + `APP_KEY` lokal/non-secret yang dapat diekstrak dari APK, dengan sign-off (tidak disebut secure); lock OS/DPC diuji, logout bukan security boundary; backup terenkripsi; dependency audit tanpa high/critical tanpa waiver |
 | Maintainability | Tidak ada `getDriverName()` di luar `DbDialect`/`DbDoctor`; tidak ada `env('APP_PROFILE')`/`env('FEATURE_*')` di call site; tidak ada `asset('storage/...')`; tidak ada Tailwind di cashier/customer; docblock §9.3; migration baru punya `down()` atau alasan; tanpa tabel `terminals` |
 | Documentation | `docs/deployment/README.md` hanya 3 profil; env matrix Appendix A cocok; runbook backup/restore/rollback/lost-device/Turso diperbarui; klaim live bertanggal; 0 referensi DB lama; link/path check lulus; docs index owner/status/`last_verified` |
-| Tests | 526 method terdaftar + baru; baseline run P0-02 dengan `phpunit.sqlite.xml` (expected/allowed failures dicatat, bukan diklaim PASS); SQLite file default + memory subset; PHP 8.4/8.5; Turso contract nightly/manual; 23 create-only migration + additive schema migrations; 0 legacy data migration / 0 data migration (data-writing); `public_ids:backfill` + `public_ids:verify` command + unique-index migration tested; NULL count 0 sebelum unique index; seed correctness batch code/MinePOS/menu unit; tanpa job pgsql; Vitest; Playwright 6 spec + alur kritis; `tsc`, ESLint, Prettier, build; Python parity; Android checklist perangkat fisik |
+| Tests | 526 method terdaftar + baru; baseline run P0-02 dengan `phpunit.sqlite.xml` (expected/allowed failures dicatat, bukan diklaim PASS); SQLite file default + memory subset; PHP 8.4/8.5; Turso contract nightly/manual; 23 create-only migration + additive schema migrations; 0 legacy data migration / 0 data migration (data-writing); `public_ids:backfill` + `public_ids:verify` command + unique-index migration tested; NULL count 0 sebelum unique index; seed correctness batch code/MinePOS/menu unit; tanpa job pgsql; Vitest; Playwright 6 spec + alur kritis; `tsc`, ESLint, Prettier, build; Python parity; Android 13+ checklist perangkat fisik |
 | Rollout | G0–G8 lulus/waiver; pilot VPS 1 minggu, Vercel preview 1 minggu, Android 1 tablet 1 minggu; tanpa P1/P2 terbuka; rollback drill per profil; monitoring/on-call jelas |
 
 ### 18.4 Sign-off
@@ -2380,17 +2391,17 @@ Angka ini adalah **target gate**, bukan hasil pengukuran. Jika gagal, tulis devi
 | Android Lead | APK, 16 KB, perf | `zipalign`, benchmark |
 | Security | Auth, no-login risk, secrets | Threat model, scan |
 | QA | Test matrix, E2E, regression | CI/artefak |
-| Product Owner | Cut list, Vercel plan, storage, VPS spec, risiko bisnis | Approval A1–A8 |
+| Product Owner | Cut list, Vercel plan, storage, VPS spec, risiko bisnis | Approval A1–A9 |
 
 ## 19. Open decisions dan asumsi yang perlu review
 
 | ID | Pertanyaan | Opsi | Default rekomendasi | Owner | Keputusan/gate |
 |---|---|---|---|---|---|
 | Q1 | Apakah export/import Android ada di v1? | (a) CLI export/import + backup DB, UI Android cut, (b) export read-only UI, (c) export+import UI | **(a) Android UI cut; CLI `offline:export`/`offline:import` included; import runs on VPS.** Backup DB manual tetap ada; tidak ada UI v1 | Product + Android | Sebelum P7-07/G7 |
-| Q2 | Vercel plan Hobby atau Pro? | Hobby (pilot timeboxed), Pro (produksi) | **Pro default untuk deployment selalu-on sebulan**; Hobby hanya pilot <±9 hari pada default 2 GiB (420 GB-hours/bulan, daemon berhenti saat kuota habis); pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari; fallback worker eksternal/VPS-only | Product + DevOps | Sebelum P6-05/G6 |
+| Q2 | Vercel plan Hobby atau Pro? | Hobby (pilot timeboxed), Pro (produksi) | **Pro default dua daemon untuk deployment selalu-on**. Hobby hanya pilot **satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work` ≤9 hari** (420 GB-hours + 5 Active CPU-hours/bulan; dua 2 GiB hanya ~4,4 hari); fallback worker eksternal/VPS-only | Product + DevOps | Sebelum P6-05/G6 |
 | Q3 | Object storage Vercel: R2 atau S3? | R2 S3-compatible, S3 | **R2** (S3-compatible, egress murah); wajib `league/flysystem-aws-s3-v3`. **Vercel Blob bukan S3-compatible, tidak dipakai tanpa adapter/spike terpisah** | DevOps | Sebelum P6-04/G6 |
 | Q4 | Region Vercel/Turso? | `sin1` Singapore, region lain | **`sin1`** + Turso terdekat; ukur latency | DevOps | Sebelum P6-07/G6 |
-| Q5 | Driver Turso: official `turso/libsql-laravel` atau native `tursodatabase/turso-driver-laravel`? | FFI vs native extension | **Native extension** lebih dulu (transaksi/PHP 8.5); official fallback jika FFI terbukti | DB Engineer | G1 |
+| Q5 | Driver Turso: `turso/libsql-laravel` atau `tursodatabase/turso-driver-laravel`? | Candidate A Laravel 11/12-only; B native extension | **Candidate B only** (`tursodatabase/turso-driver-laravel` v1.7.1) masuk spike; **candidate A NO-GO** untuk Laravel 13 dan tidak dipakai sebagai fallback | DB Engineer | G1 |
 | Q6 | Mining Vercel aktif atau VPS-only? | Live Vercel, snapshot, VPS-only | **Live hanya jika P4-05 dan batas durasi/memori Daemon lulus; jika tidak VPS-only** | Tech Lead | G4/G6 |
 | Q7 | Apakah `terminal_code` menjadi prefix `order_code`? | Tanpa prefix, prefix `T01-` | **Tanpa prefix**; `terminal_code` tetap kolom | Product | Sebelum P2-05/G2 |
 | Q8 | Apakah perlu tabel `code_sequences`? | Ya, tidak | **Tidak di v1**; tambah hanya jika tes kontensi menunjukkan retry storm | DB Engineer | G1/G2 |
@@ -2400,7 +2411,7 @@ Angka ini adalah **target gate**, bukan hasil pengukuran. Jika gagal, tulis devi
 | Q12 | SQLCipher untuk Android/VPS? | Ya, tidak | **Tidak v1**; spike opsional, risiko diterima dengan FBE + backup terenkripsi | Security | Sebelum rilis Android/G7 |
 | Q13 | Sizing VPS final? | 2 vCPU/4 GB, 4 vCPU/8 GB | **4 vCPU/8 GB/80 GB NVMe** untuk produksi; minimum 2/4/40 untuk pilot | DevOps + Product | G5 |
 | Q14 | 2FA admin dan retensi audit? | Ya/tidak; 180/365 hari | **2FA tidak v1** (ADR dulu); audit 365 hari | Security + Product | Sebelum panel publik/G8 |
-| Q15 | Versi/paket NativePHP dan path DB final? | v4.x terbaru, path app storage | **v4.x stabil terbaru**; path diverifikasi di perangkat; package id `com.minepos.pos` | Android | P7-01/P7-03/G7 |
+| Q15 | Versi/paket NativePHP dan path DB final? | 4.9.0/≥4.6.1, path app storage | **`nativephp/mobile` 4.9.0 (pin ≥4.6.1) + `mobile-ui`; path diverifikasi di perangkat Android 13+; package id `com.minepos.pos`** | Android | P7-01/P7-03/G7 |
 | Q16 | Provider backup offsite dan retensi? | S3, B2, rsync VPS lain; 7/4/12 | **S3/B2 terenkripsi**; 7 harian/4 mingguan/12 bulanan; uji restore bulanan | DevOps | G5 |
 
 Semua default adalah rekomendasi, bukan keputusan final. Perubahan default harus mengubah matriks §8.2, test, dan gate terkait.
@@ -2437,7 +2448,7 @@ Nilai rahasia ditulis placeholder.
 | `BACKUP_PATH` | `/srv/minepos/backups` | — | device export dir | temp |
 | `NATIVEPHP_APP_ID` | — | — | `com.minepos.pos` `[PERLU VERIFIKASI: Android, G7]` | — |
 
-Catatan: `DB_SQLITE_*` hanya untuk driver `sqlite`; `libsql` diuji di G1. `FEATURE_CUSTOMER_API` flag baru. Android tidak memakai `.env` runtime; nilai di-bake saat build; `APP_KEY` Android lokal/non-secret dan dapat diekstrak dari APK. Vercel **tidak** memakai session/cache database; queue tetap database dan `RATE_LIMIT_STORE=database` wajib. Region `sin1` diatur di project/`vercel.json`, bukan env. Vercel plan default Pro; Hobby hanya pilot <±9 hari pada default 2 GiB (420 GB-hours/bulan); pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari.
+Catatan: `DB_SQLITE_*` hanya untuk driver `sqlite`; `libsql` diuji di G1. `FEATURE_CUSTOMER_API` flag baru. Android tidak memakai `.env` runtime; nilai di-bake saat build; `APP_KEY` Android lokal/non-secret dan dapat diekstrak dari APK. Vercel **tidak** memakai session/cache database; queue tetap database dan `RATE_LIMIT_STORE=database` wajib. Region `sin1` diatur di project/`vercel.json`, bukan env. Vercel plan default Pro dua daemon; Hobby hanya pilot satu 1 GiB daemon + Supervisor ≤9 hari (420 GB-hours + 5 Active CPU-hours/bulan; dua 2 GiB hanya ~4,4 hari).
 
 ### B. Capability matrix dan registry
 
@@ -2552,11 +2563,11 @@ Catatan P3-12: dependency `P1-15`/`P3-03`/`P4-04`/`P4-11`/`P5-09`; `P5-05` tetap
 | **Profil** | Kombinasi runtime, database, storage, queue/scheduler, dan cakupan fitur. Hanya `vps`, `vercel`, `android`. |
 | **`vps`** | Server tunggal NGINX + PHP-FPM 8.5.12, SQLite file persisten, worker + scheduler. |
 | **`vercel`** | Container FrankenPHP 8.5.12, Turso/libSQL remote, object storage, Daemon `worker`/`scheduler` (beta), cookie session, array cache. |
-| **`android`** | NativePHP v4.x pada satu tablet, PHP 8.4.x, SQLite lokal, offline, tanpa customer/mining run/upload/print/login aplikasi; Filament whitelist. |
+| **`android`** | NativePHP 4.9.0/PHP 8.4.28 pada satu tablet **Android 13+**, `mobile-ui`/ICU/`axiosAdapter`, SQLite lokal, offline, tanpa customer/mining run/upload/print/login aplikasi; Filament whitelist. |
 | **SQLite / libSQL-Turso** | SQLite: database file tunggal, satu penulis, dipakai `vps`/`android`/tes. libSQL/Turso: varian SQLite + layanan remote, dipakai `vercel`. |
 | **FrankenPHP** | Runtime PHP berbasis Caddy; dipakai Vercel. VPS tetap NGINX + PHP-FPM. |
 | **NGINX + PHP-FPM** | Runtime VPS: reverse proxy NGINX + PHP-FPM pool + Supervisor. |
-| **NativePHP for Mobile** | Paket Laravel + PHP + WebView menjadi aplikasi Android; v4.x, PHP 8.4 bundled. |
+| **NativePHP for Mobile** | Paket Laravel + PHP + WebView menjadi aplikasi Android; `mobile` 4.9.0, PHP 8.4.28 bundled, `mobile-ui` renderer, ICU binary untuk Filament. |
 | **Filament / whitelist / `admin-lite`** | Panel admin Laravel; registrasi resource/page/widget eksplisit; fallback minimal bila performance gate gagal. |
 | **Feature flag** | Config `config/features.php` dibaca `Feature`; fail closed. |
 | **Vercel Daemons** | Container worker selalu-on; public beta, production only, fixed instances, tanpa autoscale. |
@@ -2581,12 +2592,16 @@ Catatan P3-12: dependency `P1-15`/`P3-03`/`P4-04`/`P4-11`/`P5-09`; `P5-05` tetap
 - [Vercel — Deploy Laravel with Docker](https://vercel.com/kb/guide/laravel-php-with-docker)
 - [Vercel — Cron Jobs](https://vercel.com/docs/cron-jobs)
 - [Vercel — Background Workers/Daemons](https://vercel.com/docs/background-workers)
-- [Turso — libSQL Laravel (technical preview)](https://github.com/tursodatabase/libsql-laravel)
+- [Turso — libSQL Laravel (technical preview; rejected for Laravel 13)](https://github.com/tursodatabase/libsql-laravel)
 - [Turso — native Laravel driver](https://github.com/tursodatabase/turso-driver-laravel)
 - [Turso — Laravel Quickstart](https://docs.turso.tech/sdk/php/guides/laravel)
 - [Turso — Usage & Billing](https://docs.turso.tech/help/usage-and-billing)
 - [NativePHP — Overview](https://nativephp.com/docs/mobile/4/the-basics/overview)
 - [NativePHP — Embedded PHP](https://nativephp.com/docs/mobile/4/architecture/embedded-php)
+- [NativePHP — Web View](https://nativephp.com/docs/mobile/4/edge-components/web-view)
+- [NativePHP — mobile-ui](https://github.com/nativephp/mobile-ui)
+- [Vercel — Daemons config reference](https://vercel.com/docs/daemons/config-reference)
+- [Vercel — Blob is not S3-compatible](https://vercel.com/kb/guide/migrate-from-cloudflare-r2-to-vercel-blob)
 - [SQLite — Write-Ahead Logging](https://www.sqlite.org/wal.html) dan [BEGIN IMMEDIATE](https://www.sqlite.org/lang_transaction.html)
 - [Filament — Deploying to production](https://filamentphp.com/docs/5.x/deployment)
 - [Android — Support 16 KB page sizes](https://developer.android.com/guide/practices/page-sizes)
@@ -2620,23 +2635,25 @@ Implementasi **hanya** dimulai setelah semua checkbox di bawah dicentang dan dit
 ### Keamanan dan Android
 
 - [ ] **Approve exception Android tanpa login aplikasi** (A2); risk acceptance ditandatangani dan ditinjau +6 bulan.
+- [ ] Setuju target Android **13+ (API 33+)**; Android 10–12 tidak didukung dan build diblokir sampai keputusan **A9**.
 - [ ] Setuju bahwa Android tidak disebut “secure”; SQLite tidak terenkripsi; `APP_KEY` Android lokal/non-secret dan dapat diekstrak dari APK; lock OS/DPC adalah kontrol yang diuji; logout bukan security boundary.
-- [ ] Setuju cut list Android: customer web/API, QR meja, upload gambar, QRIS proof, struk/WhatsApp/print, export XLSX, mining run, user management; CLI export/import tetap ada dengan import di VPS.
+- [ ] Setuju cut list Android: customer web/API, QR meja, upload gambar, QRIS proof, struk/WhatsApp/print, export XLSX, mining run, user management; CLI export/import tetap ada dengan import di VPS; target perangkat Android 13+.
 - [ ] **Approve pemotongan UI export/import Android v1** (A6); CLI `offline:export`/`offline:import` masuk v1 dan import dijalankan di VPS; backup DB tetap ada.
-- [ ] Setuju fallback `admin-lite` disiapkan jika performance gate gagal.
+- [ ] Setuju fallback `admin-lite` disiapkan jika performance gate gagal atau ICU/image path gagal.
 
 ### PHP dan build
 
 - [ ] **Approve kompatibilitas PHP 8.4 dan perubahan `composer.json` ke `^8.4`** (A3); platform 8.4 terbaru; lock resolve di 8.4 dan 8.5.
-- [ ] Setuju server VPS/Vercel tetap PHP 8.5.12; Android memakai PHP 8.4.x bundled.
-- [ ] Setuju Android diblokir jika build PHP 8.4 NativePHP belum memuat patch CVE-2026-109618/109619.
+- [ ] Setuju server VPS/Vercel tetap PHP 8.5.12; Android memakai PHP 8.4.28 bundled NativePHP 4.9.0.
+- [ ] Setuju Android memakai `nativephp/mobile` 4.9.0 (pin ≥4.6.1), binary 4.2.2/PHP 8.4.28, serta `nativephp/mobile-ui`, ICU-enabled binary, dan Inertia 3 `axiosAdapter()`.
+- [ ] Setuju Android diblokir jika artefak terpasang <4.6.1/<8.4.27 atau berbeda dari manifest CVE-2026-109618/109619.
 - [ ] Setuju tidak ada sintaks/API 8.5-only di kode aplikasi.
 
 ### Vercel dan storage
 
-- [ ] **Approve plan Vercel Pro vs Hobby** (A4); **Pro default untuk deployment selalu-on sebulan**; Hobby hanya pilot <±9 hari pada default 2 GiB (420 GB-hours/bulan, daemon berhenti saat kuota habis); pada 1 GiB cap teoretis ~17,5 hari, tetapi pilot konservatif tetap 9 hari.
+- [ ] **Approve plan Vercel Pro vs Hobby** (A4); **Pro default dua daemon untuk deployment selalu-on**; Hobby hanya pilot **satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work` ≤9 hari** (420 GB-hours + 5 Active CPU-hours/bulan; dua 2 GiB hanya ~4,4 hari).
 - [ ] Setuju Vercel memakai cookie session + array cache + queue database + `rate_limits`; `Dockerfile.vercel` tidak memaksa session/cache database atau disk local.
-- [ ] Setuju Vercel Daemons `worker` dan `scheduler`; fallback worker eksternal/VPS-only disetujui.
+- [ ] Setuju Vercel Daemons `worker` dan `scheduler`; worker punya binding `mining`/`DATAMINING_URL`; fallback worker eksternal/VPS-only disetujui.
 - [ ] **Approve provider object storage Vercel** (A5); default rekomendasi R2/S3; Vercel Blob tidak dipakai karena bukan S3-compatible; `league/flysystem-aws-s3-v3` ditambahkan.
 - [ ] Setuju chart data mining disimpan sebagai spec JSON di `datamining_runs.payload`, bukan file PNG/SVG; disk logis hanya `media`/`private`/`exports`; tidak ada disk `datamining`.
 - [ ] Setuju reset data dev dan payload mining v2-only (`migrate:fresh --seed`); payload v1 lama tidak didukung, tanpa fallback/purge/backfill.
