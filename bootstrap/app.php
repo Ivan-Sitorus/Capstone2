@@ -13,6 +13,7 @@ use App\Support\ErrorPage;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -107,3 +108,30 @@ return Application::configure(basePath: dirname(__DIR__))
             return $response;
         });
     })->create();
+
+/*
+ * Laravel merges its own base configuration into the application config and
+ * re-merges `database.connections` (LoadConfiguration::mergeableOptions()).
+ * That would reintroduce the MySQL/MariaDB/PostgreSQL/SQL Server defaults this
+ * SQLite-only runtime no longer supports, as well as the unused Redis block.
+ * Disabling the whole framework configuration merge is not safe here because
+ * the app relies on base defaults (for example view.compiled and
+ * hashing.driver) that have no config file of their own. Remove only the
+ * unsupported database keys, immediately after configuration is loaded and
+ * before service providers are registered.
+ */
+$app->afterBootstrapping(LoadConfiguration::class, function (Application $app): void {
+    $config = $app->make('config');
+    $database = $config->get('database', []);
+
+    unset($database['redis']);
+
+    $database['connections'] = array_diff_key(
+        $database['connections'] ?? [],
+        array_flip(['mysql', 'mariadb', 'pgsql', 'sqlsrv']),
+    );
+
+    $config->set('database', $database);
+});
+
+return $app;
