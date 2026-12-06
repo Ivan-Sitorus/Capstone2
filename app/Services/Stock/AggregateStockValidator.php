@@ -22,9 +22,9 @@ use Illuminate\Support\Facades\DB;
  * penyimpanan bahan, dijumlahkan per bahan, lalu dibandingkan dengan stok
  * fisik dikurangi reservation aktif yang belum kedaluwarsa.
  *
- * Transaction: no (caller owns it). Saat dipanggil dari pembuatan pesanan,
- * `assertSufficient()` mengunci baris bahan yang dibutuhkan dengan
- * `lockForUpdate()` sehingga dua pesanan bersamaan tidak dapat sama-sama lolos.
+ * Transaction: caller owns it and must run it with SQLite `BEGIN IMMEDIATE`
+ * (the runtime default). The immediate write lock serialises the read-check-use
+ * unit, so two concurrent orders cannot both pass without row locks.
  * Side effects: none (read-only).
  * Caller: PlaceCustomerOrderAction, PlaceCashierOrderAction.
  */
@@ -38,11 +38,12 @@ final class AggregateStockValidator
     ) {}
 
     /**
-     * Kunci bahan yang dibutuhkan lalu lempar exception bila total kebutuhan
+     * Hitung kekurangan bahan lalu lempar exception bila total kebutuhan
      * pesanan melebihi stok yang tersedia.
      *
-     * Harus dipanggil di dalam transaksi pemanggil. Pesan exception dibuat
-     * dalam bahasa Indonesia dan tidak memuat path field request.
+     * Harus dipanggil di dalam transaksi `BEGIN IMMEDIATE` pemanggil. Pesan
+     * exception dibuat dalam bahasa Indonesia dan tidak memuat path field
+     * request.
      *
      * @param  array<int|string, int|string>  $quantities  menu id => jumlah porsi
      *
@@ -50,7 +51,7 @@ final class AggregateStockValidator
      */
     public function assertSufficient(array $quantities): void
     {
-        $shortages = $this->shortages($quantities, lock: true);
+        $shortages = $this->shortages($quantities);
 
         if ($shortages === []) {
             return;
@@ -79,11 +80,13 @@ final class AggregateStockValidator
      * `available` sudah dikurangi reservation aktif (QR yang belum dibayar).
      * Bahan yang sudah di-soft-delete dianggap tidak punya stok.
      *
+     * The caller must already hold the SQLite immediate transaction that
+     * serialises this read with the write that acts on the result.
+     *
      * @param  array<int|string, int|string>  $quantities  menu id => jumlah porsi
-     * @param  bool  $lock  kunci baris bahan sebelum menghitung (butuh transaksi)
      * @return list<array{ingredient_id: int, ingredient_name: string, needed: float, available: float, unit: string}>
      */
-    public function shortages(array $quantities, bool $lock = false): array
+    public function shortages(array $quantities): array
     {
         $quantities = $this->normalize($quantities);
 
@@ -100,10 +103,6 @@ final class AggregateStockValidator
 
         $ingredientIds = array_keys($demand);
         $deletedIngredients = $this->deletedIngredientIds($ingredientIds);
-
-        if ($lock) {
-            $this->lockIngredients($ingredientIds);
-        }
 
         $physical = $this->physicalStock($ingredientIds);
         $reserved = $this->reservedDemand($ingredientIds);
@@ -288,23 +287,6 @@ final class AggregateStockValidator
             ->pluck('id')
             ->map(static fn ($id): int => (int) $id)
             ->all();
-    }
-
-    /**
-     * Kunci baris bahan dengan urutan id yang tetap agar dua transaksi tidak
-     * saling mengunci dalam urutan berbeda (deadlock).
-     *
-     * @param  array<int, int>  $ingredientIds
-     */
-    private function lockIngredients(array $ingredientIds): void
-    {
-        sort($ingredientIds);
-
-        Ingredient::query()
-            ->whereIn('id', $ingredientIds)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get(['id']);
     }
 
     /**

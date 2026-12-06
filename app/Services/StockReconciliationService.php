@@ -6,15 +6,20 @@ use App\Enums\AdjustmentType;
 use App\Enums\MovementType;
 use App\Enums\SourceType;
 use App\Models\Ingredient;
+use App\Models\IngredientBatch;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Support\Database\SqliteRetry;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
  * Penyesuaian stok manual dan rekonsiliasi selisih bahan.
  *
- * Transaction: yes (createManualAdjustment).
+ * Transaction: yes (createManualAdjustment). The unit runs in the configured
+ * SQLite `BEGIN IMMEDIATE` transaction and is retried only for SQLITE_BUSY.
+ * Batch increases are conditional updates followed by an in-transaction
+ * re-read; decreases delegate to InventoryService's guarded batch deduction.
  * Side effects: stock_adjustments, stock_movements, ingredient_batches.
  * Caller: Filament StockAdjustment and Stock batch pages.
  */
@@ -48,7 +53,7 @@ class StockReconciliationService
             throw new RuntimeException('Tipe penyesuaian tidak valid.');
         }
 
-        return DB::transaction(function () use (
+        return SqliteRetry::run(fn (): StockAdjustment => DB::transaction(function () use (
             $ingredientId, $quantity, $adjustmentType, $reason, $reportedBy, $adjustedAt,
         ) {
             $ingredient = Ingredient::with('batches')->findOrFail($ingredientId);
@@ -91,8 +96,23 @@ class StockReconciliationService
             }
 
             $batchBefore = (float) $batch->quantity;
-            $batch->quantity = $batchBefore + $quantity;
-            $batch->save();
+
+            $affected = IngredientBatch::query()
+                ->whereKey($batch->getKey())
+                ->where('quantity', $batchBefore)
+                ->increment('quantity', $quantity);
+
+            if ($affected !== 1) {
+                $fresh = IngredientBatch::query()->whereKey($batch->getKey())->value('quantity');
+
+                throw new RuntimeException(
+                    "Batch bahan berubah saat penyesuaian disimpan (stok sekarang: {$fresh})."
+                );
+            }
+
+            $batchAfter = (float) IngredientBatch::query()
+                ->whereKey($batch->getKey())
+                ->value('quantity');
 
             $quantityAfter = (float) Ingredient::findOrFail($ingredientId)->getTotalStock();
 
@@ -117,10 +137,10 @@ class StockReconciliationService
                 'source_id' => (string) $adjustment->id,
                 'quantity_before' => $batchBefore,
                 'quantity_change' => $quantity,
-                'quantity_after' => (float) $batch->quantity,
+                'quantity_after' => $batchAfter,
             ]);
 
             return $adjustment;
-        });
+        }, 1));
     }
 }

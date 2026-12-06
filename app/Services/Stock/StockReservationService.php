@@ -4,9 +4,9 @@ namespace App\Services\Stock;
 
 use App\Enums\ReservationStatus;
 use App\Exceptions\InsufficientStockException;
-use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\StockReservation;
+use App\Support\Database\SqliteRetry;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\DB;
  * consumeForOrder() after the batch deduction succeeded; cancellation and the
  * scheduled expiry command call releaseForOrder() / releaseExpired().
  *
- * Transaction: the caller owns the transaction (except releaseExpired, which
- * is a single atomic UPDATE and is invoked by the scheduler).
+ * Transaction: the caller owns the reservation transaction; reserveForOrder()
+ * opens its own immediate transaction when called standalone. releaseExpired()
+ * is a single atomic UPDATE invoked by the scheduler.
  * Side effects: rows in stock_reservations; availability for the menus.
  * Caller: order actions, order confirmation paths, cancel, scheduler.
  */
@@ -52,7 +53,7 @@ final class StockReservationService
             return;
         }
 
-        $this->assertSufficient($quantities, $this->lockedAvailability($quantities));
+        $this->assertSufficient($quantities, $this->availability($quantities));
     }
 
     /**
@@ -72,34 +73,47 @@ final class StockReservationService
             return 0;
         }
 
-        $availability = $this->lockedAvailability($quantities);
-        $this->assertSufficient($quantities, $availability);
+        $unit = function () use ($order, $quantities): int {
+            $availability = $this->availability($quantities);
+            $this->assertSufficient($quantities, $availability);
 
-        $now = now();
-        $expiresAt = $now->copy()->addMinutes(self::ttlMinutes());
-        $rows = [];
+            $now = now();
+            $expiresAt = $now->copy()->addMinutes(self::ttlMinutes());
+            $rows = [];
 
-        foreach ($quantities as $menuId => $quantity) {
-            if ($availability[$menuId] === null) {
-                continue;
+            foreach ($quantities as $menuId => $quantity) {
+                if ($availability[$menuId] === null) {
+                    continue;
+                }
+
+                $rows[] = [
+                    'order_id' => $order->id,
+                    'menu_id' => $menuId,
+                    'quantity' => $quantity,
+                    'status' => ReservationStatus::Active->value,
+                    'expires_at' => $expiresAt,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
 
-            $rows[] = [
-                'order_id' => $order->id,
-                'menu_id' => $menuId,
-                'quantity' => $quantity,
-                'status' => ReservationStatus::Active->value,
-                'expires_at' => $expiresAt,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
+            if ($rows !== []) {
+                // Unique (order_id, menu_id) is the idempotency backstop: a
+                // replay cannot silently create a second hold for one menu.
+                DB::table('stock_reservations')->insert($rows);
+            }
+
+            return count($rows);
+        };
+
+        if (DB::connection()->transactionLevel() > 0) {
+            return $unit();
         }
 
-        if ($rows !== []) {
-            DB::table('stock_reservations')->insert($rows);
-        }
-
-        return count($rows);
+        // Standalone callers get the same atomic read-check-insert unit as the
+        // order actions: BEGIN IMMEDIATE serialises writers and SqliteRetry
+        // retries only SQLITE_BUSY.
+        return SqliteRetry::run(fn (): int => DB::transaction($unit, 1));
     }
 
     /**
@@ -158,36 +172,18 @@ final class StockReservationService
     }
 
     /**
-     * Compute availability while holding the ingredient rows that the
-     * referenced menus depend on. Locking in id order keeps concurrent order
-     * creation from racing past the reservation check.
+     * Compute availability inside the caller's immediate transaction.
+     *
+     * SQLite has no row locks. Correctness comes from the caller's
+     * `BEGIN IMMEDIATE` transaction (configured as the runtime default),
+     * which serialises this read with the reservation insert that follows.
      *
      * @param  array<int, int>  $quantities
      * @return array<int, int|null>
      */
-    private function lockedAvailability(array $quantities): array
+    private function availability(array $quantities): array
     {
-        $menuIds = array_keys($quantities);
-
-        $ingredientIds = DB::table('menu_ingredients')
-            ->whereIn('menu_id', $menuIds)
-            ->whereNotNull('ingredient_id')
-            ->distinct()
-            ->pluck('ingredient_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->sort()
-            ->values()
-            ->all();
-
-        if ($ingredientIds !== []) {
-            Ingredient::query()
-                ->whereIn('id', $ingredientIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get(['id']);
-        }
-
-        return $this->menuStock->availableServingsForMenus($menuIds);
+        return $this->menuStock->availableServingsForMenus(array_keys($quantities));
     }
 
     /**
