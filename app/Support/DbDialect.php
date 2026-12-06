@@ -3,17 +3,22 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use RuntimeException;
 
 /**
- * Fragmen SQL portabel untuk tiga database yang didukung.
+ * Fragmen SQL portabel untuk keluarga SQLite.
  *
- * Semua perbedaan driver berada di sini agar kode aplikasi tidak pernah bercabang
- * langsung pada DB::connection()->getDriverName(). Setiap helper menerima nama
- * driver opsional, sehingga pembuatan SQL dapat diuji unit tanpa membuka
- * koneksi database.
+ * Driver yang didukung hanya sqlite, libsql, dan turso. Ketiganya memakai
+ * semantik SQLite yang sama; driver lain ditolak agar tidak ada fallback SQL
+ * MySQL/PostgreSQL yang diam-diam dipakai. Setiap helper menerima nama driver
+ * opsional sehingga SQL dapat diuji unit tanpa membuka koneksi database.
  */
 final class DbDialect
 {
+    /** @var list<string> */
+    private const SQLITE_DRIVERS = ['sqlite', 'libsql', 'turso'];
+
     public static function driver(): string
     {
         return DB::connection()->getDriverName();
@@ -21,39 +26,33 @@ final class DbDialect
 
     public static function date(string $expr, ?string $driver = null): string
     {
-        if (self::isPostgres(self::resolve($driver))) {
-            return "({$expr})::date";
-        }
+        self::assertSupported($driver);
 
-        if (self::isMysql(self::resolve($driver)) || self::isSqlite(self::resolve($driver))) {
-            return "DATE({$expr})";
-        }
-
-        return "CAST({$expr} AS DATE)";
+        return "DATE({$expr})";
     }
 
     /**
-     * Format ekspresi tanggal. Argumen $format memakai token portabel
-     * (YYYY, MM, DD, HH24, MI, SS, MON, MONTH) dan diterjemahkan per driver.
+     * Format ekspresi tanggal memakai token portabel
+     * (YYYY, YY, MM, DD, HH24, HH, MI, SS).
+     *
+     * strftime() SQLite tidak menyediakan nama bulan (MON/MONTH), sehingga
+     * token tersebut ditolak dan harus diformat di sisi aplikasi (PHP).
+     *
+     * @throws InvalidArgumentException ketika token nama bulan diminta
      */
     public static function dateFormat(string $expr, string $format = 'YYYY-MM-DD', ?string $driver = null): string
     {
-        $resolved = self::resolve($driver);
-        $escaped = str_replace("'", "''", $format);
+        self::assertSupported($driver);
 
-        if (self::isPostgres($resolved)) {
-            return "to_char({$expr}, '{$escaped}')";
+        if (str_contains($format, 'MON')) {
+            throw new InvalidArgumentException(
+                'Token [MON]/[MONTH] tidak didukung di SQLite/libSQL; format nama bulan di aplikasi.',
+            );
         }
 
-        if (self::isSqlite($resolved)) {
-            $native = str_replace("'", "''", self::portableDateFormat($format, true));
+        $native = str_replace("'", "''", self::sqliteDateFormat($format));
 
-            return "strftime('{$native}', {$expr})";
-        }
-
-        $native = str_replace("'", "''", self::portableDateFormat($format, false));
-
-        return "DATE_FORMAT({$expr}, '{$native}')";
+        return "strftime('{$native}', {$expr})";
     }
 
     public static function likeInsensitive(string $column): string
@@ -61,114 +60,87 @@ final class DbDialect
         return "LOWER({$column}) LIKE LOWER(?)";
     }
 
+    /**
+     * SQLite menyimpan JSON sebagai TEXT; tidak ada cast JSON SQL yang perlu
+     * ditambahkan. Validasi/encode tetap dilakukan oleh cast model aplikasi.
+     */
     public static function jsonCast(string $placeholder, ?string $driver = null): string
     {
-        $resolved = self::resolve($driver);
-
-        if (self::isPostgres($resolved)) {
-            return "{$placeholder}::json";
-        }
-
-        if (self::isMysql($resolved)) {
-            return "CAST({$placeholder} AS JSON)";
-        }
+        self::assertSupported($driver);
 
         return $placeholder;
     }
 
-    /**
-     * Cast integer untuk kolom teks terhitung (mis. sufiks kode pesanan).
-     * MySQL menolak "AS INTEGER"; MySQL membutuhkan SIGNED/UNSIGNED.
-     */
     public static function integerCast(string $expr, ?string $driver = null): string
     {
-        if (self::isMysql(self::resolve($driver))) {
-            return "CAST({$expr} AS SIGNED)";
-        }
+        self::assertSupported($driver);
 
         return "CAST({$expr} AS INTEGER)";
     }
 
     public static function disableForeignKeys(?string $driver = null): void
     {
-        $resolved = self::resolve($driver);
+        self::assertSupported($driver);
 
-        if (self::isPostgres($resolved)) {
-            DB::statement('SET session_replication_role = replica');
-
-            return;
-        }
-
-        if (self::isSqlite($resolved)) {
-            DB::statement('PRAGMA foreign_keys = OFF');
-
-            return;
-        }
-
-        DB::statement('SET FOREIGN_KEY_CHECKS = 0');
+        DB::statement('PRAGMA foreign_keys = OFF');
     }
 
     public static function enableForeignKeys(?string $driver = null): void
     {
-        $resolved = self::resolve($driver);
+        self::assertSupported($driver);
 
-        if (self::isPostgres($resolved)) {
-            DB::statement('SET session_replication_role = origin');
-
-            return;
-        }
-
-        if (self::isSqlite($resolved)) {
-            DB::statement('PRAGMA foreign_keys = ON');
-
-            return;
-        }
-
-        DB::statement('SET FOREIGN_KEY_CHECKS = 1');
-    }
-
-    public static function isPostgres(string $driver): bool
-    {
-        return in_array($driver, ['pgsql', 'postgres', 'postgresql'], true);
-    }
-
-    public static function isMysql(string $driver): bool
-    {
-        return in_array($driver, ['mysql', 'mariadb', 'tidb'], true);
+        DB::statement('PRAGMA foreign_keys = ON');
     }
 
     public static function isSqlite(string $driver): bool
     {
-        return $driver === 'sqlite';
+        return in_array(strtolower(trim($driver)), self::SQLITE_DRIVERS, true);
+    }
+
+    /**
+     * @throws RuntimeException ketika driver tidak termasuk keluarga SQLite
+     */
+    private static function assertSupported(?string $driver): string
+    {
+        $resolved = self::resolve($driver);
+
+        if (! in_array($resolved, self::SQLITE_DRIVERS, true)) {
+            throw new RuntimeException(
+                "Driver database [{$resolved}] tidak didukung. DbDialect hanya mendukung: sqlite, libsql, turso.",
+            );
+        }
+
+        return $resolved;
     }
 
     private static function resolve(?string $driver): string
     {
-        return strtolower($driver ?? self::driver());
+        return strtolower(trim($driver ?? self::driver()));
     }
 
     /**
-     * Terjemahkan token tanggal portabel ke token native MySQL/SQLite.
-     * Urutan token penting: HH24 sebelum HH, MONTH sebelum MON.
+     * Terjemahkan token tanggal portabel ke spesifier strftime() SQLite.
+     *
+     * Urutan token penting: HH24 sebelum HH, YYYY sebelum YY. Token menit
+     * memakai %M; token bulan numerik memakai %m. Nama bulan tidak didukung
+     * oleh strftime() dan ditolak di dateFormat().
      */
-    private static function portableDateFormat(string $format, bool $sqlite): string
+    private static function sqliteDateFormat(string $format): string
     {
         $tokens = [
             'YYYY' => '%Y',
             'YY' => '%y',
             'HH24' => '%H',
             'HH' => '%H',
-            'MI' => $sqlite ? '%M' : '%i',
+            'MI' => '%M',
             'SS' => '%S',
             'MM' => '%m',
             'DD' => '%d',
-            'MONTH' => '%M',
-            'MON' => '%b',
         ];
 
         return preg_replace_callback(
-            '/YYYY|YY|HH24|HH|MI|SS|MM|DD|MONTH|MON/',
-            static fn (array $match): string => $tokens[strtoupper($match[0])] ?? $match[0],
+            '/YYYY|YY|HH24|HH|MI|SS|MM|DD/',
+            static fn (array $match): string => $tokens[$match[0]] ?? $match[0],
             $format,
         );
     }
