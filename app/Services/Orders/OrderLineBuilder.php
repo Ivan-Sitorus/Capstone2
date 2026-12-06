@@ -11,12 +11,13 @@ use Illuminate\Validation\ValidationException;
 /**
  * Menyusun baris `order_items` dari daftar item pesanan.
  *
- * Menu dibaca ulang dan dikunci di dalam transaksi pemanggil agar harga,
+ * Menu dibaca ulang di dalam transaksi `BEGIN IMMEDIATE` pemanggil agar harga,
  * status aktif, dan cost snapshot berasal dari baris terbaru, bukan cache POS.
  * Harga per item diserahkan ke pemanggil supaya diskon kasir/pelanggan dan
  * price_type admin tetap memakai aturan masing-masing.
  *
- * Transaction: no (caller owns the transaction; menu rows are locked).
+ * Transaction: no (caller owns the immediate transaction; SQLite has no row
+ * locks, so the read snapshot is serialised by the caller, not by SELECT locks).
  * Side effects: none (read-only; returns rows for insertion).
  * Caller: PlaceCashierOrderAction, PlaceCustomerOrderAction, ReceivableService.
  */
@@ -45,7 +46,6 @@ final class OrderLineBuilder
         $menus = Menu::query()
             ->whereIn('id', $menuIds)
             ->orderBy('id')
-            ->lockForUpdate()
             ->get()
             ->keyBy('id');
 

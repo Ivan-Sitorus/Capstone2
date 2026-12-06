@@ -13,6 +13,7 @@ use App\Models\OrderPayment;
 use App\Models\User;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\StockReservationService;
+use App\Support\Database\SqliteRetry;
 use App\Support\Formatter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +26,10 @@ use Illuminate\Validation\ValidationException;
  * Admin (Filament) dan kasir (React) memakai service ini supaya bentuk data,
  * validasi, dan perhitungan status selalu sama.
  *
- * Transaction: yes (recordPayment, voidPayment, createReceivable).
+ * Transaction: yes (recordPayment, voidPayment, createReceivable). SQLite has no
+ * row locks, so write paths run in the configured `BEGIN IMMEDIATE` transaction,
+ * balance/void guards are conditional updates with an affected-row check and an
+ * in-transaction re-read, and idempotent units are retried by SqliteRetry.
  * Side effects: orders, order_items, order_payments, stock_movements, ingredient_batches.
  * Caller: Filament receivable pages, CashierReceivableController, CashierOrderController.
  */
@@ -62,8 +66,9 @@ class ReceivableService
 
     /**
      * Catat pembayaran piutang. Nominal divalidasi terhadap sisa hutang di
-     * dalam transaksi dan baris order dikunci agar dua kasir tidak bisa
-     * mencatat pembayaran yang sama secara bersamaan.
+     * dalam transaksi, lalu update bersyarat memastikan total pembayaran aktif
+     * masih muat sebelum baris ledger ditulis. SQLite tidak punya row lock,
+     * jadi `BEGIN IMMEDIATE` + guard affected-rows yang menyerialkan kasir.
      *
      * @param  array{amount: int|string, payment_method: string, payment_date?: mixed, note?: ?string}  $data
      *
@@ -71,17 +76,17 @@ class ReceivableService
      */
     public function recordPayment(Order $order, array $data, User $actor): OrderPayment
     {
-        return DB::transaction(function () use ($order, $data, $actor) {
-            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+        return SqliteRetry::run(fn (): OrderPayment => DB::transaction(function () use ($order, $data, $actor): OrderPayment {
+            $current = Order::query()->whereKey($order->id)->firstOrFail();
 
-            if ($locked->payment_method !== PaymentMethod::PayLater) {
+            if ($current->payment_method !== PaymentMethod::PayLater) {
                 throw ValidationException::withMessages([
                     'amount' => 'Pesanan ini bukan pesanan bayar nanti.',
                 ]);
             }
 
             $amount = (int) ($data['amount'] ?? 0);
-            $remaining = $locked->remaining_amount;
+            $remaining = $current->remaining_amount;
 
             if ($amount <= 0) {
                 throw ValidationException::withMessages([
@@ -103,7 +108,29 @@ class ReceivableService
                 ]);
             }
 
-            $payment = $locked->orderPayments()->create([
+            // Update bersyarat pada baris order: hanya lolos bila total
+            // pembayaran aktif ditambah nominal ini masih <= total pesanan.
+            // Guard ini juga menangkap transaksi deferred yang snapshot-nya
+            // basi (affected 0), lalu SqliteRetry mengulang dari awal.
+            $guarded = Order::query()
+                ->whereKey($current->getKey())
+                ->where('payment_method', PaymentMethod::PayLater->value)
+                ->whereRaw(self::paidAmountSql().' + ? <= orders.total_amount', [$amount])
+                ->update(['updated_at' => now()]);
+
+            if ($guarded !== 1) {
+                $fresh = Order::query()->whereKey($current->getKey())->firstOrFail();
+
+                throw ValidationException::withMessages([
+                    'amount' => 'Jumlah pembayaran melebihi sisa hutang ('.Formatter::rupiah($fresh->remaining_amount).').',
+                ]);
+            }
+
+            // Baca ulang di transaksi yang sama supaya baris ledger dan
+            // rekalkulasi status memakai state yang benar-benar tersimpan.
+            $current = Order::query()->whereKey($current->getKey())->firstOrFail();
+
+            $payment = $current->orderPayments()->create([
                 'amount' => $amount,
                 'payment_date' => $data['payment_date'] ?? now(),
                 'payment_method' => $method->value,
@@ -111,14 +138,18 @@ class ReceivableService
                 'note' => $data['note'] ?? null,
             ]);
 
-            $locked->refresh()->recalculatePaymentStatus();
+            $current->refresh()->recalculatePaymentStatus();
 
-            return $payment;
-        });
+            return $payment->refresh();
+        }, 1));
     }
 
     /**
      * Void (bukan hapus) baris pembayaran. Hanya admin; jejak audit tetap ada.
+     *
+     * Update bersyarat `voided_at IS NULL` memastikan dua admin yang mem-void
+     * bersamaan tetap menghasilkan satu catatan audit; yang kalah membaca ulang
+     * baris yang sudah ter-void dan mengembalikannya (idempoten).
      *
      * @throws AuthorizationException
      */
@@ -128,26 +159,34 @@ class ReceivableService
             throw new AuthorizationException('Hanya admin yang dapat membatalkan pembayaran.');
         }
 
-        return DB::transaction(function () use ($payment, $reason) {
-            $lockedPayment = OrderPayment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            $lockedOrder = Order::query()->whereKey($lockedPayment->order_id)->lockForUpdate()->firstOrFail();
+        return SqliteRetry::run(fn (): OrderPayment => DB::transaction(function () use ($payment, $reason): OrderPayment {
+            $current = OrderPayment::query()->whereKey($payment->id)->firstOrFail();
 
-            if ($lockedPayment->voided_at !== null) {
-                return $lockedPayment;
+            if ($current->voided_at !== null) {
+                return $current;
             }
 
-            $note = trim((string) $lockedPayment->note);
+            $note = trim((string) $current->note);
             $voidNote = 'Void: '.$reason;
+            $voidedNote = $note === '' ? $voidNote : $note.' | '.$voidNote;
 
-            $lockedPayment->forceFill([
-                'voided_at' => now(),
-                'note' => $note === '' ? $voidNote : $note.' | '.$voidNote,
-            ])->save();
+            $affected = OrderPayment::query()
+                ->whereKey($current->getKey())
+                ->whereNull('voided_at')
+                ->update([
+                    'voided_at' => now(),
+                    'note' => $voidedNote,
+                ]);
 
-            $lockedOrder->refresh()->recalculatePaymentStatus();
+            if ($affected !== 1) {
+                return OrderPayment::query()->whereKey($current->getKey())->firstOrFail();
+            }
 
-            return $lockedPayment->refresh();
-        });
+            $order = Order::query()->whereKey($current->order_id)->firstOrFail();
+            $order->recalculatePaymentStatus();
+
+            return OrderPayment::query()->whereKey($current->getKey())->firstOrFail();
+        }, 1));
     }
 
     /**

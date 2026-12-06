@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Exceptions\InsufficientStockException;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\User;
 use App\Services\InventoryService;
 use App\Services\ReceivableService;
@@ -110,6 +111,31 @@ try {
                 'amount' => (int) ($payload['amount'] ?? 0),
                 'payment_method' => 'cash',
                 'payment_date' => now(),
+            ], $actor);
+            break;
+
+        case 'void':
+            $payment = OrderPayment::query()->findOrFail((int) ($payload['payment_id'] ?? 0));
+            $actor = User::query()->findOrFail((int) ($payload['user_id'] ?? 0));
+
+            app(ReceivableService::class)->voidPayment(
+                $payment,
+                $actor,
+                (string) ($payload['reason'] ?? 'race'),
+            );
+            break;
+
+        case 'receivable':
+            $actor = User::query()->findOrFail((int) ($payload['user_id'] ?? 0));
+
+            app(ReceivableService::class)->createReceivable([
+                'customer_name' => 'Race Receivable',
+                'cashier_id' => $actor->id,
+                'items' => [[
+                    'menu_id' => (int) ($payload['menu_id'] ?? 0),
+                    'quantity' => (int) ($payload['quantity'] ?? 0),
+                ]],
+                'paid_amount' => (int) ($payload['paid_amount'] ?? 0),
             ], $actor);
             break;
 

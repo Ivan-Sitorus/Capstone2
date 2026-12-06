@@ -8,9 +8,9 @@ use Tests\TestCase;
 
 /**
  * Two cashiers post a receivable payment against the same remaining balance.
- * ReceivableService still has a no-op lockForUpdate on SQLite; the immediate
- * transaction must serialise both read-check-insert units so the second one
- * sees the reduced remaining balance and is rejected.
+ * SQLite has no row locks; the immediate transaction plus the conditional
+ * balance guard and in-transaction re-read serialise both units, so the second
+ * one sees the reduced remaining balance and is rejected.
  */
 class ReceivablePaymentRaceTest extends TestCase
 {
@@ -56,6 +56,54 @@ class ReceivablePaymentRaceTest extends TestCase
 
         $this->assertSame(1, (int) (clone $payments)->count());
         $this->assertSame(6_000, (int) (clone $payments)->sum('amount'));
+
+        $order = $db->table('orders')->where('id', $orderId)->first(['total_amount', 'status']);
+        $this->assertSame(10_000, (int) $order->total_amount);
+        $this->assertSame('unpaid', (string) $order->status);
+    }
+
+    public function test_two_admins_voiding_the_same_payment_keep_one_audit_note(): void
+    {
+        $orderId = $this->insertRaceOrder([
+            'status' => 'completed',
+            'order_type' => 'cashier',
+            'payment_method' => 'pay_later',
+            'total_amount' => 10_000,
+        ]);
+
+        $cashier = $this->insertRaceUser();
+        $firstAdmin = $this->insertRaceUser('admin');
+        $secondAdmin = $this->insertRaceUser('admin');
+
+        $db = DB::connection($this->raceConnection);
+
+        $paymentId = (int) $db->table('order_payments')->insertGetId([
+            'order_id' => $orderId,
+            'amount' => 10_000,
+            'payment_date' => now(),
+            'payment_method' => 'cash',
+            'cashier_id' => $cashier,
+            'note' => 'Setoran awal',
+            'voided_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Both admins target the same active row. The conditional
+        // `voided_at IS NULL` update lets exactly one append the audit note;
+        // the other re-reads the already voided row and succeeds idempotently.
+        $results = $this->runRaceWorkers('void', [
+            ['payment_id' => $paymentId, 'user_id' => $firstAdmin, 'reason' => 'Salah input'],
+            ['payment_id' => $paymentId, 'user_id' => $secondAdmin, 'reason' => 'Duplikat'],
+        ]);
+
+        $this->assertWorkerStatuses($results, ['ok', 'ok']);
+
+        $payment = $db->table('order_payments')->where('id', $paymentId)->first();
+
+        $this->assertNotNull($payment->voided_at);
+        $this->assertStringContainsString('Setoran awal', (string) $payment->note);
+        $this->assertSame(1, substr_count((string) $payment->note, 'Void:'));
 
         $order = $db->table('orders')->where('id', $orderId)->first(['total_amount', 'status']);
         $this->assertSame(10_000, (int) $order->total_amount);
