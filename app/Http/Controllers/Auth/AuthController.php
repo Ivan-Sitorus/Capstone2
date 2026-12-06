@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Auth\Concerns\NormalizesEmail;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\CashierHistoryService;
@@ -10,12 +11,13 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AuthController extends Controller
 {
+    use NormalizesEmail;
+
     public function __construct(
         protected CashierHistoryService $cashierHistoryService
     ) {}
@@ -37,12 +39,14 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
+        $email = $this->normalizeEmailInput($request);
+
         $request->validate([
             'email' => 'required|email',
             'password' => 'required',
         ]);
 
-        $key = Str::lower($request->email).'|'.$request->ip();
+        $key = $email.'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             $seconds = RateLimiter::availableIn($key);
@@ -53,7 +57,9 @@ class AuthController extends Controller
         }
 
         // Role validation BEFORE authentication attempt
-        $existingUser = User::where('email', $request->email)->first();
+        $existingUser = User::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
         if ($existingUser) {
             if (! $existingUser->isActive()) {
                 return back()->withErrors([
@@ -70,7 +76,12 @@ class AuthController extends Controller
 
         $guard = 'web';
 
-        if (! Auth::guard($guard)->attempt($request->only('email', 'password'))) {
+        $credentials = [
+            'email' => $existingUser?->email ?? $email,
+            'password' => (string) $request->input('password'),
+        ];
+
+        if (! Auth::guard($guard)->attempt($credentials)) {
             RateLimiter::hit($key, 60);
 
             return back()->withErrors(['email' => 'Email atau kata sandi salah']);

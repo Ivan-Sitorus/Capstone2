@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\Auth\Concerns\NormalizesEmail;
 use App\Http\Controllers\Controller;
 use App\Services\Auth\PasswordResetService;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +16,8 @@ use Illuminate\View\View;
  */
 class PasswordResetController extends Controller
 {
+    use NormalizesEmail;
+
     public function __construct(private readonly PasswordResetService $passwords) {}
 
     public function showForgot(): View
@@ -24,11 +27,13 @@ class PasswordResetController extends Controller
 
     public function sendForgot(Request $request): RedirectResponse
     {
+        $email = $this->normalizeEmailInput($request);
+
         $request->validate([
             'email' => ['required', 'email', 'max:255'],
         ]);
 
-        $this->passwords->sendCashierLink((string) $request->string('email'));
+        $this->passwords->sendCashierLink($email);
 
         return back()->with('status', 'Jika email terdaftar, tautan reset telah dikirim.');
     }
@@ -37,12 +42,14 @@ class PasswordResetController extends Controller
     {
         return view('auth.reset-password', [
             'token' => $token,
-            'email' => (string) $request->query('email', ''),
+            'email' => $this->normalizeEmailValue($request->query('email', '')),
         ]);
     }
 
     public function reset(Request $request): RedirectResponse
     {
+        $this->normalizeEmailInput($request);
+
         $credentials = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email', 'max:255'],
