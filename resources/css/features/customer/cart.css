@@ -1,0 +1,352 @@
+/*
+ * MinePOS customer cart — cart panel, cart page, item rows, summary, and the
+ * cash payment modal. Selectors are unchanged from the P8-14 split.
+ */
+
+/* ── Cart panel (mobile page + desktop aside) ──────────────── */
+.cart-panel {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.cart-panel__head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cart-panel__title {
+    margin: 0;
+}
+
+.cart-panel__subtitle {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.cart-panel__items {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.cart-panel__summary {
+    margin-top: var(--space-1);
+}
+
+.cart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-5) 0 var(--space-2);
+}
+
+.cart-empty__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-xl);
+    background: var(--surface-sunken);
+    color: var(--text-muted);
+}
+
+/* ── Tablet cart aside (>= 768) ─────────────────────────────── */
+.cart-aside {
+    display: none;
+}
+
+.cart-aside__inner {
+    position: sticky;
+    top: var(--space-4);
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    padding: var(--space-4);
+    overflow: hidden;
+}
+
+.cart-aside .cart-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.cart-aside .cart-panel__items {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-right: var(--space-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.cart-aside .cart-item {
+    padding: 0 0 var(--space-3);
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.cart-aside .cart-item:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.cart-aside .cart-item__thumb {
+    display: none;
+}
+
+.cart-aside .cart-item__actions {
+    gap: var(--space-1);
+}
+
+.cart-aside .summary {
+    padding: 0;
+    margin-top: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* ── Cart page ──────────────────────────────────────────────── */
+.cart-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--shell-gutter) var(--space-6);
+}
+
+.cart-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.cart-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4);
+}
+
+.cart-item__thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.cart-item__thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cart-item__info {
+    flex: 1;
+    min-width: 0;
+}
+
+.cart-item__name {
+    margin: 0 0 2px;
+    overflow-wrap: anywhere;
+}
+
+.cart-item__pricing {
+    min-width: 0;
+}
+
+.cart-item__original {
+    margin: 0;
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-medium);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    text-decoration: line-through;
+}
+
+.cart-item__meta {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.cart-item__subtotal {
+    margin: 0;
+}
+
+.cart-item__actions {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+.cart-item__hint {
+    max-width: 170px;
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+    color: var(--text-muted);
+    text-align: right;
+}
+
+.cart-item__hint[data-tone='danger'] {
+    color: var(--status-danger-fg);
+    font-weight: var(--weight-medium);
+}
+
+.cart-qty .ds-stepper__btn[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cart-qty .ds-stepper__btn[aria-disabled='true']:hover {
+    background: var(--surface-raised);
+}
+
+.cart-qty .ds-stepper__btn[data-action='increment'][aria-disabled='true'],
+.cart-qty .ds-stepper__btn[data-action='increment'][aria-disabled='true']:hover {
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+}
+
+.summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    margin-top: var(--space-1);
+}
+
+.summary__title {
+    margin: 0;
+}
+
+.summary__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.summary__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    color: var(--text-muted);
+}
+
+.summary__row > :last-child {
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.summary__row--discount,
+.summary__row--discount > :last-child {
+    color: var(--status-success-fg);
+}
+
+.summary__total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.notice {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
+}
+
+.notice[data-tone='danger'] {
+    border-color: var(--status-danger-dot);
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg);
+}
+
+.notice[data-tone='danger'] .notice__title {
+    font-weight: var(--weight-bold);
+}
+
+.page-cta {
+    padding-top: var(--space-1);
+}
+
+/* ── Cash modal ─────────────────────────────────────────────── */
+.cash-modal {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    text-align: center;
+}
+
+.cash-modal__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border: 1px solid var(--surface-sunken);
+    border-radius: var(--radius-xl);
+    background: var(--surface-page);
+    color: var(--text-secondary);
+}
+
+.cash-modal__title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-bold);
+    color: var(--text-primary);
+}
+
+
+
+.cash-modal__order {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--surface-sunken);
+    border-radius: var(--radius-lg);
+    background: var(--surface-page);
+}
+
+
+
+.cash-modal__code {
+    margin-bottom: var(--space-2);
+}
+
+
+
+.cash-modal__note {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--surface-sunken);
+    border-radius: var(--radius-md);
+    background: var(--surface-page);
+    text-align: left;
+}

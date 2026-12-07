@@ -1,0 +1,210 @@
+/*
+ * MinePOS customer responsive — large-phone, tablet, and desktop overrides,
+ * plus touch-target, tab-overflow, and reading-width corrections. Imported
+ * last so these rules keep their original cascade position.
+ */
+
+/* ── Responsive: large phone ────────────────────────────────── */
+@media (width >= 480px) {
+    :root {
+        --shell-gutter: var(--space-6);
+        --backdrop-size: 420px;
+    }
+
+    .menu-grid {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    }
+
+    .receipt-page {
+        padding-inline: var(--space-6);
+    }
+}
+
+/* ── Responsive: tablet, menu + cart dua kolom ──────────────── */
+@media (width >= 768px) {
+    :root {
+        --backdrop-size: 480px;
+    }
+
+    .app-shell__inner {
+        width: min(100%, var(--shell-max-tablet));
+        padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + var(--space-6));
+    }
+
+    .app-shell__inner[data-nav='false'] {
+        padding-bottom: var(--safe-bottom);
+    }
+
+    .bottom-nav {
+        bottom: var(--space-4);
+        width: fit-content;
+        max-width: 360px;
+        border-radius: var(--radius-pill);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .bottom-nav__list {
+        height: 52px;
+        gap: var(--space-1);
+        padding: 0 var(--space-2);
+    }
+
+    .bottom-nav__item {
+        flex: 0 0 auto;
+    }
+
+    .bottom-nav__link {
+        gap: 0;
+        padding: var(--space-1) var(--space-3);
+    }
+
+    .bottom-nav__icon {
+        width: 32px;
+        height: 22px;
+    }
+
+    .bottom-nav__icon svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .cart-bar {
+        display: none;
+    }
+
+    .menu-page__layout {
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: var(--space-6);
+        padding-inline: var(--shell-gutter-lg);
+    }
+
+    .menu-page__header,
+    .chips-wrap,
+    .menu-page__group-head {
+        padding-inline: var(--shell-gutter-lg);
+    }
+
+    .cart-aside {
+        display: block;
+        position: relative;
+        align-self: stretch;
+        min-width: 0;
+    }
+
+    /* Viewport-locked card: the parent stretches to the menu column, the card
+       sticks with a stable top, and only the item list scrolls internally. */
+    .cart-aside__inner {
+        max-height: calc(
+            100dvh - var(--space-4) - var(--bottom-nav-height) - var(--safe-bottom) - var(--space-6)
+        );
+    }
+
+    .menu-page__main {
+        padding-bottom: calc(
+            var(--bottom-nav-height) + var(--safe-bottom) + var(--space-8)
+        );
+    }
+
+    .menu-grid {
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: var(--space-4);
+    }
+
+    .identity-main {
+        padding-inline: var(--space-10);
+    }
+
+    .identity-card {
+        max-width: var(--content-max);
+        margin: 0 auto;
+    }
+
+    .payment-page,
+    .qris-page {
+        max-width: var(--content-max);
+        margin: 0 auto;
+        padding-inline: var(--space-6);
+    }
+
+    .receipt-page__inner {
+        max-width: 520px;
+    }
+
+    .history-page {
+        padding-inline: var(--shell-gutter-lg);
+    }
+}
+
+/* ── Responsive: desktop ────────────────────────────────────── */
+@media (width >= 1024px) {
+    :root {
+        --backdrop-size: 560px;
+    }
+
+    .menu-page__layout {
+        grid-template-columns: minmax(0, 1fr) 340px;
+    }
+
+    .app-shell__inner {
+        width: min(100%, var(--shell-max-desktop));
+    }
+
+    .menu-page__header {
+        padding-top: var(--space-8);
+    }
+
+    .menu-grid {
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    }
+}
+
+/* ── Tabs tidak boleh memicu scroll horizontal halaman ─────── */
+.ds-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.ds-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.ds-tabs__tab {
+    flex: 1 0 auto;
+}
+
+/* ── Target sentuh 44px pada perangkat sentuh ──────────────── */
+@media (pointer: coarse) {
+    .ds-stepper__btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .ds-icon-btn[data-size='sm'] {
+        width: 44px;
+        height: 44px;
+    }
+
+    .ds-btn[data-size='sm'] {
+        min-height: 44px;
+    }
+
+    .chip,
+    .history-card__detail {
+        min-height: 44px;
+    }
+
+    .ds-tabs__tab {
+        min-height: 44px;
+    }
+}
+
+/* ── Batas lebar baca pada tablet ──────────────────────────── */
+@media (width >= 768px) {
+    .about-page,
+    .cart-page,
+    .history-page {
+        width: 100%;
+        max-width: var(--content-max);
+        margin-inline: auto;
+    }
+}

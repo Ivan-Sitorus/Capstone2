@@ -4,9 +4,9 @@
  * Native CSS + design tokens; Tailwind is Filament-only now. The declared
  * layer order is explicit so cascade order does not depend on import order.
  *
- * `system/customer.css` is still the app-shell/layout source for login and the
- * customer surface. It is imported in the `layout` layer as a temporary bridge
- * and will move to the customer feature entry in P8-14.
+ * `features/customer/index.css` is the customer feature entry (shell, menu,
+ * cart, history, identity, payment, receipt, responsive) and is imported in the
+ * `layout` layer. Its modules were split from system/customer.css in P8-14.
  */
 
 @layer tokens, base, primitives, layout, components, utilities;
@@ -15,4 +15,4 @@
 @import './system/base.css' layer(base);
 @import './system/primitives.css' layer(primitives);
 @import './system/typography.css' layer(primitives);
-@import './system/customer.css' layer(layout);
+@import './features/customer/index.css';

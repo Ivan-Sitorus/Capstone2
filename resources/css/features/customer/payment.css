@@ -1,0 +1,384 @@
+/*
+ * MinePOS customer payment — payment method selection, QRIS upload, and
+ * payment footer. Selectors are unchanged from the P8-14 split.
+ */
+
+/* ── Payment choose ─────────────────────────────────────────── */
+.payment-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.payment-page__body {
+    flex: 1;
+    padding-bottom: var(--space-6);
+}
+
+.payment-section {
+    padding: 0 var(--shell-gutter);
+    margin-top: var(--space-4);
+}
+
+.payment-summary {
+    overflow: hidden;
+}
+
+.payment-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--surface-sunken);
+}
+
+.payment-item:last-child {
+    border-bottom: 0;
+}
+
+.payment-item__left {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.payment-item__qty {
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: var(--surface-page);
+    color: var(--text-secondary);
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-bold);
+    flex-shrink: 0;
+}
+
+.payment-item__name {
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.payment-item__price {
+    flex-shrink: 0;
+}
+
+.payment-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--surface-sunken);
+    background: rgba(247, 245, 242, 0.5);
+}
+
+.method-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.method {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    text-align: left;
+    transition:
+        border-color var(--duration-base) var(--ease-out),
+        box-shadow var(--duration-base) var(--ease-out);
+}
+
+.method[aria-checked='true'] {
+    border-color: var(--text-secondary);
+    box-shadow:
+        0 0 0 1px var(--text-secondary),
+        var(--shadow-sm);
+}
+
+.method:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .method:hover:not([aria-checked='true']) {
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-md);
+    }
+}
+
+.method__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
+    background: var(--surface-page);
+    flex-shrink: 0;
+}
+
+.method__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.method__title {
+    display: block;
+    margin: 0;
+}
+
+.method__desc {
+    display: block;
+    margin: var(--space-1) 0 0;
+}
+
+.method__radio {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border-subtle);
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: border-color var(--duration-base) var(--ease-out);
+}
+
+.method[aria-checked='true'] .method__radio {
+    border-color: var(--text-secondary);
+}
+
+.method__radio::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--text-secondary);
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.method[aria-checked='true'] .method__radio::after {
+    opacity: 1;
+}
+
+.payment-footer {
+    padding: var(--space-3) var(--shell-gutter) calc(var(--space-6) + var(--safe-bottom));
+    background: transparent;
+}
+
+/* ── QRIS upload ────────────────────────────────────────────── */
+.qris-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 var(--shell-gutter);
+    box-sizing: border-box;
+}
+
+.qris-banner {
+    margin-bottom: var(--space-2);
+    flex-shrink: 0;
+}
+
+.qris-banner__title {
+    margin: 0 0 2px;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    color: var(--status-danger-fg);
+}
+
+.qris-banner__text {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.qris-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: var(--space-4) var(--space-5);
+    overflow: hidden;
+}
+
+.qris-frame-wrap {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    margin-bottom: var(--space-3);
+}
+
+.qris-frame {
+    width: 100%;
+    max-width: 200px;
+    max-height: 100%;
+    padding: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(231, 229, 228, 0.5);
+    border-radius: var(--radius-xl);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-sm);
+}
+
+.qris-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+}
+
+.qris-amount {
+    flex-shrink: 0;
+    margin-bottom: var(--space-3);
+    text-align: center;
+}
+
+.qris-amount__merchant {
+    margin: 0 0 var(--space-1);
+}
+
+.qris-amount__value {
+    margin: 0;
+}
+
+.qris-amount__hint {
+    margin: var(--space-1) 0 0;
+}
+
+.qris-divider {
+    flex-shrink: 0;
+    height: 1px;
+    margin-bottom: var(--space-3);
+    background: var(--surface-sunken);
+}
+
+.qris-upload {
+    flex-shrink: 0;
+}
+
+.qris-upload__label {
+    display: block;
+    margin-bottom: var(--space-2);
+}
+
+.qris-drop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    overflow: hidden;
+    border: 2px dashed var(--color-stone-200);
+    border-radius: var(--radius-lg);
+    background: rgba(239, 237, 233, 0.3);
+    cursor: pointer;
+    transition: background var(--duration-fast) var(--ease-out);
+}
+
+.qris-drop:hover {
+    background: rgba(239, 237, 233, 0.6);
+}
+
+.qris-drop[data-has-file='true'] {
+    flex-direction: column;
+    padding: 0;
+    border-color: var(--text-secondary);
+    background: rgba(239, 237, 233, 0.4);
+}
+
+.qris-drop__preview {
+    display: block;
+    width: 100%;
+    max-height: 80px;
+    object-fit: contain;
+    border-radius: var(--radius-md);
+}
+
+.qris-drop__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-xs);
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.qris-error {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+    color: var(--status-danger-fg);
+}
+
+.qris-actions {
+    flex-shrink: 0;
+    padding: var(--space-3) 0 calc(var(--space-2) + var(--safe-bottom));
+}
+
+.qris-actions__hint {
+    margin: var(--space-2) 0 0;
+    text-align: center;
+}
+
+.qris-success {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    padding: 0 var(--space-6);
+    text-align: center;
+}
+
+.qris-success__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    border: 1px solid rgba(74, 222, 128, 0.25);
+    border-radius: var(--radius-2xl);
+    background: rgba(74, 222, 128, 0.12);
+    color: var(--color-green-500);
+}
+
+.qris-success__title {
+    margin: 0 0 var(--space-2);
+}
+
+
+
+.qris-success__note {
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+}
+
+.qris-drop__title,
+.qris-drop__hint {
+    display: block;
+}
+
+.payment-footer .notice {
+    margin-bottom: var(--space-3);
+}

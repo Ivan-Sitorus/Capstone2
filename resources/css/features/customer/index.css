@@ -1,0 +1,16 @@
+/*
+ * MinePOS customer feature CSS entry.
+ *
+ * Only imports live here. Every module is assigned to the `layout` layer so
+ * the app entry keeps the same cascade position as the former
+ * system/customer.css bridge; responsive.css is last.
+ */
+
+@import './shell.css' layer(layout);
+@import './menu.css' layer(layout);
+@import './cart.css' layer(layout);
+@import './history.css' layer(layout);
+@import './identity.css' layer(layout);
+@import './payment.css' layer(layout);
+@import './receipt.css' layer(layout);
+@import './responsive.css' layer(layout);
