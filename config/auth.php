@@ -2,6 +2,22 @@
 
 use App\Models\User;
 
+/*
+ | Profil default auth. Nilai dibaca saat config dimuat (bukan saat request)
+ | agar tetap benar setelah `config:cache`, dan tetap dapat ditimpa lewat env.
+ |
+ | Vercel memakai cache array per-request tetapi rate limit wajib durabel:
+ | default store adalah database/rate_limits, bukan array. Binding limiter
+ | yang membaca kontrak ini berada di luar file P3-10. VPS/Android tetap
+ | memakai cache database; testing memakai array agar tidak menyentuh DB.
+ */
+
+$environment = env('APP_ENV', 'production');
+$profile = env('APP_PROFILE');
+$profileIsExplicit = is_string($profile) && $profile !== '';
+$isTestingDefaults = $environment === 'testing' && ! $profileIsExplicit;
+$isVercel = $profile === 'vercel';
+
 return [
 
     /*
@@ -94,15 +110,45 @@ return [
     | generating more password reset tokens. This prevents the user from
     | quickly generating a very large amount of password reset tokens.
     |
+    | Override: AUTH_PASSWORD_EXPIRE / AUTH_PASSWORD_THROTTLE (seconds).
+    | Session invalidation is not a broker option: Laravel emits the
+    | PasswordReset event after a successful reset and
+    | AppServiceProvider listens with InvalidateSessionsOnPasswordReset
+    | (AuthSessionInvalidator). The listener is a no-op for cookie sessions
+    | on Vercel because there is no server-side session store to delete;
+    | remember_token rotation is handled by PasswordResetService.
+    |
     */
 
     'passwords' => [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
-            'throttle' => 60,
+            'expire' => (int) env('AUTH_PASSWORD_EXPIRE', 60),
+            'throttle' => (int) env('AUTH_PASSWORD_THROTTLE', 60),
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rate Limiter Store
+    |--------------------------------------------------------------------------
+    |
+    | Laravel's RateLimiter normally uses cache.limiter (falling back to the
+    | default cache store). Vercel's default cache is array per-request, so
+    | that fallback would reset login/reset limits on every request. The
+    | durable target is the rate_limits table from P2-04. This config freezes
+    | the expected store and table for the limiter binding owned outside
+    | P3-10; tests reject a Vercel configuration that silently falls back to
+    | array cache.
+    |
+    | Override: RATE_LIMIT_STORE / RATE_LIMIT_TABLE.
+    |
+    */
+
+    'rate_limiter' => [
+        'store' => env('RATE_LIMIT_STORE', $isTestingDefaults ? 'array' : 'database'),
+        'table' => env('RATE_LIMIT_TABLE', $isVercel ? 'rate_limits' : 'cache'),
     ],
 
     /*
@@ -136,5 +182,20 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authentication Timebox
+    |--------------------------------------------------------------------------
+    |
+    | Laravel's auth and password-broker managers hold credential checks inside
+    | a minimum timebox, which reduces timing differences between existing and
+    | missing accounts. The framework default is 200000 microseconds.
+    |
+    | Override: AUTH_TIMEBOX_DURATION (microseconds).
+    |
+    */
+
+    'timebox_duration' => (int) env('AUTH_TIMEBOX_DURATION', 200000),
 
 ];
