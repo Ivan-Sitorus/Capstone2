@@ -14,15 +14,31 @@ use App\Models\DataminingRun;
 use App\Models\Ingredient;
 use App\Models\Menu;
 use App\Models\User;
+use App\Support\DataminingPayload;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
+use Tests\Feature\Admin\Datamining\Fixtures\DataminingWidgetFixtures;
 use Tests\TestCase;
 
 class DataminingResourceTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        DataminingPayload::flush();
+    }
+
+    protected function tearDown(): void
+    {
+        DataminingPayload::flush();
+
+        parent::tearDown();
+    }
 
     private function makeRun(): DataminingRun
     {
@@ -30,16 +46,43 @@ class DataminingResourceTest extends TestCase
             'type' => 'prediction',
             'status' => 'completed',
             'parameters' => ['date_from' => '2025-01-01', 'date_to' => '2025-06-30'],
-            'payload' => [
-                'summary_table' => [
-                    ['nama_menu' => 'Kopi Robusta', 'total_forecast' => 120.0, 'avg_per_day' => 60.0, 'mae' => 5, 'rmse' => 7, 'mape' => 10, 'smape' => 9, 'model' => 'Prophet'],
-                ],
-            ],
+            'payload' => DataminingWidgetFixtures::menuPrediction(),
         ]);
     }
 
     private function makeHorizonRun(): DataminingRun
     {
+        $payload = DataminingWidgetFixtures::menuPrediction(7);
+
+        $payload['tables']['predictions'] = [
+            ['nama_menu' => 'Kopi Robusta', 'total_forecast' => 91.0, 'forecast_7d' => 91.0, 'mape' => 10.0, 'satuan' => 'unit'],
+        ];
+        $payload['tables']['summary_table'] = [
+            ['nama_menu' => 'Kopi Robusta', 'total_forecast' => 91.0, 'avg_per_day' => 13.0, 'mae' => 5, 'rmse' => 7, 'mape' => 10, 'smape' => 9, 'model' => 'Prophet'],
+        ];
+        $payload['tables']['prediction_days'] = array_map(
+            fn (int $day): array => [
+                'nama' => 'Kopi Robusta',
+                'tanggal' => '2025-07-0'.$day,
+                'hari' => 'Senin',
+                'prediksi' => 10 + $day,
+                'batas_bawah' => 8 + $day,
+                'batas_atas' => 12 + $day,
+            ],
+            range(1, 7),
+        );
+        $payload['tables']['backtest'] = [[
+            'horizon_days' => 7,
+            'method' => 'last_n_test_days',
+            'items' => 2,
+            'evaluated' => 1,
+            'skipped' => 1,
+            'mae' => 1.5,
+            'rmse' => 2.5,
+            'mape' => 8.0,
+            'smape' => 7.5,
+        ]];
+
         return DataminingRun::create([
             'type' => 'prediction',
             'status' => 'completed',
@@ -50,36 +93,7 @@ class DataminingResourceTest extends TestCase
                 'ingredient_ids' => [],
                 'horizon_days' => 7,
             ],
-            'payload' => [
-                'horizon_days' => 7,
-                'predictions' => [[
-                    'nama_menu' => 'Kopi Robusta',
-                    'forecast' => array_map(
-                        fn (int $day): array => [
-                            'tanggal' => '2025-07-0'.$day,
-                            'hari' => 'Senin',
-                            'prediksi' => 10 + $day,
-                            'batas_bawah' => 8 + $day,
-                            'batas_atas' => 12 + $day,
-                        ],
-                        range(1, 7),
-                    ),
-                ]],
-                'summary_table' => [
-                    ['nama_menu' => 'Kopi Robusta', 'total_forecast' => 91.0, 'avg_per_day' => 13.0, 'mae' => 5, 'rmse' => 7, 'mape' => 10, 'smape' => 9, 'model' => 'Prophet'],
-                ],
-                'backtest' => [
-                    'horizon_days' => 7,
-                    'method' => 'last_n_test_days',
-                    'items' => 2,
-                    'evaluated' => 1,
-                    'skipped' => 1,
-                    'mae' => 1.5,
-                    'rmse' => 2.5,
-                    'mape' => 8.0,
-                    'smape' => 7.5,
-                ],
-            ],
+            'payload' => $payload,
         ]);
     }
 
@@ -107,7 +121,7 @@ class DataminingResourceTest extends TestCase
         $this->actingAsAdmin();
         $run = $this->makeRun();
 
-        Livewire::test(ViewPrediksiMenu::class, ['record' => $run->id])
+        Livewire::test(ViewPrediksiMenu::class, ['record' => $run->public_id])
             ->assertOk()
             ->assertSeeHtml('DataminingBusinessSummaryWidget')
             ->assertSeeHtml('DataminingBusinessNarrativeWidget')
@@ -121,7 +135,7 @@ class DataminingResourceTest extends TestCase
         $this->actingAsAdmin();
         $run = $this->makeHorizonRun();
 
-        Livewire::test(ViewPrediksiMenu::class, ['record' => $run->id])
+        Livewire::test(ViewPrediksiMenu::class, ['record' => $run->public_id])
             ->assertOk()
             ->assertSeeHtml('PredictionBacktestWidget')
             ->assertSee('Item Dipilih')
