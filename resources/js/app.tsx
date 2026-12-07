@@ -1,4 +1,5 @@
 import './bootstrap';
+import { axiosAdapter } from '@inertiajs/core';
 import { createInertiaApp } from '@inertiajs/react';
 import type { ResolvedComponent } from '@inertiajs/react';
 import type { ReactNode } from 'react';
@@ -26,7 +27,13 @@ const areaLayouts: Record<string, PageLayout> = {
     Cashier: (page) => <CashierLayout fullscreen>{page}</CashierLayout>,
 };
 
+// NativePHP Android membungkus backend PHP di WebView; adapter axios membuat
+// request Inertia melewati runtime tertanam. Build web tetap memakai HttpClient
+// bawaan Inertia karena cabang ini hanya aktif pada `--mode=android`.
+const isAndroidBuild = import.meta.env.MODE === 'android';
+
 createInertiaApp({
+    ...(isAndroidBuild ? { http: axiosAdapter() } : {}),
     async resolve(name) {
         const importer = pages[`./Pages/${name}.tsx`];
 

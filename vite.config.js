@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import laravel, { refreshPaths } from 'laravel-vite-plugin';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { nativephpMobile } from './vendor/nativephp/mobile/resources/js/vite-plugin.js';
 
 export default defineConfig({
     plugins: [
@@ -19,6 +20,8 @@ export default defineConfig({
         }),
         react(),
         tailwindcss(),
+        // Inert pada build web: plugin hanya mengubah config saat `--mode=android|ios`.
+        nativephpMobile(),
     ],
     resolve: { alias: { '@': '/resources/js' } },
     optimizeDeps: { include: ['agentation'] },
