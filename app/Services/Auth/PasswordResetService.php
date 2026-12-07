@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Models\User;
 use App\Notifications\CashierPasswordReset;
 use Illuminate\Auth\Events\PasswordReset;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
 
 /**
@@ -19,7 +21,8 @@ use SensitiveParameter;
  * config auth.passwords.users.
  *
  * Transaction: no (setiap langkah menulis tabelnya sendiri).
- * Side effects: users, password_reset_tokens, sessions, mail notification, audit log.
+ * Side effects: users, password_reset_tokens, sessions, mail notification,
+ * audit_events.
  * Caller: PasswordResetController, PasswordChangeController, UserTable, AdminRecover.
  */
 class PasswordResetService
@@ -85,9 +88,16 @@ class PasswordResetService
      * Reset offline oleh admin: kata sandi sementara dikembalikan sekali untuk
      * ditampilkan, pengguna wajib menggantinya saat login berikutnya, semua
      * sesi lama diputus, dan tautan reset lama dibatalkan.
+     *
+     * Guard backend menolak reset diri sendiri dari panel, reset akun admin
+     * lain, dan reset oleh aktor yang bukan admin aktif. Pemulihan akun admin
+     * memakai kode pemulihan atau `admin:recover` (actor null) karena perintah
+     * itu hanya berjalan di CLI local/testing.
      */
     public function resetToTemporaryPassword(User $target, ?User $actor = null): string
     {
+        $this->ensureAdminResetAllowed($target, $actor);
+
         $temporaryPassword = Str::password(20, symbols: false);
 
         $target->forceFill([
@@ -99,10 +109,11 @@ class PasswordResetService
         $this->forgetResetTokens($target);
         $this->sessions->invalidateFor($target);
 
-        $this->audit->record('password.temporary_reset', [
+        $this->audit->record($actor === null ? 'password.temporary_reset' : 'admin.password_reset', [
             'user_id' => $target->getKey(),
             'actor_id' => $actor?->getKey(),
             'channel' => $actor === null ? 'console' : 'admin',
+            'target_role' => $target->role->value,
         ]);
 
         return $temporaryPassword;
@@ -127,6 +138,59 @@ class PasswordResetService
     public function passwordMatches(User $user, #[SensitiveParameter] string $password): bool
     {
         return Hash::check($password, $user->getAuthPassword());
+    }
+
+    /**
+     * Backend guard for the admin reset action. The Filament table still owns
+     * the visible confirmation; this prevents a service/miswired action from
+     * resetting the acting admin or a non-admin actor from issuing resets.
+     */
+    private function ensureAdminResetAllowed(User $target, ?User $actor): void
+    {
+        if ($actor === null) {
+            return;
+        }
+
+        $reason = null;
+
+        if (! $actor->isActive() || $actor->role !== UserRole::Admin) {
+            $reason = 'actor_not_admin';
+        } elseif ($actor->is($target)) {
+            $reason = 'self';
+        } elseif ($target->role === UserRole::Admin && $target->isActive() && $this->activeAdminCount() <= 1) {
+            $reason = 'last_admin';
+        } elseif ($target->role === UserRole::Admin) {
+            // An admin must not take over a peer account from the panel. Use
+            // the target's recovery code or the CLI `admin:recover` path.
+            $reason = 'admin_target';
+        }
+
+        if ($reason === null) {
+            return;
+        }
+
+        $this->audit->record('admin.password_reset_blocked', [
+            'user_id' => $target->getKey(),
+            'actor_id' => $actor->getKey(),
+            'reason' => $reason,
+        ]);
+
+        throw ValidationException::withMessages([
+            'user' => match ($reason) {
+                'self' => 'Tidak dapat mereset kata sandi akun sendiri dari panel admin. Gunakan halaman ubah kata sandi.',
+                'last_admin' => 'Admin aktif terakhir tidak dapat direset dari panel. Gunakan admin:recover dari CLI.',
+                'admin_target' => 'Akun admin lain tidak dapat direset dari panel. Gunakan kode pemulihan admin atau admin:recover dari CLI.',
+                default => 'Hanya admin aktif yang dapat mereset kata sandi pengguna lain.',
+            },
+        ]);
+    }
+
+    private function activeAdminCount(): int
+    {
+        return User::query()
+            ->where('role', UserRole::Admin->value)
+            ->where('status', UserStatus::Active->value)
+            ->count();
     }
 
     private function forgetResetTokens(User $user): void

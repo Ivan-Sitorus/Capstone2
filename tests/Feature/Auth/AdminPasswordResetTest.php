@@ -7,12 +7,14 @@ use App\Enums\UserStatus;
 use App\Filament\Auth\RequestPasswordReset;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\User;
+use App\Services\Auth\PasswordResetService;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -125,5 +127,93 @@ class AdminPasswordResetTest extends TestCase
         $admin->refresh();
         $this->assertFalse($admin->must_change_password);
         $this->assertTrue(Hash::check('password', $admin->password));
+    }
+
+    public function test_admin_cannot_reset_their_own_password_from_the_admin_action(): void
+    {
+        $admin = $this->staff(UserRole::Admin);
+
+        try {
+            app(PasswordResetService::class)->resetToTemporaryPassword($admin, $admin);
+            $this->fail('Self reset should have been rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'Tidak dapat mereset kata sandi akun sendiri dari panel admin. Gunakan halaman ubah kata sandi.',
+                $exception->errors()['user'][0] ?? null,
+            );
+        }
+
+        $admin->refresh();
+        $this->assertTrue(Hash::check('password', $admin->password));
+        $this->assertFalse($admin->must_change_password);
+        $this->assertDatabaseHas('audit_events', [
+            'event' => 'admin.password_reset_blocked',
+            'actor_id' => $admin->id,
+            'subject_id' => $admin->id,
+        ]);
+    }
+
+    public function test_non_admin_actor_cannot_reset_a_password(): void
+    {
+        $cashier = $this->staff();
+        $target = $this->staff();
+
+        try {
+            app(PasswordResetService::class)->resetToTemporaryPassword($target, $cashier);
+            $this->fail('A cashier actor must not be able to reset staff passwords.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'Hanya admin aktif yang dapat mereset kata sandi pengguna lain.',
+                $exception->errors()['user'][0] ?? null,
+            );
+        }
+
+        $target->refresh();
+        $this->assertTrue(Hash::check('password', $target->password));
+        $this->assertDatabaseHas('audit_events', [
+            'event' => 'admin.password_reset_blocked',
+            'actor_id' => $cashier->id,
+            'subject_id' => $target->id,
+        ]);
+    }
+
+    public function test_active_admin_cannot_reset_another_admin_from_the_panel(): void
+    {
+        $actor = $this->staff(UserRole::Admin);
+        $target = $this->staff(UserRole::Admin);
+
+        try {
+            app(PasswordResetService::class)->resetToTemporaryPassword($target, $actor);
+            $this->fail('An admin must not reset a peer admin from the panel.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'Akun admin lain tidak dapat direset dari panel. Gunakan kode pemulihan admin atau admin:recover dari CLI.',
+                $exception->errors()['user'][0] ?? null,
+            );
+        }
+
+        $target->refresh();
+        $this->assertTrue(Hash::check('password', $target->password));
+        $this->assertFalse($target->must_change_password);
+        $this->assertDatabaseHas('audit_events', [
+            'event' => 'admin.password_reset_blocked',
+            'actor_id' => $actor->id,
+            'subject_id' => $target->id,
+        ]);
+    }
+
+    public function test_single_active_admin_still_has_a_console_recovery_path(): void
+    {
+        $admin = $this->staff(UserRole::Admin);
+
+        $temporaryPassword = app(PasswordResetService::class)
+            ->resetToTemporaryPassword($admin);
+
+        $this->assertNotSame('', $temporaryPassword);
+        $this->assertTrue($admin->refresh()->must_change_password);
+        $this->assertDatabaseHas('audit_events', [
+            'event' => 'password.temporary_reset',
+            'subject_id' => $admin->id,
+        ]);
     }
 }

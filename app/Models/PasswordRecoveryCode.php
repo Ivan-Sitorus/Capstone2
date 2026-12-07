@@ -18,6 +18,7 @@ class PasswordRecoveryCode extends Model
         'user_id',
         'code_hash',
         'used_at',
+        'expires_at',
     ];
 
     protected $hidden = [
@@ -28,6 +29,7 @@ class PasswordRecoveryCode extends Model
     {
         return [
             'used_at' => 'datetime',
+            'expires_at' => 'datetime',
         ];
     }
 
@@ -39,5 +41,20 @@ class PasswordRecoveryCode extends Model
     public function isUsed(): bool
     {
         return $this->used_at !== null;
+    }
+
+    /**
+     * Null expires_at is a legacy row created before P9-02. It stays usable
+     * until the separate backfill command assigns an expiry; only an explicit
+     * past timestamp is rejected here.
+     */
+    public function isExpired(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
+    public function isRedeemable(): bool
+    {
+        return ! $this->isUsed() && ! $this->isExpired();
     }
 }
