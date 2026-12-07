@@ -1,0 +1,58 @@
+
+Running 33 tests using 1 worker
+
+[1/33] [chromium] › tests\playwright\css-budget.spec.ts:134:5 › P8-12 CSS budget › non-Filament CSS stays within 120 KB gzip total and 60 KB gzip per route
+[chromium] › tests\playwright\css-budget.spec.ts:134:5 › P8-12 CSS budget › non-Filament CSS stays within 120 KB gzip total and 60 KB gzip per route
+[css-budget] total non-Filament: 20268 B gzip (19.79 KB / 122880 B budget) from assets/app-CB_kYmjk.css
+
+[css-budget] /kasir/login: 20268 B gzip (19.79 KB / 61440 B budget) [assets/app-CB_kYmjk.css]
+
+[css-budget] /kasir/dashboard: 20268 B gzip (19.79 KB / 61440 B budget) [assets/app-CB_kYmjk.css]
+
+[css-budget] /kasir/pesanan-baru: 20268 B gzip (19.79 KB / 61440 B budget) [assets/app-CB_kYmjk.css]
+
+[css-budget] /pelanggan?meja=MEJA0001: 20268 B gzip (19.79 KB / 61440 B budget) [assets/app-CB_kYmjk.css]
+
+[css-budget] /pelanggan/menu: 20268 B gzip (19.79 KB / 61440 B budget) [assets/app-CB_kYmjk.css]
+
+[css-budget] /pelanggan/keranjang: 20268 B gzip (19.79 KB / 61440 B budget) [assets/app-CB_kYmjk.css]
+
+[css-budget] /struk-pesanan/<token>: 20268 B gzip (19.79 KB / 61440 B budget) [assets/app-CB_kYmjk.css]
+
+[css-budget] /admin/login: 0 B gzip (0.00 KB / 61440 B budget) [Filament theme excluded from non-Filament budget] [shared CSS only]
+
+[css-budget] Filament theme (excluded by plan §11.6): 69830 B gzip (68.19 KB) [assets/theme-C0_TjgXm.css]
+
+[2/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-login @360px
+[3/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-login @768px
+[4/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-login @1024px
+[5/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-login @1440px
+[6/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-dashboard @360px
+[7/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-dashboard @768px
+[8/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-dashboard @1024px
+[9/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-dashboard @1440px
+[10/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-create-order @360px
+[11/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-create-order @768px
+[12/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-create-order @1024px
+[13/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › kasir-create-order @1440px
+[14/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-identity @360px
+[15/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-identity @768px
+[16/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-identity @1024px
+[17/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-identity @1440px
+[18/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-menu @360px
+[19/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-menu @768px
+[20/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-menu @1024px
+[21/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-menu @1440px
+[22/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-cart @360px
+[23/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-cart @768px
+[24/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-cart @1024px
+[25/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › customer-cart @1440px
+[26/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › public-receipt @360px
+[27/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › public-receipt @768px
+[28/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › public-receipt @1024px
+[29/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › public-receipt @1440px
+[30/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › admin-login @360px
+[31/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › admin-login @768px
+[32/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › admin-login @1024px
+[33/33] [chromium] › tests\playwright\visual.spec.ts:379:13 › P8-12 visual regression › admin-login @1440px
+  33 passed (1.3m)

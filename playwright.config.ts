@@ -25,8 +25,20 @@ export default defineConfig({
     testDir: './tests/playwright',
     testMatch: '**/*.spec.ts',
     outputDir: './tests/playwright/report/results',
+    // P8-12 visual baselines live in a single, reviewable tree instead of
+    // Playwright's per-spec `*-snapshots` default.
+    snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
     timeout: 45_000,
-    expect: { timeout: 5_000 },
+    expect: {
+        timeout: 5_000,
+        // P8-12 acceptance: a visual diff may cover at most 1% of pixels.
+        toHaveScreenshot: {
+            maxDiffPixelRatio: 0.01,
+            animations: 'disabled',
+            caret: 'hide',
+            scale: 'css',
+        },
+    },
     fullyParallel: true,
     forbidOnly: Boolean(process.env.CI),
     retries: process.env.CI ? 1 : 0,

@@ -1,0 +1,1911 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\dev\\apps\\Capstone2\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "tests/playwright/visual.spec.ts",
+      "--project=chromium",
+      "--reporter=json"
+    ],
+    "configFile": "C:\\dev\\apps\\Capstone2\\playwright.config.ts",
+    "rootDir": "C:/dev/apps/Capstone2/tests/playwright",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": true,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/dev/apps/Capstone2/tests/playwright/report/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/dev/apps/Capstone2/tests/playwright",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 45000
+      },
+      {
+        "outputDir": "C:/dev/apps/Capstone2/tests/playwright/report/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "firefox",
+        "name": "firefox",
+        "testDir": "C:/dev/apps/Capstone2/tests/playwright",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 45000
+      },
+      {
+        "outputDir": "C:/dev/apps/Capstone2/tests/playwright/report/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webkit",
+        "name": "webkit",
+        "testDir": "C:/dev/apps/Capstone2/tests/playwright",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 45000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\dev\\apps\\Capstone2\\tests\\playwright\\report\\results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\dev\\apps\\Capstone2\\tests\\playwright",
+        "snapshotDir": "C:\\dev\\apps\\Capstone2\\tests\\playwright",
+        "testIgnore": [],
+        "testMatch": "**/*.spec.ts",
+        "timeout": 45000,
+        "use": {
+          "baseURL": "http://127.0.0.1:8000",
+          "trace": "on-first-retry",
+          "screenshot": "only-on-failure",
+          "video": "retain-on-failure",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.4 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.1",
+    "workers": 1,
+    "webServer": {
+      "command": "php artisan migrate:fresh --seed --force --no-interaction && php artisan serve --host=127.0.0.1 --port=8000",
+      "url": "http://127.0.0.1:8000/up",
+      "reuseExistingServer": true,
+      "timeout": 180000,
+      "env": {
+        "APP_ENV": "testing",
+        "APP_DEBUG": "false",
+        "DB_CONNECTION": "sqlite",
+        "DB_DATABASE": "C:\\dev\\apps\\Capstone2\\database\\playwright.sqlite",
+        "SESSION_DRIVER": "database",
+        "SESSION_ENCRYPT": "false",
+        "SESSION_SECURE_COOKIE": "false",
+        "CACHE_STORE": "array",
+        "QUEUE_CONNECTION": "sync",
+        "MAIL_MAILER": "array",
+        "DEMO_PASSWORD": "password",
+        "SEED_START_DATE": "2026-09-01",
+        "SEED_END_DATE": "2026-09-05",
+        "SEED_ORDERS_PER_DAY": "3"
+      }
+    }
+  },
+  "suites": [
+    {
+      "title": "visual.spec.ts",
+      "file": "visual.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "P8-12 visual regression",
+          "file": "visual.spec.ts",
+          "line": 366,
+          "column": 6,
+          "specs": [
+            {
+              "title": "kasir-login @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-login @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-login-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2726,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:55:59.281Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-login @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-login-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-67a7a7ffd91953fc9010",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-login @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-login @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-login-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2320,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:02.414Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-login @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-login-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-995fe9393536bcfb0b9b",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-login @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-login @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-login-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2414,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:04.756Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-login @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-login-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-8610e1967f87583b829f",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-login @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-login @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-login-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2907,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:07.204Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-login @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-login-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-d80607c2100afbee7092",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-dashboard @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-dashboard @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-dashboard-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4956,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:10.133Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-dashboard @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-dashboard-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-1c0fe1507a759b0f3445",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-dashboard @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-dashboard @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-dashboard-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5215,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:15.111Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-dashboard @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-dashboard-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-fef5bd66da28c35c459b",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-dashboard @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-dashboard @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-dashboard-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4356,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:20.347Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-dashboard @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-dashboard-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-59ca4dea0de73351aed9",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-dashboard @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-dashboard @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-dashboard-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5624,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:24.723Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-dashboard @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-dashboard-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-084557965e61e7729269",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-create-order @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-create-order @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-create-order-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3902,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:30.365Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-create-order @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-create-order-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-c4b4d0c59807b33154a2",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-create-order @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-create-order @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-create-order-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3761,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:34.288Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-create-order @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-create-order-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-1b9af86ab3251b648094",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-create-order @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-create-order @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-create-order-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5104,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:38.071Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-create-order @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-create-order-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-83be2d12002a1be6ca49",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "kasir-create-order @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "kasir-create-order @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "kasir-create-order-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5939,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:43.194Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "kasir-create-order @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "kasir-create-order-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-d1971299e9f2c062496a",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-identity @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-identity @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-identity-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2298,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:49.154Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-identity @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-identity-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-6aa5c7b85526c0ecb75c",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-identity @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-identity @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-identity-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2513,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:51.468Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-identity @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-identity-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-c8ef24852db55d3b05ee",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-identity @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-identity @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-identity-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3188,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:54.000Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-identity @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-identity-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-a15a59466da839072815",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-identity @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-identity @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-identity-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3441,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:56:57.204Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-identity @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-identity-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-43ff5f5de8814c958149",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-menu @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-menu @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-menu-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2274,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:00.660Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-menu @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-menu-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-29150b4092282da82d46",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-menu @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-menu @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-menu-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2307,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:02.951Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-menu @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-menu-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-e481bff6e2ca62d7ea79",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-menu @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-menu @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-menu-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2580,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:05.276Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-menu @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-menu-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-5b0dff75cd3c0c12bfe5",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-menu @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-menu @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-menu-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3017,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:07.878Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-menu @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-menu-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-6c9e14b83ec45eb34102",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-cart @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-cart @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-cart-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2429,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:10.911Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-cart @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-cart-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-394fee18ff44fed21351",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-cart @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-cart @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-cart-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3280,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:13.357Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-cart @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-cart-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-35d1fdf29018b6420a1a",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-cart @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-cart @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-cart-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3077,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:16.653Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-cart @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-cart-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-c52ce599e834921731cc",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "customer-cart @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "customer-cart @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "customer-cart-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3946,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:19.747Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "customer-cart @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "customer-cart-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-77618963137788d4ecb3",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "public-receipt @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "public-receipt @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "public-receipt-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2153,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:23.710Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "public-receipt @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "public-receipt-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-7fdc2e01a95767b7464a",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "public-receipt @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "public-receipt @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "public-receipt-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2622,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:25.880Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "public-receipt @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "public-receipt-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-0328da5e3a24c3428325",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "public-receipt @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "public-receipt @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "public-receipt-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2291,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:28.518Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "public-receipt @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "public-receipt-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-67be3f2cf0ab5fcf460f",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "public-receipt @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "public-receipt @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "public-receipt-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2391,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:30.827Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "public-receipt @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "public-receipt-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-cb32798b3eaebff32728",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "admin-login @360px",
+              "ok": true,
+              "tags": [
+                "360px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "admin-login @360px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "admin-login-360.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1694,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:33.237Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "admin-login @360px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "admin-login-360.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-5aba0c2ec463b922794a",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "admin-login @768px",
+              "ok": true,
+              "tags": [
+                "768px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "admin-login @768px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "admin-login-768.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1707,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:34.948Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "admin-login @768px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "admin-login-768.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-1b25a51675beeaa2128d",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "admin-login @1024px",
+              "ok": true,
+              "tags": [
+                "1024px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "admin-login @1024px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "admin-login-1024.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1603,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:36.673Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "admin-login @1024px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "admin-login-1024.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-e79452758504702d6bed",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            },
+            {
+              "title": "admin-login @1440px",
+              "ok": true,
+              "tags": [
+                "1440px"
+              ],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [
+                    {
+                      "type": "a11y-smoke",
+                      "description": "admin-login @1440px: 0 static findings; axe-core not installed"
+                    },
+                    {
+                      "type": "visual-diff",
+                      "description": "admin-login-1440.png: byte-identical (0 differing pixels)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1669,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T12:57:38.293Z",
+                      "annotations": [
+                        {
+                          "type": "a11y-smoke",
+                          "description": "admin-login @1440px: 0 static findings; axe-core not installed"
+                        },
+                        {
+                          "type": "visual-diff",
+                          "description": "admin-login-1440.png: byte-identical (0 differing pixels)"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8324bb52c49185e48ff4-957a04e75d56bf2ef0bf",
+              "file": "visual.spec.ts",
+              "line": 379,
+              "column": 13
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-07T12:55:48.486Z",
+    "duration": 111882.541,
+    "expected": 32,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
