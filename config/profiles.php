@@ -25,8 +25,21 @@ if (($active === null || $active === '') && in_array($environment, ['local', 'te
 return [
     'active' => $active,
 
+    /*
+     | Identitas terminal. `code` adalah override tunggal POS_TERMINAL_CODE;
+     | nilai kosong memakai default per profil di bawah. device_id Android
+     | dibuat dan dibaca dari app_settings oleh App\Support\TerminalIdentity.
+     */
+    'terminal' => [
+        'code' => env('POS_TERMINAL_CODE'),
+        'lock_key' => 'terminal.active_writer',
+        'lock_ttl_seconds' => 900,
+        'heartbeat_seconds' => 30,
+    ],
+
     'profiles' => [
         'vps' => [
+            'terminal_code' => 'VPS-01',
             'capabilities' => [
                 'customer_web' => true,
                 'customer_api' => true,
@@ -45,6 +58,7 @@ return [
         ],
 
         'vercel' => [
+            'terminal_code' => 'WEB',
             'capabilities' => [
                 'customer_web' => true,
                 'customer_api' => true,
@@ -63,6 +77,7 @@ return [
         ],
 
         'android' => [
+            'terminal_code' => 'T01',
             'capabilities' => [
                 'customer_web' => false,
                 'customer_api' => false,
