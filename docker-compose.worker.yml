@@ -1,23 +1,26 @@
 # ---------------------------------------------------------------------------
 # DEPRECATED — berkas ini tidak lagi mendefinisikan service apa pun.
 #
-# Service `worker` sekarang bagian dari pola base + overlay:
+# Topologi queue sekarang bagian dari tiap compose stack:
 #
-#   development : docker-compose.yml + docker-compose.override.yml (otomatis)
-#   production  : docker-compose.yml + docker-compose.prod.yml (pakai -f)
+#   development : docker compose -f docker-compose.yml up -d
+#   lite        : docker compose -f docker-compose.lite.yml up -d
+#   production  : docker compose -f docker-compose.vps.yml up -d
 #
-#   docker compose up -d
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Tiga peran queue di semua stack:
+#
+#   worker        : php artisan queue:work --queue=default,exports --tries=1 --timeout=1800 --sleep=2
+#   mining-worker : php artisan queue:work --queue=datamining --tries=1 --timeout=900 --sleep=2
+#   scheduler     : php artisan schedule:work   (satu-satunya proses scheduler)
 #
 # Berkas ini dipertahankan sebagai shim kompatibilitas agar pemanggilan lama
 # `-f docker-compose.worker.yml` tidak gagal, dan agar dua feature test yang
 # membaca berkas ini (ExportStreamingTest, ReportExportQueueTest) tetap
 # menemukan flag worker kanonik. Sumber kebenaran command worker ada di
-# docker-compose.yml:
-#
-#   php artisan queue:work --queue=default,exports --tries=1 --timeout=1800 --sleep=2
+# docker-compose.yml dan docker-compose.vps.yml.
 #
 # `services: {}` membuat merge menjadi no-op; tidak ada image, volume, profile,
-# atau restart policy yang di-override dari sini.
+# atau restart policy yang di-override dari sini. Jangan menambahkan definisi
+# service duplikat ke berkas ini.
 # ---------------------------------------------------------------------------
 services: {}

@@ -1,0 +1,235 @@
+name: minepos-vps
+
+# ---------------------------------------------------------------------------
+# Topologi produksi VPS: satu instance, SQLite WAL di /data/database.sqlite.
+#
+#   cp .env.example .env          # isi APP_KEY, APP_URL produksi, DATAMINING_API_KEY
+#   mkdir -p /srv/minepos/backups
+#   docker compose -f docker-compose.vps.yml up -d --build
+#   docker compose -f docker-compose.vps.yml exec -u www-data app php artisan migrate --force
+#   docker compose -f docker-compose.vps.yml exec app php artisan storage:link
+#
+# `app` tetap menjalankan NGINX + PHP-FPM lewat Supervisor dari Dockerfile
+# existing. TLS dan reverse proxy berada di host, diteruskan ke
+# 127.0.0.1:${MINEPOS_APP_PORT:-8080}. Database hanya ada di volume
+# `minepos-data:/data`; upload/privat/ekspor ada di volume `minepos-storage`;
+# backup host di ${MINEPOS_BACKUP_PATH:-/srv/minepos/backups}.
+#
+# `datamining` (FastAPI) opsional: aktifkan dengan `--profile mining`.
+# Hanya ada SATU service scheduler, menjalankan `schedule:work`; jangan
+# menambahkan proses scheduler kedua di host atau container lain.
+# ---------------------------------------------------------------------------
+
+x-vps-php: &vps-php
+    build:
+        context: .
+        dockerfile: Dockerfile
+    image: '${POS_IMAGE:-minepos-vps}:${IMAGE_TAG:-latest}'
+
+x-vps-app-env: &vps-app-env
+    APP_ENV: 'production'
+    APP_DEBUG: 'false'
+    APP_PROFILE: 'vps'
+    APP_URL: '${APP_URL:-https://pos.example.com}'
+    LOG_CHANNEL: 'stderr'
+    LOG_LEVEL: '${LOG_LEVEL:-warning}'
+    DB_CONNECTION: 'sqlite'
+    DB_DATABASE: '/data/database.sqlite'
+    DB_FOREIGN_KEYS: 'true'
+    DB_SQLITE_TRANSACTION_MODE: 'IMMEDIATE'
+    DB_SQLITE_BUSY_TIMEOUT: '5000'
+    DB_SQLITE_JOURNAL_MODE: 'WAL'
+    DB_SQLITE_SYNCHRONOUS: 'NORMAL'
+    # Cache/queue/session memakai database yang sama agar app, worker, dan
+    # scheduler melihat state yang sama.
+    SESSION_DRIVER: 'database'
+    SESSION_SECURE_COOKIE: 'true'
+    CACHE_STORE: 'database'
+    QUEUE_CONNECTION: 'database'
+    # retry_after 1900 harus lebih besar dari timeout worker ekspor 1800.
+    DB_QUEUE_RETRY_AFTER: '1900'
+    FILESYSTEM_DISK: 'local'
+    DATAMINING_URL: 'http://datamining:8001'
+    DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
+
+x-vps-logging: &vps-logging
+    driver: 'json-file'
+    options:
+        max-size: '10m'
+        max-file: '3'
+
+services:
+    app:
+        <<: *vps-php
+        # Named volume /data dibuat root-owned. Siapkan file DB dan ownership
+        # sebelum Supervisor menjalankan NGINX/PHP-FPM sebagai www-data.
+        entrypoint:
+            - '/bin/sh'
+            - '-c'
+            - |
+                set -eu
+                mkdir -p /data
+                touch /data/database.sqlite
+                chown www-data:www-data /data /data/database.sqlite
+                chmod 775 /data
+                chmod 664 /data/database.sqlite
+                exec /usr/local/bin/startup.sh
+        env_file:
+            - '.env'
+        environment:
+            <<: *vps-app-env
+        volumes:
+            - 'minepos-data:/data'
+            - 'minepos-storage:/var/www/html/storage/app'
+            - '${MINEPOS_BACKUP_PATH:-/srv/minepos/backups}:/backups'
+        ports:
+            # Hanya loopback: reverse proxy TLS di host yang mengekspos publik.
+            - '127.0.0.1:${MINEPOS_APP_PORT:-8080}:80'
+        networks:
+            - minepos
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:80/up"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+        stop_grace_period: 30s
+        logging: *vps-logging
+
+    worker:
+        <<: *vps-php
+        # Worker queue aplikasi. timeout 1800 harus sama dengan limit job
+        # ekspor dan lebih kecil dari retry_after 1900.
+        command: ["php", "artisan", "queue:work", "--queue=default,exports", "--tries=1", "--timeout=1800", "--sleep=2"]
+        user: 'www-data'
+        env_file:
+            - '.env'
+        environment:
+            <<: *vps-app-env
+        volumes:
+            - 'minepos-data:/data'
+            # Disk `exports` ditulis worker dan dibaca proses unduh di app.
+            - 'minepos-storage:/var/www/html/storage/app'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - minepos
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'queue:work' /proc/1/cmdline"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+        logging: *vps-logging
+
+    mining-worker:
+        <<: *vps-php
+        # Satu proses untuk queue datamining: concurrency 1 agar model tidak
+        # berjalan paralel dan menghabiskan RAM.
+        command: ["php", "artisan", "queue:work", "--queue=datamining", "--tries=1", "--timeout=900", "--sleep=2"]
+        user: 'www-data'
+        env_file:
+            - '.env'
+        environment:
+            <<: *vps-app-env
+        volumes:
+            - 'minepos-data:/data'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - minepos
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'queue:work' /proc/1/cmdline"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+        logging: *vps-logging
+
+    scheduler:
+        <<: *vps-php
+        # Satu-satunya scheduler di topologi ini. `schedule:work` mengeksekusi
+        # routes/console.php; tidak ada proses scheduler lain di host.
+        command: ["php", "artisan", "schedule:work"]
+        user: 'www-data'
+        env_file:
+            - '.env'
+        environment:
+            <<: *vps-app-env
+        volumes:
+            - 'minepos-data:/data'
+            # Diperlukan exports:cleanup/qris:prune dan backup:verify.
+            - 'minepos-storage:/var/www/html/storage/app'
+            - '${MINEPOS_BACKUP_PATH:-/srv/minepos/backups}:/backups'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - minepos
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'schedule:work' /proc/1/cmdline"]
+            interval: 60s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+        logging: *vps-logging
+
+    datamining:
+        build:
+            context: .
+            dockerfile: datamining/Dockerfile
+        image: '${DATAMINING_IMAGE:-minepos-datamining}:${IMAGE_TAG:-latest}'
+        # Opsional: `docker compose -f docker-compose.vps.yml --profile mining up -d`.
+        profiles:
+            - mining
+        # UID 82 = www-data pada image PHP Alpine, sehingga file SQLite/WAL
+        # dapat dibaca oleh proses Laravel tanpa permission drift.
+        user: '82:82'
+        environment:
+            DB_DRIVER: 'sqlite'
+            DB_DATABASE: '/data/database.sqlite'
+            DB_SQLITE_BUSY_TIMEOUT: '5000'
+            HOME: '/tmp'
+            MPLCONFIGDIR: '/tmp/matplotlib'
+            PYTHONDONTWRITEBYTECODE: '1'
+            TZ: 'Asia/Jakarta'
+            # Shared secret POST /run; harus sama dengan DATAMINING_API_KEY
+            # yang dibaca Laravel dari .env.
+            DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
+            DATAMINING_ALLOWED_ORIGINS: '${DATAMINING_ALLOWED_ORIGINS:-}'
+        volumes:
+            - 'minepos-data:/data'
+        # Tidak dipublikasikan ke host: hanya Laravel di network `minepos`
+        # yang boleh memanggil FastAPI.
+        expose:
+            - '8001'
+        mem_limit: 1g
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - minepos
+        healthcheck:
+            test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 60s
+        restart: unless-stopped
+        logging: *vps-logging
+
+networks:
+    minepos:
+        driver: bridge
+
+volumes:
+    minepos-data:
+        driver: local
+    minepos-storage:
+        driver: local

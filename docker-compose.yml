@@ -1,145 +1,199 @@
 name: minepos
 
 # ---------------------------------------------------------------------------
-# Base Compose: definisi kanonik, tanpa hal yang spesifik environment.
+# Development stack: SQLite WAL di volume `minepos-dev-data`, kode dari bind
+# mount host. Bukan topologi produksi; untuk VPS pakai docker-compose.vps.yml.
 #
-#   development : docker-compose.override.yml  (dimuat otomatis)
-#   production  : docker-compose.prod.yml      (pakai -f secara eksplisit)
+#   docker compose -f docker-compose.yml up -d --build
+#   docker compose -f docker-compose.yml exec -u www-data app php artisan migrate
 #
-# Host port, bind mount kode, APP_ENV/APP_DEBUG, dan restart policy tinggal di
-# overlay masing-masing. Service inti (pgsql, app, datamining-worker, worker)
-# tidak memakai profile dan selalu berjalan; datamining opsional lewat profile
-# `mining`. Service, network, dan volume di sini tidak berubah agar stack/data
-# lama tetap kompatibel.
+# Selalu sertakan `-f docker-compose.yml`. docker-compose.override.yml adalah
+# overlay lama untuk topologi database yang sudah dihapus dan tidak lagi
+# kompatibel; tanpa `-f`, Compose memuatnya otomatis.
+#
+# `datamining` (FastAPI) opsional lewat `--profile mining`. Hanya ada SATU
+# service scheduler, menjalankan `schedule:work`.
 # ---------------------------------------------------------------------------
 
-services:
-    pgsql:
-        image: 'postgres:18-alpine'
-        environment:
-            PGPASSWORD: '${DB_PASSWORD:-secret}'
-            POSTGRES_DB: '${DB_DATABASE}'
-            POSTGRES_USER: '${DB_USERNAME}'
-            POSTGRES_PASSWORD: '${DB_PASSWORD:-secret}'
-        volumes:
-            - 'pos-pgsql:/var/lib/postgresql'
-            - './docker/postgres/create-testing-database.sql:/docker-entrypoint-initdb.d/10-create-testing-database.sql'
-        networks:
-            - pos
-        healthcheck:
-            test: ["CMD", "pg_isready", "-q", "-d", "${DB_DATABASE}", "-U", "${DB_USERNAME}"]
-            retries: 3
-            timeout: 5s
+x-dev-php: &dev-php
+    build:
+        context: .
+        dockerfile: Dockerfile
+    image: '${POS_IMAGE:-minepos-pos}:${IMAGE_TAG:-dev}'
 
+x-dev-app-env: &dev-app-env
+    APP_ENV: 'local'
+    APP_DEBUG: 'true'
+    APP_PROFILE: 'vps'
+    APP_URL: '${APP_URL:-http://localhost:8080}'
+    LOG_CHANNEL: 'stderr'
+    LOG_LEVEL: '${LOG_LEVEL:-debug}'
+    DB_CONNECTION: 'sqlite'
+    DB_DATABASE: '/data/database.sqlite'
+    DB_FOREIGN_KEYS: 'true'
+    DB_SQLITE_TRANSACTION_MODE: 'IMMEDIATE'
+    DB_SQLITE_BUSY_TIMEOUT: '5000'
+    DB_SQLITE_JOURNAL_MODE: 'WAL'
+    DB_SQLITE_SYNCHRONOUS: 'NORMAL'
+    SESSION_DRIVER: 'database'
+    SESSION_SECURE_COOKIE: 'false'
+    CACHE_STORE: 'database'
+    QUEUE_CONNECTION: 'database'
+    DB_QUEUE_RETRY_AFTER: '1900'
+    FILESYSTEM_DISK: 'local'
+    DATAMINING_URL: 'http://datamining:8001'
+    DATAMINING_API_KEY: '${DATAMINING_API_KEY:-dev-datamining-key}'
+
+services:
     app:
-        build:
-            context: .
-            dockerfile: Dockerfile
-        image: 'minepos-pos:latest'
+        <<: *dev-php
+        entrypoint:
+            - '/bin/sh'
+            - '-c'
+            - |
+                set -eu
+                mkdir -p /data
+                touch /data/database.sqlite
+                chown www-data:www-data /data /data/database.sqlite
+                chmod 775 /data
+                chmod 664 /data/database.sqlite
+                exec /usr/local/bin/startup.sh
+        env_file:
+            - '.env'
         environment:
-            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
+            <<: *dev-app-env
         volumes:
-            # Upload publik tetap persisten di semua environment. Bind mount
-            # kode hanya ada di override development.
-            - 'storage-data:/var/www/html/storage/app/public'
-        expose:
-            - '80'
+            # Bind mount kode untuk hot reload PHP/Blade/Filament.
+            - '.:/var/www/html'
+            - 'minepos-dev-data:/data'
+        ports:
+            - '${APP_PORT:-8080}:80'
         networks:
-            - pos
-        depends_on:
-            pgsql:
-                condition: service_healthy
+            - minepos
         healthcheck:
             test: ["CMD", "curl", "-f", "http://localhost:80/up"]
-
-    datamining-worker:
-        build:
-            context: .
-            dockerfile: Dockerfile
-        image: 'minepos-pos:latest'
-        # Satu proses worker untuk queue datamining: concurrency 1 agar
-        # Prophet tidak berjalan paralel dan menghabiskan RAM.
-        command: ["php", "artisan", "queue:work", "--queue=datamining", "--tries=1", "--timeout=900", "--sleep=2"]
-        environment:
-            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
-        networks:
-            - pos
-        depends_on:
-            pgsql:
-                condition: service_healthy
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 30s
+        restart: unless-stopped
 
     worker:
-        build:
-            context: .
-            dockerfile: Dockerfile
-        image: 'minepos-pos:latest'
-        # Worker queue aplikasi. `--timeout=1800` harus lebih kecil dari
-        # queue.connections.database.retry_after (1900) dan sama dengan
-        # limits.export_job_timeout supaya job ekspor tidak diambil worker lain.
+        <<: *dev-php
+        # Queue aplikasi: ekspor dan job default.
         command: ["php", "artisan", "queue:work", "--queue=default,exports", "--tries=1", "--timeout=1800", "--sleep=2"]
+        user: 'www-data'
+        env_file:
+            - '.env'
         environment:
-            QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
-        networks:
-            - pos
+            <<: *dev-app-env
+        volumes:
+            - '.:/var/www/html'
+            - 'minepos-dev-data:/data'
         depends_on:
-            pgsql:
+            app:
                 condition: service_healthy
+        networks:
+            - minepos
         healthcheck:
-            # PID 1 container ini adalah proses `php artisan queue:work`
-            # (command menimpa CMD image), jadi cmdline-nya dipakai sebagai
-            # indikator worker masih hidup. Tidak butuh pgrep/procps.
             test: ["CMD-SHELL", "grep -q 'queue:work' /proc/1/cmdline"]
             interval: 30s
             timeout: 5s
             retries: 3
             start_period: 30s
+        restart: unless-stopped
+
+    mining-worker:
+        <<: *dev-php
+        # Satu proses untuk queue datamining (concurrency 1).
+        command: ["php", "artisan", "queue:work", "--queue=datamining", "--tries=1", "--timeout=900", "--sleep=2"]
+        user: 'www-data'
+        env_file:
+            - '.env'
+        environment:
+            <<: *dev-app-env
+        volumes:
+            - '.:/var/www/html'
+            - 'minepos-dev-data:/data'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - minepos
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'queue:work' /proc/1/cmdline"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+
+    scheduler:
+        <<: *dev-php
+        # Satu-satunya scheduler; tidak ada proses scheduler kedua di stack lain.
+        command: ["php", "artisan", "schedule:work"]
+        user: 'www-data'
+        env_file:
+            - '.env'
+        environment:
+            <<: *dev-app-env
+        volumes:
+            - '.:/var/www/html'
+            - 'minepos-dev-data:/data'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - minepos
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'schedule:work' /proc/1/cmdline"]
+            interval: 60s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
 
     datamining:
         build:
             context: .
             dockerfile: datamining/Dockerfile
-        image: 'minepos-datamining:latest'
-        # Opsional: aktifkan dengan `--profile mining` bila fitur data mining
-        # (FastAPI) dibutuhkan. Default dev/prod hanya menjalankan service inti.
+        image: '${DATAMINING_IMAGE:-minepos-datamining}:${IMAGE_TAG:-dev}'
         profiles:
             - mining
+        user: '82:82'
         environment:
-            DB_HOST: 'pgsql'
-            DB_PORT: '5432'
-            DB_NAME: '${DB_DATABASE:-minepos}'
-            DB_USER: '${DB_USERNAME:-postgres}'
-            DB_PASSWORD: '${DB_PASSWORD:-secret}'
-            DB_TIMEZONE: '${DB_TIMEZONE:-Asia/Jakarta}'
-            # Shared secret untuk POST /run; harus sama dengan DATAMINING_API_KEY
-            # yang dibaca Laravel dari .env. Kosong = service menolak semua run.
-            DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
-            # Daftar origin browser yang diizinkan (dipisah koma). Kosong = tidak ada.
+            DB_DRIVER: 'sqlite'
+            DB_DATABASE: '/data/database.sqlite'
+            DB_SQLITE_BUSY_TIMEOUT: '5000'
+            HOME: '/tmp'
+            MPLCONFIGDIR: '/tmp/matplotlib'
+            PYTHONDONTWRITEBYTECODE: '1'
+            TZ: 'Asia/Jakarta'
+            DATAMINING_API_KEY: '${DATAMINING_API_KEY:-dev-datamining-key}'
             DATAMINING_ALLOWED_ORIGINS: '${DATAMINING_ALLOWED_ORIGINS:-}'
-        networks:
-            - pos
-        # Tidak dipublikasikan ke host: hanya Laravel di network `pos` yang
-        # boleh memanggil FastAPI. Override development membuka loopback.
-        expose:
-            - '8001'
+        volumes:
+            - 'minepos-dev-data:/data'
+        ports:
+            # Loopback untuk inspeksi manual; Laravel memakai network internal.
+            - '127.0.0.1:${FORWARD_DATAMINING_PORT:-8001}:8001'
         mem_limit: 1g
         depends_on:
-            pgsql:
+            app:
                 condition: service_healthy
+        networks:
+            - minepos
         healthcheck:
-            # Image datamining berbasis python:slim (tanpa curl), jadi cek
-            # endpoint /health memakai urllib dari Python itu sendiri.
-            test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
-            interval: 30s
+            test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+            interval: 15s
             timeout: 5s
-            retries: 3
-            start_period: 60s
+            retries: 5
+            start_period: 30s
+        restart: unless-stopped
 
 networks:
-    pos:
+    minepos:
         driver: bridge
 
 volumes:
-    pos-pgsql:
-        driver: local
-    storage-data:
+    minepos-dev-data:
         driver: local

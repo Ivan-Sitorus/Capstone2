@@ -2,17 +2,27 @@
 #
 #   cp .env.example .env          # lalu isi APP_KEY + APP_URL
 #   docker compose -f docker-compose.lite.yml up -d --build
-#   docker compose -f docker-compose.lite.yml exec app php artisan migrate --force
+#   docker compose -f docker-compose.lite.yml exec -u www-data app php artisan migrate --force
 #
-# Tidak ada service PostgreSQL/Redis di profil ini. Database, upload, dan
-# dokumen privat disimpan di named volume supaya tetap ada saat container
-# dibuat ulang. Lihat docs/deployment/lite-sqlite.md.
+# Tidak ada service database jaringan atau Redis di profil ini. Database,
+# upload, dokumen privat, dan ekspor disimpan di named volume supaya tetap ada
+# saat container dibuat ulang. Lihat docs/deployment/lite-sqlite.md.
 #
 # Catatan teknis: volume `lite-database` menutupi direktori database/ dari
 # image, jadi migrations/seeders/factories di-bind ulang read-only di
 # bawahnya. Tanpa itu `artisan migrate` tidak menemukan file migrasi.
+#
+# Topologi queue sama dengan VPS: `worker` menangani default,exports;
+# `mining-worker` menangani datamining; `scheduler` adalah satu-satunya proses
+# `schedule:work`. Tidak ada proses scheduler kedua.
 
 name: minepos-lite
+
+x-lite-php: &lite-php
+    build:
+        context: .
+        dockerfile: Dockerfile
+    image: 'minepos-lite:latest'
 
 x-lite-db-env: &lite-db-env
     DB_CONNECTION: 'sqlite'
@@ -26,27 +36,29 @@ x-lite-db-env: &lite-db-env
 x-lite-app-env: &lite-app-env
     APP_ENV: 'production'
     APP_DEBUG: 'false'
+    APP_PROFILE: 'vps'
     APP_URL: '${LITE_APP_URL:-http://localhost:8081}'
     APP_KEY: '${APP_KEY:-}'
     LOG_CHANNEL: 'stderr'
     LOG_LEVEL: '${LITE_LOG_LEVEL:-warning}'
     <<: *lite-db-env
-    # Cache/queue di database agar app dan worker melihat state yang sama.
+    # Cache/queue di database agar app, worker, dan scheduler melihat state
+    # yang sama.
     SESSION_DRIVER: 'database'
     CACHE_STORE: 'database'
     QUEUE_CONNECTION: 'database'
+    DB_QUEUE_RETRY_AFTER: '1900'
     FILESYSTEM_DISK: 'local'
     DATAMINING_URL: 'http://datamining:8001'
     DATAMINING_API_KEY: '${DATAMINING_API_KEY:-}'
 
 services:
     app:
-        build:
-            context: .
-            dockerfile: Dockerfile
-        image: 'minepos-lite:latest'
+        <<: *lite-php
         # Named volume baru dimiliki root; siapkan file DB dan permission
-        # sebelum menyerahkan proses ke supervisord image.
+        # sebelum menyerahkan proses ke supervisord image. Jangan chown -R
+        # direktori database karena migrations/seeders/factories di bawahnya
+        # di-mount read-only.
         entrypoint:
             - '/bin/sh'
             - '-c'
@@ -58,12 +70,16 @@ services:
                 fi
                 mkdir -p /var/www/html/database \
                     /var/www/html/storage/app/public \
-                    /var/www/html/storage/app/private
+                    /var/www/html/storage/app/private \
+                    /var/www/html/storage/app/exports
                 touch /var/www/html/database/database.sqlite
-                chown -R www-data:www-data \
+                chown www-data:www-data \
                     /var/www/html/database \
+                    /var/www/html/database/database.sqlite
+                chown -R www-data:www-data \
                     /var/www/html/storage/app/public \
-                    /var/www/html/storage/app/private
+                    /var/www/html/storage/app/private \
+                    /var/www/html/storage/app/exports
                 chmod 775 /var/www/html/database
                 chmod 664 /var/www/html/database/database.sqlite
                 exec /usr/local/bin/startup.sh
@@ -76,6 +92,7 @@ services:
             - './database/factories:/var/www/html/database/factories:ro'
             - 'lite-uploads:/var/www/html/storage/app/public'
             - 'lite-private:/var/www/html/storage/app/private'
+            - 'lite-exports:/var/www/html/storage/app/exports'
         ports:
             - '${LITE_APP_PORT:-8081}:80'
         networks:
@@ -88,10 +105,34 @@ services:
             start_period: 30s
         restart: unless-stopped
 
-    # Worker Laravel untuk queue `datamining`. Memakai UID www-data Alpine
-    # (82) supaya file WAL SQLite tetap bisa ditulis bersama app.
     worker:
-        image: 'minepos-lite:latest'
+        <<: *lite-php
+        # Worker aplikasi: ekspor dan job default. timeout 1800 < retry_after
+        # 1900 agar job ekspor tidak diambil worker lain.
+        command: ["php", "artisan", "queue:work", "--queue=default,exports", "--tries=1", "--timeout=1800", "--sleep=2"]
+        user: 'www-data'
+        environment:
+            <<: *lite-app-env
+        volumes:
+            - 'lite-database:/var/www/html/database'
+            - 'lite-exports:/var/www/html/storage/app/exports'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - lite
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'queue:work' /proc/1/cmdline"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+
+    mining-worker:
+        <<: *lite-php
+        # Satu proses untuk queue datamining: concurrency 1 agar Prophet tidak
+        # berjalan paralel dan menghabiskan RAM.
         command: ["php", "artisan", "queue:work", "--queue=datamining", "--tries=1", "--timeout=900", "--sleep=2"]
         user: 'www-data'
         environment:
@@ -103,6 +144,37 @@ services:
                 condition: service_healthy
         networks:
             - lite
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'queue:work' /proc/1/cmdline"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+
+    scheduler:
+        <<: *lite-php
+        # Satu-satunya scheduler; tidak ada proses scheduler kedua di stack lain.
+        command: ["php", "artisan", "schedule:work"]
+        user: 'www-data'
+        environment:
+            <<: *lite-app-env
+        volumes:
+            - 'lite-database:/var/www/html/database'
+            # exports:cleanup dan qris:prune membaca/menghapus file disk lokal.
+            - 'lite-exports:/var/www/html/storage/app/exports'
+            - 'lite-private:/var/www/html/storage/app/private'
+        depends_on:
+            app:
+                condition: service_healthy
+        networks:
+            - lite
+        healthcheck:
+            test: ["CMD-SHELL", "grep -q 'schedule:work' /proc/1/cmdline"]
+            interval: 60s
+            timeout: 5s
+            retries: 3
+            start_period: 30s
         restart: unless-stopped
 
     datamining:
@@ -152,4 +224,6 @@ volumes:
     lite-uploads:
         driver: local
     lite-private:
+        driver: local
+    lite-exports:
         driver: local
