@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Capability;
 use App\Http\Middleware\EnsureCustomerOrderOwnership;
 use App\Http\Middleware\EnsureCustomerRequestOrigin;
 use App\Http\Middleware\EnsureFeatureEnabled;
@@ -10,7 +11,9 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrackCashierHistory;
+use App\Profiles\ProfileManager;
 use App\Support\ErrorPage;
+use App\Support\Feature;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
@@ -19,6 +22,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -28,6 +32,27 @@ $app = Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (Application $app): void {
+            $profiles = $app->make(ProfileManager::class);
+
+            // Route pelanggan hanya didaftarkan bila capability profil
+            // mengizinkannya. Android mematikan `customer_web`, `customer_api`,
+            // dan `receipt`, sehingga route tidak ada sama sekali dan semua
+            // metode menghasilkan 404, bukan 405 dari route yang terdaftar.
+            //
+            // File customer-web memuat route /pelanggan/* dan /struk-pesanan/*.
+            // Muat bila salah satu capability yang dipakai file itu aktif;
+            // setiap group tetap dijaga `profile.capability` sebagai lapisan
+            // pertahanan kedua bila file suatu saat dimuat lebih luas.
+            if ($profiles->can(Capability::CustomerWeb) || $profiles->can(Capability::Receipt)) {
+                Route::middleware('web')->group(base_path('routes/customer-web.php'));
+            }
+
+            if ($profiles->can(Capability::CustomerApi)
+                && Feature::enabled('customer_api', true)) {
+                Route::middleware('api')->prefix('api')->group(base_path('routes/customer-api.php'));
+            }
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
