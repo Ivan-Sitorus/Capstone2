@@ -13,18 +13,39 @@ use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 /**
- * Kontrak P3-04b: Android v1 memakai auto-login owner (D8) sehingga route
- * login/reset/recovery/logout kasir tidak boleh terdaftar. Profil server tetap
- * mempertahankan route tersebut.
+ * Kontrak P3-04b/P3-04c: Android v1 memakai auto-login owner (D8) sehingga
+ * route login/reset/recovery tidak boleh terdaftar. Logout tetap tersedia
+ * sebagai route aman yang hanya kembali ke dashboard tanpa menghapus sesi
+ * owner; tidak ada halaman login yang dibuat. Profil server tetap
+ * mempertahankan route auth lengkap.
  */
 class AndroidAuthRouteCutTest extends TestCase
 {
     use RefreshDatabase;
 
     /**
+     * Route auth yang tidak boleh ada di Android. `logout` sengaja tidak
+     * termasuk: P3-04c mendaftarkannya sebagai route aman.
+     *
      * @var list<string>
      */
-    private const AUTH_ROUTE_NAMES = [
+    private const ANDROID_FORBIDDEN_AUTH_ROUTE_NAMES = [
+        'kasir.login',
+        'kasir.login.attempt',
+        'kasir.forgot',
+        'kasir.forgot.send',
+        'kasir.reset.form',
+        'kasir.reset.submit',
+        'kasir.login.recovery',
+        'kasir.login.recovery.attempt',
+    ];
+
+    /**
+     * Route auth lengkap yang wajib tetap ada di profil server.
+     *
+     * @var list<string>
+     */
+    private const SERVER_AUTH_ROUTE_NAMES = [
         'kasir.login',
         'kasir.login.attempt',
         'kasir.forgot',
@@ -39,21 +60,20 @@ class AndroidAuthRouteCutTest extends TestCase
     /**
      * @var list<string>
      */
-    private const AUTH_URIS = [
+    private const ANDROID_FORBIDDEN_AUTH_URIS = [
         'kasir/login',
         'kasir/lupa-sandi',
         'kasir/reset-sandi',
         'kasir/pemulihan',
-        'logout',
         'ubah-sandi',
     ];
 
-    public function test_android_route_list_has_no_auth_route_names_or_uris(): void
+    public function test_android_route_list_has_no_login_or_reset_routes_but_safe_logout(): void
     {
         $routes = $this->routeList('android');
         $names = array_values(array_filter(array_column($routes, 'name')));
 
-        foreach (self::AUTH_ROUTE_NAMES as $name) {
+        foreach (self::ANDROID_FORBIDDEN_AUTH_ROUTE_NAMES as $name) {
             $this->assertNotContains(
                 $name,
                 $names,
@@ -67,7 +87,7 @@ class AndroidAuthRouteCutTest extends TestCase
         foreach ($routes as $route) {
             $uri = ltrim((string) $route['uri'], '/');
 
-            foreach (self::AUTH_URIS as $forbidden) {
+            foreach (self::ANDROID_FORBIDDEN_AUTH_URIS as $forbidden) {
                 $this->assertFalse(
                     $uri === $forbidden || str_starts_with($uri, $forbidden.'/'),
                     "URI [{$uri}] must not be registered on Android.",
@@ -75,7 +95,12 @@ class AndroidAuthRouteCutTest extends TestCase
             }
         }
 
-        // Route kasir tetap ada; hanya permukaan auth yang dipangkas.
+        // P3-04c: logout aman dan halaman status fallback harus terdaftar,
+        // tetapi bukan sebagai halaman login/recovery.
+        $this->assertContains('logout', $names);
+        $this->assertContains('kasir.auth-unavailable', $names);
+
+        // Route kasir tetap ada; hanya permukaan login/reset yang dipangkas.
         $this->assertContains('kasir.dashboard', $names);
         $this->assertContains('kasir.order.create', $names);
     }
@@ -96,8 +121,6 @@ class AndroidAuthRouteCutTest extends TestCase
             ['POST', '/kasir/reset-sandi'],
             ['GET', '/kasir/pemulihan'],
             ['POST', '/kasir/pemulihan'],
-            ['GET', '/logout'],
-            ['POST', '/logout'],
             ['GET', '/ubah-sandi'],
             ['POST', '/ubah-sandi'],
         ];
@@ -111,6 +134,26 @@ class AndroidAuthRouteCutTest extends TestCase
                 "[{$key}] must be 404 on Android, never a login/recovery page.",
             );
         }
+
+        // P3-04c: logout tidak boleh 500 dan tidak boleh menuju halaman login.
+        foreach (['GET /logout', 'POST /logout'] as $key) {
+            $this->assertTrue($results->has($key), "Probe did not run [{$key}].");
+            $this->assertSame(302, $results[$key]['status'], "[{$key}] must redirect safely on Android.");
+            $this->assertSame(
+                '/kasir/dashboard',
+                parse_url((string) $results[$key]['location'], PHP_URL_PATH),
+                "[{$key}] must redirect to the dashboard, not a login route.",
+            );
+            $this->assertStringNotContainsString('/kasir/login', (string) $results[$key]['location']);
+        }
+
+        // RoleMiddleware juga tidak boleh memanggil route login Android bila
+        // owner (admin) ditolak oleh daftar role yang hanya berisi cashier.
+        $this->assertSame(302, $results['GET /__probe/role']['status']);
+        $this->assertSame(
+            '/kasir/auth-unavailable',
+            parse_url((string) $results['GET /__probe/role']['location'], PHP_URL_PATH),
+        );
 
         // Owner auto-login harus lolos auth:web dan tidak diarahkan oleh
         // role:cashier/password.changed ke route yang sudah tidak ada.
@@ -133,7 +176,7 @@ class AndroidAuthRouteCutTest extends TestCase
         $routes = $this->routeList($profile);
         $names = array_values(array_filter(array_column($routes, 'name')));
 
-        foreach (self::AUTH_ROUTE_NAMES as $name) {
+        foreach (self::SERVER_AUTH_ROUTE_NAMES as $name) {
             $this->assertContains($name, $names, "Route [{$name}] must exist on [{$profile}].");
         }
 
@@ -171,6 +214,89 @@ class AndroidAuthRouteCutTest extends TestCase
         $this->assertAuthenticatedAs($cashier, 'web');
     }
 
+    #[DataProvider('serverProfiles')]
+    public function test_server_profiles_logout_still_redirects_to_login(string $profile): void
+    {
+        $this->useProfile($profile);
+
+        $cashier = User::factory()->create([
+            'role' => UserRole::Cashier->value,
+            'status' => UserStatus::Active->value,
+            'must_change_password' => false,
+        ]);
+
+        $this->actingAs($cashier, 'web')
+            ->post('/logout')
+            ->assertRedirect('/kasir/login');
+
+        $this->assertGuest('web');
+    }
+
+    public function test_android_logout_is_safe_and_keeps_the_owner_session(): void
+    {
+        $probe = $this->probe('android');
+        $flow = $probe['logout_flow'];
+
+        $this->assertIsArray($flow);
+        $this->assertSame(302, $flow['status']);
+        $this->assertSame(
+            '/kasir/dashboard',
+            parse_url((string) $flow['location'], PHP_URL_PATH),
+        );
+        $this->assertSame(200, $flow['dashboard_after_status']);
+        $this->assertStringNotContainsString('/kasir/login', (string) $flow['body']);
+        $this->assertStringNotContainsString('<form', strtolower((string) $flow['body']));
+
+        // Route logout Android tidak menghapus sesi: ID sesi dan kedua guard
+        // tetap sama setelah request logout.
+        $this->assertSame($flow['before']['session'], $flow['after']['session']);
+        $this->assertSame($flow['before']['web'], $flow['after']['web']);
+        $this->assertSame($flow['before']['admin'], $flow['after']['admin']);
+        $this->assertNotNull($flow['before']['web']);
+        $this->assertSame($flow['before']['web'], $flow['before']['admin']);
+    }
+
+    public function test_android_auto_login_failure_redirects_safely_without_missing_route(): void
+    {
+        $probe = $this->probe('android', 'failed-owner');
+        $results = collect($probe['results'])->keyBy(
+            static fn (array $result): string => $result['method'].' '.$result['uri'],
+        );
+
+        $dashboard = $results['GET /kasir/dashboard'];
+        $this->assertSame(302, $dashboard['status'], 'Auto-login failure must not become a 500.');
+        $this->assertSame(
+            '/kasir/auth-unavailable',
+            parse_url((string) $dashboard['location'], PHP_URL_PATH),
+            'Auth redirect must use the registered Android fallback route.',
+        );
+        $this->assertStringNotContainsString('/kasir/login', (string) $dashboard['location']);
+
+        $fallback = $results['GET /kasir/auth-unavailable'];
+        $this->assertSame(503, $fallback['status']);
+        $this->assertStringNotContainsString('/kasir/login', (string) $fallback['body']);
+        $this->assertStringNotContainsString('<form', strtolower((string) $fallback['body']));
+
+        $roleFallback = $results['GET /__probe/role'];
+        $this->assertSame(302, $roleFallback['status']);
+        $this->assertSame(
+            '/kasir/auth-unavailable',
+            parse_url((string) $roleFallback['location'], PHP_URL_PATH),
+        );
+
+        foreach (['GET /kasir/login', 'POST /kasir/login', 'GET /ubah-sandi'] as $key) {
+            $this->assertSame(404, $results[$key]['status'], "[{$key}] must stay 404 on Android.");
+        }
+
+        foreach (['GET /logout', 'POST /logout'] as $key) {
+            $this->assertSame(302, $results[$key]['status'], "[{$key}] must not fail when auto-login fails.");
+            $this->assertSame(
+                '/kasir/dashboard',
+                parse_url((string) $results[$key]['location'], PHP_URL_PATH),
+            );
+        }
+    }
+
     /**
      * @return array<string, array{string}>
      */
@@ -183,12 +309,18 @@ class AndroidAuthRouteCutTest extends TestCase
     }
 
     /**
-     * @return array{owner_id: int|string, must_change_password: bool, results: list<array{method: string, uri: string, status: int, location: ?string}>}
+     * @return array{
+     *     mode: string,
+     *     owner_id: int|string,
+     *     must_change_password: bool,
+     *     logout_flow: array{before: array{web: int|string|null, admin: int|string|null, session: string}, after: array{web: int|string|null, admin: int|string|null, session: string}, status: int, location: ?string, body: string, dashboard_after_status: int}|null,
+     *     results: list<array{method: string, uri: string, status: int, location: ?string, body: string}>
+     * }
      */
-    private function probe(string $profile): array
+    private function probe(string $profile, string $mode = 'owner'): array
     {
         $process = new Process(
-            [PHP_BINARY, 'tests/Feature/Profile/fixtures/android_auth_probe.php'],
+            [PHP_BINARY, 'tests/Feature/Profile/fixtures/android_auth_probe.php', $mode],
             base_path(),
             $this->childEnvironment($profile),
             null,
@@ -250,7 +382,9 @@ class AndroidAuthRouteCutTest extends TestCase
             'DB_CONNECTION' => 'sqlite',
             'DB_DATABASE' => ':memory:',
             'CACHE_STORE' => 'array',
-            'SESSION_DRIVER' => 'array',
+            // Sesi database memungkinkan probe membuktikan logout Android
+            // tidak menghapus sesi owner lintas request.
+            'SESSION_DRIVER' => 'database',
             'QUEUE_CONNECTION' => 'sync',
         ];
     }

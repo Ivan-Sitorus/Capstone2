@@ -13,6 +13,7 @@ use App\Http\Controllers\Cashier\CashierOrderHistoryController;
 use App\Http\Controllers\Cashier\CashierPendingCountController;
 use App\Http\Controllers\Cashier\CashierReceivableController;
 use App\Profiles\ProfileManager;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -53,6 +54,28 @@ if ($profiles->can(Capability::Auth)) {
     Route::post('/ubah-sandi', [PasswordChangeController::class, 'update'])
         ->middleware(['auth:web,admin', 'throttle:10,1'])
         ->name('password.change.update');
+}
+
+// Android v1 memakai auto-login owner (D8) dan tidak punya halaman login.
+// Tombol keluar di UI tetap memanggil route('logout'); route aman ini tidak
+// menghapus sesi owner karena logout bukan batas keamanan dan request
+// berikutnya akan auto-login kembali. Respons hanya kembali ke dashboard.
+if ($isAndroid) {
+    Route::match(['get', 'post'], '/logout', function () {
+        return redirect()
+            ->route('kasir.dashboard')
+            ->with('error', 'Logout tidak tersedia di perangkat Android; sesi pemilik tetap aktif.');
+    })->name('logout');
+
+    // Tujuan redirect bila auto-login owner gagal. Halaman status ini tidak
+    // mendaftarkan form/tautan login dan tidak pernah menyajikan halaman login.
+    Route::get('/kasir/auth-unavailable', function (Request $request) {
+        $message = 'Sesi pemilik perangkat Android tidak tersedia. Periksa database perangkat atau konfigurasi pemilik.';
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 503)
+            : response($message, 503);
+    })->name('kasir.auth-unavailable');
 }
 
 // Android owner adalah admin. Middleware `role:cashier` akan menolaknya dan

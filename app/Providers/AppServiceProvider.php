@@ -10,6 +10,7 @@ use App\Models\OrderPayment;
 use App\Observers\BatchPaymentObserver;
 use App\Observers\MenuObserver;
 use App\Observers\OrderPaymentObserver;
+use App\Profiles\ProfileManager;
 use App\Services\MenuImageService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
@@ -21,6 +22,7 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -53,8 +55,21 @@ class AppServiceProvider extends ServiceProvider
             Css::make('financial-table', __DIR__.'/../../resources/css/filament/financial-table.css'),
         ]);
 
-        Authenticate::redirectUsing(function (Request $request) {
-            return route('kasir.login');
+        Authenticate::redirectUsing(function (Request $request): string {
+            if (! app(ProfileManager::class)->isAndroid()) {
+                return route('kasir.login');
+            }
+
+            // Android v1 tidak mendaftarkan route login. Mencapai titik ini
+            // berarti auto-login owner gagal (owner tidak aktif, konfigurasi
+            // kosong, atau database belum siap). Arahkan ke halaman status
+            // Android yang terdaftar, bukan route yang tidak ada.
+            Log::warning('auth.redirect.android_login_unavailable', [
+                'path' => $request->path(),
+                'route' => $request->route()?->getName(),
+            ]);
+
+            return route('kasir.auth-unavailable');
         });
 
         // Seragamkan seluruh date picker admin ke gaya bawaan Filament (bukan native browser).
