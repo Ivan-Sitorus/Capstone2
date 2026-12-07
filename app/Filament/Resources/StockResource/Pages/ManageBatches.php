@@ -2,18 +2,16 @@
 
 namespace App\Filament\Resources\StockResource\Pages;
 
-use App\Enums\AdjustmentType;
 use App\Enums\BatchMode;
-use App\Enums\MovementType;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
-use App\Enums\SourceType;
 use App\Filament\Forms\Components\NumericInput;
 use App\Filament\Resources\StockResource;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
-use App\Models\StockMovement;
-use App\Services\StockReconciliationService;
+use App\Services\Stock\BatchLifecycleService;
+use App\Services\Stock\Exceptions\BatchConcurrentModificationException;
+use App\Services\Stock\Exceptions\BatchDeleteBlockedException;
+use App\Services\Stock\Exceptions\BatchUpdateBlockedException;
 use App\Support\Formatter;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -132,39 +130,8 @@ class ManageBatches extends Page implements HasTable
                     ->label('Buat Batch Stok')
                     ->model(IngredientBatch::class)
                     ->form($this->batchFormFields(isCreate: true))
-                    ->using(function (array $data): IngredientBatch {
-                        $totalCost = (float) ($data['total_harga'] ?? 0);
-                        $totalDibayar = (float) ($data['total_dibayar'] ?? 0);
-
-                        $data['total_cost'] = $totalCost;
-                        $data['initial_quantity'] = $data['quantity'];
-                        unset($data['total_harga'], $data['sudah_lunas'], $data['total_dibayar']);
-
-                        $batch = $this->record->batches()->create($data);
-
-                        // Auto-record purchase stock movement
-                        StockMovement::create([
-                            'ingredient_id' => $batch->ingredient_id,
-                            'ingredient_batch_id' => $batch->id,
-                            'movement_type' => MovementType::Purchase->value,
-                            'source_type' => SourceType::BatchAddition->value,
-                            'quantity_before' => 0,
-                            'quantity_change' => $batch->quantity,
-                            'quantity_after' => $batch->quantity,
-                            'reference' => $batch->batch_code,
-                        ]);
-
-                        // Record initial supplier payment if any: observer auto-sets payment_status
-                        if ($totalDibayar > 0) {
-                            $batch->batchPayments()->create([
-                                'amount' => $totalDibayar,
-                                'payment_date' => now(),
-                                'payment_method' => PaymentMethod::Cash->value,
-                            ]);
-                        }
-
-                        return $batch;
-                    }),
+                    ->using(fn (array $data): IngredientBatch => app(BatchLifecycleService::class)
+                        ->createBatch($this->record, $data)),
             ])
             ->recordActions([
                 ActionGroup::make([
@@ -180,103 +147,61 @@ class ManageBatches extends Page implements HasTable
                             return $data;
                         })
                         ->form($this->batchFormFields())
-                        ->before(function (EditAction $action, IngredientBatch $record) {
-                            $data = $action->getData();
-
-                            // Penjaga: total harga tidak boleh di bawah jumlah yang sudah dibayar
-                            $newTotal = (float) str_replace(',', '.', $data['total_harga'] ?? $record->total_cost ?? 0);
-                            $totalPaid = (float) $record->batchPayments()->sum('amount');
-                            if ($totalPaid > $newTotal) {
+                        ->using(function (array $data, EditAction $action, IngredientBatch $record): void {
+                            try {
+                                $result = app(BatchLifecycleService::class)
+                                    ->updateBatch($record, $data, Auth::id());
+                            } catch (BatchUpdateBlockedException $e) {
                                 Notification::make()
                                     ->danger()
                                     ->title('Total harga tidak boleh kurang dari total dibayar')
-                                    ->body('Total sudah dibayar: '.Formatter::rupiah($totalPaid).'. Naikkan total harga atau hapus pembayaran di Riwayat Bayar.')
+                                    ->body('Total sudah dibayar: '.Formatter::rupiah($e->totalPaid).'. Naikkan total harga atau hapus pembayaran di Riwayat Bayar.')
+                                    ->send();
+                                $action->cancel();
+
+                                return;
+                            } catch (BatchConcurrentModificationException $e) {
+                                Notification::make()
+                                    ->danger()
+                                    ->title('Batch sudah berubah')
+                                    ->body($e->getMessage())
                                     ->send();
                                 $action->cancel();
 
                                 return;
                             }
 
-                            $rawQty = $data['quantity'] ?? null;
-                            if ($rawQty === null) {
-                                return;
+                            if ($result->adjustment !== null) {
+                                Notification::make()
+                                    ->success()
+                                    ->title('Penyesuaian stok otomatis tercatat')
+                                    ->body($result->quantityNote)
+                                    ->send();
                             }
-                            $newQty = (float) str_replace(',', '.', $rawQty);
-                            $oldQty = (float) $record->quantity;
-                            if (abs($oldQty - $newQty) < 0.001) {
-                                return;
-                            }
-
-                            $diff = $newQty - $oldQty;
-                            $unit = $record->ingredient?->unit?->value ?? '';
-                            $batchCode = $record->batch_code ?? '#'.$record->id;
-                            $adjType = $diff > 0 ? AdjustmentType::Increase->value : AdjustmentType::Decrease->value;
-                            $note = "Batch {$batchCode}: qty {$oldQty} → {$newQty} {$unit}";
-
-                            StockReconciliationService::createAdjustment([
-                                'ingredient_id' => $record->ingredient_id,
-                                'adjustment_type' => $adjType,
-                                'quantity' => abs($diff),
-                                'quantity_before' => $oldQty,
-                                'quantity_after' => $newQty,
-                                'reason' => $note,
-                                'reported_by' => Auth::id(),
-                                'adjusted_at' => now(),
-                            ]);
-
-                            Notification::make()
-                                ->success()
-                                ->title('Penyesuaian stok otomatis tercatat')
-                                ->body($note)
-                                ->send();
-                        })
-                        ->using(function (array $data, $livewire, IngredientBatch $record, $table): void {
-                            $totalCost = (float) ($data['total_harga'] ?? 0);
-
-                            $data['total_cost'] = $totalCost;
-                            unset($data['total_harga'], $data['sudah_lunas'], $data['total_dibayar']);
-
-                            $record->update($data);
-                            $record->recalculatePaymentStatus();
                         }),
                     DeleteAction::make()
-                        ->before(function (DeleteAction $action, IngredientBatch $record) {
-                            $hasMovements = $record->stockMovements()->exists();
-                            $hasPayments = $record->batchPayments()->exists();
-
-                            if ($hasMovements || $hasPayments) {
-                                $blockers = array_values(array_filter([
-                                    $hasMovements ? 'riwayat pemakaian stok' : null,
-                                    $hasPayments ? 'riwayat pembayaran supplier' : null,
-                                ]));
-
+                        ->using(function (DeleteAction $action, IngredientBatch $record): bool {
+                            try {
+                                app(BatchLifecycleService::class)->deleteBatch($record, Auth::id());
+                            } catch (BatchDeleteBlockedException $e) {
                                 Notification::make()
                                     ->danger()
                                     ->title('Batch tidak dapat dihapus')
-                                    ->body('Batch ini sudah memiliki '.implode(' dan ', $blockers).'. Riwayat harus tetap tersimpan agar audit stok dan utang tetap utuh.')
+                                    ->body('Batch ini sudah memiliki '.implode(' dan ', $e->blockers).'. Riwayat harus tetap tersimpan agar audit stok dan utang tetap utuh.')
                                     ->send();
 
                                 $action->halt();
+                            } catch (BatchConcurrentModificationException $e) {
+                                Notification::make()
+                                    ->danger()
+                                    ->title('Batch sudah berubah')
+                                    ->body($e->getMessage())
+                                    ->send();
 
-                                return;
+                                $action->halt();
                             }
 
-                            if ((float) $record->quantity > 0) {
-                                $unit = $record->ingredient?->unit?->value ?? '';
-                                $batchCode = $record->batch_code ?? '#'.$record->id;
-                                $note = "Hapus batch {$batchCode}: sisa {$record->quantity} {$unit}";
-
-                                StockReconciliationService::createAdjustment([
-                                    'ingredient_id' => $record->ingredient_id,
-                                    'adjustment_type' => AdjustmentType::Decrease->value,
-                                    'quantity' => (float) $record->quantity,
-                                    'quantity_before' => (float) $record->quantity,
-                                    'quantity_after' => 0,
-                                    'reason' => $note,
-                                    'reported_by' => Auth::id(),
-                                    'adjusted_at' => now(),
-                                ]);
-                            }
+                            return true;
                         }),
                 ])
                     ->icon(Heroicon::OutlinedEllipsisVertical),

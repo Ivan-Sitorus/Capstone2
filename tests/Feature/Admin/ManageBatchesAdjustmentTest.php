@@ -3,9 +3,11 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\AdjustmentType;
+use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Filament\Resources\StockResource\Pages\ManageBatches;
+use App\Models\BatchPayment;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\StockAdjustment;
@@ -107,13 +109,82 @@ class ManageBatchesAdjustmentTest extends TestCase
         $this->assertSame($admin->id, $adjustment->reported_by);
     }
 
-    public function test_manage_batches_has_no_split_code_generation_call_sites(): void
+    public function test_create_batch_records_purchase_movement_and_initial_payment(): void
+    {
+        $this->asAdmin();
+        $ingredient = $this->makeIngredient();
+
+        Livewire::test(ManageBatches::class, ['record' => $ingredient])
+            ->callAction(TestAction::make('create')->table(), [
+                'quantity' => 10,
+                'expiry_date' => now()->addDays(10)->toDateString(),
+                'received_at' => now()->subHour()->format('Y-m-d H:i:s'),
+                'supplier_name' => 'CV Sumber Kopi',
+                'total_harga' => 50000,
+                'total_dibayar' => 20000,
+                'allow_expired_usage' => false,
+            ]);
+
+        $batch = IngredientBatch::query()->where('ingredient_id', $ingredient->id)->sole();
+
+        $this->assertSame(10.0, (float) $batch->quantity);
+        $this->assertSame(10.0, (float) $batch->initial_quantity);
+        $this->assertSame(50000, (int) $batch->total_cost);
+        $this->assertSame(PaymentStatus::Unpaid, $batch->payment_status);
+
+        $this->assertDatabaseHas('stock_movements', [
+            'ingredient_batch_id' => $batch->id,
+            'movement_type' => 'purchase',
+            'source_type' => 'batch_addition',
+            'quantity_before' => 0,
+            'quantity_change' => 10,
+            'quantity_after' => 10,
+            'reference' => $batch->batch_code,
+        ]);
+
+        $this->assertDatabaseHas('batch_payments', [
+            'ingredient_batch_id' => $batch->id,
+            'amount' => 20000,
+            'payment_method' => 'cash',
+        ]);
+    }
+
+    public function test_edit_quantity_cannot_drop_total_below_paid_amount(): void
+    {
+        $this->asAdmin();
+        $ingredient = $this->makeIngredient();
+        $batch = $this->makeBatch($ingredient, 10);
+
+        BatchPayment::create([
+            'ingredient_batch_id' => $batch->id,
+            'amount' => 30000,
+            'payment_date' => now(),
+            'payment_method' => 'cash',
+        ]);
+
+        Livewire::test(ManageBatches::class, ['record' => $ingredient])
+            ->callAction(TestAction::make(EditAction::class)->table($batch), [
+                'quantity' => 12,
+                'total_harga' => 10000,
+            ])
+            ->assertNotified('Total harga tidak boleh kurang dari total dibayar');
+
+        $this->assertDatabaseCount('stock_adjustments', 0);
+        $this->assertSame(10.0, (float) $batch->fresh()->quantity);
+        $this->assertSame(50000, (int) $batch->fresh()->total_cost);
+    }
+
+    public function test_manage_batches_delegates_writes_to_the_batch_lifecycle_service(): void
     {
         $source = file_get_contents(app_path('Filament/Resources/StockResource/Pages/ManageBatches.php'));
 
         $this->assertIsString($source);
         $this->assertStringNotContainsString('StockAdjustment::create(', $source);
+        $this->assertStringNotContainsString('StockMovement::create(', $source);
+        $this->assertStringNotContainsString('batches()->create(', $source);
+        $this->assertStringNotContainsString('batchPayments()->create(', $source);
         $this->assertStringNotContainsString('generateAdjustmentCode()', $source);
-        $this->assertSame(2, substr_count($source, 'StockReconciliationService::createAdjustment('));
+        $this->assertSame(0, substr_count($source, 'StockReconciliationService::createAdjustment('));
+        $this->assertStringContainsString('BatchLifecycleService', $source);
     }
 }
