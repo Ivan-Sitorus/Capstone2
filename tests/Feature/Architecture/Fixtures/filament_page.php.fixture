@@ -1,0 +1,22 @@
+<?php
+
+namespace Tests\Feature\Architecture\Fixtures;
+
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Negative fixture for the Filament rule: `$this->save()` is the page's own
+ * method and must be ignored; model writes on other receivers must be found.
+ */
+final class FilamentPage
+{
+    public function save(): void {}
+
+    public function actions(): void
+    {
+        $this->save();
+        $this->record->delete();
+        $record->save();
+        DB::table('x')->get();
+    }
+}

@@ -1,0 +1,37 @@
+<?php
+
+namespace Tests\Feature\Architecture\Fixtures;
+
+/**
+ * Positive fixture: comments, strings, method calls, and declarations must
+ * not be reported. Mentions: env('CRON_SECRET'), DB::table('x'), app(),
+ * request(), session(), response(). None of them is a global call.
+ */
+final class CleanDecoy
+{
+    public function app(): mixed
+    {
+        return null;
+    }
+
+    public function request(): mixed
+    {
+        return null;
+    }
+
+    public function run(): mixed
+    {
+        $text = "env('CRON_SECRET') DB::table('x') app() request() session() response()";
+        $this->app();
+        $this->request();
+        $this->app;
+        $this->request;
+
+        return $text;
+    }
+}
+
+function request(): mixed
+{
+    return null;
+}

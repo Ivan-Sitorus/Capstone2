@@ -1,0 +1,30 @@
+<?php
+
+namespace Tests\Feature\Architecture\Fixtures;
+
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Negative fixture: every guard must report something in this file.
+ * It is never autoloaded; the scanner reads it as text.
+ */
+final class ViolatingController
+{
+    public function store(mixed $request, mixed $order): mixed
+    {
+        $subtotal = $order->unit_price * $order->quantity;
+        $discount = env('DISCOUNT_AMOUNT');
+        $prefixed = \env('PREFIXED_ENV');
+        $order->update(['subtotal' => $subtotal]);
+        Order::create(['total_amount' => $subtotal]);
+        $rows = DB::table('orders')->get();
+        $service = app(SomeService::class);
+        $session = session()->getId();
+        $response = response()->json([]);
+        $requestValue = request()->input('x');
+
+        return DB::transaction(function () use ($rows, $discount, $prefixed, $service, $session, $response, $requestValue) {
+            return $rows;
+        });
+    }
+}
