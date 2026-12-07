@@ -40,13 +40,13 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-07 | Threat model 3 profil + PII/retensi; bukan audit live |
 | [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-07 | Sign-off D8; **Android BLOCKED**, belum ditandatangani |
 | [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-07 | Runbook insiden; drill belum |
-| [`security/advisories.md`](security/advisories.md) | Security + Backend Lead | current | 2026-12-08 | Triage 18 advisory unrated Filament; belum cleared |
+| [`security/advisories.md`](security/advisories.md) | Security + Backend Lead | current | 2026-12-08 | Audit `b19b08d`: 0 advisory; Filament 5.12.5 dari re-resolve P7-00 (insidental) |
 | [`operations/README.md`](operations/README.md) | DevOps + Tech Writer | draft | 2026-12-07 | Indeks operasi/on-call; **UNVERIFIED LIVE** |
 | [`operations/runbook.md`](operations/runbook.md) | DevOps + Tech Writer | draft | 2026-12-07 | Health/log/alert/backup/WAL/disk/queue/insiden; statis |
 | [`comment-style.md`](comment-style.md) | Backend Lead | needs-review | 2026-12-07 (inventory) | Contoh lama; konsolidasi menyusul |
 | [`design-system.md`](design-system.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
 | [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
-| [`dependency-upgrades.md`](dependency-upgrades.md) | Backend Lead | current | 2026-12-07 | Versi current, upgrade ditunda, rollback |
+| [`dependency-upgrades.md`](dependency-upgrades.md) | Backend Lead | current | 2026-12-08 | Versi current, upgrade ditunda, rollback |
 | [`datamining/runtime-lazy-imports.md`](datamining/runtime-lazy-imports.md) | Data Mining | needs-review | 2026-12-07 (inventory) | Runtime/lazy import Python |
 
 ## Dokumen arsitektur

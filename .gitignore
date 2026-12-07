@@ -33,6 +33,7 @@ Thumbs.db
 /datamining/*.pyc
 /tests/playwright/auth/
 /tests/playwright/report/
+# Evidence stays untracked; do not force-add .omo/ paths.
 /.omo/
 /datamining/.venv/
 /supervisord.pid

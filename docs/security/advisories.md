@@ -1,80 +1,103 @@
 # Advisory keamanan dependensi Composer
 
-Status: **CURRENT — HASIL PENGUKURAN, BUKAN WAIVER SELESAI.**
-Owner: Security + Backend Lead. Last verified: 2026-12-08.
-Branch: `modernization/integration`. Lane: P10-04c.
+Status: **CURRENT — 0 advisory pada lock saat ini.**
+Owner: Security + Backend Lead. Last audited: 2026-12-08.
+Branch: `modernization/integration`. Lane: P10-04c (audit awal), P7-00
+(re-resolve lock).
 
-Dokumen ini mencatat hasil audit Composer sebelum dan sesudah upgrade
-keamanan P10-04c. Angka diambil dari `composer audit --format=json` pada
-2026-12-08. Semua advisory yang tersisa **belum cleared**.
+Dokumen ini mencatat hasil audit Composer pada lock yang sekarang. Angka
+diambil dari `composer audit --locked --format=summary`, yaitu perintah yang
+membaca `composer.lock` dan metadata advisory yang tersedia saat dijalankan.
 
-## 1. Ringkasan
+## 1. Hasil audit current
 
-| Item | Sebelum | Sesudah |
+Perintah (dijalankan dari root repo, 2026-12-08, HEAD `b19b08d`):
+
+```bash
+composer audit --locked --format=summary
+```
+
+Output persis:
+
+```text
+No security vulnerability advisories found.
+```
+
+| Item | Nilai |
+|---|---|
+| `last audited` | **2026-12-08** |
+| Commit lock | `b19b08d` (`build(nativephp): add mobile 4.9 and mobile-ui 0.11 on php 8.4 platform`) |
+| Jumlah advisory | **0** |
+| Paket terdampak | **0** |
+| Perintah audit ulang | `composer audit --locked --format=summary` |
+
+Tidak ada advisory high, medium, low, maupun unrated yang tersisa. Tidak ada
+tabel triage terbuka yang perlu dipertahankan.
+
+## 2. Riwayat penutupan advisory
+
+| Tanggal | Commit | Perubahan lock | Advisory | Paket terdampak |
+|---|---|---|---|---|
+| 2026-12-08 | sebelum `c8faa9a` | `laravel/framework` v13.40.0 | **41** | 13 |
+| 2026-12-08 | `c8faa9a` | framework v13.45.0 + patch bump `league/csv` 9.29.1 dan `symfony/html-sanitizer` 8.1.12 | **18** | 7 |
+| 2026-12-08 | `b19b08d` | re-resolve penuh `--with-all-dependencies` di platform PHP 8.4.28 (P7-00) | **0** | 0 |
+
+Alurnya 41 advisory / 13 paket → 18 / 7 setelah upgrade framework → **0 / 0**
+setelah re-resolve P7-00. Angka 41/13 dan 18/7 adalah hasil audit yang tercatat
+di `.omo/evidence/P10-04c/`; angka 0/0 adalah hasil audit current di atas.
+
+## 3. Yang menutup 18 advisory terakhir
+
+18 advisory terakhir semuanya berasal dari paket `filament/*` 5.11.1. Semua
+hilang ketika `filament/*` naik ke **5.12.5**. Kenaikan itu bukan hasil task
+upgrade Filament tersendiri: P7-00 menjalankan `composer update
+--with-all-dependencies` untuk slot NativePHP, dan solver memilih 5.12.5 pada
+platform PHP 8.4.28 sebagai konsekuensi re-resolve. `laravel/framework` tetap
+v13.45.0.
+
+| Advisory | Paket | Terpasang saat audit | Cleared oleh |
+|---|---|---|---|
+| `PKSA-jqyf-y4dp-yn1w` | `filament/actions` | 5.11.1 | 5.12.5 |
+| `PKSA-tpx2-95gx-cb2w` | `filament/actions` | 5.11.1 | 5.12.5 |
+| `PKSA-mbjx-ngff-qg4s` | `filament/actions` | 5.11.1 | 5.12.5 |
+| `PKSA-1pqh-tc6v-njnt` | `filament/actions` | 5.11.1 | 5.12.5 |
+| `PKSA-r75t-g5cb-68p7` | `filament/actions` | 5.11.1 | 5.12.5 |
+| `PKSA-q7p6-368s-19tg` | `filament/filament` | 5.11.1 | 5.12.5 |
+| `PKSA-75ty-vbr6-frrn` | `filament/filament` | 5.11.1 | 5.12.5 |
+| `PKSA-wry4-pzwr-3r84` | `filament/filament` | 5.11.1 | 5.12.5 |
+| `PKSA-7wxf-hrmk-xkm8` | `filament/forms` | 5.11.1 | 5.12.5 |
+| `PKSA-4k7r-snr5-8hd7` | `filament/forms` | 5.11.1 | 5.12.5 |
+| `PKSA-x99b-t2jn-wjv2` | `filament/forms` | 5.11.1 | 5.12.5 |
+| `PKSA-2w2n-n82j-hmx2` | `filament/forms` | 5.11.1 | 5.12.5 |
+| `PKSA-td9n-qp6m-qm98` | `filament/forms` | 5.11.1 | 5.12.5 |
+| `PKSA-8gdx-rksd-rnc6` | `filament/notifications` | 5.11.1 | 5.12.5 |
+| `PKSA-np4m-hwxw-9pty` | `filament/schemas` | 5.11.1 | 5.12.5 |
+| `PKSA-cpw3-q519-4vhp` | `filament/support` | 5.11.1 | 5.12.5 |
+| `PKSA-xr2x-4r3c-vyzp` | `filament/tables` | 5.11.1 | 5.12.5 |
+| `PKSA-c22q-2jy3-vw17` | `filament/tables` | 5.11.1 | 5.12.5 |
+
+**Ini upgrade insidental.** Tidak ada lane yang khusus merencanakan, meninjau,
+dan memverifikasi bump Filament 5.11.1 → 5.12.5. Audit bersih membuktikan
+advisory-nya hilang, bukan bahwa perilaku panel admin sudah diverifikasi pada
+versi baru. Upgrade ini tetap perlu verifikasi tersendiri (boot panel, route
+admin, republish asset Filament, smoke test action/CRUD) sebelum dianggap
+selesai sebagai perubahan produk.
+
+## 4. Verifikasi yang tercatat
+
+| Cek | Lock | Hasil |
 |---|---|---|
-| `laravel/framework` | v13.40.0 | **v13.45.0** |
-| Total advisory | 41 | **18** |
-| High | 1 | **0** |
-| Medium | 14 | **0** |
-| Low | 1 | **0** |
-| Unrated | 25 | **18** |
-| Paket terdampak | 13 | **7** |
+| `composer audit --locked --format=summary` | `b19b08d` | `No security vulnerability advisories found.` |
+| `composer install --dry-run` | `b19b08d` | exit 0, `Nothing to install, update or remove` (host PHP 8.5.12) |
+| `php artisan about --only=environment` | `b19b08d` | boot di PHP 8.5.12 dan PHP 8.4.28, Laravel 13.45.0 |
+| `php artisan route:list --json` | `b19b08d` | exit 0 di PHP 8.4.28 |
+| `php vendor/bin/phpunit -c phpunit.memory.xml tests/Quality` | `b19b08d` | 23 tests, 132 assertions, OK (PHPUnit 13.5.1) |
 
-`PKSA-7567-ypy7-f3yn` / `CVE-2026-142610` (numeric validation resource
-exhaustion, affected `>=13.0.0,<13.44.1`) **cleared** oleh
-`laravel/framework` v13.45.0.
+Full suite tidak dijalankan ulang pada lock `b19b08d`; P7-00 sengaja hanya
+menjalankan `tests/Quality`. Hasil "1400 tests" pada audit sebelumnya berlaku
+untuk lock `c8faa9a`, bukan untuk lock current.
 
-Upgrade ini juga membawa Symfony 8.1.x ke 8.2.0, Guzzle 8.3.1 ke 8.6.4,
-Carbon 3.15.1 ke 3.15.2, Monolog 3.12.1 ke 3.13.0, dan Ramsey UUID 4.9.4
-ke 4.10.0. Dua advisory production lain ditutup dengan patch-level bump:
-`league/csv` 9.29.0 ke 9.29.1 dan `symfony/html-sanitizer` 8.1.11 ke
-8.1.12.
-
-## 2. Advisory yang tersisa (18, semua unrated, semua production)
-
-**Unrated bukan berarti aman.** Tidak ada severity resmi dari sumber
-advisory, sehingga seluruh baris di bawah ini berstatus **not cleared** dan
-wajib direview sebelum tanggal review.
-
-| Advisory | Paket | Severity | Scope | Keputusan | Owner | Review | Catatan |
-|---|---|---|---|---|---|---|---|
-| `PKSA-jqyf-y4dp-yn1w` | `filament/actions` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-tpx2-95gx-cb2w` | `filament/actions` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-mbjx-ngff-qg4s` | `filament/actions` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-1pqh-tc6v-njnt` | `filament/actions` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.0; butuh minor upgrade |
-| `PKSA-r75t-g5cb-68p7` | `filament/actions` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.0; butuh minor upgrade |
-| `PKSA-q7p6-368s-19tg` | `filament/filament` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-75ty-vbr6-frrn` | `filament/filament` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-wry4-pzwr-3r84` | `filament/filament` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.0; butuh minor upgrade |
-| `PKSA-7wxf-hrmk-xkm8` | `filament/forms` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-4k7r-snr5-8hd7` | `filament/forms` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-x99b-t2jn-wjv2` | `filament/forms` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-2w2n-n82j-hmx2` | `filament/forms` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.0; butuh minor upgrade |
-| `PKSA-td9n-qp6m-qm98` | `filament/forms` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.0; butuh minor upgrade |
-| `PKSA-8gdx-rksd-rnc6` | `filament/notifications` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-np4m-hwxw-9pty` | `filament/schemas` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-cpw3-q519-4vhp` | `filament/support` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-xr2x-4r3c-vyzp` | `filament/tables` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-| `PKSA-c22q-2jy3-vw17` | `filament/tables` | unrated | production | action required | Backend Lead + Filament Engineer | 2026-12-15 | Fixed di Filament 5.12.1; butuh minor upgrade |
-
-Paket terpasang: `filament/*` 5.11.1. Perbaikan memerlukan minor upgrade ke
-Filament 5.12.1; upgrade minor tersebut **di luar** batas patch-level lane
-P10-04c sehingga tidak diterapkan di sini. Sampai upgrade itu diverifikasi,
-seluruh 18 advisory di atas tetap **not cleared**.
-
-## 3. Advisory yang sudah fixed pada perubahan ini
-
-| Advisory | Paket | Severity | Scope | Keputusan | Bukti |
-|---|---|---|---|---|---|
-| `PKSA-7567-ypy7-f3yn` / `CVE-2026-142610` | `laravel/framework` | high | production | fixed | 13.40.0 ke 13.45.0 (fixed >=13.44.1) |
-| `PKSA-8dv1-1nwm-344v` / `CVE-2026-133756` | `symfony/html-sanitizer` | unrated | production | fixed | 8.1.11 ke 8.1.12 (fixed >=8.1.12) |
-| `PKSA-kwst-yd6p-pksp` | `league/csv` | unrated | production | fixed | 9.29.0 ke 9.29.1 (fixed >=9.29.1) |
-
-Sisa advisory Laravel (14 medium, 1 low) dan advisory Symfony lain
-(`http-kernel`, `mailer`, `routing`) juga hilang setelah upgrade framework
-dan Symfony 8.2.0. Total yang cleared: 23 dari 41.
-
-## 4. Paket alpha di tree development
+## 5. Paket alpha di tree development
 
 `phpcompatibility/php-compatibility` 10.0.0-alpha3 **hanya dev-only**:
 
@@ -91,21 +114,21 @@ dan Symfony 8.2.0. Total yang cleared: 23 dari 41.
 Karena dev-only, paket alpha ini dicatat dan tidak memblokir lane. Tidak ada
 alpha package baru di tree production.
 
-## 5. Verifikasi perilaku
+## 6. Batas klaim
 
-| Langkah | Hasil |
-|---|---|
-| `composer validate --no-check-publish` | valid (exit 0) |
-| `php artisan about --only=environment` | boot, Laravel 13.45.0, PHP 8.5.12 |
-| `php artisan route:list --json` | exit 0 |
-| `php artisan migrate:fresh --force` | exit 0, seluruh migrasi berjalan |
-| `php vendor/bin/phpunit -c phpunit.xml` | 1400 tests, 15639 assertions, 6 skipped, 0 failure, 09:54.176 |
+- Audit dijalankan terhadap `composer.lock` di repo ini, **bukan** terhadap
+  deployment live. Tidak ada VPS, APK, atau artefak produksi yang dipindai.
+- `composer audit --locked` memeriksa versi di lock terhadap metadata advisory
+  saat perintah dijalankan; perintah ini tidak memindai isi `vendor/` atau
+  perilaku runtime.
+- Hasil advisory dapat berubah bila feed advisory diperbarui. Audit ulang
+  wajib setiap kali lock berubah dan sebelum rilis.
 
-## 6. Tindak lanjut
+## 7. Tindak lanjut
 
-1. Upgrade `filament/filament` dan komponennya ke 5.12.1 pada lane terpisah,
-   lalu jalankan ulang `composer audit` dan full suite.
-2. Review ulang tabel Bagian 2 pada 2026-12-15. Jangan menandai unrated
-   sebagai cleared tanpa patch atau waiver tertulis.
-3. Jalankan `composer audit --format=json` pada setiap perubahan lock dan
-   simpan output sebagai evidence.
+1. Beri verifikasi tersendiri untuk bump Filament 5.12.5 yang bersifat
+   insidental (panel admin, route, asset, action/CRUD).
+2. Jalankan `composer audit --locked --format=summary` pada setiap perubahan
+   lock; simpan output sebagai evidence.
+3. Audit ulang sebelum deploy produksi dan jangan memakai dokumen ini sebagai
+   klaim pemindaian live.

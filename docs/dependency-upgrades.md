@@ -1,7 +1,7 @@
 # Dependency dan upgrade
 
 Dokumen ini mencatat versi dependency current, upgrade yang ditunda, dan cara
-rollback. Diperbarui 7 Desember 2026. Tidak ada kredensial di dokumen ini.
+rollback. Diperbarui 8 Desember 2026. Tidak ada kredensial di dokumen ini.
 
 Cakupan: PHP/Composer, JavaScript/npm, dan Python/FastAPI di `datamining/`.
 
@@ -9,14 +9,14 @@ Cakupan: PHP/Composer, JavaScript/npm, dan Python/FastAPI di `datamining/`.
 
 | Kelompok | Status current |
 |---|---|
-| Laravel | 13.40.0 |
-| Filament | 5.11.1 |
-| Inertia server | 3.7.0 |
+| Laravel | 13.45.0 |
+| Filament | 5.12.5 |
+| Inertia server | 3.8.0 |
 | React / Inertia client | 19.3.1 / 3.11.0 |
-| PHPUnit | 13.4.6 |
+| PHPUnit | 13.5.1 |
 | Vite | 7.3.7 (Vite 8 ditunda) |
 | ESLint | 9.39.5 (ESLint 10 ditunda) |
-| OpenSpout | 4.32.0 (v5 ditunda) |
+| OpenSpout | 4.33.0 (v5 ditunda) |
 | Python data mining | 3.15.1 di image/CI |
 
 Metode: versi dibaca dari `composer.lock`, `package-lock.json`,
@@ -33,7 +33,7 @@ rilis.
 | PHP (platform pin) | 8.4.28 | `composer.json` `config.platform.php` |
 | PHP (image VPS) | 8.5.12 | `Dockerfile` (`php:8.5.12-fpm-alpine3.24`) |
 | PHP (CI) | 8.4 dan 8.5 | `.github/workflows/ci.yml` |
-| PHP (Android) | 8.4.28 | NativePHP binary 4.2.2 |
+| PHP (Android) | 8.4.28 | `nativephp/mobile` 4.9.0 |
 | Node (lokal) | 26.13.0 | `node -v` |
 | Node (engines) | `>=24.22.1` | `package.json` |
 | Node (CI) | 24 | `.github/workflows/ci.yml` `NODE_VERSION` |
@@ -48,15 +48,17 @@ memakai PHP 8.5.12. Perbedaan minor ini disengaja; jangan menurunkan constraint
 
 | Paket | Terpasang | Constraint | Status |
 |---|---|---|---|
-| `laravel/framework` | 13.40.0 | `^13.0` | current |
-| `filament/filament` | 5.11.1 | `^5.0` | current |
-| `inertiajs/inertia-laravel` | 3.7.0 | `^3.0` | current |
-| `livewire/livewire` | 4.4.8 | transitif | current |
-| `phpunit/phpunit` | 13.4.6 | dev | current |
-| `phpunit/php-code-coverage` | 14.5.1 | dev | current |
-| `nunomaduro/collision` | 8.9.5 | dev | current |
-| `phpstan/phpstan` | 2.3.5 | dev | current |
-| `openspout/openspout` | 4.32.0 | `^4.32` | **ditunda v5** |
+| `laravel/framework` | 13.45.0 | `^13.0` | current |
+| `filament/filament` | 5.12.5 | `^5.0` | current |
+| `inertiajs/inertia-laravel` | 3.8.0 | `^3.0` | current |
+| `livewire/livewire` | 4.4.12 | transitif | current |
+| `nativephp/mobile` | 4.9.0 | `4.9.0` (pin) | current |
+| `nativephp/mobile-ui` | 0.11.0 | `^0.11` | current |
+| `phpunit/phpunit` | 13.5.1 | dev | current |
+| `phpunit/php-code-coverage` | 14.6.0 | dev | current |
+| `nunomaduro/collision` | 8.9.6 | dev | current |
+| `phpstan/phpstan` | 2.4.0 | dev | current |
+| `openspout/openspout` | 4.33.0 | `^4.32` | **ditunda v5** |
 | `intervention/image-laravel` | 4.x | `^4.1` | current |
 | `tightenco/ziggy` | 2.x | `^2.6` | current |
 
