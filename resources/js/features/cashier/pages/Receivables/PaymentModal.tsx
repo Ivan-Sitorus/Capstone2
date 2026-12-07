@@ -9,7 +9,6 @@ import { X } from 'lucide-react';
 import CurrencyInput from '@/Components/Common/CurrencyInput';
 import { formatRupiah } from '@/helpers';
 import { toIdrInteger } from '@/lib/currency';
-import { BLUE, RED, SLATE_100, SLATE_200, SLATE_500, SLATE_700, SLATE_900, WHITE } from '@/theme';
 import type { Receivable, ReceivablePaymentMethod } from '@/types/models';
 
 interface PaymentFormData {
@@ -55,119 +54,41 @@ export default function PaymentModal({ order, onClose }: PaymentModalProps) {
     }
 
     return (
-        <div
-            style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 400,
-                background: 'rgba(15,23,42,0.45)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 16,
-            }}
-        >
-            <form
-                onSubmit={submit}
-                style={{
-                    width: '100%',
-                    maxWidth: 440,
-                    background: WHITE,
-                    borderRadius: 18,
-                    boxShadow: '0 16px 48px rgba(15,23,42,0.20)',
-                    overflow: 'hidden',
-                }}
-            >
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '18px 22px',
-                        borderBottom: `1px solid ${SLATE_200}`,
-                    }}
-                >
-                    <div>
-                        <div
-                            style={{
-                                fontSize: 17,
-                                fontWeight: 700,
-                                color: SLATE_900,
-                                fontFamily: '"DM Sans", system-ui',
-                            }}
-                        >
-                            Catat Pembayaran
-                        </div>
-                        <div style={{ fontSize: 12, color: SLATE_500, fontFamily: 'Outfit, system-ui' }}>
+        <div className="cashier-modal payment-modal">
+            <form onSubmit={submit} className="cashier-modal__dialog payment-modal__dialog" data-size="md">
+                <div className="cashier-modal__header">
+                    <div className="cashier-modal__heading">
+                        <span className="cashier-modal__title">Catat Pembayaran</span>
+                        <span className="cashier-modal__subtitle">
                             {order.order_code} · Sisa {formatRupiah(order.remaining_amount)}
-                        </div>
+                        </span>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Tutup"
-                        style={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: 8,
-                            border: 'none',
-                            background: SLATE_100,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: SLATE_500,
-                        }}
-                    >
+                    <button type="button" onClick={onClose} aria-label="Tutup" className="cashier-modal__close">
                         <X size={16} />
                     </button>
                 </div>
 
-                <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        <span
-                            style={{ fontSize: 12, fontWeight: 600, color: SLATE_700, fontFamily: 'Outfit, system-ui' }}
-                        >
-                            Jumlah (Rp)
-                        </span>
+                <div className="cashier-modal__body payment-modal__body">
+                    <label className="cashier-field">
+                        <span className="cashier-label">Jumlah (Rp)</span>
                         <CurrencyInput
+                            className="cashier-input"
                             value={form.data.amount}
                             onChange={(amount) => {
                                 form.setData('amount', amount);
                                 if (form.errors.amount) form.clearErrors('amount');
                             }}
                             aria-invalid={form.errors.amount ? 'true' : undefined}
-                            style={{
-                                height: 42,
-                                borderRadius: 10,
-                                border: `1px solid ${form.errors.amount ? RED : SLATE_200}`,
-                                padding: '0 12px',
-                                fontSize: 14,
-                                color: SLATE_900,
-                                outline: 'none',
-                            }}
                         />
-                        {form.errors.amount && <span style={{ fontSize: 12, color: RED }}>{form.errors.amount}</span>}
+                        {form.errors.amount && <span className="cashier-error">{form.errors.amount}</span>}
                     </label>
 
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        <span
-                            style={{ fontSize: 12, fontWeight: 600, color: SLATE_700, fontFamily: 'Outfit, system-ui' }}
-                        >
-                            Metode
-                        </span>
+                    <label className="cashier-field">
+                        <span className="cashier-label">Metode</span>
                         <select
+                            className="cashier-select"
                             value={form.data.payment_method}
                             onChange={(event) => form.setData('payment_method', toPaymentMethod(event.target.value))}
-                            style={{
-                                height: 42,
-                                borderRadius: 10,
-                                border: `1px solid ${SLATE_200}`,
-                                padding: '0 12px',
-                                fontSize: 14,
-                                color: SLATE_900,
-                                background: WHITE,
-                            }}
                         >
                             <option value="cash">Tunai</option>
                             <option value="qris">QRIS</option>
@@ -175,83 +96,40 @@ export default function PaymentModal({ order, onClose }: PaymentModalProps) {
                         </select>
                     </label>
 
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        <span
-                            style={{ fontSize: 12, fontWeight: 600, color: SLATE_700, fontFamily: 'Outfit, system-ui' }}
-                        >
-                            Tanggal Bayar
-                        </span>
+                    <label className="cashier-field">
+                        <span className="cashier-label">Tanggal Bayar</span>
                         <input
                             type="date"
+                            className="cashier-input"
                             value={form.data.payment_date}
                             onChange={(event) => form.setData('payment_date', event.target.value)}
-                            style={{
-                                height: 42,
-                                borderRadius: 10,
-                                border: `1px solid ${SLATE_200}`,
-                                padding: '0 12px',
-                                fontSize: 14,
-                                color: SLATE_900,
-                            }}
                         />
                     </label>
 
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        <span
-                            style={{ fontSize: 12, fontWeight: 600, color: SLATE_700, fontFamily: 'Outfit, system-ui' }}
-                        >
-                            Catatan (opsional)
-                        </span>
+                    <label className="cashier-field">
+                        <span className="cashier-label">Catatan (opsional)</span>
                         <input
                             type="text"
+                            className="cashier-input"
                             maxLength={255}
                             value={form.data.note}
                             onChange={(event) => form.setData('note', event.target.value)}
                             placeholder="Mis. dibayar sebagian"
-                            style={{
-                                height: 42,
-                                borderRadius: 10,
-                                border: `1px solid ${SLATE_200}`,
-                                padding: '0 12px',
-                                fontSize: 14,
-                                color: SLATE_900,
-                            }}
                         />
                     </label>
                 </div>
 
-                <div style={{ display: 'flex', gap: 10, padding: '0 22px 20px' }}>
+                <div className="cashier-modal__footer">
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={form.processing}
-                        style={{
-                            flex: 1,
-                            height: 42,
-                            borderRadius: 10,
-                            border: 'none',
-                            background: SLATE_100,
-                            color: SLATE_700,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                        }}
+                        className="cashier-btn"
+                        data-variant="secondary"
                     >
                         Batal
                     </button>
-                    <button
-                        type="submit"
-                        disabled={form.processing}
-                        style={{
-                            flex: 1,
-                            height: 42,
-                            borderRadius: 10,
-                            border: 'none',
-                            background: BLUE,
-                            color: WHITE,
-                            fontWeight: 700,
-                            cursor: form.processing ? 'not-allowed' : 'pointer',
-                        }}
-                    >
+                    <button type="submit" disabled={form.processing} className="cashier-btn">
                         {form.processing ? 'Menyimpan...' : 'Simpan Pembayaran'}
                     </button>
                 </div>

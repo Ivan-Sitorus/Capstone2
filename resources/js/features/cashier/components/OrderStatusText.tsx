@@ -26,9 +26,10 @@ export interface OrderStatusTextProps {
 
 export default function OrderStatusText({ status, className, style }: OrderStatusTextProps) {
     const meta = (status ? STATUS_META[status] : undefined) ?? { tone: 'neutral' as const, label: status ?? '-' };
+    const classes = className ? `order-status-text ${className}` : 'order-status-text';
 
     return (
-        <StatusText tone={meta.tone} className={className} style={{ fontWeight: 600, ...style }}>
+        <StatusText tone={meta.tone} className={classes} style={style}>
             {meta.label}
         </StatusText>
     );

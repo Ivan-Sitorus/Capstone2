@@ -143,6 +143,10 @@
     text-transform: capitalize;
 }
 
+.order-status-text {
+    font-weight: var(--weight-semibold);
+}
+
 /* ══ Modal ═════════════════════════════════════════════════════ */
 .cashier-modal {
     position: fixed;
@@ -238,6 +242,26 @@
 
 .cashier-modal__footer > .cashier-btn {
     flex: 1;
+}
+
+/* Receivables payment modal keeps the centered card at every breakpoint. */
+.cashier-modal.payment-modal {
+    align-items: center;
+    padding: var(--space-4);
+}
+
+.cashier-modal__dialog.payment-modal__dialog {
+    max-width: 440px;
+    max-height: calc(100dvh - 32px);
+    padding-bottom: 0;
+    border-radius: 18px;
+}
+
+/* Receivables payment modal: shared modal chrome with a tighter field stack. */
+.payment-modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
 }
 
 /* Mobile drawer/sheet overlays (formerly a separate mobile stylesheet). */
