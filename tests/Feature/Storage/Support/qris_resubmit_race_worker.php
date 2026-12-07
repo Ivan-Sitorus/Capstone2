@@ -62,11 +62,11 @@ try {
         'database.connections.sqlite.journal_mode' => 'WAL',
         'database.connections.sqlite.synchronous' => 'NORMAL',
         'database.connections.sqlite.transaction_mode' => 'IMMEDIATE',
-        'filesystems.disks.local.root' => $storageRoot,
+        'filesystems.disks.private.root' => $storageRoot,
     ]);
 
     DB::purge('sqlite');
-    Storage::forgetDisk('local');
+    Storage::forgetDisk('private');
     // Open and pragma the connection before the barrier so connection setup
     // does not skew the race.
     DB::connection('sqlite')->getPdo();

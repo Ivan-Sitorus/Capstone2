@@ -33,7 +33,7 @@ class QrisProofResubmitRaceTest extends TestCase
             throw new RuntimeException("Unable to create the race storage directory [{$this->storageRoot}].");
         }
 
-        config(['filesystems.disks.local.root' => $this->storageRoot]);
+        config(['filesystems.disks.private.root' => $this->storageRoot]);
         Storage::forgetDisk(UploadQrisProofAction::DISK);
     }
 

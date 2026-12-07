@@ -5,10 +5,13 @@ namespace Tests\Feature\Storage;
 use App\Services\MenuImageService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Storage\Support\RecordsStorageIo;
 use Tests\TestCase;
 
 class MenuImageServiceStorageTest extends TestCase
 {
+    use RecordsStorageIo;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -72,5 +75,54 @@ class MenuImageServiceStorageTest extends TestCase
             Storage::disk('media')->url('menus/foto.webp'),
             $service->getImageUrl('menus/foto.webp'),
         );
+    }
+
+    public function test_vercel_media_uploads_use_the_cloud_media_disk(): void
+    {
+        config(['profiles.active' => 'vercel']);
+
+        Storage::fake('media-s3', ['url' => 'https://cdn.example']);
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $service = app(MenuImageService::class);
+
+        $path = $service->convertAndStore(UploadedFile::fake()->image('menu.png', 1200, 900));
+
+        $this->assertNotNull($path);
+        Storage::disk('media-s3')->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
+        Storage::disk('local')->assertMissing($path);
+        $this->assertSame(
+            Storage::disk('media-s3')->url($path),
+            $service->getImageUrl($path),
+        );
+    }
+
+    public function test_replacement_writes_the_new_file_before_deleting_the_old_file(): void
+    {
+        $spy = $this->recordingDisk('media');
+
+        $spy->put('menus/old.webp', 'old');
+        $spy->operations = [];
+
+        $path = app(MenuImageService::class)->convertAndStore(
+            UploadedFile::fake()->image('menu.png', 1200, 900),
+            'menus/old.webp',
+        );
+
+        $this->assertNotNull($path);
+
+        $operations = array_column($spy->operations, 'operation');
+
+        $this->assertSame('put', $operations[0]);
+        $this->assertContains('delete', $operations);
+        $this->assertLessThan(
+            array_search('delete', $operations, true),
+            array_search('put', $operations, true),
+        );
+
+        Storage::disk('media')->assertMissing('menus/old.webp');
+        Storage::disk('media')->assertExists($path);
     }
 }

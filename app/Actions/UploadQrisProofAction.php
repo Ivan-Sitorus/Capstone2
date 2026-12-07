@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
 use App\Models\Order;
 use App\Support\Database\SqliteRetry;
+use App\Support\StorageUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,8 +17,10 @@ use Illuminate\Support\Facades\Storage;
  * Use case: menyimpan bukti QRIS dan menandai status bukti terkirim.
  *
  * Transaction: immediate transaction (SQLite BEGIN IMMEDIATE) with SqliteRetry
- * for idempotent busy retries. File disk ditulis dan dihapus di luar transaksi.
- * Side effects: orders, local disk `qris-proofs`.
+ * for idempotent busy retries. Berkas baru ditulis sebelum transaksi dan berkas
+ * lama dihapus setelah transaksi selesai; tidak ada I/O berkas di dalam
+ * transaksi. Disk mengikuti pemetaan logis `private` per profil.
+ * Side effects: orders, disk logis `private` (`qris-proofs`).
  * Caller: CustomerPaymentController, CashierOrderController.
  */
 class UploadQrisProofAction
@@ -25,10 +28,38 @@ class UploadQrisProofAction
     /** Batas jumlah pengunggahan ulang bukti QRIS. */
     public const MAX_RESUBMIT_ATTEMPTS = 3;
 
-    /** Disk privat: bukti tidak boleh bisa diakses lewat URL publik. */
-    public const DISK = 'local';
+    /**
+     * Nama fisik disk privat pada profil lokal. Pemanggil lama masih memakai
+     * konstanta ini; kode baru sebaiknya memakai disk() agar profil-aware.
+     */
+    public const DISK = 'private';
 
     public const DIRECTORY = 'qris-proofs';
+
+    /**
+     * Nama disk fisik untuk disk logis `private` pada profil aktif.
+     */
+    public static function disk(): string
+    {
+        return StorageUrl::disk(StorageUrl::PRIVATE);
+    }
+
+    /**
+     * URL bertanda tangan berumur pendek untuk satu berkas bukti.
+     */
+    public static function proofUrl(?string $path, ?int $ttlMinutes = null): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+
+        $ttlMinutes ??= (int) config(
+            'filesystems.signed_url_ttl.private',
+            StorageUrl::DEFAULT_TTL_MINUTES,
+        );
+
+        return StorageUrl::temporary($path, $ttlMinutes);
+    }
 
     public function handle(Request $request, Order $order): JsonResponse
     {
@@ -48,9 +79,11 @@ class UploadQrisProofAction
             ], 409);
         }
 
-        $path = $request->file('proof')->store(self::DIRECTORY, self::DISK);
+        $path = $request->file('proof')->store(self::DIRECTORY, self::disk());
 
         try {
+            $proofUrl = self::proofUrl($path);
+
             // The unit is idempotent: it re-reads the row, applies one guarded
             // update, and never touches the filesystem. BEGIN IMMEDIATE
             // serialises writers; SqliteRetry only retries SQLITE_BUSY.
@@ -115,24 +148,25 @@ class UploadQrisProofAction
                 ];
             }, 1));
         } catch (\Throwable $e) {
-            Storage::disk(self::DISK)->delete($path);
+            Storage::disk(self::disk())->delete($path);
 
             throw $e;
         }
 
         if ($result['outcome'] !== 'ok') {
-            Storage::disk(self::DISK)->delete($path);
+            Storage::disk(self::disk())->delete($path);
 
             return response()->json(['message' => $result['message']], 409);
         }
 
         if ($result['old_proof'] && $result['old_proof'] !== $path) {
-            Storage::disk(self::DISK)->delete($result['old_proof']);
+            Storage::disk(self::disk())->delete($result['old_proof']);
         }
 
         return response()->json([
             'message' => $result['message'],
             'order_code' => $result['order_code'],
+            'proof_url' => $proofUrl,
         ]);
     }
 }

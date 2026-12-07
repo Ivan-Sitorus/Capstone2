@@ -25,6 +25,8 @@ class StorageUrlTest extends TestCase
         $files = [
             base_path('app/Support/StorageUrl.php'),
             base_path('config/filesystems.php'),
+            base_path('app/Actions/UploadQrisProofAction.php'),
+            base_path('app/Services/CafeProfileService.php'),
             base_path('app/Services/MenuImageService.php'),
         ];
 

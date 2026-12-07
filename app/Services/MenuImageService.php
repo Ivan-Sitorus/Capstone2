@@ -10,7 +10,8 @@ use Intervention\Image\Laravel\Facades\Image;
 
 /**
  * Konversi gambar menu ke WebP pada disk logis `media`, termasuk penggantian
- * dan penghapusan berkas lama.
+ * dan penghapusan berkas lama. Berkas lama baru dihapus setelah berkas baru
+ * berhasil ditulis.
  *
  * Konversi membutuhkan GD/Imagick sehingga hanya dipanggil pada profil server;
  * profil Android mematikan capability image_upload dan tidak menjalankan
@@ -30,10 +31,6 @@ class MenuImageService
 
         $disk = Storage::disk(StorageUrl::disk(StorageUrl::MEDIA));
 
-        if ($oldPath && $disk->exists($oldPath)) {
-            $disk->delete($oldPath);
-        }
-
         $image = Image::decode($file);
         $image->scale(width: 800);
 
@@ -43,6 +40,12 @@ class MenuImageService
         $encoded = $image->encodeUsingFormat(Format::WEBP, quality: 70);
         $binary = base64_decode($encoded->toBase64());
         $disk->put($path, $binary);
+
+        // Hapus berkas lama hanya setelah berkas baru berhasil ditulis. Bila
+        // konversi/penulisan gagal, path lama di DB tetap memiliki berkasnya.
+        if ($oldPath && $oldPath !== $path && $disk->exists($oldPath)) {
+            $disk->delete($oldPath);
+        }
 
         return $path;
     }
