@@ -10,6 +10,9 @@
  | Capability keys adalah sumber kebenaran matriks fitur. Setiap profil wajib
  | memuat seluruh 13 key dengan boolean eksplisit. Key hilang/unknown atau
  | nilai non-boolean menggagalkan boot.
+ |
+ | Key harus sama persis dengan case `App\Enums\Capability`; enum adalah
+ | antarmuka typed, sedangkan bentuk config tetap string-keyed.
  */
 
 $active = env('APP_PROFILE');

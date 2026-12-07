@@ -2,6 +2,7 @@
 
 namespace App\Profiles;
 
+use App\Enums\Capability;
 use RuntimeException;
 
 /**
@@ -13,27 +14,6 @@ use RuntimeException;
  */
 final class ProfileManager
 {
-    /**
-     * Registry capability P0-03 / plan §5.3 (13 key, exact).
-     *
-     * @var list<string>
-     */
-    public const CAPABILITIES = [
-        'customer_web',
-        'customer_api',
-        'receipt',
-        'qris_proof',
-        'image_upload',
-        'exports',
-        'datamining_run',
-        'datamining_snapshot',
-        'filament',
-        'queue',
-        'scheduler',
-        'auth',
-        'admin_lite',
-    ];
-
     private readonly Profile $profile;
 
     /**
@@ -82,19 +62,23 @@ final class ProfileManager
     /**
      * Capability yang tidak terdaftar selalu false, bukan default terbuka.
      */
-    public function capability(string $capability): bool
+    public function capability(Capability|string $capability): bool
     {
-        if (! in_array($capability, self::CAPABILITIES, true)) {
+        $capability = is_string($capability)
+            ? Capability::tryFrom($capability)
+            : $capability;
+
+        if (! $capability instanceof Capability) {
             return false;
         }
 
-        return $this->matrix[$this->profile->value][$capability];
+        return $this->matrix[$this->profile->value][$capability->value];
     }
 
     /**
      * Alias eksplisit untuk pemakaian di gate UI/service.
      */
-    public function can(string $capability): bool
+    public function can(Capability|string $capability): bool
     {
         return $this->capability($capability);
     }
@@ -114,6 +98,7 @@ final class ProfileManager
     private static function validateMatrix(array $matrix): array
     {
         $profiles = Profile::values();
+        $capabilitiesRegistry = Capability::values();
         $unknownProfiles = array_diff(array_keys($matrix), $profiles);
         $missingProfiles = array_diff($profiles, array_keys($matrix));
 
@@ -145,14 +130,14 @@ final class ProfileManager
                 throw new RuntimeException("Capabilities for profile [{$profile}] must be an array.");
             }
 
-            $unknown = array_diff(array_keys($capabilities), self::CAPABILITIES);
-            $missing = array_diff(self::CAPABILITIES, array_keys($capabilities));
+            $unknown = array_diff(array_keys($capabilities), $capabilitiesRegistry);
+            $missing = array_diff($capabilitiesRegistry, array_keys($capabilities));
 
             if ($unknown !== [] || $missing !== []) {
                 throw new RuntimeException(sprintf(
                     'Capability matrix for profile [%s] must contain exactly the %d registered capabilities. Unknown: [%s]; missing: [%s].',
                     $profile,
-                    count(self::CAPABILITIES),
+                    count($capabilitiesRegistry),
                     implode(', ', $unknown),
                     implode(', ', $missing),
                 ));
@@ -160,7 +145,7 @@ final class ProfileManager
 
             $normalized = [];
 
-            foreach (self::CAPABILITIES as $capability) {
+            foreach ($capabilitiesRegistry as $capability) {
                 $value = $capabilities[$capability];
 
                 if (! is_bool($value)) {

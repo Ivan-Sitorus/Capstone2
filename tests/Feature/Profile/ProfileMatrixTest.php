@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Profile;
 
+use App\Enums\Capability;
 use App\Profiles\Profile;
 use App\Profiles\ProfileManager;
 use RuntimeException;
@@ -22,7 +23,7 @@ class ProfileMatrixTest extends TestCase
             $this->assertIsArray($capabilities);
 
             $this->assertEqualsCanonicalizing(
-                ProfileManager::CAPABILITIES,
+                Capability::values(),
                 array_keys($capabilities),
                 "Profile [{$profile->value}] must contain exactly the registered capabilities.",
             );
