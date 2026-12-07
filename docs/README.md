@@ -24,9 +24,9 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`README.md`](../README.md) | Tech Writer | current | 2026-12-07 | Fakta stack, 3 profil, quickstart |
 | [`CLAUDE.md`](../CLAUDE.md) | Tech Writer | current | 2026-12-07 | Aturan proyek untuk agen/kontributor |
 | [`architecture.md`](architecture.md) | Tech Lead | current | 2026-12-08 | Ringkasan arsitektur + pintu masuk ADR dan dokumen detail |
-| [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-07 | Indeks 3 profil |
+| [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-08 | Indeks 3 profil; status Android/Vercel diselaraskan dengan bukti 2026-12-08 |
 | [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-07 | Runbook VPS; **UNVERIFIED LIVE** |
-| [`deployment/vercel.md`](deployment/vercel.md) | DevOps | blocked | 2026-12-07 | Turso/storage/daemon belum |
+| [`deployment/vercel.md`](deployment/vercel.md) | DevOps | blocked | 2026-12-08 | Tidak ada runtime PHP resmi; semua driver Turso gagal; single-writer vs serverless |
 | [`deployment/android.md`](deployment/android.md) | Android + Security | draft | 2026-12-08 | Toolchain siap; APK debug terverifikasi statis; verifikasi device pending |
 | [`deployment/datamining-api-security.md`](deployment/datamining-api-security.md) | Security | current | 2026-12-07 | Kontrak FastAPI stateless |
 | [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-07 | SQLite/libSQL, PRAGMA, dialect |
@@ -38,7 +38,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
 | [`security/secrets.md`](security/secrets.md) | Security + Tech Lead | current | 2026-12-07 | Matriks secret, rotasi, least privilege; bukan rotasi live |
 | [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-07 | Threat model 3 profil + PII/retensi; bukan audit live |
-| [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-07 | Sign-off D8; **Android BLOCKED**, belum ditandatangani |
+| [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-08 | Sign-off D8; APK debug terpasang di SM-T225; acceptance on-device pending; belum ditandatangani |
 | [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-07 | Runbook insiden; drill belum |
 | [`security/advisories.md`](security/advisories.md) | Security + Backend Lead | current | 2026-12-08 | Audit `b19b08d`: 0 advisory; Filament 5.12.5 dari re-resolve P7-00 (insidental) |
 | [`operations/README.md`](operations/README.md) | DevOps + Tech Writer | draft | 2026-12-07 | Indeks operasi/on-call; **UNVERIFIED LIVE** |

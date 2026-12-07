@@ -1,8 +1,11 @@
 # Deployment Vercel (`vercel`)
 
-Status: **DRAFT / BLOCKED — belum ada deployment.** Profil `vercel` masih
-memiliki blocker kode dan gate. Jangan mengaktifkan profil ini di produksi
-sampai seluruh gate di §9 ditutup.
+Status: **DRAFT / BLOCKED — belum ada deployment, dan blocker sekarang
+terukur.** Vercel tidak diblokir karena belum dicoba, tetapi karena tidak ada
+runtime PHP resmi, tidak ada driver Turso/libSQL yang lolos integritas
+data/transaksi, dan aplikasi single-writer tidak cocok dengan serverless
+multi-instance. Jangan mengaktifkan profil ini di produksi sampai seluruh gate
+di §9 ditutup.
 
 Profil ini memakai database Turso/libSQL remote, object storage S3-compatible,
 dan container web FrankenPHP. Filesystem container bersifat ephemeral: tidak
@@ -10,15 +13,38 @@ ada SQLite file, `storage:link`, atau file bisnis di container.
 
 ## 1. Blocker saat ini
 
-| Blocker | Bukti | Pemilik |
+**Runtime.** Tidak ada runtime PHP resmi di Vercel (runtime resmi: Node, Bun,
+Python, Rust, Go, Ruby, Wasm, Edge, Container). Runtime komunitas `vercel-php`
+sudah **archived** dan tidak didukung Vercel; opsi resmi satu-satunya adalah
+Container runtime yang masih **Beta**.
+
+**Driver Turso/libSQL.** Semua kandidat gagal pada pengujian yang dapat
+diulang. Angka dan reproduksi ada di `.omo/evidence/P6-02b/` dan
+`.omo/evidence/P6-02c/`.
+
+**Model writer.** Aplikasi dirancang satu writer (SQLite `BEGIN IMMEDIATE`,
+lock stok/order, retry `SQLITE_BUSY`); Vercel menjalankan banyak instance
+serverless tanpa koordinasi writer.
+
+| Blocker | Bukti terukur | Pemilik |
 |---|---|---|
-| Driver libSQL/Turso belum terpasang | `composer.json` tidak memuat paket driver; `config/database.php` hanya menyediakan slot `libsql` | P1-14/P6 |
-| `phpunit.turso.xml` belum pernah PASS | CI `turso` job berstatus **BLOCKED** tanpa secret + extension + driver | P1-14/P9-05 |
+| Tidak ada runtime PHP resmi | Runtime resmi Vercel tanpa PHP; `vercel-php` **archived**; Container runtime **Beta** | DevOps/P6 |
+| Driver native libSQL merusak data | Spike P6-02b: TEXT berbentuk base64 (`dGVzdDEyMw==`) menjadi 5 byte biner; `BEGIN IMMEDIATE` diabaikan; `DB::statement()` mengembalikan `false` padahal statement sukses | DB Engineer/G1 |
+| Paket resmi tidak mendukung repo ini | `turso/libsql-laravel` membatasi `illuminate/database` ke major 11 atau 12; repo ini Laravel 13, jadi paket tidak dapat dipasang | DB Engineer/G1 |
+| Fork komunitas L13 rusak | `Ben52/libsql-laravel`: crash `0xC0000005` pada string `"0"` dan `""`; teks non-ASCII (`café`, `日本語`, `🚀`) disimpan sebagai BLOB; JSON-shaped TEXT di-auto-decode. Patch CharBox hanya memperbaiki `"0"`/`""`, bukan non-ASCII/JSON | DB Engineer/G1 |
+| HTTP driver belum aman | `mis3085/turso-laravel` v2.0.1 memakai predikat `ctype_print` yang sama: non-ASCII menjadi BLOB; transaksi tersebar di beberapa request HTTP dan semantik `BEGIN IMMEDIATE`-nya belum terbukti | DB Engineer/G1 |
+| Single-writer vs serverless | Desain aplikasi satu writer; Vercel multi-instance tanpa lock koordinasi | Tech Lead/DB |
+| Contract suite Turso belum pernah PASS | `phpunit.turso.xml` tidak dijalankan karena tidak ada driver yang layak diuji | P1-14/P9-05 |
 | Adapter S3/R2 belum terpasang | `config/filesystems.php` sudah memetakan disk logis, tetapi `league/flysystem-aws-s3-v3` belum menjadi dependency | P4-08/P6 |
 | Image Vercel belum SQLite/libSQL-only | `Dockerfile.vercel` masih memasang driver SQL legacy dan default `SESSION_DRIVER=database`/`CACHE_STORE=database` | P6 |
 | `vercel.json` belum punya daemon | Hanya service `web` dan `mining`; tidak ada worker/scheduler | P6 |
 | Template env Vercel masih lama | `.env.vercel.example` masih memuat konfigurasi pra-modernisasi dan tidak boleh dipakai | P6-09 |
 | Tidak ada project/token Vercel | Tidak ada kredensial di repo | DevOps |
+
+Tidak ada workaround yang diizinkan memakai driver di atas. Driver yang gagal
+pada TEXT non-ASCII, JSON, `"0"`/`""`, atau `BEGIN IMMEDIATE` akan merusak data
+POS; itu bukan kompromi yang boleh diambil. Container runtime (Beta) juga belum
+diuji dengan driver mana pun.
 
 `.env.vercel.example` **bukan** dokumen dan tidak diubah oleh P9-01. Koreksi
 template itu adalah pekerjaan P6-09. Sampai selesai, jangan menyalin file
@@ -218,8 +244,10 @@ dashboard Vercel.
 
 | Gate | Status | Blocker |
 |---|---|---|
-| G1 spike driver libSQL/Turso | **BLOCKED** | driver belum terpasang |
-| Turso contract suite | **BLOCKED** | secret + extension + driver |
+| Runtime PHP Vercel | **BLOCKED** | tidak ada runtime PHP resmi; `vercel-php` arsip; Container runtime Beta |
+| G1 spike driver libSQL/Turso | **BLOCKED (terukur)** | native ext: base64 TEXT rusak, `BEGIN IMMEDIATE` diabaikan, `DB::statement()` false; paket resmi: butuh `illuminate/database` 11–12; fork L13: crash `"0"`/`""`, non-ASCII BLOB, JSON auto-decode; HTTP: non-ASCII BLOB, transaksi belum terbukti |
+| Turso contract suite | **BLOCKED** | tidak ada driver kandidat yang lolos; `phpunit.turso.xml` belum dijalankan |
+| Model writer | **BLOCKED** | single-writer vs multi-instance serverless |
 | Storage S3/R2 adapter | **BLOCKED** | `league/flysystem-aws-s3-v3` belum ada |
 | `vercel.json` daemon | **BELUM** | schema/kuota belum diverifikasi |
 | P6-02 deploy preview/production | **BLOCKED** | project/token Vercel |

@@ -1,16 +1,22 @@
 # Risk acceptance Android no-login (D8)
 
-Status: **BELUM DITANDATANGANI — ANDROID BLOCKED.**
-Owner: Security + Tech Lead. Last verified: 2026-12-07.
+Status: **BELUM DITANDATANGANI — acceptance on-device masih pending.**
+Owner: Security + Tech Lead. Last verified: 2026-12-08.
 
 Dokumen ini adalah lembar **risk acceptance operasional** untuk keputusan D8:
 Android v1 tidak memakai login/PIN aplikasi dan mengandalkan lock OS/DPC.
 Dokumen ini bukan kontrol keamanan, bukan bukti bahwa Android aman, dan tidak
 boleh dipakai untuk menyebut Android “secure”.
 
-Android saat ini **BLOCKED**: `nativephp/mobile` belum terpasang, belum ada
-APK, belum ada perangkat Android 13+ yang diuji, dan belum ada tanda tangan
-sign-off. Lihat [`../deployment/android.md`](../deployment/android.md) dan
+Build Android sudah berjalan: toolchain Android sudah ter-provision,
+`nativephp/mobile` 4.9.0 + `nativephp/mobile-ui` 0.11.0 terpasang, dan APK
+debug sudah dibangun, diverifikasi secara statis, serta di-install di perangkat
+uji Samsung SM-T225. Laravel boot di PHP 8.4.28 embedded (ICU) dan 31 tabel
+termigrasi. Yang belum selesai adalah **acceptance on-device**: seed data dan
+start URL sedang diperbaiki di P7-03, dan performance gate, cut-list, release
+signing, serta sign-off no-login masih pending. Dokumen ini **tidak**
+menyatakan risiko diterima; keputusan itu milik P7-09. Lihat
+[`../deployment/android.md`](../deployment/android.md) dan
 [`threat-model.md`](threat-model.md).
 
 ## 1. Keputusan yang diminta
@@ -38,13 +44,26 @@ Jika salah satu kondisi tidak dapat dipenuhi, Android **tidak boleh dirilis**.
 
 | Item | Status |
 |---|---|
-| Profil | `android`, satu tablet, Android 13+ (API 33+), arm64, RAM 4 GB |
-| NativePHP | belum terpasang; P7-00/P7-02 belum |
-| Preflight P7-01 | **CONDITIONAL** — registry/manifest OK; artefak terpasang (`php -v`/`php -m`) belum diverifikasi |
-| APK release | **BLOCKED** — belum dibangun, belum ditandatangani, belum diuji |
-| Perangkat fisik | belum tersedia; tidak ada uji lock/DPC/FBE/ADB |
+| Profil | `android`, satu tablet operasional, Android 13+ (API 33+), arm64-v8a |
+| Perangkat uji | Samsung **SM-T225** (Galaxy Tab A7 Lite), **Android 14 (SDK 34)**, security patch **2025-05-01**, RAM **2,82 GB**, storage bebas **7 GB**, **arm64-v8a** |
+| NativePHP | 4.9.0 + `mobile-ui` 0.11.0 terpasang; PHP 8.4.28 embedded + ICU |
+| Preflight P7-01 | **PASS manifest-level** — registry/manifest OK; artefak terpasang dan hash-verified di P7-02 |
+| APK | **debug APK** built + verifikasi statis + terpasang di SM-T225; cold start 4,2 s; 31 tabel termigrasi; release signing **BELUM** |
+| Acceptance on-device | **PENDING** — seed/start URL (P7-03), performance gate, cut-list, release signing |
+| Uji lock/DPC/FBE/backup | **BELUM** |
 | Sign-off | **BELUM ADA** |
 | Gate | G-SEC-01/G7 belum lulus |
+
+Fakta perangkat terukur (2026-12-08) menajamkan risiko, bukan menerimanya:
+
+- Security patch **2025-05-01** — perangkat tidak menerima patch Android
+  terbaru; jangan menganggap OS sudah ter-harden.
+- RAM **2,82 GB** di bawah target 4 GB di §5. Hasil performance gate harus
+  dilaporkan apa adanya; jangan menurunkan ambang atau mengganti perangkat
+  supaya “lulus”.
+- Storage bebas **7 GB** membatasi backup lokal (satu salinan DB + retensi).
+- APK yang terpasang adalah **debug**; uji lock/DPC/FBE/backup dan APK rilis
+  bertanda tangan belum ada.
 
 Kode yang relevan:
 
@@ -82,7 +101,11 @@ API `/api/pesanan*`, struk publik, upload QRIS/gambar, export, dan menjalankan
 data mining. Route tersebut tidak didaftarkan atau dimatikan capability;
 kebocoran route harus dianggap bug dan menghentikan rilis.
 
-## 4. Risiko yang diterima
+## 4. Risiko yang diajukan untuk diterima
+
+Tabel ini adalah kandidat risiko yang diminta untuk diterima pada sign-off
+P7-09, bukan status “accepted”. Selama kolom tanda tangan di §9.3 kosong,
+risiko belum diterima.
 
 | ID | Risiko | Dampak | Kontrol kompensasi | Kondisi penerimaan | Residual |
 |---|---|---|---|---|---|
@@ -99,8 +122,8 @@ kontrol aplikasi yang mengurangi ini; hanya lock OS/DPC dan pengawasan fisik.
 
 ## 5. Persyaratan lock perangkat dan kiosk
 
-Semua item wajib lulus sebelum sign-off. `[PERLU VERIFIKASI]` sampai ada
-perangkat/APK.
+Semua item wajib lulus sebelum sign-off. `[PERLU VERIFIKASI]` sampai ada bukti
+uji di perangkat; APK debug sudah terpasang, tetapi uji belum dijalankan.
 
 | Persyaratan | Target | Cara verifikasi |
 |---|---|---|
@@ -122,6 +145,10 @@ Catatan: `adb backup` sudah deprecated di Android 12+ dan dapat berbeda antar
 vendor. Jika command tidak tersedia, verifikasi `allowBackup=false` dari
 manifest APK dan uji ekstraksi dengan tool vendor/MDM. Jangan menganggap
 ketiadaan command sebagai bukti aman.
+
+Catatan perangkat uji: SM-T225 yang diukur adalah Android 14 (SDK 34),
+arm64-v8a, RAM 2,82 GB — di bawah target 4 GB. Target tidak diturunkan; hasil
+gate dilaporkan apa adanya dan keputusan device ada di P7-09.
 
 ## 6. `APP_KEY` Android
 
@@ -176,7 +203,9 @@ Ringkasan; prosedur lengkap di [`incident-response.md`](incident-response.md).
 ### 9.1 Prasyarat teknis
 
 - [ ] APK release build tersedia; versi, hash SHA-256, dan signature dicatat.
+  (Saat ini baru APK debug; release signing pending.)
 - [ ] Perangkat Android 13+ (API 33+) terdaftar dengan asset ID.
+  (SM-T225 tersedia; asset ID belum dicatat.)
 - [ ] Lock OS aktif, timeout ≤5 menit, PIN/biometric kuat.
 - [ ] Kiosk/DPC/lock task diuji: home/back/recents diblokir, idle kembali ke lock.
 - [ ] FBE aktif (`ro.crypto.state=encrypted`).
@@ -226,7 +255,7 @@ lampiran bukti (APK/hash, device, uji lock, backup) tersedia. Dokumen ini
   - route pelanggan/API diaktifkan di Android;
   - PIN/login/biometric atau SQLCipher ditambahkan;
   - perubahan arsitektur/auth yang memengaruhi D8.
-- Sign-off yang kedaluwarsa berarti Android **BLOCKED** sampai review baru.
+- Sign-off yang kedaluwarsa berarti Android ditahan sampai review baru.
 - Pencabutan: Product/Operator atau Security dapat mencabut kapan saja dengan
   catatan tertulis; rilis Android ditahan sampai risiko diterima ulang.
 - Dokumen ini tidak mengubah plan. Keputusan D8 tetap berlaku sebagai
@@ -238,6 +267,7 @@ lampiran bukti (APK/hash, device, uji lock, backup) tersedia. Dokumen ini
 |---|---|
 | Keputusan arsitektur D8 | Tercatat |
 | Sign-off operasional | **BELUM ADA** |
-| APK/perangkat | **BLOCKED** |
+| APK/perangkat | **APK debug terpasang di SM-T225; release signing BELUM** |
+| Acceptance on-device | **PENDING** — seed/start URL (P7-03), performance gate, cut-list |
 | Uji lock/DPC/FBE/backup | **BELUM** |
-| Review berikutnya | Setelah P7-00/P7-02/P7-09 atau paling lambat 6 bulan setelah sign-off |
+| Review berikutnya | Setelah P7-03/P7-09 atau paling lambat 6 bulan setelah sign-off |
