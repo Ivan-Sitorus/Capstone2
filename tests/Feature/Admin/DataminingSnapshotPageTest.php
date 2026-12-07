@@ -78,7 +78,7 @@ class DataminingSnapshotPageTest extends TestCase
             ->assertSee('100 transaksi dibaca');
     }
 
-    public function test_snapshot_page_renders_the_selected_snapshot_from_query_string(): void
+    public function test_snapshot_page_renders_the_selected_snapshot_from_public_id_query_string(): void
     {
         $older = $this->createRun(
             'association',
@@ -97,18 +97,43 @@ class DataminingSnapshotPageTest extends TestCase
             ->assertSee('Snapshot terbaru')
             ->assertDontSee('Asosiasi Menu');
 
-        Livewire::withQueryParams(['run' => (string) $older->id])
-            ->test(DataminingSnapshotPage::class)
-            ->assertOk()
-            ->assertSee('Asosiasi Menu')
-            ->assertSee('Snapshot dipilih')
-            ->assertDontSee('Prediksi Menu');
-
         Livewire::withQueryParams(['run' => (string) $newer->public_id])
             ->test(DataminingSnapshotPage::class)
             ->assertOk()
             ->assertSee('Prediksi Menu')
             ->assertSee('Snapshot dipilih');
+
+        Livewire::withQueryParams(['run' => (string) $older->public_id])
+            ->test(DataminingSnapshotPage::class)
+            ->assertOk()
+            ->assertSee('Asosiasi Menu')
+            ->assertSee('Snapshot dipilih')
+            ->assertDontSee('Prediksi Menu');
+    }
+
+    public function test_numeric_run_query_does_not_resolve_a_snapshot(): void
+    {
+        $older = $this->createRun(
+            'association',
+            DataminingWidgetFixtures::association(),
+            '2026-12-01 10:00:00',
+        );
+        $newer = $this->createRun(
+            'prediction',
+            DataminingWidgetFixtures::menuPrediction(),
+            '2026-12-02 10:00:00',
+        );
+
+        Livewire::withQueryParams(['run' => (string) $older->id])
+            ->test(DataminingSnapshotPage::class)
+            ->assertOk()
+            ->assertSee('Prediksi Menu')
+            ->assertSee('Snapshot terbaru')
+            ->assertDontSee('Asosiasi Menu')
+            ->assertDontSee('Snapshot dipilih');
+
+        $this->assertNotSame((string) $older->id, (string) $older->public_id);
+        $this->assertNotSame((string) $newer->id, (string) $newer->public_id);
     }
 
     public function test_android_snapshot_page_has_no_chart_spec_image_or_run_export_import_controls(): void

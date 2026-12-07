@@ -390,10 +390,6 @@ class DataminingSnapshotPage extends Page
 
         $query = $this->completedRunsQuery();
 
-        if (ctype_digit($requested)) {
-            return $query->whereKey((int) $requested)->first();
-        }
-
         return $query->where('public_id', $requested)->first();
     }
 

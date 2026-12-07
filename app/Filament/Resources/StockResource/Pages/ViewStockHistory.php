@@ -18,7 +18,7 @@ class ViewStockHistory extends ListRecords
 
     public function mount(): void
     {
-        $this->ingredient = Ingredient::findOrFail(request()->route('record'));
+        $this->ingredient = Ingredient::where('public_id', request()->route('record'))->firstOrFail();
         parent::mount();
     }
 
