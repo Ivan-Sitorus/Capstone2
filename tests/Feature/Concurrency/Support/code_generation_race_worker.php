@@ -10,9 +10,11 @@ use App\Models\IngredientBatch;
 use App\Models\Order;
 use App\Models\StockAdjustment;
 use App\Services\StockReconciliationService;
+use App\Support\CodeGenerator;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 $scenario = $argv[1] ?? '';
 $databasePath = $argv[2] ?? '';
@@ -104,6 +106,65 @@ try {
                 'quantity_after' => 0,
                 'adjusted_at' => now(),
             ]);
+            break;
+
+        case 'generator-order':
+            $generatedCode = CodeGenerator::create(
+                CodeGenerator::ORDER,
+                static function (string $code): string {
+                    DB::table('orders')->insert([
+                        'order_code' => $code,
+                        'status' => OrderStatus::Pending->value,
+                        'order_type' => OrderType::Cashier->value,
+                        'receipt_token' => (string) Str::uuid(),
+                        'total_amount' => 10_000,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    return $code;
+                },
+            );
+            break;
+
+        case 'generator-batch':
+            $generatedCode = CodeGenerator::create(
+                CodeGenerator::BATCH,
+                static function (string $code) use ($ingredientId): string {
+                    DB::table('ingredient_batches')->insert([
+                        'ingredient_id' => $ingredientId,
+                        'quantity' => 1,
+                        'batch_code' => $code,
+                        'total_cost' => 1_000,
+                        'payment_status' => PaymentStatus::Unpaid->value,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    return $code;
+                },
+            );
+            break;
+
+        case 'generator-adjustment':
+            $generatedCode = CodeGenerator::create(
+                CodeGenerator::ADJUSTMENT,
+                static function (string $code) use ($ingredientId): string {
+                    DB::table('stock_adjustments')->insert([
+                        'code' => $code,
+                        'ingredient_id' => $ingredientId,
+                        'adjustment_type' => AdjustmentType::Decrease->value,
+                        'quantity' => -1,
+                        'quantity_before' => 0,
+                        'quantity_after' => 0,
+                        'adjusted_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    return $code;
+                },
+            );
             break;
 
         default:

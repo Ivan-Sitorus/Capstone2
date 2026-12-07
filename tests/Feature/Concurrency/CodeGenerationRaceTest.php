@@ -11,12 +11,13 @@ use Tests\TestCase;
 /**
  * Multi-process SQLite race harness for the three code generators.
  *
- * Skipped by default (RUN_RACE_TESTS=1 enables it). On the current P1 code the
- * adjustment scenario is expected to fail: generateAdjustmentCode() derives
- * the next suffix from COUNT(*) while the unique index rejects duplicate
- * codes. Order and batch already use MAX(SUBSTR) plus unique retry, but remain
- * covered so retry storms or format regressions are visible. Production code
- * is intentionally untouched; P2-05/P2-10 own the fix and wiring.
+ * Skipped by default (RUN_RACE_TESTS=1 enables it). The original P1-07
+ * scenarios cover the model/service call sites; the adjustment scenario still
+ * uses the pre-P2-10 COUNT(*) generator and is expected to fail until P2-10
+ * wires the service. P2-05 adds generator-* scenarios that call
+ * App\Support\CodeGenerator directly (generate + insert in one BEGIN
+ * IMMEDIATE transaction) so the reusable generator can be proven before the
+ * call-site wiring lands.
  *
  * RACE_WORKERS may lower the worker count for local diagnosis; the default and
  * evidence target is 20 separate PHP processes.
@@ -93,6 +94,45 @@ class CodeGenerationRaceTest extends TestCase
         $this->assertRaceOutcome(
             race: $race,
             scenario: 'adjustment',
+            table: 'stock_adjustments',
+            column: 'code',
+            pattern: '/^ADJ-\d{6}-\d+$/',
+        );
+    }
+
+    public function test_generator_order_codes_are_unique_across_concurrent_workers(): void
+    {
+        $race = $this->runRace('generator-order');
+
+        $this->assertRaceOutcome(
+            race: $race,
+            scenario: 'generator-order',
+            table: 'orders',
+            column: 'order_code',
+            pattern: '/^ORD-\d{6}-\d{4}$/',
+        );
+    }
+
+    public function test_generator_batch_codes_are_unique_across_concurrent_workers(): void
+    {
+        $race = $this->runRace('generator-batch');
+
+        $this->assertRaceOutcome(
+            race: $race,
+            scenario: 'generator-batch',
+            table: 'ingredient_batches',
+            column: 'batch_code',
+            pattern: '/^BAT-\d{6}-\d{3}$/',
+        );
+    }
+
+    public function test_generator_adjustment_codes_are_unique_across_concurrent_workers(): void
+    {
+        $race = $this->runRace('generator-adjustment');
+
+        $this->assertRaceOutcome(
+            race: $race,
+            scenario: 'generator-adjustment',
             table: 'stock_adjustments',
             column: 'code',
             pattern: '/^ADJ-\d{6}-\d+$/',
