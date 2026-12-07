@@ -11,9 +11,18 @@ name: minepos-vps
 #
 # `app` tetap menjalankan NGINX + PHP-FPM lewat Supervisor dari Dockerfile
 # existing. TLS dan reverse proxy berada di host, diteruskan ke
-# 127.0.0.1:${MINEPOS_APP_PORT:-8080}. Database hanya ada di volume
-# `minepos-data:/data`; upload/privat/ekspor ada di volume `minepos-storage`;
-# backup host di ${MINEPOS_BACKUP_PATH:-/srv/minepos/backups}.
+# 127.0.0.1:${MINEPOS_APP_PORT:-8080}. Container app TIDAK menangani TLS.
+#
+# Pilih salah satu untuk TLS host-level (lihat docker/host/README.md):
+#   1) Caddy di host (disarankan): pasang docker/host/Caddyfile, lalu reload
+#      Caddy. Caddy meneruskan ke 127.0.0.1:${MINEPOS_APP_PORT:-8080}.
+#   2) Profil compose `host-proxy` (Linux, network_mode host):
+#      docker compose -f docker-compose.vps.yml --profile host-proxy up -d caddy
+# Jangan jalankan keduanya sekaligus di port 80/443.
+#
+# Database hanya ada di volume `minepos-data:/data`; upload/privat/ekspor ada
+# di volume `minepos-storage`; backup host di
+# ${MINEPOS_BACKUP_PATH:-/srv/minepos/backups}.
 #
 # `datamining` (FastAPI) opsional: aktifkan dengan `--profile mining`.
 # Hanya ada SATU service scheduler, menjalankan `schedule:work`; jangan
@@ -31,6 +40,10 @@ x-vps-app-env: &vps-app-env
     APP_DEBUG: 'false'
     APP_PROFILE: 'vps'
     APP_URL: '${APP_URL:-https://pos.example.com}'
+    # Proxy host meneruskan X-Forwarded-*. 127.0.0.1/::1 untuk proxy yang
+    # terhubung langsung ke loopback; 172.28.0.1 adalah gateway bridge
+    # `minepos` yang terlihat app saat host menghubungi port publish Docker.
+    TRUSTED_PROXIES: '${TRUSTED_PROXIES:-127.0.0.1,::1,172.28.0.1}'
     LOG_CHANNEL: 'stderr'
     LOG_LEVEL: '${LOG_LEVEL:-warning}'
     DB_CONNECTION: 'sqlite'
@@ -95,6 +108,30 @@ services:
             start_period: 30s
         restart: unless-stopped
         stop_grace_period: 30s
+        logging: *vps-logging
+
+    caddy:
+        # Opsional: profil `host-proxy` untuk TLS reverse proxy sebagai
+        # container. Terminasi TLS tetap di luar container app. `network_mode:
+        # host` diperlukan agar target 127.0.0.1:8080 di docker/host/Caddyfile
+        # mencapai port publish loopback app. Hanya untuk VPS Linux.
+        # Jika Caddy dijalankan langsung di host, jangan aktifkan profil ini.
+        profiles:
+            - host-proxy
+        image: '${CADDY_IMAGE:-caddy:2-alpine}'
+        network_mode: host
+        environment:
+            MINEPOS_DOMAIN: '${MINEPOS_DOMAIN:-pos.example.com}'
+            MINEPOS_APP_PORT: '${MINEPOS_APP_PORT:-8080}'
+        volumes:
+            - './docker/host/Caddyfile:/etc/caddy/Caddyfile:ro'
+            # Sertifikat dan state ACME harus persisten.
+            - 'caddy-data:/data'
+            - 'caddy-config:/config'
+        depends_on:
+            app:
+                condition: service_healthy
+        restart: unless-stopped
         logging: *vps-logging
 
     worker:
@@ -227,9 +264,19 @@ services:
 networks:
     minepos:
         driver: bridge
+        # Subnet tetap agar gateway 172.28.0.1 stabil untuk TRUSTED_PROXIES.
+        # Ubah subnet dan TRUSTED_PROXIES bersamaan bila terjadi konflik.
+        ipam:
+            config:
+                - subnet: '172.28.0.0/24'
+                  gateway: '172.28.0.1'
 
 volumes:
     minepos-data:
         driver: local
     minepos-storage:
+        driver: local
+    caddy-data:
+        driver: local
+    caddy-config:
         driver: local
