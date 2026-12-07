@@ -59,11 +59,13 @@ class IngredientBatchCodeTest extends TestCase
         ))->setIndex($index)->setColumns($columns);
     }
 
-    private function runBatchCodeMigration(): void
+    /**
+     * P2-02 archived the data migration; `minepos:normalize-batch-codes` is the
+     * supported repair path on the current create-only migration baseline.
+     */
+    private function runBatchCodeNormalization(): void
     {
-        $migration = require database_path('migrations/2026_10_30_000001_normalize_ingredient_batch_codes.php');
-
-        $migration->up();
+        $this->artisan('minepos:normalize-batch-codes')->assertExitCode(0);
     }
 
     private function insertLegacyBatch(string $code): int
@@ -190,46 +192,46 @@ class IngredientBatchCodeTest extends TestCase
         $this->assertSame(1, $attempts);
     }
 
-    public function test_migration_renames_bch_rows_and_pads_suffixes(): void
+    public function test_normalize_command_renames_bch_rows_and_pads_suffixes(): void
     {
         $unpadded = $this->insertLegacyBatch('BCH-010726-1');
         $twoDigits = $this->insertLegacyBatch('BCH-010726-12');
         $alreadyCanonical = $this->insertLegacyBatch('BAT-010726-003');
 
-        $this->runBatchCodeMigration();
+        $this->runBatchCodeNormalization();
 
         $this->assertSame('BAT-010726-001', $this->codeOf($unpadded));
         $this->assertSame('BAT-010726-012', $this->codeOf($twoDigits));
         $this->assertSame('BAT-010726-003', $this->codeOf($alreadyCanonical));
     }
 
-    public function test_migration_normalizes_unpadded_bat_codes(): void
+    public function test_normalize_command_normalizes_unpadded_bat_codes(): void
     {
         $id = $this->insertLegacyBatch('BAT-020726-9');
 
-        $this->runBatchCodeMigration();
+        $this->runBatchCodeNormalization();
 
         $this->assertSame('BAT-020726-009', $this->codeOf($id));
     }
 
-    public function test_migration_avoids_collision_with_existing_canonical_code(): void
+    public function test_normalize_command_avoids_collision_with_existing_canonical_code(): void
     {
         $canonical = $this->insertLegacyBatch('BAT-020726-001');
         $legacy = $this->insertLegacyBatch('BCH-020726-1');
 
-        $this->runBatchCodeMigration();
+        $this->runBatchCodeNormalization();
 
         $this->assertSame('BAT-020726-001', $this->codeOf($canonical));
         $this->assertSame('BAT-020726-002', $this->codeOf($legacy));
     }
 
-    public function test_migration_is_idempotent_and_leaves_foreign_codes_alone(): void
+    public function test_normalize_command_is_idempotent_and_leaves_foreign_codes_alone(): void
     {
         $legacy = $this->insertLegacyBatch('BCH-010726-1');
         $foreign = $this->insertLegacyBatch('BATCH-UJI');
 
-        $this->runBatchCodeMigration();
-        $this->runBatchCodeMigration();
+        $this->runBatchCodeNormalization();
+        $this->runBatchCodeNormalization();
 
         $this->assertSame('BAT-010726-001', $this->codeOf($legacy));
         $this->assertSame('BATCH-UJI', $this->codeOf($foreign));
