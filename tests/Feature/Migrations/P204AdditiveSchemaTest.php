@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * P2-04: additive schema for public ids, terminal identity, rate limits,
- * audit events, idempotency keys, schema version, and case-insensitive email.
+ * P2-04/P2-11: additive schema for public ids, terminal identity, rate limits,
+ * audit events, idempotency keys, schema version, case-insensitive email, and
+ * the unique public_id indexes added by P2-11.
  *
  * These tests migrate a temporary SQLite file; they do not use seeders and do
  * not write any data except the two users needed to prove the unique index.
@@ -43,6 +44,8 @@ class P204AdditiveSchemaTest extends TestCase
         '2026_12_07_000004_add_schema_version_and_case_insensitive_email_index',
     ];
 
+    private const P211_MIGRATION = '2026_12_07_000005_add_unique_public_id_indexes';
+
     private ?string $databasePath = null;
 
     protected function tearDown(): void
@@ -72,7 +75,7 @@ class P204AdditiveSchemaTest extends TestCase
 
         $expected = $this->activeMigrationNames();
 
-        $this->assertGreaterThanOrEqual(25, $expected);
+        $this->assertCount(28, $expected);
         $this->assertSame($expected, $applied);
         $this->assertCount(23, array_filter(
             $applied,
@@ -82,9 +85,11 @@ class P204AdditiveSchemaTest extends TestCase
         foreach (self::P204_MIGRATIONS as $migration) {
             $this->assertContains($migration, $applied);
         }
+
+        $this->assertContains(self::P211_MIGRATION, $applied);
     }
 
-    public function test_public_id_is_a_nullable_column_with_a_non_unique_index_on_fourteen_tables(): void
+    public function test_public_id_is_a_nullable_column_with_non_unique_and_unique_indexes_on_fourteen_tables(): void
     {
         $this->migrateFresh();
 
@@ -97,25 +102,38 @@ class P204AdditiveSchemaTest extends TestCase
             $this->assertTrue($column['nullable'], "{$table}.public_id must stay nullable");
             $this->assertSame('varchar', $column['type_name']);
 
-            $index = $table.'_public_id_index';
-            $this->assertTrue($schema->hasIndex($table, $index), "{$table}.{$index} is missing");
+            $nonUniqueIndex = $table.'_public_id_index';
+            $this->assertTrue($schema->hasIndex($table, $nonUniqueIndex), "{$table}.{$nonUniqueIndex} is missing");
             $this->assertFalse(
-                $schema->hasIndex($table, $index, 'unique'),
-                "{$table}.{$index} must not be unique before P2-11",
-            );
-            $this->assertFalse(
-                $schema->hasIndex($table, $table.'_public_id_unique', 'unique'),
-                "{$table} must not have a unique public_id index before P2-11",
+                $schema->hasIndex($table, $nonUniqueIndex, 'unique'),
+                "{$table}.{$nonUniqueIndex} must stay non-unique",
             );
 
-            foreach ($schema->getIndexes($table) as $tableIndex) {
-                if ($tableIndex['columns'] === ['public_id']) {
-                    $this->assertFalse(
-                        $tableIndex['unique'],
-                        "{$table}.{$tableIndex['name']} must be a non-unique public_id index",
-                    );
-                }
-            }
+            $uniqueIndex = $table.'_public_id_unique';
+            $this->assertTrue(
+                $schema->hasIndex($table, $uniqueIndex, 'unique'),
+                "{$table}.{$uniqueIndex} must be a unique index after P2-11",
+            );
+
+            $publicIdIndexes = array_values(array_filter(
+                $schema->getIndexes($table),
+                static fn (array $tableIndex): bool => $tableIndex['columns'] === ['public_id'],
+            ));
+
+            $this->assertCount(2, $publicIdIndexes, "{$table} must have exactly two public_id indexes");
+            $this->assertSame(
+                [$nonUniqueIndex, $uniqueIndex],
+                array_map(
+                    static fn (array $tableIndex): string => $tableIndex['name'],
+                    collect($publicIdIndexes)->sortBy('name')->values()->all(),
+                ),
+                "{$table} must keep the P2-04 non-unique index and add the P2-11 unique index",
+            );
+            $this->assertSame(
+                [false, true],
+                collect($publicIdIndexes)->sortBy('name')->pluck('unique')->values()->all(),
+                "{$table} public_id indexes must be one non-unique and one unique",
+            );
         }
     }
 
@@ -303,21 +321,31 @@ class P204AdditiveSchemaTest extends TestCase
         }
     }
 
-    public function test_p204_migrations_roll_back_and_reapply(): void
+    public function test_p204_and_p211_migrations_roll_back_and_reapply(): void
     {
         $this->migrateFresh();
 
+        // Four additive migrations own the public_id schema: P2-04 adds the
+        // nullable columns and non-unique indexes, P2-11 adds the unique ones.
+        // All four must roll back before every public_id artifact is gone.
         $this->artisan('migrate:rollback', [
             '--database' => self::CONNECTION,
-            '--step' => count(self::P204_MIGRATIONS),
+            '--step' => count(self::P204_MIGRATIONS) + 1,
             '--force' => true,
         ])->assertExitCode(0);
 
         $schema = Schema::connection(self::CONNECTION);
 
+        $this->assertFalse(
+            DB::connection(self::CONNECTION)->table('migrations')
+                ->where('migration', self::P211_MIGRATION)
+                ->exists(),
+        );
+
         foreach (self::PUBLIC_ID_TABLES as $table) {
             $this->assertFalse($schema->hasColumn($table, 'public_id'));
             $this->assertFalse($schema->hasIndex($table, $table.'_public_id_index'));
+            $this->assertFalse($schema->hasIndex($table, $table.'_public_id_unique', 'unique'));
         }
 
         $this->assertFalse($schema->hasColumn('orders', 'terminal_code'));
@@ -333,7 +361,18 @@ class P204AdditiveSchemaTest extends TestCase
             '--force' => true,
         ])->assertExitCode(0);
 
-        $this->assertTrue($schema->hasColumn('users', 'public_id'));
+        $this->assertTrue(
+            DB::connection(self::CONNECTION)->table('migrations')
+                ->where('migration', self::P211_MIGRATION)
+                ->exists(),
+        );
+
+        foreach (self::PUBLIC_ID_TABLES as $table) {
+            $this->assertTrue($schema->hasColumn($table, 'public_id'));
+            $this->assertTrue($schema->hasIndex($table, $table.'_public_id_index'));
+            $this->assertTrue($schema->hasIndex($table, $table.'_public_id_unique', 'unique'));
+        }
+
         $this->assertTrue($schema->hasTable('audit_events'));
         $this->assertTrue($schema->hasColumn('app_settings', 'schema_version'));
         $this->assertTrue($schema->hasIndex('users', 'users_email_lower_unique', 'unique'));

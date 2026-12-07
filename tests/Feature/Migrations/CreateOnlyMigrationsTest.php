@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * P2-01/P2-03: fresh databases must run the 23 create-only baseline
- * migrations plus the additive schema migrations, and never the archived
+ * P2-01/P2-03/P2-11: fresh databases must run the 23 create-only baseline
+ * migrations plus the five additive schema migrations, and never the archived
  * data migrations.
  */
 class CreateOnlyMigrationsTest extends TestCase
@@ -17,7 +17,27 @@ class CreateOnlyMigrationsTest extends TestCase
 
     private const ADDITIVE_MIGRATION = '2026_12_07_000001_add_missing_foreign_key_and_filament_query_indexes';
 
-    private const LATEST_ADDITIVE_MIGRATION = '2026_12_07_000004_add_schema_version_and_case_insensitive_email_index';
+    private const PREVIOUS_ADDITIVE_MIGRATION = '2026_12_07_000004_add_schema_version_and_case_insensitive_email_index';
+
+    private const LATEST_ADDITIVE_MIGRATION = '2026_12_07_000005_add_unique_public_id_indexes';
+
+    /** @var list<string> */
+    private const PUBLIC_ID_TABLES = [
+        'users',
+        'menu_categories',
+        'menus',
+        'ingredients',
+        'ingredient_batches',
+        'orders',
+        'order_items',
+        'order_payments',
+        'batch_payments',
+        'stock_adjustments',
+        'stock_movements',
+        'cashier_histories',
+        'datamining_runs',
+        'report_exports',
+    ];
 
     /** @var list<string> */
     private const ARCHIVED_MIGRATIONS = [
@@ -64,10 +84,11 @@ class CreateOnlyMigrationsTest extends TestCase
             static fn (string $migration): bool => str_starts_with($migration, '2026_06_28_'),
         ));
 
-        $this->assertGreaterThanOrEqual(25, $expected);
+        $this->assertCount(28, $expected);
         $this->assertSame($expected, $ran);
         $this->assertCount(23, $baseline);
         $this->assertContains(self::ADDITIVE_MIGRATION, $ran);
+        $this->assertContains(self::LATEST_ADDITIVE_MIGRATION, $ran);
         $this->assertSame([], array_values(array_intersect($ran, self::ARCHIVED_MIGRATIONS)));
 
         foreach ($baseline as $migration) {
@@ -98,23 +119,41 @@ class CreateOnlyMigrationsTest extends TestCase
         ])->assertExitCode(0);
 
         // `--step=1` rolls back one migration, not one batch: the newest file
-        // is the P2-04 email/schema-version migration, so the 23 baselines and
-        // the earlier additive migrations remain.
+        // is the P2-11 unique public_id migration, so the 23 baselines, the
+        // earlier additive migrations, and the P2-04 public_id columns remain.
         $schema = Schema::connection(self::CONNECTION);
+        $connection = DB::connection(self::CONNECTION);
 
-        $this->assertSame(
-            $expectedCount - 1,
-            DB::connection(self::CONNECTION)->table('migrations')->count(),
-        );
+        $this->assertSame($expectedCount - 1, $connection->table('migrations')->count());
         $this->assertFalse(
-            DB::connection(self::CONNECTION)->table('migrations')
+            $connection->table('migrations')
                 ->where('migration', self::LATEST_ADDITIVE_MIGRATION)
                 ->exists(),
         );
-        $this->assertFalse($schema->hasIndex('users', 'users_email_lower_unique'));
-        $this->assertFalse($schema->hasColumn('app_settings', 'schema_version'));
+        $this->assertTrue(
+            $connection->table('migrations')
+                ->where('migration', self::PREVIOUS_ADDITIVE_MIGRATION)
+                ->exists(),
+        );
+
+        foreach (self::PUBLIC_ID_TABLES as $table) {
+            $this->assertFalse(
+                $schema->hasIndex($table, $table.'_public_id_unique', 'unique'),
+                "{$table}.{$table}_public_id_unique must be dropped by the P2-11 rollback",
+            );
+            $this->assertTrue(
+                $schema->hasIndex($table, $table.'_public_id_index'),
+                "{$table}.{$table}_public_id_index from P2-04 must survive the P2-11 rollback",
+            );
+            $this->assertTrue(
+                $schema->hasColumn($table, 'public_id'),
+                "{$table}.public_id from P2-04 must survive the P2-11 rollback",
+            );
+        }
+
+        $this->assertTrue($schema->hasIndex('users', 'users_email_lower_unique', 'unique'));
+        $this->assertTrue($schema->hasColumn('app_settings', 'schema_version'));
         $this->assertTrue($schema->hasIndex('menus', 'menus_category_id_index'));
-        $this->assertTrue($schema->hasColumn('users', 'public_id'));
         $this->assertTrue($schema->hasTable('audit_events'));
         $this->assertTrue($schema->hasTable('password_recovery_codes'));
 
@@ -123,10 +162,20 @@ class CreateOnlyMigrationsTest extends TestCase
             '--force' => true,
         ])->assertExitCode(0);
 
-        $this->assertSame(
-            $expectedCount,
-            DB::connection(self::CONNECTION)->table('migrations')->count(),
+        $this->assertSame($expectedCount, $connection->table('migrations')->count());
+        $this->assertTrue(
+            $connection->table('migrations')
+                ->where('migration', self::LATEST_ADDITIVE_MIGRATION)
+                ->exists(),
         );
+
+        foreach (self::PUBLIC_ID_TABLES as $table) {
+            $this->assertTrue(
+                $schema->hasIndex($table, $table.'_public_id_unique', 'unique'),
+                "{$table}.{$table}_public_id_unique must be restored by the remigrate",
+            );
+        }
+
         $this->assertTrue($schema->hasIndex('menus', 'menus_category_id_index'));
         $this->assertTrue($schema->hasIndex('users', 'users_email_lower_unique', 'unique'));
         $this->assertTrue($schema->hasColumn('app_settings', 'schema_version'));
