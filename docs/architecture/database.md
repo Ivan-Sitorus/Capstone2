@@ -1,0 +1,138 @@
+# Arsitektur database
+
+MinePOS memakai satu keluarga database: **SQLite**. VPS, local, testing, dan
+Android memakai file SQLite; Vercel memakai Turso/libSQL remote. Tidak ada
+engine database lain yang didukung runtime. Keputusan ini dicatat di
+[ADR-0002](../adr/0002-sqlite-turso-family.md).
+
+## 1. Matriks profil
+
+| Profil | `DB_CONNECTION` | Lokasi | Session/cache/queue |
+|---|---|---|---|
+| `vps` | `sqlite` | `/data/database.sqlite` di volume persisten | database |
+| `vercel` | `libsql` | `TURSO_DATABASE_URL` remote | cookie / array / database |
+| `android` | `sqlite` | app storage perangkat | database / database / sync |
+| local | `sqlite` | `database/database.sqlite` | database |
+| testing | `sqlite` | `database/testing.sqlite` atau `:memory:` | array / array / sync |
+
+`config/database.php` hanya mendefinisikan koneksi `sqlite` dan `libsql`.
+`App\Support\DbDialect` menerima driver `sqlite`, `libsql`, dan `turso`;
+driver lain menghasilkan exception, bukan fallback diam-diam.
+
+## 2. PRAGMA SQLite
+
+| Env | Nilai | Arti |
+|---|---|---|
+| `DB_FOREIGN_KEYS` | `true` | foreign key aktif |
+| `DB_SQLITE_JOURNAL_MODE` | `WAL` | pembaca tidak memblokir penulis |
+| `DB_SQLITE_BUSY_TIMEOUT` | `5000` | tunggu 5 detik sebelum `SQLITE_BUSY` |
+| `DB_SQLITE_SYNCHRONOUS` | `NORMAL` | kompromi aman untuk WAL |
+| `DB_SQLITE_TRANSACTION_MODE` | `IMMEDIATE` | ambil reserved lock di awal transaksi |
+
+Jangan memakai `journal_mode=DELETE` untuk aplikasi normal. Jangan menaruh
+file SQLite di NFS/SMB: WAL membutuhkan file locking POSIX yang benar.
+
+## 3. Satu penulis
+
+SQLite hanya punya satu penulis. Aturan operasional:
+
+- Satu instance `app` untuk satu file SQLite; tidak ada replika terhadap file
+  yang sama.
+- Worker, scheduler, dan web berbagi file yang sama dan diserialkan SQLite.
+- Transaksi tulis memakai `IMMEDIATE`; retry hanya untuk `SQLITE_BUSY` lewat
+  `App\Support\Database\SqliteRetry`.
+- Tidak ada row lock seperti database server. Conditional update, transaksi
+  pendek, dan unique index menggantikan `lockForUpdate()`.
+- `App\Support\TerminalIdentity` menegakkan satu terminal aktif dengan
+  heartbeat/TTL; terminal kedua menerima 409.
+
+Detail keputusan ada di [ADR-0010](../adr/0010-vps-single-writer.md) dan
+[`docs/database-portability.md`](../database-portability.md).
+
+## 4. Dialek SQL
+
+`App\Support\DbDialect` adalah satu-satunya tempat fragmen SQL spesifik
+engine. Helper yang tersedia:
+
+| Kebutuhan | Helper | Output |
+|---|---|---|
+| Tanggal | `DbDialect::date($expr)` | `DATE(expr)` |
+| Format tanggal | `DbDialect::dateFormat($expr, 'YYYY-MM-DD')` | `strftime('%Y-%m-%d', expr)` |
+| Pencarian case-insensitive | `DbDialect::likeInsensitive($column)` | `LOWER(col) LIKE LOWER(?)` |
+| JSON bind | `DbDialect::jsonCast($placeholder)` | placeholder apa adanya |
+| Cast integer | `DbDialect::integerCast($expr)` | `CAST(expr AS INTEGER)` |
+| Foreign key | `disableForeignKeys()` / `enableForeignKeys()` | `PRAGMA foreign_keys = OFF/ON` |
+
+Token nama bulan (`MON`/`MONTH`) tidak didukung `strftime()` dan ditolak
+dengan exception; format nama bulan di PHP.
+
+## 5. Migrasi
+
+- Baseline **23 create-only** `2026_06_28_000001`–`000023`, frozen, tanpa
+  squash.
+- Tiga data migration lama diarsipkan di `database/migrations-archive/` dan
+  diganti command idempoten.
+- Saat ini ada 6 migrasi additive setelah baseline; total 29 file.
+- Tidak ada data-writing migration di `database/migrations/`.
+- Future schema migration harus additive/non-destruktif. Destructive change
+  memerlukan gate dan rollback plan terpisah.
+- `migrate:fresh --seed` hanya local/testing/demo. Produksi memakai
+  `migrate --force`; rollback data memakai restore backup.
+
+Detail ada di [ADR-0003](../adr/0003-b-clean-23-create-only.md) dan
+[`docs/migrations-baseline.md`](../migrations-baseline.md).
+
+## 6. Backup dan retensi
+
+- Backup SQLite file membutuhkan snapshot konsisten (backup API/`VACUUM INTO`
+  atau volume snapshot); jangan menyalin file saat transaksi berjalan tanpa
+  prosedur.
+- Backup terenkripsi disimpan terpisah dari host.
+- Retensi: 7 harian + 4 mingguan + 12 bulanan; uji restore wajib.
+- Turso memakai mekanisme backup platform; belum diverifikasi live.
+- Android memakai backup app storage; jalur upgrade tablet→VPS direncanakan
+  lewat command `offline:export`/`offline:import`, tetapi command tersebut
+  belum ada di repo dan UI-nya dipotong.
+
+Detail ada di [`docs/backup-restore.md`](../backup-restore.md) dan
+[ADR-0012](../adr/0012-retention.md).
+
+## 7. Test database
+
+| Target | Config | Status |
+|---|---|---|
+| SQLite file | `phpunit.xml` | default PR |
+| SQLite memory | `phpunit.memory.xml` | subset PR PHP 8.4 |
+| Turso/libSQL | `phpunit.turso.xml` | nightly/manual, **BLOCKED** |
+| Android SQLite | test SQLite yang sama | APK/device belum ada |
+
+Migrasi diuji sebagai 23 create-only + additive. Test harus menolak
+data-writing migration, schema drift, dan driver di luar keluarga SQLite.
+
+## 8. Gap yang diketahui
+
+- Driver Turso/libSQL belum terpasang; `phpunit.turso.xml` belum pernah PASS.
+- Adapter object storage S3/R2 belum menjadi dependency; profil Vercel
+  **BLOCKED**.
+- SQLite tidak terenkripsi. Enkripsi volume/host dan backup adalah kontrol
+  pengganti; jangan mengklaim database terenkripsi.
+- Backup/restore drill VPS belum dijalankan; status **UNVERIFIED LIVE**.
+- Belum ada bukti latency/konkurensi Turso dari jaringan nyata.
+- `db:doctor` memeriksa kesehatan lokal, bukan menggantikan load test.
+
+## 9. Verifikasi
+
+```bash
+php artisan db:doctor
+touch database/testing.sqlite
+php artisan test
+vendor/bin/phpunit -c phpunit.memory.xml
+vendor/bin/phpunit -c phpunit.turso.xml   # BLOCKED tanpa driver + secret
+```
+
+## 10. Referensi
+
+- [`docs/database-portability.md`](../database-portability.md)
+- [`docs/migrations-baseline.md`](../migrations-baseline.md)
+- [`docs/backup-restore.md`](../backup-restore.md)
+- [`docs/architecture/profiles.md`](profiles.md)

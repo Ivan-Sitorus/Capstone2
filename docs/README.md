@@ -20,10 +20,10 @@ berarti klaim harus dibuktikan sebelum dipakai.
 
 | Dokumen | Owner | Status | last_verified | Catatan |
 |---|---|---|---|---|
-| [`docs/README.md`](README.md) | Tech Writer | current | 2026-12-07 | Indeks owner/status/last_verified |
+| [`docs/README.md`](README.md) | Tech Writer | current | 2026-12-08 | Indeks owner/status/last_verified |
 | [`README.md`](../README.md) | Tech Writer | current | 2026-12-07 | Fakta stack, 3 profil, quickstart |
 | [`CLAUDE.md`](../CLAUDE.md) | Tech Writer | current | 2026-12-07 | Aturan proyek untuk agen/kontributor |
-| [`architecture.md`](architecture.md) | Backend Lead | current | 2026-12-07 | Layer, profil, database, frontend |
+| [`architecture.md`](architecture.md) | Tech Lead | current | 2026-12-08 | Ringkasan arsitektur + pintu masuk ADR dan dokumen detail |
 | [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-07 | Indeks 3 profil |
 | [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-07 | Runbook VPS; **UNVERIFIED LIVE** |
 | [`deployment/vercel.md`](deployment/vercel.md) | DevOps | blocked | 2026-12-07 | Turso/storage/daemon belum |
@@ -32,10 +32,11 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-07 | SQLite/libSQL, PRAGMA, dialect |
 | [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-07 | B-clean 23 create-only + additive |
 | [`backup-restore.md`](backup-restore.md) | DevOps + DB Engineer | draft | 2026-12-07 | RPO/RTO per profil; drill belum live |
-| [`testing.md`](testing.md) | QA | current | 2026-12-07 | SQLite/Turso/CI/evidence |
+| [`testing.md`](testing.md) | QA | current | 2026-12-08 | Perintah, CI, coverage, runtime, evidence, status guard |
 | [`limit-runbook.md`](limit-runbook.md) | DevOps + Backend | current | 2026-12-07 | Mode degradasi per profil |
 | [`export.md`](export.md) | Backend | current | 2026-12-07 | Queue export, disk, retensi |
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
+| [`security/secrets.md`](security/secrets.md) | Security + Tech Lead | current | 2026-12-07 | Matriks secret, rotasi, least privilege; bukan rotasi live |
 | [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-07 | Threat model 3 profil + PII/retensi; bukan audit live |
 | [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-07 | Sign-off D8; **Android BLOCKED**, belum ditandatangani |
 | [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-07 | Runbook insiden; drill belum |
@@ -46,6 +47,35 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
 | [`dependency-upgrades.md`](dependency-upgrades.md) | Backend Lead | current | 2026-12-07 | Versi current, upgrade ditunda, rollback |
 | [`datamining/runtime-lazy-imports.md`](datamining/runtime-lazy-imports.md) | Data Mining | needs-review | 2026-12-07 (inventory) | Runtime/lazy import Python |
+
+## Dokumen arsitektur
+
+| Dokumen | Owner | Status | last_verified | Catatan |
+|---|---|---|---|---|
+| [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-08 | 3 profil, 13 capability, gate route, status/gap |
+| [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-08 | Layering Controller→FormRequest→Action→Service→Model, ownership, gap |
+| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-08 | React/Inertia/TS strict, CSS token, Vitest/Playwright, gap |
+| [`architecture/database.md`](architecture/database.md) | DB Engineer | current | 2026-12-08 | SQLite/Turso, PRAGMA, migrasi, single-writer, gap |
+| [`architecture/security.md`](architecture/security.md) | Security + Tech Lead | current | 2026-12-08 | Trust boundary, auth/session, secret, Android risk, gap |
+| [`architecture/testing.md`](architecture/testing.md) | QA + Tech Lead | current | 2026-12-08 | Strategi test lintas lapisan, ownership, kondisi terukur, gap |
+| [`adr/README.md`](adr/README.md) | Tech Lead | current | 2026-12-08 | Indeks ADR MADR dan aturan keputusan |
+
+## Architecture Decision Records
+
+| Dokumen | Owner | Status | last_verified | Catatan |
+|---|---|---|---|---|
+| [`adr/0001-one-codebase-three-profiles.md`](adr/0001-one-codebase-three-profiles.md) | Tech Lead | current | 2026-12-08 | ADR accepted: satu codebase, tiga profil |
+| [`adr/0002-sqlite-turso-family.md`](adr/0002-sqlite-turso-family.md) | Tech Lead + DB Engineer | current | 2026-12-08 | ADR accepted: keluarga SQLite + Turso/libSQL |
+| [`adr/0003-b-clean-23-create-only.md`](adr/0003-b-clean-23-create-only.md) | Tech Lead + DB Engineer | current | 2026-12-08 | ADR accepted: B-clean 23 create-only + additive |
+| [`adr/0004-datamining-payload-v2.md`](adr/0004-datamining-payload-v2.md) | Tech Lead + Data Mining | current | 2026-12-08 | ADR accepted: payload v2 data-only |
+| [`adr/0005-typescript-strict.md`](adr/0005-typescript-strict.md) | Frontend Lead + Tech Lead | current | 2026-12-08 | ADR accepted: TypeScript strict |
+| [`adr/0006-native-css-tokens.md`](adr/0006-native-css-tokens.md) | Frontend Lead + Tech Lead | current | 2026-12-08 | ADR accepted: CSS native/token; Tailwind hanya Filament |
+| [`adr/0007-android-13-no-login-risk.md`](adr/0007-android-13-no-login-risk.md) | Security + Tech Lead | current | 2026-12-08 | ADR accepted: Android 13+ tanpa login (risiko diterima) |
+| [`adr/0008-customer-server-only.md`](adr/0008-customer-server-only.md) | Tech Lead + Backend Lead | current | 2026-12-08 | ADR accepted: fitur pelanggan server-only |
+| [`adr/0009-filament-whitelist-admin-lite.md`](adr/0009-filament-whitelist-admin-lite.md) | Tech Lead + Filament Engineer | current | 2026-12-08 | ADR accepted: Filament whitelist + admin-lite |
+| [`adr/0010-vps-single-writer.md`](adr/0010-vps-single-writer.md) | Tech Lead + DB Engineer | current | 2026-12-08 | ADR accepted: VPS single-writer |
+| [`adr/0011-vercel-daemons-turso-blocked.md`](adr/0011-vercel-daemons-turso-blocked.md) | Tech Lead + DevOps | current | 2026-12-08 | ADR accepted; deployment Vercel **BLOCKED** |
+| [`adr/0012-retention.md`](adr/0012-retention.md) | Product + Security | current | 2026-12-08 | ADR accepted: retensi dan pruning; PII Q11 pending |
 
 ## Dokumen fitur
 
@@ -102,12 +132,17 @@ sebagai prosedur aktif. Lihat [`archive/README.md`](archive/README.md).
 
 ## Verifikasi dokumentasi
 
-- Inventaris dokumen aktif dan arsip: lengkap di atas.
-- Pencarian klaim driver/profil lama pada dokumen aktif: lihat
-  `.omo/evidence/P9-01/active-driver-grep.txt`.
+- Inventaris dokumen aktif dan arsip: lengkap di atas; setiap dokumen aktif
+  punya owner/status/`last_verified`.
+- `bash tools/check-docs.sh` memeriksa link/path relatif, anchor, istilah
+  database lama, klaim stack/profil usang, metadata indeks, dan secret
+  placeholder. Guard ini berjalan di job CI `docs`.
+- Hasil pemeriksaan A7 (2026-12-08): `check-docs: OK`, 0 link rusak, 0
+  forbidden database term, 0 stale stack/profile claim.
+- Bukti audit/pengukuran ada di `.omo/evidence/A1/`, `.omo/evidence/A4/`,
+  `.omo/evidence/A5a/`, `.omo/evidence/A6/`, dan `.omo/evidence/A7/`; angka
+  di evidence bukan klaim deployment live.
 - Runbook operasi/observability P9-05 ada di
   [`operations/README.md`](operations/README.md) dan
   [`operations/runbook.md`](operations/runbook.md); statusnya draft dan bukan
   klaim live.
-- `tools/check-docs.sh` belum tersedia; pemeriksaan link/path dilakukan manual
-  dan dicatat di `.omo/evidence/` (P9-01 dan P9-05).

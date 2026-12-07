@@ -1,0 +1,134 @@
+# Arsitektur keamanan
+
+Dokumen ini merangkum batas kepercayaan, kontrol yang ada, dan gap keamanan
+yang masih terbuka. Ini bukan laporan audit dan bukan klaim bahwa deployment
+sudah aman. Status deployment tetap: `vps` **UNVERIFIED LIVE**, `vercel`
+**BLOCKED**, `android` **BLOCKED**.
+
+## 1. Batas kepercayaan
+
+| Profil | Batas kepercayaan | Catatan |
+|---|---|---|
+| `vps` | Internet → host/NGINX → container PHP → SQLite lokal | TLS di host; backup terpisah |
+| `vercel` | Internet → Vercel router/WAF → container → Turso/S3 | Filesystem ephemeral; secret di env terenkripsi |
+| `android` | Perangkat fisik → WebView NativePHP → SQLite app storage | Tanpa login; device lock/MDM adalah kontrol utama |
+
+Fitur pelanggan hanya boleh berada di `vps`/`vercel`. Android memblokir route
+customer dan API sebagai pertahanan kedua, bukan hanya menyembunyikan UI
+(lihat [ADR-0008](../adr/0008-customer-server-only.md)).
+
+## 2. Autentikasi dan session
+
+| Properti | `vps` | `vercel` | `android` |
+|---|---|---|---|
+| Auth | session login | session login | auto-login owner |
+| Session driver | database | cookie terenkripsi | database |
+| `SESSION_ENCRYPT` | true | true | true |
+| `SESSION_SECURE_COOKIE` | true | true | false (HTTP lokal) |
+| `SESSION_SAME_SITE` | lax | lax | lax |
+| Login rate limit | ya | ya | tidak ada login server |
+
+- Cookie memakai `HttpOnly`, `Secure` di server, dan `SameSite=Lax`.
+- `APP_KEY` server harus stabil antar-deploy. Rotasi hanya untuk insiden atau
+  migrasi terencana; rotasi membatalkan seluruh session terenkripsi.
+- Android tidak memiliki session server; `APP_KEY` lokal dapat diekstrak dari
+  APK dan bukan secret server.
+- Logout bukan security boundary di Android.
+
+## 3. Otorisasi
+
+- Panel admin memakai guard Filament dan middleware `EnsurePasswordChanged`.
+- Route web memakai middleware role/panel dan `profile.capability`.
+- Customer order memakai `EnsureCustomerOrderOwnership`.
+- QRIS/export download memakai signed URL.
+- `system.writable` menolak request tulis saat mode READ_ONLY/MAINTENANCE.
+
+Gap: belum ada policy layer; direktori app/Policies belum ada. Authorization
+masih berupa gate panel, middleware role, dan pengecekan ad-hoc di
+controller/service. Ini harus ditutup sebelum menambah permukaan admin atau
+API baru. Jangan menganggap setiap Action sudah memiliki policy.
+
+## 4. Input, output, dan header
+
+- Validasi input berada di FormRequest atau `$request->validate()`; tipe
+  frontend tidak menggantikan validasi server.
+- CSRF aktif pada route web; route API memakai session/origin/throttle atau
+  secret internal sesuai konteks.
+- `SecurityHeaders` memasang CSP, `X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy`, dan `Permissions-Policy` pada response web/error.
+- Error produksi tidak menampilkan stack trace; `APP_DEBUG=false`.
+- Inertia props hanya memuat data yang dibutuhkan halaman; data sensitif
+  (token, secret, path internal) tidak dikirim ke browser.
+- Nama/telepon pelanggan adalah PII; masking 12–24 bulan masih menunggu
+  keputusan produk Q11 (lihat [ADR-0012](../adr/0012-retention.md)).
+
+## 5. Secret dan environment
+
+- Secret hanya dari env/secret store: `APP_KEY`, `TURSO_AUTH_TOKEN`,
+  `DATAMINING_API_KEY`, kredensial S3/R2, `CRON_SECRET`, dan password SMTP.
+- `.env.example`/`.env.vercel.example` hanya placeholder; tidak ada nilai
+  secret asli.
+- `VITE_*` bersifat publik. Hanya `VITE_APP_NAME` yang diizinkan di template.
+- `.env` host harus mode 600; secret tidak boleh masuk image Docker, compose
+  yang di-commit, log build, atau evidence.
+- Rotasi dan pencabutan mengikuti
+  [`docs/security/secrets.md`](../security/secrets.md).
+- Android `APP_KEY` lokal/non-secret; jangan memperlakukannya sebagai secret
+  server.
+
+## 6. Data dan privasi
+
+- Data bisnis/finansial disimpan tanpa batas; data operasional dipangkas
+  sesuai [ADR-0012](../adr/0012-retention.md).
+- SQLite tidak terenkripsi. Enkripsi volume/host, FBE Android, dan backup
+  terenkripsi adalah kontrol yang harus diverifikasi, bukan diasumsikan.
+- Bukti QRIS disimpan di disk privat dan dihapus setelah 90 hari; record
+  pembayaran tetap.
+- Audit kredensial disimpan di `audit_events`, bukan hanya file log.
+- Backup berisi data bisnis/PII; backup harus terenkripsi dan aksesnya dibatasi.
+
+## 7. Android
+
+Android v1 tanpa login/PIN aplikasi. Siapa pun yang memegang tablet terbuka
+mendapat akses kasir dan admin. Mitigasi yang wajib:
+
+- kunci perangkat/OS dan MDM aktif serta diuji;
+- full-disk/file-based encryption;
+- remote wipe tersedia dan diuji;
+- akses fisik dibatasi;
+- review berkala dan risk acceptance tertulis.
+
+Lihat [ADR-0007](../adr/0007-android-13-no-login-risk.md) dan
+[`docs/security/risk-acceptance-android.md`](../security/risk-acceptance-android.md).
+Dokumen risk acceptance saat ini berstatus draft dan belum ditandatangani.
+
+## 8. Operasional dan insiden
+
+- Health check, log, alert, backup, WAL, disk, queue, dan insiden ada di
+  [`docs/operations/runbook.md`](../operations/runbook.md); status draft,
+  **UNVERIFIED LIVE**.
+- Incident response ada di
+  [`docs/security/incident-response.md`](../security/incident-response.md);
+  drill belum dijalankan.
+- Scanner CI (audit dependency, Gitleaks, Semgrep, Trivy) adalah kontrol, bukan
+  bukti bahwa hasil terbaru PASS. Jangan mengklaim scan PASS tanpa artefak.
+
+## 9. Gap dan non-claims
+
+- Tidak ada deployment live yang diverifikasi untuk dokumen ini.
+- Tidak ada audit keamanan eksternal atau penetration test.
+- Belum ada 2FA admin; keputusan ADR diperlukan sebelum panel publik luas.
+- Belum ada policy layer terpusat.
+- Android belum dibangun/diuji di perangkat.
+- Turso/R2/Vercel belum dikonfigurasi; profil Vercel **BLOCKED**.
+- SQLite tidak terenkripsi; jangan menulis "database terenkripsi".
+- Temuan scanner, rotasi secret, dan drill insiden harus dicatat dengan
+  tanggal dan hasil aktual.
+
+## 10. Referensi
+
+- [`docs/security/secrets.md`](../security/secrets.md)
+- [`docs/security/threat-model.md`](../security/threat-model.md)
+- [`docs/security/incident-response.md`](../security/incident-response.md)
+- [`docs/security-hardening.md`](../security-hardening.md)
+- [`docs/customer-security.md`](../customer-security.md)

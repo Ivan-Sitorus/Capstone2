@@ -1,0 +1,127 @@
+# Arsitektur frontend
+
+Frontend MinePOS adalah aplikasi React 19 + Inertia 3 + TypeScript strict yang
+di-build dengan Vite 7. Styling memakai CSS native dan design token; Tailwind
+hanya dipakai panel Filament. Keputusan tipe dicatat di
+[ADR-0005](../adr/0005-typescript-strict.md), styling di
+[ADR-0006](../adr/0006-native-css-tokens.md).
+
+## 1. Stack
+
+| Komponen | Versi/fakta |
+|---|---|
+| React / React DOM | 19.3 |
+| Inertia React | 3.11 |
+| TypeScript | 5.9, `strict: true`, `allowJs: false` |
+| Vite | 7.3 |
+| Node | >=24.22.1 |
+| Unit/component test | Vitest 5 + Testing Library + jsdom |
+| Browser test | Playwright 1.64 |
+| Styling | CSS native + token; Tailwind 4 hanya Filament |
+
+## 2. Struktur
+
+```text
+resources/js/
+├── Pages/                 # shell Inertia tipis; re-export fitur (.tsx)
+├── features/
+│   ├── cashier/{components,hooks,pages,types}
+│   ├── customer/{components,hooks,lib,pages,store,types}
+│   └── receipt/pages
+├── Components/
+│   ├── ui/ds/             # design system .ds-* (Button, Modal, Tabs, ...)
+│   ├── Common/            # Money, CurrencyInput, Pagination, ...
+│   └── Shared/            # LoginPage, PasswordField
+├── Layouts/               # CashierLayout, CustomerLayout
+├── Hooks/                 # useMediaQuery
+├── lib/                   # helper murni (currency, pagination, availability)
+├── types/                 # model, props halaman, API, Ziggy
+├── app.tsx                # entry Vite
+├── bootstrap.ts           # axios/Ziggy
+└── theme.ts               # kompatibilitas; token utama ada di CSS
+```
+
+Aturan:
+
+- `Pages/*` hanya re-export halaman fitur. Logika, state, dan komponen ada di
+  `features`.
+- Halaman tidak menduplikasi bentuk props; tipe halaman tinggal di
+  `resources/js/types/pages.ts`.
+- Alias `@/` konsisten di `tsconfig.json`, `vite.config.js`, dan
+  `vitest.config.ts`.
+- Tidak ada `.js`/`.jsx` baru. Cutover TypeScript sudah selesai: 108 file
+  `.ts`/`.tsx`, 0 file JavaScript.
+- `any` eksplisit, `@ts-ignore`, dan `@ts-expect-error` tidak dipakai.
+
+## 3. Styling
+
+- Entry: `resources/css/index.css`; urutan layer ditulis eksplisit:
+  `tokens`, `base`, `primitives`, `layout`, `components`, `utilities`.
+- Token: `resources/css/system/tokens.css`; base di `base.css`; primitives
+  dan tipografi di `primitives.css`/`typography.css`.
+- Fitur: `resources/css/features/cashier` dan
+  `resources/css/features/customer`.
+- Komponen React memakai kelas `.ds-*` dan primitives. Inline style hanya
+  untuk nilai dinamis (posisi/lebar viewport), bukan struktur statis.
+- Tailwind hanya untuk theme Filament di
+  `resources/css/filament/admin/theme.css`.
+- Stylelint berjalan pada seluruh `resources/css`.
+
+## 4. State dan data
+
+- Data halaman masuk sebagai props Inertia; tidak ada fetch ganda untuk data
+  yang sudah dikirim server.
+- Keranjang pelanggan memakai Zustand dan `sessionStorage` dengan versi
+  skema; tidak ada penyimpanan offline browser yang menjadi sumber
+  kebenaran.
+- Sesi pelanggan anonim disimpan di `sessionStorage` dan divalidasi ulang
+  setiap dibaca; data rusak/kosong tidak boleh membuat halaman crash.
+- Polling dipakai pada layar status/order tertentu; interval harus dibatasi
+  dan dihentikan saat komponen unmount.
+- Route helper memakai Ziggy; URL memakai `public_id`, bukan primary key
+  numerik.
+
+## 5. Test frontend
+
+```bash
+npm run test:unit        # Vitest + RTL
+npm run test:coverage    # threshold aktif
+npm run typecheck
+npm run lint
+npm run stylelint
+npm run build
+npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
+```
+
+- Vitest mencakup design system, layout, halaman kasir/customer, helper, dan
+  store. Snapshot-only test tidak dipakai untuk perilaku.
+- Coverage threshold di `vitest.config.ts`: total lines 60%, design system
+  80%, `lib` 90%, customer store 90%.
+- Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
+  dan alur pelanggan/kasir. Baseline screenshot disimpan di
+  `tests/playwright/__screenshots__`.
+- Hasil pengukuran A5a: 26 file / 231 test, total lines 79.83%, branches
+  70.22%. Angka itu adalah evidence task A5a, bukan klaim suite penuh.
+
+## 6. Gap yang diketahui
+
+- Vitest dan coverage belum menjadi job CI; CI `node` saat ini hanya lint dan
+  build. Regression threshold baru berlaku lokal.
+- Beberapa area masih di bawah rata-rata coverage: halaman pembayaran QRIS
+  customer, komponen piutang kasir, halaman error, dan halaman struk.
+- Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
+  Chromium, nightly menjalankan Firefox/WebKit.
+- Visual regression memerlukan baseline yang direview; belum ada bukti run
+  visual terbaru di dokumen ini.
+- `theme.ts` masih ada untuk kompatibilitas; migrasi penuh ke token CSS belum
+  diverifikasi seluruhnya.
+- Tidak ada offline store browser; Android tetap memakai SQLite lokal, bukan
+  frontend offline-first.
+
+## 7. Referensi
+
+- [ADR-0005: TypeScript strict](../adr/0005-typescript-strict.md)
+- [ADR-0006: CSS native/token](../adr/0006-native-css-tokens.md)
+- [`docs/architecture/testing.md`](testing.md)
+- [`docs/design-system.md`](../design-system.md)
+- [`docs/testing.md`](../testing.md)

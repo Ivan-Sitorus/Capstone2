@@ -1,0 +1,153 @@
+# Profil deployment
+
+MinePOS memakai **satu codebase dan tiga profil**: `vps`, `vercel`, dan
+`android`. Profil adalah komposisi konfigurasi, route, storage, queue, session,
+dan registrasi panel; bukan fork controller/service/model. Keputusan ini
+dicatat di [ADR-0001](../adr/0001-one-codebase-three-profiles.md).
+
+Status deployment tidak sama dengan status dokumen:
+
+| Profil | Runtime | Database | Status |
+|---|---|---|---|
+| `vps` | NGINX + PHP-FPM 8.5.12 | SQLite file | **UNVERIFIED LIVE** |
+| `vercel` | FrankenPHP container | Turso/libSQL remote | **BLOCKED** |
+| `android` | NativePHP 4.9.0 + PHP 8.4.28 | SQLite app storage | **BLOCKED** |
+
+Detail gate dan runbook ada di
+[`docs/deployment/README.md`](../deployment/README.md). Jangan menulis
+"live", "production-ready", atau "PASS" untuk profil yang belum memiliki
+bukti deploy/uji.
+
+## 1. Sumber kebenaran
+
+| Komponen | Lokasi | Peran |
+|---|---|---|
+| `APP_PROFILE` | environment | Satu-satunya pemilih profil |
+| `config/profiles.php` | config | Matriks 13 capability + identitas terminal |
+| `config/features.php` | config | Enam kill switch server |
+| `App\Profiles\Profile` | kode | Enum profil |
+| `App\Profiles\ProfileManager` | kode | Validasi dan lookup capability immutable |
+| `ProfileServiceProvider` | provider | Validasi saat boot; fail closed |
+| `EnsureProfileCapability` | middleware | Gate route per capability |
+| `EnsureFeatureEnabled` | middleware | Gate route per flag |
+| `EnsureSystemWritable` | middleware | Tolak tulis saat READ_ONLY/MAINTENANCE |
+
+`APP_PROFILE` dibaca hanya saat config dimuat. Nilai kosong hanya boleh jatuh
+ke `vps` ketika `APP_ENV` adalah `local` atau `testing`. Di produksi nilai
+kosong, nilai tidak dikenal, capability hilang, key asing, atau nilai
+non-boolean menghentikan boot.
+
+## 2. Matriks capability
+
+Setiap profil wajib memuat seluruh 13 key di bawah secara eksplisit.
+
+| Capability | `vps` | `vercel` | `android` | Catatan |
+|---|---:|---:|---:|---|
+| `customer_web` | true | true | false | Halaman pelanggan |
+| `customer_api` | true | true | false | API pesanan pelanggan |
+| `receipt` | true | true | false | Struk publik/server |
+| `qris_proof` | true | true | false | Unggah bukti QRIS |
+| `image_upload` | true | true | false | Upload gambar menu/cafe |
+| `exports` | true | false | false | Export menunggu daemon/storage |
+| `datamining_run` | true | false | false | Mining menunggu gate Vercel |
+| `datamining_snapshot` | true | true | true | Snapshot read-only |
+| `filament` | true | true | true | Panel admin |
+| `queue` | true | true | false | Queue worker |
+| `scheduler` | true | true | false | Scheduler |
+| `auth` | true | true | false | Login server |
+| `admin_lite` | false | false | false | Fallback belum diimplementasikan |
+
+`filament` dan `admin_lite` saling eksklusif. Nilai `true` untuk keduanya
+menggagalkan validasi.
+
+## 3. Enam kill switch
+
+`config/features.php` hanya memuat flag berikut:
+
+| Flag | Capability yang dimatikan |
+|---|---|
+| `customer_web` | `customer_web` |
+| `customer_api` | `customer_api` |
+| `qris_proof` | `qris_proof` |
+| `receipt_whatsapp` | `receipt` (hanya tautan/share WhatsApp) |
+| `datamining` | `datamining_run` |
+| `exports` | `exports` |
+
+Aturan:
+
+1. Flag hanya boleh **mematikan** fitur yang capability-nya `true`.
+2. Flag tidak boleh menyalakan fitur yang dipotong profil.
+3. Jangan membaca `env('FEATURE_*')` langsung di controller/service; gunakan
+   `App\Support\Feature`.
+4. Default flag `true` adalah fail-safe server; Android tetap terpotong karena
+   capability-nya `false`.
+
+## 4. Gate per lapisan
+
+```text
+Request
+  → profile.capability:<key>     # profil mengizinkan?
+  → feature:<flag>               # kill switch server?
+  → system.writable              # READ_ONLY/MAINTENANCE?
+  → controller/action/service
+```
+
+- Route customer dimuat dengan `profile.capability` dan `feature:*`; Android
+  tidak merender UI dan route-nya 404.
+- Route API pelanggan `/api/pesanan*` memakai guard yang sama, bukan hanya
+  disembunyikan dari UI.
+- Filament server memakai auto-discovery; Android memakai whitelist eksplisit
+  (lihat [ADR-0009](../adr/0009-filament-whitelist-admin-lite.md)).
+- Storage/queue/session mengikuti profil: VPS database/local disk, Vercel
+  Turso/S3, Android SQLite/local storage/sync queue.
+- `system.writable` dipasang pada route tulis; auth/logout dikecualikan.
+
+## 5. Perbedaan profil
+
+| Area | `vps` | `vercel` | `android` |
+|---|---|---|---|
+| Web server | NGINX + PHP-FPM | FrankenPHP container | NativePHP WebView |
+| Database | SQLite file | Turso/libSQL | SQLite app storage |
+| Session | database | cookie | database |
+| Cache | database | array | database |
+| Queue | database | database + daemon | sync |
+| Scheduler | cron/worker | daemon scheduler | tidak ada |
+| Storage | local | S3/R2 | local |
+| Filament | auto-discovery | auto-discovery | whitelist 7/4/5 |
+| Customer | aktif | aktif | 404 |
+| Data mining | run + snapshot | snapshot (run off) | snapshot |
+| Auth | login | login | auto-login owner |
+
+## 6. Test dan verifikasi
+
+```bash
+php artisan profile:check
+php artisan profile:check --profile=vps
+php artisan profile:check --profile=vercel
+php artisan profile:check --profile=android
+php artisan test --filter=Profile
+```
+
+Test profil mencakup matriks capability, route gate, cut Android, scheduler,
+terminal identity, runtime database, dan registry Filament. Test proses
+terpisah diperlukan karena `APP_PROFILE` tidak boleh berubah di tengah request.
+
+## 7. Gap yang diketahui
+
+- `vercel` belum memiliki driver Turso, adapter S3/R2, daemon di
+  `vercel.json`, atau project Vercel. Statusnya **BLOCKED**.
+- `android` belum memiliki paket NativePHP, APK, atau uji perangkat.
+  Statusnya **BLOCKED**.
+- `vps` belum diprovision; statusnya **UNVERIFIED LIVE**.
+- `admin-lite` baru berupa capability/rencana, belum ada implementasi.
+- Profil `vercel` mematikan `exports` dan `datamining_run` sampai gate G6.
+- Tidak ada klaim bahwa ketiga profil sudah diuji end-to-end di lingkungan
+  nyata.
+
+## 8. Referensi
+
+- [ADR-0001: satu codebase, tiga profil](../adr/0001-one-codebase-three-profiles.md)
+- [ADR-0008: fitur pelanggan server-only](../adr/0008-customer-server-only.md)
+- [ADR-0009: Filament whitelist/admin-lite](../adr/0009-filament-whitelist-admin-lite.md)
+- [ADR-0011: Vercel Daemons/Turso blocked](../adr/0011-vercel-daemons-turso-blocked.md)
+- [`docs/deployment/README.md`](../deployment/README.md)
