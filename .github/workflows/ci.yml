@@ -159,6 +159,74 @@ jobs:
       - name: Build
         run: npm run build
 
+  e2e:
+    name: Playwright E2E (${{ github.event_name == 'schedule' && 'nightly all browsers' || 'Chromium smoke' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # PR/push runs Chromium smoke only. The nightly schedule runs the same
+      # specs on Firefox and WebKit as the optional full-browser matrix.
+      - name: Install Playwright browsers
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            npx playwright install --with-deps chromium firefox webkit
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Build frontend (TypeScript entry)
+        run: npm run build
+
+      - name: Prepare application
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          mkdir -p database
+
+      # playwright.config.ts runs `migrate:fresh --seed` against the throw-away
+      # database/playwright.sqlite file before `php artisan serve` starts.
+      - name: Run Playwright
+        env:
+          PLAYWRIGHT_WEB_SERVER: '1'
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:8000
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            npx playwright test
+          else
+            npx playwright test --project=chromium
+          fi
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e
+          path: |
+            tests/playwright/report
+          if-no-files-found: ignore
+
   python:
     name: Python parity tests (3.15.1)
     if: github.event_name != 'schedule'

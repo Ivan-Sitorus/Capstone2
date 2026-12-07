@@ -1,0 +1,9 @@
+
+Running 4 tests using 1 worker
+
+  ✓  1 [chromium] › tests\playwright\typescript-cutover.spec.ts:86:5 › TypeScript cutover › login page resolves Pages/Auth/Login.tsx (1.3s)
+  ✓  2 [chromium] › tests\playwright\typescript-cutover.spec.ts:99:5 › TypeScript cutover › cashier area resolves Pages/Cashier/*.tsx (4.5s)
+  ✓  3 [chromium] › tests\playwright\typescript-cutover.spec.ts:124:5 › TypeScript cutover › customer menu resolves Pages/Customer/Menu/Index.tsx (1.2s)
+  ✓  4 [chromium] › tests\playwright\typescript-cutover.spec.ts:147:5 › TypeScript cutover › public receipt resolves Pages/Receipt/Show.tsx (1.4s)
+
+  4 passed (18.1s)

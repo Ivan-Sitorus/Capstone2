@@ -1,0 +1,45 @@
+import path from 'node:path';
+
+/**
+ * Konfigurasi bersama untuk server E2E dan spec Playwright.
+ *
+ * Database E2E selalu berupa file SQLite terpisah. Jangan pernah mengarahkan
+ * `PLAYWRIGHT_DB_DATABASE` ke database produksi: global command di
+ * `playwright.config.ts` menjalankan `migrate:fresh --seed` pada file itu.
+ */
+export const E2E_DB_FILE = path.resolve(process.env.PLAYWRIGHT_DB_DATABASE ?? 'database/playwright.sqlite');
+
+// BASE_URL alias lets Playwright and k6 share one env var; PLAYWRIGHT_BASE_URL wins.
+export const E2E_BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.BASE_URL ?? 'http://127.0.0.1:8000';
+
+export const E2E_CASHIER_EMAIL = process.env.E2E_CASHIER_EMAIL ?? 'kasir@minepos.com';
+export const E2E_CASHIER_PASSWORD = process.env.E2E_CASHIER_PASSWORD ?? 'password';
+
+/**
+ * Env yang dipakai `php artisan migrate:fresh --seed` dan `php artisan serve`.
+ *
+ * `APP_ENV=testing` memakai default non-secure/non-encrypted untuk session
+ * cookie. Session tetap disimpan di tabel `sessions` karena array driver tidak
+ * bertahan antar request HTTP sungguhan.
+ */
+export function e2eAppEnv(): Record<string, string> {
+    return {
+        APP_ENV: 'testing',
+        APP_DEBUG: 'false',
+        DB_CONNECTION: 'sqlite',
+        DB_DATABASE: E2E_DB_FILE,
+        SESSION_DRIVER: 'database',
+        SESSION_ENCRYPT: 'false',
+        SESSION_SECURE_COOKIE: 'false',
+        // Keep auth sessions durable while making request-scoped rate limiting
+        // (login throttle) independent per request. The suite logs in many times
+        // from the same IP; a shared cache would trip the 5/minute login limit.
+        CACHE_STORE: 'array',
+        QUEUE_CONNECTION: 'sync',
+        MAIL_MAILER: 'array',
+        DEMO_PASSWORD: E2E_CASHIER_PASSWORD,
+        SEED_START_DATE: '2026-09-01',
+        SEED_END_DATE: '2026-09-05',
+        SEED_ORDERS_PER_DAY: '3',
+    };
+}

@@ -1,0 +1,168 @@
+<testsuites id="" name="" tests="64" failures="0" skipped="0" errors="0" time="182.801504">
+<testsuite name="customer-menu-ux.spec.ts" timestamp="2026-12-07T11:49:49.611Z" hostname="chromium" tests="16" failures="0" skipped="0" time="40.906" errors="0">
+<testcase name="customer menu search › shared search box and brand focus ring @360" classname="customer-menu-ux.spec.ts" time="3.936">
+</testcase>
+<testcase name="customer menu search › shared search box and brand focus ring @768" classname="customer-menu-ux.spec.ts" time="3.527">
+</testcase>
+<testcase name="customer menu search › shared search box and brand focus ring @1024" classname="customer-menu-ux.spec.ts" time="3.419">
+</testcase>
+<testcase name="customer menu search › shared search box and brand focus ring @1366" classname="customer-menu-ux.spec.ts" time="3.569">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @360" classname="customer-menu-ux.spec.ts" time="2.66">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @768" classname="customer-menu-ux.spec.ts" time="2.278">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @1024" classname="customer-menu-ux.spec.ts" time="2.652">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @1366" classname="customer-menu-ux.spec.ts" time="2.428">
+</testcase>
+<testcase name="customer category chips › toggle collapses when the row stops overflowing on resize" classname="customer-menu-ux.spec.ts" time="2.789">
+</testcase>
+<testcase name="customer menu group label › shows one count label per category, including Semua" classname="customer-menu-ux.spec.ts" time="2.078">
+</testcase>
+<testcase name="customer cart bar badge › caps the shared nav badge at 9+" classname="customer-menu-ux.spec.ts" time="1.842">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @360" classname="customer-menu-ux.spec.ts" time="2.144">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @768" classname="customer-menu-ux.spec.ts" time="1.841">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @1024" classname="customer-menu-ux.spec.ts" time="1.89">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @1366" classname="customer-menu-ux.spec.ts" time="2.038">
+</testcase>
+<testcase name="customer page titles › cart title uses the eyebrow style at 360" classname="customer-menu-ux.spec.ts" time="1.815">
+</testcase>
+</testsuite>
+<testsuite name="customer-typography.spec.ts" timestamp="2026-12-07T11:49:49.611Z" hostname="chromium" tests="16" failures="0" skipped="0" time="26.899" errors="0">
+<testcase name="customer semantic typography › menu typography @360" classname="customer-typography.spec.ts" time="2.32">
+</testcase>
+<testcase name="customer semantic typography › cart typography @360" classname="customer-typography.spec.ts" time="1.226">
+</testcase>
+<testcase name="customer semantic typography › history typography @360" classname="customer-typography.spec.ts" time="1.009">
+</testcase>
+<testcase name="customer semantic typography › about typography @360" classname="customer-typography.spec.ts" time="1.147">
+</testcase>
+<testcase name="customer semantic typography › menu typography @768" classname="customer-typography.spec.ts" time="2.181">
+</testcase>
+<testcase name="customer semantic typography › cart redirects to menu @768" classname="customer-typography.spec.ts" time="1.842">
+</testcase>
+<testcase name="customer semantic typography › history typography @768" classname="customer-typography.spec.ts" time="1.238">
+</testcase>
+<testcase name="customer semantic typography › about typography @768" classname="customer-typography.spec.ts" time="1.173">
+</testcase>
+<testcase name="customer semantic typography › menu typography @1024" classname="customer-typography.spec.ts" time="2.053">
+</testcase>
+<testcase name="customer semantic typography › cart redirects to menu @1024" classname="customer-typography.spec.ts" time="1.952">
+</testcase>
+<testcase name="customer semantic typography › history typography @1024" classname="customer-typography.spec.ts" time="1.937">
+</testcase>
+<testcase name="customer semantic typography › about typography @1024" classname="customer-typography.spec.ts" time="1.871">
+</testcase>
+<testcase name="customer semantic typography › menu typography @1366" classname="customer-typography.spec.ts" time="2.57">
+</testcase>
+<testcase name="customer semantic typography › cart redirects to menu @1366" classname="customer-typography.spec.ts" time="1.688">
+</testcase>
+<testcase name="customer semantic typography › history typography @1366" classname="customer-typography.spec.ts" time="1.382">
+</testcase>
+<testcase name="customer semantic typography › about typography @1366" classname="customer-typography.spec.ts" time="1.31">
+</testcase>
+</testsuite>
+<testsuite name="password-toggle.spec.ts" timestamp="2026-12-07T11:49:49.611Z" hostname="chromium" tests="1" failures="0" skipped="0" time="1.247" errors="0">
+<testcase name="cashier login password toggle › reveals and hides the password without submitting or shifting the input" classname="password-toggle.spec.ts" time="1.247">
+</testcase>
+</testsuite>
+<testsuite name="qa-evidence.spec.ts" timestamp="2026-12-07T11:49:49.611Z" hostname="chromium" tests="15" failures="0" skipped="0" time="63.21" errors="0">
+<testcase name="customer evidence › customer menu @360" classname="qa-evidence.spec.ts" time="4.493">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer cart @360" classname="qa-evidence.spec.ts" time="2.539">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer menu @768" classname="qa-evidence.spec.ts" time="12.105">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer cart @768" classname="qa-evidence.spec.ts" time="5.401">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer menu @1024" classname="qa-evidence.spec.ts" time="3.198">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer cart @1024" classname="qa-evidence.spec.ts" time="4.782">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="cashier evidence › cashier login @360" classname="qa-evidence.spec.ts" time="2.124">
+</testcase>
+<testcase name="cashier evidence › cashier dashboard @360" classname="qa-evidence.spec.ts" time="3.476">
+</testcase>
+<testcase name="cashier evidence › cashier login @768" classname="qa-evidence.spec.ts" time="2.354">
+</testcase>
+<testcase name="cashier evidence › cashier dashboard @768" classname="qa-evidence.spec.ts" time="7.517">
+</testcase>
+<testcase name="cashier evidence › cashier login @1024" classname="qa-evidence.spec.ts" time="4.931">
+</testcase>
+<testcase name="cashier evidence › cashier dashboard @1024" classname="qa-evidence.spec.ts" time="3.571">
+</testcase>
+<testcase name="admin evidence › admin login @360" classname="qa-evidence.spec.ts" time="2.132">
+</testcase>
+<testcase name="admin evidence › admin login @768" classname="qa-evidence.spec.ts" time="2.311">
+</testcase>
+<testcase name="admin evidence › admin login @1024" classname="qa-evidence.spec.ts" time="2.276">
+</testcase>
+</testsuite>
+<testsuite name="receivables.spec.ts" timestamp="2026-12-07T11:49:49.611Z" hostname="chromium" tests="5" failures="0" skipped="0" time="18.084" errors="0">
+<testcase name="receivables › search icon is flex-centered inside the field" classname="receivables.spec.ts" time="3.555">
+</testcase>
+<testcase name="receivables › removes the payment-date filter and keeps explicit order-date labels" classname="receivables.spec.ts" time="4.082">
+</testcase>
+<testcase name="receivables › receivables table typography matches the order history table" classname="receivables.spec.ts" time="4.399">
+</testcase>
+<testcase name="receivables › mobile card list and stacked filters fit 360px" classname="receivables.spec.ts" time="3.093">
+</testcase>
+<testcase name="receivables › mobile card list and stacked filters fit 390px" classname="receivables.spec.ts" time="2.955">
+</testcase>
+</testsuite>
+<testsuite name="smoke.spec.ts" timestamp="2026-12-07T11:49:49.611Z" hostname="chromium" tests="7" failures="0" skipped="0" time="8.412" errors="0">
+<testcase name="cashier › login page renders the credential form" classname="smoke.spec.ts" time="1.187">
+</testcase>
+<testcase name="cashier › login form fits a 360px viewport" classname="smoke.spec.ts" time="0.99">
+</testcase>
+<testcase name="cashier › login form fits a 768px viewport" classname="smoke.spec.ts" time="1.129">
+</testcase>
+<testcase name="customer › identity entry point renders the QR scan state" classname="smoke.spec.ts" time="1.236">
+</testcase>
+<testcase name="customer › menu page renders the catalogue shell" classname="smoke.spec.ts" time="1.371">
+</testcase>
+<testcase name="customer › menu uses self-hosted Inter without external font requests" classname="smoke.spec.ts" time="1.638">
+</testcase>
+<testcase name="admin › Filament login page renders" classname="smoke.spec.ts" time="0.861">
+</testcase>
+</testsuite>
+<testsuite name="typescript-cutover.spec.ts" timestamp="2026-12-07T11:49:49.611Z" hostname="chromium" tests="4" failures="0" skipped="0" time="7.081" errors="0">
+<testcase name="TypeScript cutover › login page resolves Pages/Auth/Login.tsx" classname="typescript-cutover.spec.ts" time="1.249">
+</testcase>
+<testcase name="TypeScript cutover › cashier area resolves Pages/Cashier/*.tsx" classname="typescript-cutover.spec.ts" time="3.658">
+</testcase>
+<testcase name="TypeScript cutover › customer menu resolves Pages/Customer/Menu/Index.tsx" classname="typescript-cutover.spec.ts" time="1.183">
+</testcase>
+<testcase name="TypeScript cutover › public receipt resolves Pages/Receipt/Show.tsx" classname="typescript-cutover.spec.ts" time="0.991">
+</testcase>
+</testsuite>
+</testsuites>
