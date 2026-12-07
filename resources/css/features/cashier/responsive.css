@@ -1,0 +1,398 @@
+/* MinePOS cashier — completion and share dialog, responsive overrides. */
+
+.success-popup__total {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    padding: 12px var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--c-blue-50);
+}
+
+.success-popup__total-label {
+    color: var(--c-text-subtle);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+}
+
+.success-popup__total-value {
+    color: var(--c-blue);
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-bold);
+}
+
+.success-popup__ok {
+    width: 100%;
+    min-height: 46px;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 4px 14px rgba(59, 111, 212, 0.3);
+}
+
+/* ══ WhatsApp share modal ══════════════════════════════════════ */
+.wa-share {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.wa-share__label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--c-text-strong);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+}
+
+.wa-share__row {
+    display: flex;
+}
+
+.wa-share__prefix {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--c-border-cool);
+    border-right: 0;
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+    background: var(--c-surface-sunken);
+    color: var(--c-text-muted);
+    font-size: var(--text-md);
+}
+
+.wa-share__input {
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+.wa-share__preview {
+    padding: 14px;
+    border: 1px solid var(--c-border-cool);
+    border-radius: var(--radius-sm);
+    background: var(--c-surface-sunken);
+    color: var(--c-text-muted);
+    font-size: var(--text-md);
+    line-height: var(--leading-relaxed);
+    white-space: pre-wrap;
+    user-select: none;
+}
+
+.wa-share__error {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    color: var(--c-danger);
+    font-size: var(--text-sm);
+}
+
+.wa-share__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* ══ Responsif ═════════════════════════════════════════════════ */
+@media (width <= 1200px) {
+    .active-orders__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pos__cart {
+        width: var(--pos-cart-width, 320px);
+    }
+}
+
+@media (width <= 1024px) {
+    .cashier-page {
+        padding: var(--space-5);
+    }
+
+    .receivables-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .receivables-filters__search,
+    .receivables-filters__submit {
+        grid-column: 1 / -1;
+    }
+
+    .cashier-main--plain {
+        padding: var(--space-5);
+    }
+
+    .pos__menu-panel {
+        padding: var(--space-5);
+    }
+
+    .pos__cart {
+        padding: var(--space-5);
+        width: 300px;
+    }
+
+    .pos__cart[data-collapsed='true'] {
+        width: 72px;
+    }
+
+    .profile__grid,
+    .order-show__grid {
+        flex-direction: column;
+    }
+
+    .profile__card {
+        flex-basis: auto;
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        text-align: left;
+        padding: var(--space-5);
+    }
+
+    .profile__card > * {
+        flex-shrink: 0;
+    }
+
+    .profile__identity {
+        text-align: left;
+    }
+
+    .profile__logout {
+        width: auto;
+        margin-left: auto;
+        padding: 0 var(--space-5);
+    }
+
+    .profile__info,
+    .order-show__info-col {
+        width: 100%;
+    }
+
+    .order-show__qris-banner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .order-show__qris-actions {
+        width: 100%;
+    }
+
+    .order-show__qris-actions .cashier-btn {
+        flex: 1;
+    }
+}
+
+@media (width <= 900px) {
+    .receivables-table-wrap {
+        display: none;
+    }
+
+    .receivables-cards {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+    }
+
+    .receivables-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .receivables-filters__search,
+    .receivables-filters__submit {
+        grid-column: auto;
+    }
+
+    .active-orders__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stat-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-3);
+    }
+
+    .stat-card {
+        padding: var(--space-4);
+    }
+
+    .stat-card__value {
+        font-size: 22px;
+    }
+
+    .qris-modal__body {
+        flex-direction: column;
+    }
+
+    .qris-modal__proof {
+        flex-basis: auto;
+    }
+
+    .qris-modal__proof-img {
+        height: 220px;
+    }
+
+    .items-table__head,
+    .items-table__row {
+        overflow-x: auto;
+    }
+}
+
+@media (width <= 768px) {
+    .cashier-page {
+        padding: var(--space-4);
+        padding-top: 68px;
+    }
+
+    .cashier-page__card {
+        padding: var(--space-4);
+    }
+
+    .cashier-page__title,
+    .history__title {
+        font-size: 22px;
+    }
+
+    .cashier-dash__header {
+        flex-direction: column;
+    }
+
+    .cashier-clock {
+        align-self: flex-start;
+    }
+
+    .cashier-dash__actions {
+        flex-wrap: wrap;
+    }
+
+    .cashier-dash__actions .cashier-btn {
+        flex: 1 1 140px;
+    }
+
+    .stat-bar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .history__toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .history__field,
+    .history__field .cashier-input,
+    .history__field .cashier-select {
+        width: 100%;
+    }
+
+    .order-show__header {
+        align-items: flex-start;
+    }
+
+    .order-show__title {
+        font-size: var(--text-2xl);
+    }
+
+    .cashier-modal {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .cashier-modal__dialog {
+        max-width: none;
+        max-height: calc(100dvh - 16px);
+        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+        padding-bottom: var(--safe-bottom);
+    }
+
+    .qris-modal__proof-img {
+        height: 180px;
+    }
+
+    .profile__card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .profile__identity {
+        text-align: left;
+    }
+
+    .profile__logout {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .cashier-toast {
+        right: var(--space-4);
+        left: var(--space-4);
+        min-width: 0;
+        max-width: none;
+    }
+}
+
+@media (width <= 560px) {
+    .active-orders__grid {
+        gap: var(--space-3);
+    }
+
+    .order-card__footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .order-card__actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .order-card__actions > * {
+        flex: 1;
+    }
+
+    .order-card__action {
+        min-height: 44px;
+    }
+
+    .qris-modal__footer {
+        flex-direction: column;
+    }
+
+    .qris-modal__footer > .cashier-btn {
+        width: 100%;
+    }
+}
+
+/* Target sentuh lebih besar untuk perangkat sentuh. */
+@media (pointer: coarse) {
+    .cashier-nav__link,
+    .cashier-logout,
+    .cashier-btn,
+    .cashier-icon-btn,
+    .cashier-tab,
+    .cashier-input,
+    .cashier-select,
+    .order-card__action,
+    .order-card__menu-btn,
+    .pos__chip,
+    .menu-tile,
+    .cart-item__qty-btn {
+        min-height: var(--c-tap);
+    }
+
+    .cart-item__qty-btn,
+    .order-card__menu-btn,
+    .cashier-icon-btn[data-size='sm'] {
+        min-width: var(--c-tap);
+        min-height: var(--c-tap);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cashier-shell *,
+    .cashier-shell .cashier-table tbody tr,
+    .cashier-shell .history-table tbody tr,
+    .cashier-modal * {
+        transition-duration: 0.01ms;
+        animation-duration: 0.01ms;
+    }
+}

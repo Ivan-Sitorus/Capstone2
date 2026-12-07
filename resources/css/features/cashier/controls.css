@@ -1,0 +1,352 @@
+/* MinePOS cashier — page shell, buttons, form controls, search box. */
+
+/* ══ Halaman (page shell) ══════════════════════════════════════ */
+.cashier-page {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-8);
+    background: var(--c-bg);
+    overflow: hidden auto;
+    scrollbar-gutter: stable;
+}
+
+.cashier-page__card {
+    padding: var(--space-6);
+    border: 1px solid var(--c-border-cool);
+    border-radius: var(--radius-lg);
+    background: var(--c-surface);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.cashier-page__header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-bottom: var(--space-7);
+}
+
+.cashier-page__title {
+    margin: 0;
+    color: var(--c-text-strong);
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.02em;
+}
+
+.cashier-page__subtitle {
+    margin: 0;
+    color: var(--c-text-muted);
+    font-size: var(--text-md);
+}
+
+.cashier-page__prose {
+    max-width: 820px;
+}
+
+.cashier-link {
+    color: var(--c-blue);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+}
+
+.cashier-link:hover {
+    text-decoration: underline;
+}
+
+/* ══ Tombol ════════════════════════════════════════════════════ */
+.cashier-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--c-tap);
+    padding: 0 var(--space-5);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: var(--c-blue);
+    color: var(--c-surface);
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--duration-fast) var(--ease-out),
+        box-shadow var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out);
+}
+
+.cashier-btn:hover:not(:disabled) {
+    background: var(--c-blue-hover);
+}
+
+.cashier-btn:active:not(:disabled) {
+    transform: scale(0.985);
+}
+
+.cashier-btn:disabled,
+.cashier-btn[aria-disabled='true'] {
+    background: var(--c-border-strong);
+    color: var(--c-surface);
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+
+.cashier-btn[data-variant='secondary'] {
+    border-color: var(--c-border-cool);
+    background: var(--c-surface);
+    color: var(--c-text-strong);
+    box-shadow: var(--c-shadow-control);
+}
+
+.cashier-btn[data-variant='secondary']:hover:not(:disabled) {
+    background: var(--c-surface-sunken);
+}
+
+.cashier-btn[data-variant='ghost'] {
+    background: transparent;
+    color: var(--c-text-secondary);
+}
+
+.cashier-btn[data-variant='ghost']:hover:not(:disabled) {
+    background: var(--c-surface-sunken);
+}
+
+.cashier-btn[data-variant='danger'] {
+    background: var(--c-danger);
+    color: var(--c-surface);
+}
+
+.cashier-btn[data-variant='danger']:hover:not(:disabled) {
+    background: var(--c-danger-hover);
+}
+
+.cashier-btn[data-variant='success'] {
+    background: var(--c-success-600);
+    color: var(--c-surface);
+}
+
+.cashier-btn[data-variant='success']:hover:not(:disabled) {
+    background: var(--c-success);
+}
+
+.cashier-btn[data-size='sm'] {
+    min-height: 36px;
+    padding: 0 var(--space-4);
+    font-size: var(--text-base);
+}
+
+.cashier-btn[data-size='lg'] {
+    min-height: 52px;
+    padding: 0 var(--space-6);
+    border-radius: var(--radius-lg);
+    font-size: var(--text-lg);
+}
+
+.cashier-btn[data-block='true'] {
+    width: 100%;
+}
+
+.cashier-btn[data-spread='true'] {
+    justify-content: space-between;
+    padding: 0 var(--space-5);
+    font-size: var(--text-lg);
+}
+
+.cashier-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--c-tap);
+    height: var(--c-tap);
+    padding: 0;
+    border: 1px solid var(--c-border-cool);
+    border-radius: var(--radius-sm);
+    background: var(--c-surface);
+    color: var(--c-blue);
+    cursor: pointer;
+    transition: background var(--duration-fast) var(--ease-out);
+}
+
+.cashier-icon-btn:hover {
+    background: var(--c-surface-sunken);
+}
+
+.cashier-icon-btn[data-size='sm'] {
+    width: 36px;
+    height: 36px;
+}
+
+/* ══ Form controls ═════════════════════════════════════════════ */
+.cashier-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.cashier-label {
+    color: var(--c-text-strong);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+}
+
+.cashier-input,
+.cashier-select,
+.cashier-textarea {
+    width: 100%;
+    min-height: var(--c-tap);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--c-border-cool);
+    border-radius: var(--radius-lg);
+    background: var(--c-surface);
+    color: var(--c-text-strong);
+    font-family: inherit;
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
+    transition: border-color var(--duration-fast) var(--ease-out),
+        box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.cashier-input[data-size='sm'],
+.cashier-select[data-size='sm'] {
+    min-height: 40px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-base);
+}
+
+.cashier-textarea {
+    min-height: 80px;
+    padding: var(--space-3);
+    resize: vertical;
+}
+
+.cashier-select {
+    appearance: none;
+    padding-right: var(--space-8);
+    cursor: pointer;
+}
+
+.cashier-input[aria-invalid='true'],
+.cashier-select[aria-invalid='true'],
+.cashier-textarea[aria-invalid='true'] {
+    border-color: var(--c-danger-soft);
+    background: var(--c-danger-50);
+}
+
+.cashier-error {
+    margin: 0;
+    color: var(--c-danger);
+    font-size: var(--text-sm);
+}
+
+.cashier-hint {
+    margin: 0;
+    color: var(--c-text-muted);
+    font-size: var(--text-xs);
+}
+
+.cashier-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.cashier-input-wrap__icon {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    display: flex;
+    color: var(--c-text-subtle);
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+.cashier-input-wrap__suffix {
+    position: absolute;
+    right: 12px;
+    display: inline-flex;
+    color: var(--c-text-subtle);
+    pointer-events: none;
+}
+
+.cashier-input-wrap .cashier-input,
+.cashier-input-wrap .cashier-select {
+    padding-left: 44px;
+}
+
+/* Pencarian bersama: ikon dan input satu baris flex, tanpa posisi absolut. */
+.cashier-searchbox {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--c-tap);
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border: 1px solid var(--c-border-cool);
+    border-radius: var(--radius-lg);
+    background: var(--c-surface);
+    box-shadow: var(--c-shadow-control);
+    transition: border-color var(--duration-fast) var(--ease-out),
+        box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.cashier-searchbox:focus-within {
+    border-color: var(--c-blue);
+    box-shadow: var(--c-focus-ring);
+}
+
+.cashier-searchbox__icon {
+    flex: 0 0 auto;
+    color: var(--c-text-muted);
+}
+
+.cashier-searchbox__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--c-text-strong);
+    font-family: inherit;
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
+    outline: none;
+}
+
+.cashier-searchbox__input::placeholder {
+    color: var(--c-text-muted);
+}
+
+.cashier-searchbox__input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.cashier-searchbox__clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--c-text-muted);
+    cursor: pointer;
+}
+
+.cashier-searchbox__clear:hover {
+    background: var(--c-surface-sunken);
+    color: var(--c-text-secondary);
+}
+
+.cashier-searchbox__clear:focus-visible {
+    outline: none;
+    box-shadow: var(--c-focus-ring);
+}

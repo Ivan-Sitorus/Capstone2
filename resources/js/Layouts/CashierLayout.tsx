@@ -23,7 +23,6 @@ import CafeLogo from '@/Components/Common/CafeLogo';
 import NavCountBadge from '@/Components/Common/NavCountBadge';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import '../../css/cashier.css';
-import '../../css/cashier-mobile.css';
 
 interface NavItem {
     label: string;
