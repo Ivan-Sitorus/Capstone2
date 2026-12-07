@@ -10,6 +10,7 @@ use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Setting;
+use App\Support\StorageUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -63,7 +64,7 @@ class CustomerPaymentController extends Controller
 
         return Inertia::render('Customer/Payment/QrisUpload', [
             'order' => $order->only(['id', 'order_code', 'total_amount']),
-            'qrisImage' => asset('storage/'.(Setting::get('qris_image') ?? '')),
+            'qrisImage' => StorageUrl::public(Setting::get('qris_image')) ?? '',
             'qrisName' => Setting::get('qris_name') ?? '',
             'totalAmount' => $order->total_amount,
             'rejectedMessage' => $rejectedMessage,
