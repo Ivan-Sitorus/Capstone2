@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MenuStatus;
 use App\Models\Concerns\HasPublicId;
 use App\Services\MenuImageService;
+use App\Support\StorageUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -48,7 +49,7 @@ class Menu extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        return $this->image ? url('storage/'.$this->image) : null;
+        return $this->image ? StorageUrl::public($this->image) : null;
     }
 
     public function scopeActive(Builder $query): void
