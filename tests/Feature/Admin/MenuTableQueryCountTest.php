@@ -10,6 +10,7 @@ use App\Models\Menu;
 use App\Models\MenuIngredient;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -129,14 +130,61 @@ class MenuTableQueryCountTest extends TestCase
         $this->makeMenu('Kopi Hitam', 20, $kopi, $bijiKopi);
         $this->makeMenu('Teh Manis', 20, $teh, $daunTeh, 'inactive');
 
-        Livewire::test(ListMenus::class)
-            ->assertOk()
-            ->assertSee('Kopi (2)')
-            ->assertSee('Teh (1)')
-            ->assertSee('Aktif (2)')
-            ->assertSee('Nonaktif (1)')
-            ->assertSee('Biji Kopi (2)')
-            ->assertSee('Daun Teh (1)');
+        /**
+         * Filament 5.12 renders dynamic select options asynchronously, so the
+         * labels are not part of the initial HTML anymore. `getOptionsForJs()`
+         * is exactly what the browser calls when the filter dropdown opens.
+         *
+         * @return array{queries: int, labels: array<string, array<int, string>>}
+         */
+        $measureFilterOptions = function (): array {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+
+            $component = Livewire::test(ListMenus::class)->assertOk();
+            $table = $component->instance()->getTable();
+
+            $labels = [];
+
+            foreach (['category', 'status', 'ingredient'] as $filterName) {
+                $field = $table->getFilter($filterName)->getForm()->getComponent('value');
+
+                $this->assertInstanceOf(Select::class, $field);
+
+                $labels[$filterName] = array_column($field->getOptionsForJs(), 'label');
+            }
+
+            $queryCount = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return ['queries' => $queryCount, 'labels' => $labels];
+        };
+
+        $initial = $measureFilterOptions();
+
+        $this->assertSame(['Kopi (2)', 'Teh (1)'], $initial['labels']['category']);
+        $this->assertSame(['Aktif (2)', 'Nonaktif (1)'], $initial['labels']['status']);
+        $this->assertSame(['Biji Kopi (2)', 'Daun Teh (1)'], $initial['labels']['ingredient']);
+
+        // Growing the category and ingredient option lists tenfold may not add a query per option.
+        for ($i = 1; $i <= 18; $i++) {
+            Category::create(['name' => 'Kategori '.$i]);
+            Ingredient::factory()->create([
+                'name' => 'Bahan '.$i,
+                'unit' => 'gram',
+                'batch_mode' => 'fefo',
+            ]);
+        }
+
+        $grown = $measureFilterOptions();
+
+        $this->assertCount(20, $grown['labels']['category']);
+        $this->assertCount(20, $grown['labels']['ingredient']);
+        $this->assertSame(
+            $initial['queries'],
+            $grown['queries'],
+            'Filter options must be generated with aggregate queries, not one query per option.',
+        );
     }
 
     public function test_low_stock_threshold_colors_sisa_jual_when_customized(): void

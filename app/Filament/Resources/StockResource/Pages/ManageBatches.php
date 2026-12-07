@@ -129,6 +129,12 @@ class ManageBatches extends Page implements HasTable
                 CreateAction::make()
                     ->label('Buat Batch Stok')
                     ->model(IngredientBatch::class)
+                    // Filament 5.12 changed Page::getDefaultActionAuthorizationResponse()
+                    // to run Gate::inspect('create', <custom model>) when a create
+                    // action targets a model other than the resource model. Stock
+                    // batches are a child resource of Ingredient, so keep the
+                    // pre-5.12 behaviour and authorize through the resource.
+                    ->authorize(fn (): bool => StockResource::getCreateAuthorizationResponse()->allowed())
                     ->form($this->batchFormFields(isCreate: true))
                     ->using(fn (array $data): IngredientBatch => app(BatchLifecycleService::class)
                         ->createBatch($this->record, $data)),
