@@ -24,6 +24,7 @@
 - [13. Testing dan quality gates](#13-testing-dan-quality-gates)
 - [14. Dokumentasi](#14-dokumentasi)
 - [15. Rencana implementasi](#15-rencana-implementasi)
+  - [15.10 Phase 11 — Architecture & Test Quality Audit](#1510-phase-11--architecture--test-quality-audit)
 - [16. Risiko dan mitigasi](#16-risiko-dan-mitigasi)
 - [17. Rollback](#17-rollback)
 - [18. Acceptance / definition of done](#18-acceptance--definition-of-done)
@@ -36,7 +37,7 @@
 | Field | Isi |
 |---|---|
 | Status dokumen | **Draft for review — belum disetujui, belum dieksekusi** |
-| Versi | 1.12 (P0-03 profile/capability contract — allowlist 6 flags, customer_api, receipt route capability, prophet removed) |
+| Versi | 1.13 (Phase 11 — Architecture & Test Quality Audit; gate G9; 121 tasks) |
 | Tanggal | 2026-12-06 |
 | Base commit | `2e353030` (detached HEAD saat verifikasi) |
 | Owner plan | Orchest |
@@ -60,7 +61,7 @@ Plan ini belum disetujui. Approval diberikan per baris, bukan sebagai satu blok 
 
 | Approval | Cakupan | Approver | Status | Tanggal |
 |---|---|---|---|---|
-| A1 | Approve plan final dan urutan gate G0–G8 | Product Owner + Tech Lead | Pending | — |
+| A1 | Approve plan final dan urutan gate G0–G9 | Product Owner + Tech Lead | Pending | — |
 | A2 | Approve exception Android tanpa login aplikasi (D8) | Product Owner + Security | Pending | — |
 | A3 | Approve kompatibilitas PHP 8.4 dan perubahan `composer.json` ke `^8.4` | Tech Lead + Security | Pending | — |
 | A4 | Approve plan Vercel: Pro sebagai default deployment selalu-on dengan dua daemon; Hobby hanya pilot **satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work` ≤9 hari** (420 GB-hours + 5 Active CPU-hours/bulan; dua 2 GiB daemon hanya ~4,4 hari), dan Vercel Daemons | Product Owner + DevOps | Pending | — |
@@ -90,6 +91,7 @@ Plan ini belum disetujui. Approval diberikan per baris, bukan sebagai satu blok 
 | 1.10 | 2026-12-06 | Orchest | P2 final: public_id command release B before backfill, null summary keys not rendered as 0, unique-index migration idempotent/down/NULL abort tests | Draft for review |
 | 1.11 | 2026-12-06 | Orchest | P0-06 reconciliation: NativePHP 4.9.0/PHP 8.4.28 + mobile-ui/axios/ICU, Android 13+; Vercel Hobby one 1 GiB daemon + mining binding; Turso candidate B only; Blob docs correction | Draft for review |
 | 1.12 | 2026-12-06 | Orchest | P0-03 profile/capability contract: allowlist 6 flags, `customer_api` added, `receipt_whatsapp` share-only + public receipt capability, `prophet` removed as deployment flag, 13 capability keys | Draft for review |
+| 1.13 | 2026-12-06 | Orchest | Phase 11 Architecture & Test Quality Audit: P11-01..P11-07, gate G9, task count 121, G8 requires G9 | Draft for review |
 
 ### 0.4 Konvensi penanda
 
@@ -188,7 +190,7 @@ Belum ada kode yang diubah, belum ada server yang diprovision, belum ada APK yan
 | G11 | Keamanan server dipertahankan; exception Android terdokumentasi | Auth server tetap; risk acceptance Android ditandatangani | G7 |
 | G12 | Retensi dan backup jelas | Data bisnis/finansial permanen; data operasional dipangkas; backup diuji | G5/G6 |
 
-Catatan: O8–O10 adalah outcome (goal), bukan gate; gate final tetap G8. ID G11/G12 tidak bertabrakan dengan gate dan dipertahankan.
+Catatan: O8–O10 adalah outcome (goal), bukan gate; gate final tetap G8 dengan G9 (Quality Audit) sebagai prasyarat. ID G11/G12 tidak bertabrakan dengan gate dan dipertahankan.
 
 ### 2.2 Non-goals
 
@@ -1723,6 +1725,7 @@ Review gate: PR auth/pembayaran/PII/upload/admin butuh reviewer kedua + checklis
 | E2E | Playwright | Smoke, alur kritis, visual | 6 spec + cutover | Frontend/QA | PR Chromium |
 | Performance | k6/Playwright | Latensi, payload, cold start | 4 gate | Owner rilis | Nightly/release |
 | Security | audit/Semgrep/ZAP | CVE, secret, SAST, header | Existing + baru | Security | PR/release |
+| Architecture/quality | PHPUnit `tests/Quality` + CI | Layer boundaries, coverage, runtime, flaky/legacy audit | Phase 11 P11-01..P11-07 | QA + Tech Lead | G9 |
 
 Feature test tidak mock DB; unit tidak buka koneksi; E2E tidak pakai data produksi; bug regression mendapat tes sebelum fix.
 
@@ -1923,7 +1926,7 @@ Definition of done satu task:
 | Lane | Fokus | Owner role | File utama (exclusive) |
 |---|---|---|---|
 | `L-INTEGRATION` | Baseline, kontrak, merge queue, release | Tech Lead / Integrator | `composer.json`, `composer.lock` (shared slot; satu perubahan per PR) |
-| `L-QA` | Test matrix, CI, evidence, E2E | QA Engineer | `.github/workflows/ci.yml`, `phpunit*.xml`, `playwright.config.ts`, `tests/playwright/**`, `k6/**`, `tools/**` (kecuali `tools/check-migrations.sh`) |
+| `L-QA` | Test matrix, CI, evidence, E2E | QA Engineer | `.github/workflows/ci.yml`, `phpunit*.xml`, `playwright.config.ts`, `tests/playwright/**`, `tests/Quality/**`, `k6/**`, `tools/**` (kecuali `tools/check-migrations.sh`) |
 | `L-DB` | Driver, dialek, transaksi, kode, backup DB | DB Engineer | `config/database.php`, `config/cache.php`, `config/queue.php`, `config/app.php`, `app/Support/DbDialect.php`, `app/Support/Quantity.php`, `app/Support/CodeGenerator.php`, `app/Console/Commands/DbDoctor.php`, `app/Console/Commands/OpsPrune.php`, `app/Support/DbHealth.php`, `tests/Feature/Concurrency/**`, `tests/Feature/Database/**` |
 | `L-SCHEMA` | Migrasi, seeder, public_id, export/import, model | DB Engineer + Backend | `database/migrations/**`, `database/migrations-archive/**`, `database/seeders/**`, `database/factories/**`, `app/Console/Commands/OfflineExport.php`, `app/Console/Commands/OfflineImport.php`, `app/Console/Commands/RebrandPersistedData.php`, `app/Console/Commands/NormalizeBatchCodes.php`, `app/Console/Commands/BackfillMenuUnits.php`, `app/Console/Commands/BackfillPublicIds.php`, `app/Console/Commands/VerifyPublicIds.php`, `app/Support/Manifest.php`, `app/Support/PublicId.php`, `app/Models/**` (Phase 2 onward, P2-11/P4-09), `tests/Feature/Migrations/**`, `tests/Feature/Offline/**`, `tests/Feature/Models/**`, `tools/check-migrations.sh` |
 | `L-PROFILE` | Profil, capability, route gate, terminal | Backend Engineer | `config/profiles.php`, `config/features.php`, `app/Profiles/**`, `app/Enums/Capability.php`, `app/Http/Middleware/EnsureProfileCapability.php`, `BlockAndroidCustomerSurface.php`, `routes/web.php`, `routes/api.php`, `routes/customer-web.php`, `routes/customer-api.php`, `routes/profiles/**`, `routes/console.php` (derived, P3-12), `bootstrap/app.php` (sole owner), `tests/Feature/Profile/**` |
@@ -1984,7 +1987,9 @@ flowchart LR
   P8 --> P10
   P9 --> P10
   P10 --> P1005[P10-05 Release acceptance]
-  P1005 --> G8[G8 Final acceptance]
+  P1005 --> P11[P11 Architecture & Test Quality Audit]
+  P11 --> G9[G9 Quality Audit]
+  G9 --> G8[G8 Final acceptance]
 ```
 
 **Catatan graph:** `P3-12` adalah task cross-phase; ia berjalan setelah `P1-15`/`P4-04`/`P4-11`/`P5-09`, dan `P5-05` tetap verifikasi final `schedule:list`. Node fase bukan barrier ketat.
@@ -1994,6 +1999,7 @@ Critical path:
 1. **Vercel:** `G0` → `P0-03` → `P1-01` → `P1-02` → `P1-10` → `P1-13` → `P1-14` → `P2-04` → `P3-01` → `P3-03` → `P3-10` → `P6-01` → `P6-02` → `P6-04` (storage: `P4-02` → `P4-08`) → `P6-05` → `P6-06` → `P6-07` → `P6-08` → `G6`. Mining adalah **jalur conditional** `P4-04/P4-05/P4-13` → `G4` → `G6`; mining bukan prasyarat worker daemon Vercel.
 2. **Android:** `P1-11` → `P3-03` → `P7-01` (preflight PHP 8.4/CVE, tanpa build) → `P7-00/P7-02` (install NativePHP+mobile-ui + first WebView/axios smoke) → `P7-03` → `P7-04/P7-05/P7-06/P7-07` → `P7-08` → `P7-09` → `G7`. `P7-01` hard stop; G7 memverifikasi **APK hasil build**, bukan hanya preflight.
 3. **Frontend:** `P8-01` → `P8-02` → `P8-03` → `P8-04/05` → `P8-06` → `P8-07` (read-only verification) → `P8-08` → `G8`, paralel dengan DB kecuali tipe props yang berubah di `P3`. `P8-07` tidak mengedit file aplikasi; sisa temuan dibuka sebagai task cleanup per lane.
+4. **Quality audit:** `P10-05` → `P11-01` → `P11-02` → `P11-03`/`P11-04` → `P11-05`/`P11-06` → `P11-07` → `G9` → `G8`.
 
 Aturan dependency:
 
@@ -2007,11 +2013,12 @@ Aturan dependency:
 - `P8-04`/`P8-05` tidak boleh berjalan bersamaan pada file yang sama; masing-masing lane memegang direktorinya. `Pages/**` dan `app.*` hanya `L-FE-TOOL`. `P8-07` read-only; `P8-08` memakai `tests/js/**` milik `L-FE-TOOL`.
 - `P5/P6/P7` masing-masing memiliki Docker/vercel/nativephp file; perubahan `composer.json`/`composer.lock` hanya lewat slot `L-INTEGRATION` (`P1-14`, `P4-08`, `P7-00`).
 - `P6-05` (Daemons) bergantung pada plan Vercel Q2. **Pro default** dua daemon untuk selalu-on; Hobby hanya pilot **satu 1 GiB daemon + Supervisor `queue:work`+`schedule:work` ≤9 hari** (cap teoretis ~17,5 hari; dua 2 GiB hanya ~4,4 hari dan tidak dipakai), atau worker eksternal/VPS-only.
-- `P10-01`/`P10-02`/`P10-03` bergantung pada gate `G4/G6/G7` atau task konkret `P5-08`/`P6-08`/`P7-09`; **tidak** bergantung pada `G8`. `P10-05` feeds `G8`. Tidak ada edge `G8 → P10`.
+- `P10-01`/`P10-02`/`P10-03` bergantung pada gate `G4/G6/G7` atau task konkret `P5-08`/`P6-08`/`P7-09`; **tidak** bergantung pada `G8`. `P10-05` → `P11-01` → `P11-02` → `P11-03`/`P11-04` → `P11-05`/`P11-06` → `P11-07` → `G9` → `G8`. Tidak ada edge `G8 → P10`.
+- `P11-01`/`P11-04` read-only (evidence only); `P11-02` hotspot files ditetapkan oleh `P11-01` dan lane mengikuti owner file; `P11-03`/`P11-05`/`P11-06` memakai `tests/Quality/**` L-QA; `P11-07` L-DOCS.
 
 ### 15.4 Master task table
 
-Kolom `Fase` memakai nomor fase; ID task unik dan tidak dipakai ulang. Semua path relatif terhadap root repo. Tabel ini memuat **114 task unik**; penambahan P4-13 dan perluasan P4-04 ke `app/Support/DataminingSummary.php` tidak mengubah 18 lane atau batas 6–8 worker. B-clean/review 1.8 memperluas P2-02/P2-06/P2-09/P2-11 dan dependency P3-12 tanpa menambah task.
+Kolom `Fase` memakai nomor fase; ID task unik dan tidak dipakai ulang. Semua path relatif terhadap root repo. Tabel ini memuat **121 task unik** (114 + P11-01..P11-07) dan mencakup fase 0–11; Phase 11 adalah audit arsitektur/test sebelum G9/G8. Penambahan P4-13 dan perluasan P4-04 ke `app/Support/DataminingSummary.php` tidak mengubah 18 lane atau batas 6–8 worker. B-clean/review 1.8 memperluas P2-02/P2-06/P2-09/P2-11 dan dependency P3-12 tanpa menambah task.
 
 | Fase | ID | Lane | Owner | Files/globs | Depends | Deliverable | Acceptance | Verification |
 |---:|---|---|---|---|---|---|---|---|
@@ -2129,8 +2136,15 @@ Kolom `Fase` memakai nomor fase; ID task unik dan tidak dipakai ulang. Semua pat
 | 10 | P10-03 | L-QA | Performance Engineer | `k6/**` | P5-08/P6-08 | Load test: 100 order/hari, burst 10 concurrent, SQLite busy, Turso latency, payload | p95 sesuai §18.2; tanpa `SQLITE_BUSY` tak tertangani; error <0,1% | `k6 run k6/...`; `php artisan db:doctor`; log |
 | 10 | P10-04 | L-QA | Security Engineer + Tech Lead | — (read-only audit; evidence only) | P9-01/P9-02/P9-05 | Audit dependency, secret scan, SAST, route exposure, APK scan, release sign-off; **tanpa edit `composer.lock`/`package-lock.json`/docs** | Tidak ada high/critical tanpa waiver; Android API 404; secret 0; sign-off lengkap | `composer audit`; `npm audit`; `gitleaks`; `semgrep`; `apksigner verify` |
 | 10 | P10-05 | L-INTEGRATION | Tech Lead + QA | — (read-only acceptance) | P10-01/P10-02/P10-03/P10-04 | Release acceptance checklist; feeds G8 | Checklist lengkap; waiver/tanda tangan; G8 dapat dieksekusi | Review checklist; evidence index |
+| 11 | P11-01 | L-INTEGRATION | Tech Lead + QA | — (read-only audit; evidence only) | P10-05 | Audit arsitektur/metrik: ukuran controller/service/model/Filament, DB call di controller, inline validation, service locator, duplikasi, policy hilang, god class; hotspot ranked severity P0/P1/P2; tanpa edit | Metrik reproducible; hotspot P0/P1/P2 terdokumentasi; 0 file app berubah; P2 punya catatan | `rg -n "DB::" app/Http/Controllers`; `rg -n "app\\(" app/Http/Controllers`; `find app -name '*.php' -exec wc -l {} +`; `rg -n "validate\\(" app/Http/Controllers`; review; `.omo/evidence/P11-01/` |
+| 11 | P11-02 | L-DB (hotspot owner) | Backend Engineer | — (hotspot files assigned after P11-01; lane mengikuti owner file; default L-DB/backend) | P11-01 | Refactor top 5 hotspot P0/P1 menjadi Action/Service/DTO/Query/Policy; file-disjoint; tidak ada double ownership; no behavior change kecuali covered tests | Top 5 hotspot turun; diff hanya file hotspot; tests existing lulus; P2 tersisa terdokumentasi; owner file benar | Per-hotspot test; PHPStan target; `git diff --stat`; review ownership; `LayerBoundaryTest` P11-03 |
+| 11 | P11-03 | L-QA | QA Engineer | `tests/Quality/**`, `.github/workflows/ci.yml` | P11-01/P11-02 | Architecture tests: `LayerBoundaryTest` (no DB in controllers, no business logic in Filament, no `app()` in controllers, no `env()` outside config), transaction boundaries | Test gagal pada pelanggaran; lulus setelah refactor; tidak ada pengecualian tanpa waiver | `vendor/bin/phpunit --filter=LayerBoundaryTest`; review rules; `.omo/evidence/P11-03/` |
+| 11 | P11-04 | L-QA | QA Engineer | — (read-only audit; evidence only) | P10-05/P11-01 | Test-quality audit: runtime, slow/flaky/duplicate tests, weak assertions, legacy/v1 tests, critical path coverage, test data isolation | Laporan audit lengkap; slow/flaky/duplikat/weak assertion terdaftar; critical path gap terdaftar; tanpa ubah test/app | `php artisan test --log-junit .omo/evidence/P11-04/junit.xml`; parsing durasi; review test; `.omo/evidence/P11-04/` |
+| 11 | P11-05 | L-QA | QA Engineer + Frontend | `tests/Quality/**`, `.github/workflows/ci.yml`, `phpunit*.xml` | P11-03/P11-04 | Coverage gate backend critical path + frontend lib/store/DS; definisikan threshold dan missing tests; threshold frontend diterapkan lewat L-FE-TOOL | Backend critical path ≥80%; frontend lib/store ≥90%, DS ≥80%, total ≥60%; missing test list ditutup/waived; CI gate aktif | `php artisan test --coverage`; `npm run test:unit -- --coverage`; CI coverage artifact |
+| 11 | P11-06 | L-QA | QA Engineer | `.github/workflows/ci.yml`, `tests/Quality/**` | P11-04 | Test runtime budget + fix slow/hanging tests: full PHP suite ≤15 menit, tidak ada test >60 detik tanpa waiver; `SeedCorrectnessTest` ≤4 menit lewat owner request L-SCHEMA; no flaky di required jobs | Budget tercatat; `SeedCorrectnessTest` ≤4 menit; 0 flaky dalam 3 CI berturut; required jobs tidak menggantung | CI timing/JUnit; `php artisan test --log-junit`; 3 run CI; review |
+| 11 | P11-07 | L-DOCS | Tech Writer + Tech Lead | `docs/**`, `README.md`, `CLAUDE.md`, `CHANGELOG.md` | P11-01/P11-02/P11-03/P11-04/P11-05/P11-06 | ADR/arsitektur docs final: layering, profiles, DB, frontend, test strategy; update docs index | ADR accepted; docs index owner/status/`last_verified`; link/path valid; tidak ada klaim audit PASS tanpa evidence | `bash tools/check-docs.sh`; markdownlint; link check; review ADR |
 
-### 15.5 Gate definitions G0–G8
+### 15.5 Gate definitions G0–G9
 
 Satu tabel gate dipakai di seluruh plan. Alias lama dipetakan ke gate baru; tidak ada gate “P6-02”.
 
@@ -2144,7 +2158,8 @@ Satu tabel gate dipakai di seluruh plan. Alias lama dipetakan ke gate baru; tida
 | G5 | G-VPS-01 | G3; host VPS atau environment setara tersedia | Compose VPS lulus; app+worker+scheduler sehat; backup/restore drill dengan row count + `integrity_check` + `foreign_key_check`; rollback image; host TLS | Compose ps, backup checksum, restore row count/integrity, deploy log | VPS rilis ditahan; status `UNVERIFIED LIVE` | DevOps |
 | G6 | G-VER-01 | G3; project Vercel + Turso + storage + plan Pro dipilih; G4 hanya untuk mining conditional | Deploy Vercel sukses; Daemon/cron mengonsumsi job; worker daemon punya binding `mining`/`DATAMINING_URL`; cookie session/array cache/S3 disk terbukti; upload/export bertahan; rollback deployment; Turso PITR/branch terbukti; mining hanya jika G4 lulus | `vercel inspect`, daemon/cron log, storage smoke, config assert, binding evidence, Turso evidence | Vercel rilis dan mining Vercel ditahan | DevOps |
 | G7 | G-AND-01, G-AND-02, G-SEC-01 | G3/G4; perangkat **Android 13+ (API 33+)**/4 GB; **P7-01 preflight PASS**; APK dibangun oleh P7-02 lalu release build P7-08 | **APK hasil build diverifikasi**: PHP 8.4.28/artefak ≥8.4.27, 16 KB alignment, performance gate, cut list 404, no-login sign-off, mobile-ui/ICU/axiosAdapter | APK hash, zipalign, benchmark, route test, risk sign-off | Android rilis ditahan; VPS/Vercel tidak terpengaruh | Android Lead |
-| G8 | G-FE-01, G-TEST-01 | **P10-01..P10-05 selesai**; G5/G6/G7 PASS atau waiver eksplisit; docs/security selesai | TS strict 0 error; 0 JS/JSX; Vitest/Playwright/CI hijau; docs source of truth; sign-off lengkap; rollback drill; P10-05 checklist | CI run, tsc log, Playwright report, docs check, checklist | Rilis penuh ditahan | Tech Lead + QA |
+| G9 | G-QUAL-01 | P10-05 selesai; P11-01..P11-07 selesai | Tidak ada hotspot struktural P0/P1; P2 terdokumentasi/waived; PHPStan target, Pint/ESLint/TS strict, architecture tests lulus; full suite hijau dalam runtime budget; coverage threshold terpenuhi; tidak ada test legacy/fallback aktif; ADR/docs final | Audit report P11, CI run, coverage artifact, ADR index | G8 ditahan | Tech Lead + QA |
+| G8 | G-FE-01, G-TEST-01 | **P10-01..P10-05 + G9 PASS**; G5/G6/G7 PASS atau waiver eksplisit; docs/security selesai | TS strict 0 error; 0 JS/JSX; Vitest/Playwright/CI hijau; docs source of truth; sign-off lengkap; rollback drill; P10-05 checklist | CI run, tsc log, Playwright report, docs check, G9 audit, checklist | Rilis penuh ditahan | Tech Lead + QA |
 
 Gate tidak boleh “PASS sebagian” tanpa waiver tertulis (§15.9). Alias lama tidak boleh dipakai lagi di dokumen baru.
 
@@ -2170,7 +2185,7 @@ Gate tidak boleh “PASS sebagian” tanpa waiver tertulis (§15.9). Alias lama 
 | `L-CSS` | `resources/css/system/tokens.css`, `resources/css/system/primitives.css`, `resources/css/system/typography.css`, `resources/css/app.css`, `resources/css/index.css` (baru), `resources/css/system/base.css` (baru) | **Bukan** `customer.css`, **bukan** `cashier*.css`; token/primitives/base source of truth |
 | `L-AUTH` | `app/Http/Controllers/Auth/**`, `app/Services/Auth/**`, `app/Http/Middleware/AndroidOwnerLogin.php`, `TrackCashierHistory.php`, `EnsurePasswordChanged.php`, `RoleMiddleware.php`, `config/auth.php`, `config/session.php`, `app/Console/Commands/AdminRecover.php`, `GenerateRecoveryCodes.php`, `tests/Feature/Auth/**`, `tests/Feature/Security/**`; derived: `app/Http/Middleware/EnsureIdempotent.php` | Perubahan sesi/rate limit berdampak semua profile; `config/cache.php` bukan milik lane ini; semua `app/Models/**` (termasuk `User`/`PasswordRecoveryCode`) lewat L-SCHEMA setelah P2-11 |
 | `L-DOCS` | `docs/**` (termasuk plan ini), `README.md`, `CLAUDE.md`, `CHANGELOG.md` | Feature lane memberi konten; hanya L-DOCS mengedit docs |
-| `L-QA` | `.github/workflows/ci.yml`, `phpunit*.xml`, `playwright.config.ts`, `tests/playwright/**`, `k6/**`, `tools/**` (kecuali `tools/check-migrations.sh` milik L-SCHEMA); `tools/check-plan-locks.php`, `.omo/evidence/**` | Feature-area test globs milik lane masing-masing; `tests/Unit/**` dimiliki lane pemilik kode yang diuji; evidence adalah output bersama per task |
+| `L-QA` | `.github/workflows/ci.yml`, `phpunit*.xml`, `playwright.config.ts`, `tests/playwright/**`, `tests/Quality/**`, `k6/**`, `tools/**` (kecuali `tools/check-migrations.sh` milik L-SCHEMA); `tools/check-plan-locks.php`, `.omo/evidence/**` | Feature-area test globs milik lane masing-masing; `tests/Unit/**` dimiliki lane pemilik kode yang diuji; `tests/Quality/**` untuk architecture/quality tests; evidence adalah output bersama per task |
 | `L-INTEGRATION` | `composer.json`, `composer.lock` (shared slot; satu perubahan per PR) | Tidak ada lane lain yang mengedit lockfile PHP |
 
 #### B. Shared files contract (satu owner; consumer request, owner applies)
@@ -2195,7 +2210,7 @@ Gate tidak boleh “PASS sebagian” tanpa waiver tertulis (§15.9). Alias lama 
 | `.github/workflows/ci.yml`, `phpunit*.xml` | `L-QA` | `L-DOCS`, `L-VPS`, `L-VERCEL` | Perubahan job harus lulus di branch sebelum merge |
 | `docs/**`, `README.md`, `CLAUDE.md`, `CHANGELOG.md` | `L-DOCS` | Semua lane | Lane lain hanya memberi fakta/konten, bukan edit langsung |
 
-Catatan ownership: `docker/host/**` adalah konfigurasi TLS host (Caddy/NGINX/Certbot) di luar lock repo app; hanya host/DevOps yang menerapkannya, dan task P5-04 memverifikasinya. `tests/Unit/**` mengikuti lane pemilik kode yang diuji; dua lane tidak boleh mengedit file unit test yang sama. `.omo/evidence/**` adalah output bersama per task. `app/Models/**` dimiliki `L-SCHEMA` mulai Phase 2 (P2-11 `public_id`, P4-09 `StorageUrl` `Menu`); `app/Services/Stock/**`/`InventoryService`/`StockReconciliationService` tetap derived `L-SCHEMA` (P2-10/P1-16). L-AUTH/L-STORAGE/L-MINING meminta perubahan model (`User`, `Menu`, `DataminingRun`, `PasswordRecoveryCode`) lewat L-SCHEMA. `app/Support/CodeGenerator.php` tetap L-DB. `app/Support/DataminingSummary.php` milik L-MINING (P4-04); L-FILAMENT/P4-13 tidak mengedit `app/Support/**`.
+Catatan ownership: `docker/host/**` adalah konfigurasi TLS host (Caddy/NGINX/Certbot) di luar lock repo app; hanya host/DevOps yang menerapkannya, dan task P5-04 memverifikasinya. `tests/Unit/**` mengikuti lane pemilik kode yang diuji; dua lane tidak boleh mengedit file unit test yang sama. `.omo/evidence/**` adalah output bersama per task. `app/Models/**` dimiliki `L-SCHEMA` mulai Phase 2 (P2-11 `public_id`, P4-09 `StorageUrl` `Menu`); `app/Services/Stock/**`/`InventoryService`/`StockReconciliationService` tetap derived `L-SCHEMA` (P2-10/P1-16). L-AUTH/L-STORAGE/L-MINING meminta perubahan model (`User`, `Menu`, `DataminingRun`, `PasswordRecoveryCode`) lewat L-SCHEMA. `app/Support/CodeGenerator.php` tetap L-DB. `app/Support/DataminingSummary.php` milik L-MINING (P4-04); L-FILAMENT/P4-13 tidak mengedit `app/Support/**`. **P11-01/P11-04 read-only (evidence only); P11-02 hotspot files ditetapkan P11-01 dan lane mengikuti owner file; `tests/Quality/**` milik L-QA.**
 
 ### 15.7 Protokol merge dan verifikasi
 
@@ -2246,6 +2261,10 @@ Tidak ada merge tanpa verifikasi. “Sudah jalan di laptop” bukan bukti; bukti
 ### 15.9 Waiver
 
 Waiver hanya untuk gate yang tidak bisa dijalankan karena resource eksternal (VPS/device/Turso credential), bukan untuk kegagalan kode. Waiver wajib memuat: gate, alasan, risiko, owner, tanggal kedaluwarsa, gate pengganti, dan bukti yang sudah ada. Waiver ditandatangani Tech Lead + Security; tidak ada waiver untuk G1 (driver), G3 (route cut), atau G8 (TS/docs) tanpa approval Product Owner.
+
+### 15.10 Phase 11 — Architecture & Test Quality Audit
+
+Phase 11 berjalan setelah `P10-05` dan sebelum `G9`/`G8`. Urutan: `P11-01` audit arsitektur (read-only) → `P11-02` refactor top 5 hotspot (file owner lane) → `P11-03` architecture tests → `P11-04` test-quality audit (read-only) → `P11-05` coverage gate → `P11-06` runtime budget/slow tests → `P11-07` ADR/docs final. `G9` tidak boleh PASS selama masih ada hotspot P0/P1, suite merah/melebihi budget, coverage di bawah threshold, test legacy/fallback aktif, atau docs final belum selesai.
 
 ## 16. Risiko dan mitigasi
 
@@ -2372,6 +2391,7 @@ Flag dibaca lewat `Feature`/`Profile`, bukan `env()` di call site. Setelah env b
 | Mining | Server run + `summary`/`tables`/`charts` spec yang dirender widget Filament chart dan summary/stat (P4-13); capability `datamining_run` + `FEATURE_DATAMINING` + `LimitGuard`; payload **v2-only** (`payload_schema_version` 2; payload v1 lama tidak didukung; dev reset `migrate:fresh --seed`); `all_items` 44-subplot default split ≤20 series; Android snapshot summary/tables only; tanpa gambar chart; summary + tables + chart <256 KB, row <1 MiB; test `DataminingSummary` + chart + summary/stat + table + horizon widget | SQL + fixture test + UI test |
 | Export/receipt | XLSX; struk digital publik memakai capability `receipt` (bukan `FEATURE_RECEIPT_WHATSAPP`); WhatsApp share flag terpisah; CLI `offline:export`/`offline:import` di server/VPS; Android UI export/import cut | Smoke + route test + round-trip CLI |
 | Backup/scheduler | Restore drill lulus/waiver; `schedule:work`/Daemon/boot tasks | Checksum + log |
+| Quality audit (G9) | Tidak ada hotspot P0/P1; P2 terdokumentasi/waived; PHPStan target, Pint/ESLint/TS strict, architecture tests lulus; full suite hijau dalam runtime budget; coverage threshold; tidak ada test legacy/fallback aktif; ADR/docs final | P11 audit report + CI + coverage + ADR index |
 
 ### 18.2 Non-functional acceptance
 
@@ -2404,14 +2424,14 @@ Angka ini adalah **target gate**, bukan hasil pengukuran. Jika gagal, tulis devi
 | Security | Tidak ada secret repo; `APP_DEBUG=false`; cookie Secure/HttpOnly/SameSite; `SESSION_ENCRYPT=true` VPS/Vercel; rate limit/recovery/audit/IDOR/QRIS teruji; `/api/pesanan*` 404 Android; Android no-login + SQLite unencrypted + `APP_KEY` lokal/non-secret yang dapat diekstrak dari APK, dengan sign-off (tidak disebut secure); lock OS/DPC diuji, logout bukan security boundary; backup terenkripsi; dependency audit tanpa high/critical tanpa waiver |
 | Maintainability | Tidak ada `getDriverName()` di luar `DbDialect`/`DbDoctor`; tidak ada `env('APP_PROFILE')`/`env('FEATURE_*')` di call site; tidak ada `asset('storage/...')`; tidak ada Tailwind di cashier/customer; docblock §9.3; migration baru punya `down()` atau alasan; tanpa tabel `terminals` |
 | Documentation | `docs/deployment/README.md` hanya 3 profil; env matrix Appendix A cocok; runbook backup/restore/rollback/lost-device/Turso diperbarui; klaim live bertanggal; 0 referensi DB lama; link/path check lulus; docs index owner/status/`last_verified` |
-| Tests | 526 method terdaftar + baru; baseline run P0-02 dengan `phpunit.sqlite.xml` (expected/allowed failures dicatat, bukan diklaim PASS); SQLite file default + memory subset; PHP 8.4/8.5; Turso contract nightly/manual; 23 create-only migration + additive schema migrations; 0 legacy data migration / 0 data migration (data-writing); `public_ids:backfill` + `public_ids:verify` command + unique-index migration tested; NULL count 0 sebelum unique index; seed correctness batch code/MinePOS/menu unit; `FeatureTest` 6-flag allowlist + `ProfileConfigTest` 13 capability keys + `ReceiptWhatsAppGateTest`; tanpa job pgsql; Vitest; Playwright 6 spec + alur kritis; `tsc`, ESLint, Prettier, build; Python parity; Android 13+ checklist perangkat fisik |
-| Rollout | G0–G8 lulus/waiver; pilot VPS 1 minggu, Vercel preview 1 minggu, Android 1 tablet 1 minggu; tanpa P1/P2 terbuka; rollback drill per profil; monitoring/on-call jelas |
+| Tests | 526 method terdaftar + baru; baseline run P0-02 dengan `phpunit.sqlite.xml` (expected/allowed failures dicatat, bukan diklaim PASS); SQLite file default + memory subset; PHP 8.4/8.5; Turso contract nightly/manual; 23 create-only migration + additive schema migrations; 0 legacy data migration / 0 data migration (data-writing); `public_ids:backfill` + `public_ids:verify` command + unique-index migration tested; NULL count 0 sebelum unique index; seed correctness batch code/MinePOS/menu unit; `FeatureTest` 6-flag allowlist + `ProfileConfigTest` 13 capability keys + `ReceiptWhatsAppGateTest`; tanpa job pgsql; Vitest; Playwright 6 spec + alur kritis; `tsc`, ESLint, Prettier, build; Python parity; Android 13+ checklist perangkat fisik; G9 architecture tests + coverage + full-suite runtime audit |
+| Rollout | G0–G9 lulus/waiver; pilot VPS 1 minggu, Vercel preview 1 minggu, Android 1 tablet 1 minggu; tanpa P1/P2 terbuka; rollback drill per profil; monitoring/on-call jelas |
 
 ### 18.4 Sign-off
 
 | Peran | Yang ditandatangani | Bukti |
 |---|---|---|
-| Tech Lead | Scope, gate, waiver, go/no-go | Checklist G0–G8 |
+| Tech Lead | Scope, gate, waiver, go/no-go | Checklist G0–G9 |
 | DB Engineer | SQLite/Turso, migration, backup | `db:doctor`, restore drill |
 | Backend Lead | Profile, route, storage, mining | Test report |
 | Filament Engineer | Registry/whitelist/perf | Registry test, benchmark |
@@ -2419,7 +2439,7 @@ Angka ini adalah **target gate**, bukan hasil pengukuran. Jika gagal, tulis devi
 | DevOps | VPS/Vercel, daemon/cron, rollback | Compose/vercel evidence |
 | Android Lead | APK, 16 KB, perf | `zipalign`, benchmark |
 | Security | Auth, no-login risk, secrets | Threat model, scan |
-| QA | Test matrix, E2E, regression | CI/artefak |
+| QA | Test matrix, E2E, regression, G9 audit | CI/artefak |
 | Product Owner | Cut list, Vercel plan, storage, VPS spec, risiko bisnis | Approval A1–A9 |
 
 ## 19. Open decisions dan asumsi yang perlu review
@@ -2576,7 +2596,8 @@ P8: P8-01 -> P8-02 -> P8-03 -> P8-04/P8-05 -> P8-06 -> P8-07 (read-only)
 P9: P0-03 -> P9-01; P3-03 -> P9-02; P3-10/P9-02 -> P9-03; P9-01 -> P9-05
     P7-09/P9-02 -> P9-04; P6-09/P9-03 -> P9-06
 P10: P5-08/P6-08/P7-09 -> P10-01; P5-08/P6-08 -> P10-02, P10-03
-     P9-01/P9-02/P9-05 -> P10-04; P10-01..P10-04 -> P10-05 -> G8
+     P9-01/P9-02/P9-05 -> P10-04; P10-01..P10-04 -> P10-05
+P11: P10-05 -> P11-01 -> P11-02 -> P11-03/P11-04 -> P11-05/P11-06 -> P11-07 -> G9 -> G8
 ```
 
 Catatan ownership dependency: P4-04 (L-MINING) memiliki `app/Support/DataminingSummary.php` dan kontrak payload v2-only; P4-13 (L-FILAMENT) bergantung pada P4-04, merender chart + summary/stat, dan tidak mengedit `app/Support/**`. P4-13 tetap satu-satunya render gate 22 widget mining.
@@ -2584,6 +2605,8 @@ Catatan ownership dependency: P4-04 (L-MINING) memiliki `app/Support/DataminingS
 Catatan B-clean: P2-02 menghapus/mengarsipkan 3 data migration + scaffold command; P2-06 meng-hardening seed correctness; P2-09 rehearsal `migrate:fresh --seed` dengan 23 create-only dan seed correctness.
 
 Catatan P3-12: dependency `P1-15`/`P3-03`/`P4-04`/`P4-11`/`P5-09`; `P5-05` tetap verifikasi final `schedule:list`.
+
+Catatan P11: `P11-01`/`P11-04` read-only; `P11-02` file owner lane; `G9` wajib sebelum `G8`.
 
 ### F. Glossary
 
@@ -2612,7 +2635,7 @@ Catatan P3-12: dependency `P1-15`/`P3-03`/`P4-04`/`P4-11`/`P5-09`; `P5-05` tetap
 | **`DataminingSummary`** | `app/Support/DataminingSummary.php` milik P4-04/L-MINING; hanya membaca kontrak kanonis `summary`/`tables` untuk widget summary/stat; bukan milik L-FILAMENT/P4-13. |
 | **`summary.horizon_days`** | Integer wajib untuk prediction run, `null` untuk run lain; dibaca `PredictionSummaryWidget`, `PredictionBahanBakuSummaryWidget`, dan `PredictionsPerDayWidget`. |
 | **44-subplot split default** | `all_items` dipecah menjadi chart per panel/series ≤20 series; bila masih >256 KB/20 series dipakai summary/tabel bounded; on-demand stream hanya bila keduanya gagal. |
-| **Seed-only / Gate** | Data hanya dari seeder; kriteria go/no-go G0–G8. |
+| **Seed-only / Gate** | Data hanya dari seeder; kriteria go/no-go G0–G9. |
 | **B-clean migration baseline** | 23 create-only migration dipertahankan; 3 data migration (`normalize_ingredient_batch_codes`, `rebrand_persisted_posmine_to_minepos`, `backfill_menu_ingredient_units`) dihapus/diarsipkan; 0 legacy data migration; additive schema migration boleh; data fix/backfill di seeder/command; `migrate:fresh --seed` jalur dev; tanpa squash. |
 | **Risk acceptance / RPO-RTO / PITR** | Persetujuan exception keamanan; recovery objective; point-in-time recovery Turso. |
 
@@ -2653,7 +2676,7 @@ Implementasi **hanya** dimulai setelah semua checkbox di bawah dicentang dan dit
 
 ### Plan dan scope
 
-- [ ] **Approve plan final** dan urutan gate G0–G8 (A1).
+- [ ] **Approve plan final** dan urutan gate G0–G9 (A1).
 - [ ] Setuju bahwa hanya ada tiga profil: `vps`, `vercel`, `android`.
 - [ ] Setuju bahwa VPS v1 tetap NGINX + PHP-FPM dan FrankenPHP VPS adalah non-goal.
 - [ ] Setuju bahwa Vercel memakai FrankenPHP + Turso + Vercel Daemons (beta).
@@ -2702,6 +2725,7 @@ Implementasi **hanya** dimulai setelah semua checkbox di bawah dicentang dan dit
 - [ ] Setuju CSS native + token; Tailwind hanya Filament.
 - [ ] Setuju default test SQLite file-backed, memory subset, Turso nightly.
 - [ ] Setuju CI matrix PHP 8.4 + 8.5 dan penghapusan job PostgreSQL/MySQL.
+- [ ] Setuju Phase 11/G9: audit arsitektur/test, architecture tests, coverage gate, runtime budget, ADR/docs final sebelum G8; **121 task**.
 - [ ] Setuju docs rewrite map §14.8 dan target 0 referensi DB lama di dokumen aktif.
 
 ### Tanda tangan
