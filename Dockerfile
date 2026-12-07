@@ -128,12 +128,12 @@ RUN composer install \
         --no-interaction \
         --optimize-autoloader \
         --no-scripts && \
-    chown -R www-data:www-data storage bootstrap/cache && \
     mkdir -p \
         storage/framework/cache/data \
         storage/framework/sessions \
         storage/framework/views \
         storage/logs && \
+    chown -R www-data:www-data storage bootstrap/cache && \
     chmod -R 775 storage bootstrap/cache
 
 # ── NGINX config (unprivileged runtime) ──────────────────────────────
