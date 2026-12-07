@@ -45,10 +45,10 @@ class PrediksiMenuResource extends Resource
 
     public static function canViewAny(): bool
     {
-        // Halaman analitik mengikuti feature flag profil deployment; Prophet
-        // hanya tersedia bila flag datamining dan prophet sama-sama aktif.
+        // Halaman analitik mengikuti flag deployment `datamining`, yang
+        // dipetakan ke capability `datamining_run`; Android tetap terpotong
+        // karena capability profilnya false.
         return Feature::enabled('datamining')
-            && Feature::enabled('prophet')
             && parent::canViewAny();
     }
 
