@@ -2,16 +2,22 @@
 
 namespace App\Services;
 
+use App\Support\StorageUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Format;
 use Intervention\Image\Laravel\Facades\Image;
 
 /**
- * Konversi gambar menu ke WebP di disk publik, termasuk penggantian dan penghapusan berkas lama.
+ * Konversi gambar menu ke WebP pada disk logis `media`, termasuk penggantian
+ * dan penghapusan berkas lama.
+ *
+ * Konversi membutuhkan GD/Imagick sehingga hanya dipanggil pada profil server;
+ * profil Android mematikan capability image_upload dan tidak menjalankan
+ * konversi ini.
  *
  * Transaction: no.
- * Side effects: public disk `menus/*.webp`.
+ * Side effects: disk logis `media` (`menus/*.webp`).
  * Caller: Menu model, MenuForm, AppServiceProvider.
  */
 class MenuImageService
@@ -22,8 +28,10 @@ class MenuImageService
             return null;
         }
 
-        if ($oldPath && Storage::disk('public')->exists($oldPath)) {
-            Storage::disk('public')->delete($oldPath);
+        $disk = Storage::disk(StorageUrl::disk(StorageUrl::MEDIA));
+
+        if ($oldPath && $disk->exists($oldPath)) {
+            $disk->delete($oldPath);
         }
 
         $image = Image::decode($file);
@@ -34,24 +42,26 @@ class MenuImageService
 
         $encoded = $image->encodeUsingFormat(Format::WEBP, quality: 70);
         $binary = base64_decode($encoded->toBase64());
-        Storage::disk('public')->put($path, $binary);
+        $disk->put($path, $binary);
 
         return $path;
     }
 
     public function delete(?string $path): void
     {
-        if ($path && Storage::disk('public')->exists($path)) {
-            Storage::disk('public')->delete($path);
+        if (! $path) {
+            return;
+        }
+
+        $disk = Storage::disk(StorageUrl::disk(StorageUrl::MEDIA));
+
+        if ($disk->exists($path)) {
+            $disk->delete($path);
         }
     }
 
     public function getImageUrl(?string $path): ?string
     {
-        if (! $path) {
-            return null;
-        }
-
-        return asset('storage/'.$path);
+        return StorageUrl::public($path);
     }
 }
