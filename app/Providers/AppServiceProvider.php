@@ -12,6 +12,7 @@ use App\Observers\MenuObserver;
 use App\Observers\OrderPaymentObserver;
 use App\Profiles\ProfileManager;
 use App\Services\MenuImageService;
+use App\Support\DatabaseRateLimiter;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Panel;
@@ -20,6 +21,10 @@ use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Cache\NullStore;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -31,6 +36,38 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(MenuImageService::class);
+
+        // P3-10b: jalur rate limit tidak boleh bergantung pada cache array
+        // per-request Vercel. Kontrak config/auth.php menentukan store dan
+        // tabel; tabel `rate_limits` memakai DatabaseRateLimiter, sedangkan
+        // VPS/Android (table=cache) tetap memakai cache database. Testing
+        // (store=array) mempertahankan perilaku Laravel default.
+        //
+        // extend() dipakai karena CacheServiceProvider mendaftarkan ulang
+        // singleton RateLimiter setelah provider aplikasi; extender tetap
+        // diterapkan saat binding framework selesai.
+        $this->app->extend(RateLimiter::class, function (RateLimiter $limiter, Application $app): RateLimiter {
+            $config = $app->make('config');
+            $store = (string) $config->get('auth.rate_limiter.store', 'array');
+            $table = (string) $config->get('auth.rate_limiter.table', 'rate_limits');
+
+            if ($store === 'database' && $table !== 'cache') {
+                return new DatabaseRateLimiter(
+                    // Cache null hanya memenuhi konstruktor parent; seluruh
+                    // jalur baca/tulis DatabaseRateLimiter memakai tabel.
+                    cache: new CacheRepository(new NullStore),
+                    // Koneksi dibuat saat throttle pertama dipakai, bukan saat
+                    // RateLimiter di-resolve (route:list, boot Filament).
+                    connection: fn () => $app->make('db')->connection(),
+                    table: $table,
+                    scope: (string) $config->get('auth.rate_limiter.scope', 'default'),
+                );
+            }
+
+            return new RateLimiter(
+                $app->make('cache')->driver($store === 'database' ? 'database' : $store),
+            );
+        });
 
         // Filament builds panels during package boot, so the panel-level breadcrumb
         // configuration has to be registered here instead of boot().
