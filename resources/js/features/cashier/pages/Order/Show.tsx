@@ -5,30 +5,52 @@
  * Side effects: PATCH/POST status pesanan, reload props order.
  */
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
 import { ArrowLeft } from 'lucide-react';
 import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Money from '@/Components/Common/Money';
 import { formatDate, formatTime } from '@/helpers';
+import type { PaymentMethod } from '@/types/models';
+import type { CashierOrderShowPageProps } from '@/types/pages';
 
-const paymentLabel = { cash: 'Tunai (Cash)', qris: 'QRIS', transfer: 'Transfer', pay_later: 'Bayar Nanti' };
+const paymentLabel: Record<PaymentMethod, string> = {
+    cash: 'Tunai (Cash)',
+    qris: 'QRIS',
+    transfer: 'Transfer',
+    pay_later: 'Bayar Nanti',
+};
 
-export default function OrderShow({ order }) {
-    const [processing,      setProcessing]      = useState(false);
+interface InfoRowProps {
+    label: string;
+    value: ReactNode;
+    bold?: boolean;
+}
+
+export default function OrderShow({ order }: CashierOrderShowPageProps) {
+    const [processing, setProcessing] = useState(false);
     const [showRejectModal, setShowRejectModal] = useState(false);
-    const [rejectNote,      setRejectNote]      = useState('');
+    const [rejectNote, setRejectNote] = useState('');
 
     const isCashPending = order.status === 'pending' && order.payment_method === 'cash';
     const isQrisPending = order.status === 'pending' && order.payment_method === 'qris';
-    const hasQrisProof  = !!order.payment_proof_url;
-    const canAdvance    = order.status === 'processing';
+    const hasQrisProof = !!order.payment_proof_url;
+    const canAdvance = order.status === 'processing';
 
-    async function handleAction(url, body = {}, method = 'patch') {
+    async function handleAction(
+        url: string,
+        body: Record<string, string | null> = {},
+        method: 'patch' | 'post' = 'patch',
+    ) {
         if (processing) return;
         setProcessing(true);
         try {
-            await axios[method](url, body);
+            if (method === 'post') {
+                await axios.post(url, body);
+            } else {
+                await axios.patch(url, body);
+            }
             router.reload({ only: ['order'] });
         } finally {
             setProcessing(false);
@@ -45,30 +67,35 @@ export default function OrderShow({ order }) {
         }
     }
 
-    function handleAdvance()     { handleAction(route('kasir.order.update-status', { order: order.id }), { status: 'completed' }); }
-    function handleConfirmCash() { handleAction(route('kasir.order.confirm-cash', { order: order.id })); }
-    function handleAcceptQris()  { handleAction(route('kasir.order.qris.accept', { order: order.id }), {}, 'post'); setShowRejectModal(false); }
-    function handleRejectQris()  { handleAction(route('kasir.order.qris.reject', { order: order.id }), { reason: rejectNote }, 'post'); setShowRejectModal(false); setRejectNote(''); }
+    function handleAdvance() {
+        void handleAction(route('kasir.order.update-status', { order: order.id }), { status: 'completed' });
+    }
+    function handleConfirmCash() {
+        void handleAction(route('kasir.order.confirm-cash', { order: order.id }));
+    }
+    function handleAcceptQris() {
+        void handleAction(route('kasir.order.qris.accept', { order: order.id }), {}, 'post');
+        setShowRejectModal(false);
+    }
+    function handleRejectQris() {
+        void handleAction(route('kasir.order.qris.reject', { order: order.id }), { reason: rejectNote }, 'post');
+        setShowRejectModal(false);
+        setRejectNote('');
+    }
+
+    const paymentMethodLabel = order.payment_method ? paymentLabel[order.payment_method] : '-';
 
     return (
         <div className="cashier-page">
             <div className="cashier-page__card">
-
                 {/* ── Header ── */}
                 <div className="order-show__header">
                     <div className="order-show__heading">
-                        <button
-                            type="button"
-                            onClick={handleBack}
-                            aria-label="Kembali"
-                            className="order-show__back"
-                        >
+                        <button type="button" onClick={handleBack} aria-label="Kembali" className="order-show__back">
                             <ArrowLeft size={18} />
                         </button>
                         <div>
-                            <h1 className="order-show__title">
-                                Detail Pesanan {order.order_code}
-                            </h1>
+                            <h1 className="order-show__title">Detail Pesanan {order.order_code}</h1>
                             <p className="order-show__meta">
                                 {formatDate(order.created_at)}, {formatTime(order.created_at)} WIB
                             </p>
@@ -94,12 +121,7 @@ export default function OrderShow({ order }) {
                 {/* ── Cash Confirmation Button ── */}
                 {isCashPending && (
                     <div className="order-show__cash-row">
-                        <button
-                            type="button"
-                            onClick={handleConfirmCash}
-                            disabled={processing}
-                            className="cashier-btn"
-                        >
+                        <button type="button" onClick={handleConfirmCash} disabled={processing} className="cashier-btn">
                             Konfirmasi Pembayaran
                         </button>
                     </div>
@@ -155,7 +177,6 @@ export default function OrderShow({ order }) {
 
                 {/* ── 2-column content ── */}
                 <div className="order-show__grid">
-
                     {/* LEFT: Items Card */}
                     <div className="order-show__items-col">
                         <div className="info-card">
@@ -171,7 +192,7 @@ export default function OrderShow({ order }) {
                                     <div className="items-table__col-subtotal">Subtotal</div>
                                 </div>
                                 {/* Rows */}
-                                {order.items.map(item => (
+                                {order.items.map((item) => (
                                     <div key={item.id} className="items-table__row">
                                         <div className="items-table__name">{item.name}</div>
                                         <div className="items-table__col-price">
@@ -200,14 +221,15 @@ export default function OrderShow({ order }) {
                         <div className="info-card">
                             <div className="info-card__head">Informasi Pesanan</div>
                             <div className="info-card__body">
-                                <InfoRow label="ID Pesanan"        value={order.order_code} bold />
-                                <InfoRow label="Nama Pelanggan"    value={order.customer_name} bold />
-                                <InfoRow label="No. Telepon"       value={order.customer_phone} />
-                                <InfoRow label="Meja"              value={order.table_number ? `No. ${order.table_number}` : '-'} />
-                                <InfoRow label="Tanggal"           value={formatDate(order.created_at)} />
-                                <InfoRow label="Waktu"             value={`${formatTime(order.created_at)} WIB`} />
-                                <InfoRow label="Metode Pembayaran" value={paymentLabel[order.payment_method] ?? '-'} bold />
-                                <InfoRow label="Kasir"             value={order.cashier_name ?? '-'} />
+                                <InfoRow label="ID Pesanan" value={order.order_code} bold />
+                                <InfoRow label="Nama Pelanggan" value={order.customer_name} bold />
+                                {/* Kontrak server mengirim nomor telepon sebagai `phone`. */}
+                                <InfoRow label="No. Telepon" value={order.phone} />
+                                <InfoRow label="Meja" value={order.table_number ? `No. ${order.table_number}` : '-'} />
+                                <InfoRow label="Tanggal" value={formatDate(order.created_at)} />
+                                <InfoRow label="Waktu" value={`${formatTime(order.created_at)} WIB`} />
+                                <InfoRow label="Metode Pembayaran" value={paymentMethodLabel} bold />
+                                <InfoRow label="Kasir" value={order.cashier_name ?? '-'} />
                                 <div className="info-row">
                                     <span className="info-row__label">Status</span>
                                     <OrderStatusText status={order.status} />
@@ -244,7 +266,7 @@ export default function OrderShow({ order }) {
                                 <textarea
                                     id="reject-note"
                                     value={rejectNote}
-                                    onChange={e => setRejectNote(e.target.value)}
+                                    onChange={(e) => setRejectNote(e.target.value)}
                                     placeholder="Contoh: Nominal tidak sesuai / Bukti tidak jelas"
                                     rows={3}
                                     className="cashier-textarea"
@@ -276,11 +298,13 @@ export default function OrderShow({ order }) {
     );
 }
 
-function InfoRow({ label, value, bold }) {
+function InfoRow({ label, value, bold }: InfoRowProps) {
     return (
         <div className="info-row">
             <span className="info-row__label">{label}</span>
-            <span className="info-row__value" data-bold={bold ? 'true' : 'false'}>{value}</span>
+            <span className="info-row__value" data-bold={bold ? 'true' : 'false'}>
+                {value}
+            </span>
         </div>
     );
 }

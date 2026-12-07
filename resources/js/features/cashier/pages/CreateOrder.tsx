@@ -5,8 +5,21 @@
  * Side effects: POST order kasir, reload props menu.
  */
 import { useState, useMemo, useEffect } from 'react';
+import type { CSSProperties } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
-import { Search, X, Banknote, QrCode, User, CircleCheck, Clock, PanelRightClose, PanelRightOpen, RefreshCw, ShoppingCart } from 'lucide-react';
+import {
+    Search,
+    X,
+    Banknote,
+    QrCode,
+    User,
+    CircleCheck,
+    Clock,
+    PanelRightClose,
+    PanelRightOpen,
+    RefreshCw,
+    ShoppingCart,
+} from 'lucide-react';
 import { Drawer } from '@base-ui/react/drawer';
 import { useCashierSidebar } from '@/Layouts/CashierLayout';
 import MenuGridItem from '@/features/cashier/components/MenuGridItem';
@@ -14,35 +27,55 @@ import CartItem from '@/features/cashier/components/CartItem';
 import { formatRupiah, formatTime } from '@/helpers';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import { getMenuAvailability } from '@/lib/menuAvailability';
+import type { CashierMenu, CartItemData, MenuAvailability } from '@/features/cashier/types';
+import type { PaymentMethod } from '@/types/models';
+import type { CashierCreateOrderPageProps } from '@/types/pages';
 
-const CART_SNAP_POINTS = [0.5, 0.9];
+const CART_SNAP_POINTS: number[] = [0.5, 0.9];
 
-export default function CreateOrder({ categories }) {
-    const [cartItems,      setCartItems]     = useState([]);
+type CashierPaymentMethod = Extract<PaymentMethod, 'cash' | 'qris' | 'pay_later'>;
+
+interface Viewport {
+    width: number;
+    height: number;
+}
+
+interface PosStyle extends CSSProperties {
+    '--pos-cart-width': string;
+    '--pos-tile-min': string;
+}
+
+function initialViewport(): Viewport {
+    if (typeof window === 'undefined') return { width: 1280, height: 720 };
+    return { width: window.innerWidth, height: window.innerHeight };
+}
+
+export default function CreateOrder({ categories }: CashierCreateOrderPageProps) {
+    const [cartItems, setCartItems] = useState<CartItemData[]>([]);
     const [activeCategory, setActiveCategory] = useState('Semua');
-    const [search,         setSearch]         = useState('');
-    const [showPayModal,   setShowPayModal]   = useState(false);
-    const [payMethod,      setPayMethod]      = useState('cash');
-    const [customerName,   setCustomerName]   = useState('');
-    const [customerPhone,  setCustomerPhone]  = useState('');
-    const [processing,     setProcessing]     = useState(false);
-    const [nameError,      setNameError]      = useState(false);
-    const [showSuccess,    setShowSuccess]    = useState(false);
-    const [successTotal,   setSuccessTotal]   = useState(0);
+    const [search, setSearch] = useState('');
+    const [showPayModal, setShowPayModal] = useState(false);
+    const [payMethod, setPayMethod] = useState<CashierPaymentMethod>('cash');
+    const [customerName, setCustomerName] = useState('');
+    const [customerPhone, setCustomerPhone] = useState('');
+    const [processing, setProcessing] = useState(false);
+    const [nameError, setNameError] = useState(false);
+    const [showSuccess, setShowSuccess] = useState(false);
+    const [successTotal, setSuccessTotal] = useState(0);
     const [isCartCollapsed, setIsCartCollapsed] = useState(false);
-    const [lastUpdated,    setLastUpdated]    = useState(() => new Date());
-    const [cartSheetOpen,  setCartSheetOpen]  = useState(false);
-    const [cartSnapPoint,  setCartSnapPoint]  = useState(0.5);
+    const [lastUpdated, setLastUpdated] = useState(() => new Date());
+    const [cartSheetOpen, setCartSheetOpen] = useState(false);
+    const [cartSnapPoint, setCartSnapPoint] = useState(0.5);
 
     useEffect(() => {
         if (!cartSheetOpen) return undefined;
-        const handleKeyDown = (event) => {
+        const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') setCartSheetOpen(false);
         };
         document.addEventListener('keydown', handleKeyDown, true);
         return () => document.removeEventListener('keydown', handleKeyDown, true);
     }, [cartSheetOpen]);
-    const isMobile = useIsMobile();
+    const isMobile: boolean = useIsMobile();
 
     const menuReloadOptions = () => ({
         only: ['categories'],
@@ -55,61 +88,55 @@ export default function CreateOrder({ categories }) {
 
     usePoll(60_000, menuReloadOptions);
     const { collapsed: isLeftSidebarCollapsed } = useCashierSidebar();
-    const [viewport, setViewport] = useState(() => {
-        if (typeof window === 'undefined') return { width: 1280, height: 720 };
-        return { width: window.innerWidth, height: window.innerHeight };
-    });
+    const [viewport, setViewport] = useState<Viewport>(initialViewport);
 
     /* ── Derived ── */
-    const allMenus = useMemo(
-        () => categories.flatMap(c => c.menus.map(m => ({ ...m, category: { name: c.name } }))),
-        [categories]
+    const allMenus = useMemo<CashierMenu[]>(
+        () => categories.flatMap((c) => c.menus.map((m) => ({ ...m, category: { name: c.name } }))),
+        [categories],
     );
 
     const availabilityByMenuId = useMemo(() => {
-        const map = {};
-        allMenus.forEach(menu => {
+        const map: Record<number, MenuAvailability> = {};
+        allMenus.forEach((menu) => {
             map[menu.id] = getMenuAvailability(menu);
         });
         return map;
     }, [allMenus]);
 
-    const availabilityFor = (menuId) => availabilityByMenuId[menuId]
-        ?? { available: false, servings: 0, label: 'Habis' };
+    const availabilityFor = (menuId: number): MenuAvailability =>
+        availabilityByMenuId[menuId] ?? { available: false, servings: 0, label: 'Habis' };
 
     const filteredMenus = useMemo(() => {
-        let menus = activeCategory === 'Semua'
-            ? allMenus
-            : allMenus.filter(m => m.category.name === activeCategory);
+        let menus = activeCategory === 'Semua' ? allMenus : allMenus.filter((m) => m.category.name === activeCategory);
         if (search.trim()) {
-            const q = search.toLowerCase();
-            menus = menus.filter(m => m.name.toLowerCase().includes(q));
+            const query = search.toLowerCase();
+            menus = menus.filter((m) => m.name.toLowerCase().includes(query));
         }
         return menus;
     }, [allMenus, activeCategory, search]);
 
     const [hasDiscountAccess, setHasDiscountAccess] = useState(false);
 
-    const totalQty      = cartItems.reduce((s, i) => s + i.quantity, 0);
-    const total         = cartItems.reduce((s, i) => s + i.price * i.quantity, 0);
-    const unitPriceOf   = (item) => {
+    const totalQty = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+    const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const unitPriceOf = (item: CartItemData) => {
         const discounted = item.discountedPrice;
         return hasDiscountAccess && discounted != null && discounted > 0 && discounted < item.price
             ? discounted
             : item.price;
     };
-    const grandTotal    = cartItems.reduce((s, i) => s + unitPriceOf(i) * i.quantity, 0);
+    const grandTotal = cartItems.reduce((sum, item) => sum + unitPriceOf(item) * item.quantity, 0);
     const discountTotal = total - grandTotal;
-    const isPortrait    = viewport.height > viewport.width;
+    const isPortrait = viewport.height > viewport.width;
 
     const cartExpandedWidth = isLeftSidebarCollapsed ? 380 : 340;
-    const menuTileMin = isMobile
-        ? 140
-        : isPortrait
-            ? 170
-            : isCartCollapsed
-                ? 185
-                : 210;
+    const menuTileMin = isMobile ? 140 : isPortrait ? 170 : isCartCollapsed ? 185 : 210;
+
+    const posStyle: PosStyle = {
+        '--pos-cart-width': `${cartExpandedWidth}px`,
+        '--pos-tile-min': `${menuTileMin}px`,
+    };
 
     useEffect(() => {
         const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -127,27 +154,44 @@ export default function CreateOrder({ categories }) {
     }, [isMobile]);
 
     /* ── Cart actions ── */
-    function addToCart(menu) {
-        const availability = getMenuAvailability(menu);
+    function addToCart(menu: CashierMenu) {
+        const availability: MenuAvailability = getMenuAvailability(menu);
         if (!availability.available) return;
 
-        setCartItems(prev => {
-            const existing = prev.find(i => i.menuId === menu.id);
+        setCartItems((prev) => {
+            const existing = prev.find((item) => item.menuId === menu.id);
             if (existing) {
                 if (availability.servings !== null && existing.quantity >= availability.servings) return prev;
-                return prev.map(i => i.menuId === menu.id ? { ...i, quantity: i.quantity + 1 } : i);
+                return prev.map((item) => (item.menuId === menu.id ? { ...item, quantity: item.quantity + 1 } : item));
             }
-            return [...prev, { menuId: menu.id, name: menu.name, price: Number(menu.price), discountedPrice: menu.discounted_price != null ? Number(menu.discounted_price) : null, quantity: 1 }];
+            return [
+                ...prev,
+                {
+                    menuId: menu.id,
+                    name: menu.name,
+                    price: Number(menu.price),
+                    discountedPrice: menu.discounted_price != null ? Number(menu.discounted_price) : null,
+                    quantity: 1,
+                },
+            ];
         });
     }
-    const increment = (menuId) => setCartItems(prev => prev.map(i => {
-        if (i.menuId !== menuId) return i;
-        const availability = availabilityFor(menuId);
-        if (!availability.available) return i;
-        if (availability.servings !== null && i.quantity >= availability.servings) return i;
-        return { ...i, quantity: i.quantity + 1 };
-    }));
-    const decrement = (menuId) => setCartItems(prev => prev.map(i => i.menuId === menuId ? { ...i, quantity: i.quantity - 1 } : i).filter(i => i.quantity > 0));
+    const increment = (menuId: number) =>
+        setCartItems((prev) =>
+            prev.map((item) => {
+                if (item.menuId !== menuId) return item;
+                const availability = availabilityFor(menuId);
+                if (!availability.available) return item;
+                if (availability.servings !== null && item.quantity >= availability.servings) return item;
+                return { ...item, quantity: item.quantity + 1 };
+            }),
+        );
+    const decrement = (menuId: number) =>
+        setCartItems((prev) =>
+            prev
+                .map((item) => (item.menuId === menuId ? { ...item, quantity: item.quantity - 1 } : item))
+                .filter((item) => item.quantity > 0),
+        );
 
     /* ── Modal open/close ── */
     function openModal() {
@@ -174,12 +218,18 @@ export default function CreateOrder({ categories }) {
     }
 
     /* ── Submit ── */
-    function submitOrder(method) {
+    function submitOrder(method: CashierPaymentMethod) {
         const orderTotal = grandTotal;
         setProcessing(true);
         router.post(
             route('kasir.order.create.store'),
-            { items: cartItems.map(i => ({ menu_id: i.menuId, quantity: i.quantity })), payment_method: method, customer_name: customerName.trim() || null, phone: customerPhone.trim() || null, has_discount_access: hasDiscountAccess },
+            {
+                items: cartItems.map((item) => ({ menu_id: item.menuId, quantity: item.quantity })),
+                payment_method: method,
+                customer_name: customerName.trim() || null,
+                phone: customerPhone.trim() || null,
+                has_discount_access: hasDiscountAccess,
+            },
             {
                 // Pertahankan state komponen agar popup sukses muncul (tanpa ini
                 // komponen remount → setShowSuccess gagal → popup tak muncul)
@@ -192,7 +242,7 @@ export default function CreateOrder({ categories }) {
                     setShowSuccess(true);
                 },
                 onError: () => setProcessing(false),
-            }
+            },
         );
     }
 
@@ -213,7 +263,7 @@ export default function CreateOrder({ categories }) {
             {cartItems.length === 0 ? (
                 <p className="pos__cart-empty">Keranjang kosong</p>
             ) : (
-                cartItems.map(item => {
+                cartItems.map((item) => {
                     const availability = availabilityFor(item.menuId);
                     return (
                         <CartItem
@@ -235,7 +285,7 @@ export default function CreateOrder({ categories }) {
             {/* Toggle akses diskon */}
             <button
                 type="button"
-                onClick={() => setHasDiscountAccess(p => !p)}
+                onClick={() => setHasDiscountAccess((previous) => !previous)}
                 className="pos__discount-toggle"
                 aria-pressed={hasDiscountAccess}
             >
@@ -274,17 +324,14 @@ export default function CreateOrder({ categories }) {
     );
 
     return (
-        <><Head title="Pesanan Baru | MinePOS" />
+        <>
+            <Head title="Pesanan Baru | MinePOS" />
             <div
                 className="pos"
                 data-orientation={isPortrait ? 'portrait' : 'landscape'}
                 data-mobile={isMobile ? 'true' : 'false'}
-                style={{
-                    '--pos-cart-width': `${cartExpandedWidth}px`,
-                    '--pos-tile-min': `${menuTileMin}px`,
-                }}
+                style={posStyle}
             >
-
                 {/* ══ PANEL TENGAH ══ */}
                 <div className="pos__menu-panel">
                     {/* Search */}
@@ -296,7 +343,7 @@ export default function CreateOrder({ categories }) {
                             <input
                                 type="text"
                                 value={search}
-                                onChange={e => setSearch(e.target.value)}
+                                onChange={(event) => setSearch(event.target.value)}
                                 placeholder="Cari menu..."
                                 aria-label="Cari menu"
                                 className="cashier-input"
@@ -325,17 +372,17 @@ export default function CreateOrder({ categories }) {
 
                     {/* Category chips */}
                     <div className="pos__chips">
-                        {['Semua', ...categories.map(c => c.name)].map(cat => {
-                            const active = activeCategory === cat;
+                        {['Semua', ...categories.map((c) => c.name)].map((category) => {
+                            const active = activeCategory === category;
                             return (
                                 <button
-                                    key={cat}
+                                    key={category}
                                     type="button"
-                                    onClick={() => setActiveCategory(cat)}
+                                    onClick={() => setActiveCategory(category)}
                                     className="pos__chip"
                                     aria-pressed={active}
                                 >
-                                    {cat}
+                                    {category}
                                 </button>
                             );
                         })}
@@ -346,37 +393,39 @@ export default function CreateOrder({ categories }) {
                         <div className="pos__empty">Tidak ada menu ditemukan</div>
                     ) : (
                         <div className="pos__grid">
-                            {filteredMenus.map(menu => <MenuGridItem key={menu.id} menu={menu} onAdd={addToCart} />)}
+                            {filteredMenus.map((menu) => (
+                                <MenuGridItem key={menu.id} menu={menu} onAdd={addToCart} />
+                            ))}
                         </div>
                     )}
                 </div>
 
                 {/* ══ PANEL KANAN: Keranjang (desktop) ══ */}
                 {!isMobile && (
-                <div className="pos__cart" data-collapsed={isCartCollapsed ? 'true' : 'false'}>
-                    <div className="pos__cart-header">
-                        {!isCartCollapsed && <h2 className="pos__cart-title">Keranjang Pesanan</h2>}
-                        <div className="pos__cart-tools">
-                            <span className="pos__cart-count">{totalQty}</span>
-                            <button
-                                type="button"
-                                onClick={() => setIsCartCollapsed(prev => !prev)}
-                                title={isCartCollapsed ? 'Expand keranjang' : 'Collapse keranjang'}
-                                aria-label={isCartCollapsed ? 'Expand keranjang' : 'Collapse keranjang'}
-                                aria-expanded={!isCartCollapsed}
-                                className="pos__cart-toggle"
-                            >
-                                {isCartCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
-                            </button>
+                    <div className="pos__cart" data-collapsed={isCartCollapsed ? 'true' : 'false'}>
+                        <div className="pos__cart-header">
+                            {!isCartCollapsed && <h2 className="pos__cart-title">Keranjang Pesanan</h2>}
+                            <div className="pos__cart-tools">
+                                <span className="pos__cart-count">{totalQty}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCartCollapsed((previous) => !previous)}
+                                    title={isCartCollapsed ? 'Expand keranjang' : 'Collapse keranjang'}
+                                    aria-label={isCartCollapsed ? 'Expand keranjang' : 'Collapse keranjang'}
+                                    aria-expanded={!isCartCollapsed}
+                                    className="pos__cart-toggle"
+                                >
+                                    {isCartCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
+                                </button>
+                            </div>
                         </div>
+                        {!isCartCollapsed && (
+                            <div className="pos__cart-body">
+                                {cartItemsList}
+                                {cartSummary}
+                            </div>
+                        )}
                     </div>
-                    {!isCartCollapsed && (
-                        <div className="pos__cart-body">
-                            {cartItemsList}
-                            {cartSummary}
-                        </div>
-                    )}
-                </div>
                 )}
             </div>
 
@@ -385,11 +434,13 @@ export default function CreateOrder({ categories }) {
                     open={cartSheetOpen}
                     onOpenChange={(open) => {
                         setCartSheetOpen(open);
-                        if (open) setCartSnapPoint(CART_SNAP_POINTS[0]);
+                        if (open) setCartSnapPoint(CART_SNAP_POINTS[0] ?? 0.5);
                     }}
                     snapPoints={CART_SNAP_POINTS}
                     snapPoint={cartSnapPoint}
-                    onSnapPointChange={(point) => { if (point !== null) setCartSnapPoint(point); }}
+                    onSnapPointChange={(point) => {
+                        if (typeof point === 'number') setCartSnapPoint(point);
+                    }}
                     swipeDirection="down"
                     modal
                 >
@@ -415,9 +466,7 @@ export default function CreateOrder({ categories }) {
                                 <div className="pos__sheet-head">
                                     <div className="pos__sheet-grab" aria-hidden="true" />
                                     <div className="pos__sheet-title-row">
-                                        <Drawer.Title className="pos__sheet-title">
-                                            Keranjang Pesanan
-                                        </Drawer.Title>
+                                        <Drawer.Title className="pos__sheet-title">Keranjang Pesanan</Drawer.Title>
                                         <span className="pos__sheet-count">{totalQty}</span>
                                         <Drawer.Close
                                             type="button"
@@ -444,32 +493,31 @@ export default function CreateOrder({ categories }) {
             {showPayModal && (
                 <div
                     className="cashier-modal"
-                    onClick={e => { if (e.target === e.currentTarget) closeModal(); }}
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) closeModal();
+                    }}
                 >
                     <div className="cashier-modal__dialog pay-modal">
-
                         {/* Header */}
                         <div className="pay-modal__header">
-                            <button
-                                type="button"
-                                onClick={closeModal}
-                                aria-label="Tutup"
-                                className="pay-modal__close"
-                            >
+                            <button type="button" onClick={closeModal} aria-label="Tutup" className="pay-modal__close">
                                 <X size={20} />
                             </button>
                             <div className="pay-modal__heading">
                                 <span className="pay-modal__title">Metode Pembayaran</span>
-                                <span className="pay-modal__subtitle">{cartItems.length} item · {formatRupiah(total)}</span>
+                                <span className="pay-modal__subtitle">
+                                    {cartItems.length} item · {formatRupiah(total)}
+                                </span>
                             </div>
                         </div>
 
                         {/* Body */}
                         <div className="pay-modal__body">
-
                             {/* Nama Pelanggan */}
                             <div className="pay-modal__field">
-                                <label className="pay-modal__label" htmlFor="pay-customer-name">Nama Pelanggan</label>
+                                <label className="pay-modal__label" htmlFor="pay-customer-name">
+                                    Nama Pelanggan
+                                </label>
                                 <div className="cashier-input-wrap">
                                     <span className="cashier-input-wrap__icon" aria-hidden="true">
                                         <User size={18} />
@@ -478,7 +526,10 @@ export default function CreateOrder({ categories }) {
                                         id="pay-customer-name"
                                         type="text"
                                         value={customerName}
-                                        onChange={e => { setCustomerName(e.target.value); if (nameError) setNameError(false); }}
+                                        onChange={(event) => {
+                                            setCustomerName(event.target.value);
+                                            if (nameError) setNameError(false);
+                                        }}
                                         placeholder="Masukkan nama pelanggan..."
                                         aria-invalid={nameError ? 'true' : undefined}
                                         aria-describedby={nameError ? 'pay-customer-name-error' : undefined}
@@ -494,13 +545,15 @@ export default function CreateOrder({ categories }) {
 
                             {/* No. HP Pelanggan */}
                             <div className="pay-modal__field">
-                                <label className="pay-modal__label" htmlFor="pay-customer-phone">No. HP Pelanggan (opsional)</label>
+                                <label className="pay-modal__label" htmlFor="pay-customer-phone">
+                                    No. HP Pelanggan (opsional)
+                                </label>
                                 <input
                                     id="pay-customer-phone"
                                     type="tel"
                                     inputMode="numeric"
                                     value={customerPhone}
-                                    onChange={e => setCustomerPhone(e.target.value.replace(/[^0-9]/g, ''))}
+                                    onChange={(event) => setCustomerPhone(event.target.value.replace(/[^0-9]/g, ''))}
                                     placeholder="Mis. 081234567890"
                                     maxLength={20}
                                     className="cashier-input"
@@ -524,7 +577,9 @@ export default function CreateOrder({ categories }) {
                                     </span>
                                     <span className="pay-option__text">
                                         <span className="pay-option__title">Bayar ke Kasir (Cash)</span>
-                                        <span className="pay-option__desc">Bayar langsung di kasir setelah pesanan dikonfirmasi</span>
+                                        <span className="pay-option__desc">
+                                            Bayar langsung di kasir setelah pesanan dikonfirmasi
+                                        </span>
                                     </span>
                                     <span className="pay-option__radio" aria-hidden="true">
                                         {payMethod === 'cash' && <span className="pay-option__radio-dot" />}
@@ -608,11 +663,7 @@ export default function CreateOrder({ categories }) {
                             <span className="success-popup__total-value">{formatRupiah(successTotal)}</span>
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={handleSuccessOk}
-                            className="cashier-btn success-popup__ok"
-                        >
+                        <button type="button" onClick={handleSuccessOk} className="cashier-btn success-popup__ok">
                             OK
                         </button>
                     </div>

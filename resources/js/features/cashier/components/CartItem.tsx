@@ -1,11 +1,20 @@
 import { formatRupiah } from '@/helpers';
+import type { CartItemData } from '@/features/cashier/types';
 
-export default function CartItem({ item, hasDiscountAccess = false, max, onIncrement, onDecrement }) {
+export interface CartItemProps {
+    item: CartItemData;
+    hasDiscountAccess?: boolean;
+    /** Batas jumlah dari stok menu; `undefined`/`null` berarti tanpa batas. */
+    max?: number | null;
+    onIncrement: (menuId: number) => void;
+    onDecrement: (menuId: number) => void;
+}
+
+export default function CartItem({ item, hasDiscountAccess = false, max, onIncrement, onDecrement }: CartItemProps) {
     const canIncrement = max == null || item.quantity < max;
     const discounted = item.discountedPrice;
-    const effectivePrice = hasDiscountAccess && discounted != null && discounted > 0 && discounted < item.price
-        ? discounted
-        : item.price;
+    const effectivePrice =
+        hasDiscountAccess && discounted != null && discounted > 0 && discounted < item.price ? discounted : item.price;
 
     return (
         <div className="cart-item">
@@ -41,9 +50,7 @@ export default function CartItem({ item, hasDiscountAccess = false, max, onIncre
                 </button>
 
                 {/* Item total */}
-                <span className="cart-item__total">
-                    {formatRupiah(effectivePrice * item.quantity)}
-                </span>
+                <span className="cart-item__total">{formatRupiah(effectivePrice * item.quantity)}</span>
             </div>
         </div>
     );

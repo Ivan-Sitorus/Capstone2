@@ -9,10 +9,20 @@
 import { Wallet } from 'lucide-react';
 import StatusText from '@/Components/Common/StatusText';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
+import type { Receivable, ReceivablePaymentMethod } from '@/types/models';
 
-const METHOD_LABEL = { cash: 'Tunai', qris: 'QRIS', transfer: 'Transfer' };
+const METHOD_LABEL: Record<ReceivablePaymentMethod, string> = {
+    cash: 'Tunai',
+    qris: 'QRIS',
+    transfer: 'Transfer',
+};
 
-export default function ReceivableDetails({ order, onPay }) {
+export interface ReceivableDetailsProps {
+    order: Receivable;
+    onPay: (order: Receivable) => void;
+}
+
+export default function ReceivableDetails({ order, onPay }: ReceivableDetailsProps) {
     return (
         <div className="receivable-details">
             <section className="receivable-details__col">

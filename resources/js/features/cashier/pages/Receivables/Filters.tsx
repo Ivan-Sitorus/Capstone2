@@ -8,17 +8,25 @@
  * Side effects: query string Inertia (router.get).
  */
 import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { router } from '@inertiajs/react';
 import SearchBox from '@/Components/Common/SearchBox';
+import type { ReceivableFilters } from '@/types/pages';
 
-export default function ReceivableFilters({ filters }) {
+type ReceivableStatusFilter = 'unpaid' | 'paid' | '';
+
+export interface ReceivableFiltersProps {
+    filters: ReceivableFilters;
+}
+
+export default function ReceivableFilters({ filters }: ReceivableFiltersProps) {
     const [search, setSearch] = useState(filters?.search ?? '');
-    const [status, setStatus] = useState(filters?.status ?? '');
+    const [status, setStatus] = useState<ReceivableStatusFilter>(filters?.status ?? '');
     const [orderFrom, setOrderFrom] = useState(filters?.order_from ?? '');
     const [orderTo, setOrderTo] = useState(filters?.order_to ?? '');
 
-    function applyFilters(event) {
-        event?.preventDefault();
+    function applyFilters(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
         router.get(
             route('kasir.receivables.index'),
             {
@@ -29,6 +37,12 @@ export default function ReceivableFilters({ filters }) {
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
+    }
+
+    function handleStatusChange(value: string) {
+        if (value === '' || value === 'unpaid' || value === 'paid') {
+            setStatus(value);
+        }
     }
 
     return (
@@ -48,7 +62,7 @@ export default function ReceivableFilters({ filters }) {
                 <select
                     id="receivable-status"
                     value={status}
-                    onChange={(event) => setStatus(event.target.value)}
+                    onChange={(event) => handleStatusChange(event.target.value)}
                     className="cashier-select"
                 >
                     <option value="">Semua Status</option>

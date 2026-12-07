@@ -9,8 +9,16 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import StatusText from '@/Components/Common/StatusText';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
 import ReceivableDetails from './ReceivableDetails';
+import type { Receivable } from '@/types/models';
 
-export default function ReceivableCard({ order, expanded, onToggle, onPay }) {
+export interface ReceivableCardProps {
+    order: Receivable;
+    expanded: boolean;
+    onToggle: () => void;
+    onPay: (order: Receivable) => void;
+}
+
+export default function ReceivableCard({ order, expanded, onToggle, onPay }: ReceivableCardProps) {
     const detailsId = `receivable-card-details-${order.id}`;
 
     return (

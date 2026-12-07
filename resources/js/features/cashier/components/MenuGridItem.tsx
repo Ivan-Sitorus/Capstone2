@@ -1,9 +1,15 @@
 import { Package, PackageX } from 'lucide-react';
 import { formatRupiah } from '@/helpers';
 import { getMenuAvailability } from '@/lib/menuAvailability';
+import type { CashierMenu, MenuAvailability } from '@/features/cashier/types';
 
-export default function MenuGridItem({ menu, onAdd }) {
-    const availability = getMenuAvailability(menu);
+export interface MenuGridItemProps {
+    menu: CashierMenu;
+    onAdd: (menu: CashierMenu) => void;
+}
+
+export default function MenuGridItem({ menu, onAdd }: MenuGridItemProps) {
+    const availability: MenuAvailability = getMenuAvailability(menu);
     const soldOut = !availability.available;
 
     return (

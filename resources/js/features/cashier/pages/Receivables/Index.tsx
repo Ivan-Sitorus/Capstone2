@@ -15,15 +15,17 @@ import PaymentModal from './PaymentModal';
 import ReceivableCard from './ReceivableCard';
 import ReceivableFilters from './Filters';
 import ReceivableRow from './ReceivableRow';
+import type { Receivable } from '@/types/models';
+import type { CashierReceivablesPageProps } from '@/types/pages';
 
 const COLUMNS = ['ID Pesanan', 'Pelanggan', 'Total', 'Dibayar', 'Sisa', 'Kasir', 'Status', 'Aksi'];
 
-export default function ReceivablesIndex({ orders, filters }) {
-    const [expandedId, setExpandedId] = useState(null);
-    const [payTarget, setPayTarget] = useState(null);
+export default function ReceivablesIndex({ orders, filters }: CashierReceivablesPageProps) {
+    const [expandedId, setExpandedId] = useState<number | null>(null);
+    const [payTarget, setPayTarget] = useState<Receivable | null>(null);
     const rows = orders?.data ?? [];
 
-    function toggleRow(orderId) {
+    function toggleRow(orderId: number) {
         setExpandedId((current) => (current === orderId ? null : orderId));
     }
 

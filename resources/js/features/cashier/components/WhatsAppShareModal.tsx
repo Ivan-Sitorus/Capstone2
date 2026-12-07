@@ -4,24 +4,35 @@
  * Side effects: POST WhatsApp link, open a new browser tab.
  */
 import { useState } from 'react';
-import axios from 'axios';
+import type { ChangeEvent } from 'react';
+import axios, { isAxiosError } from 'axios';
 import { Send } from 'lucide-react';
 import Modal from '@/Components/ui/ds/Modal';
 import { formatRupiah } from '@/helpers';
+import type { ApiError, WhatsAppLinkResponse } from '@/types/api';
+import type { CashierOrderDetail } from '@/types/pages';
 
-export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
+export interface WhatsAppShareModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    order: CashierOrderDetail | null;
+    onSkip: () => void;
+}
+
+export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }: WhatsAppShareModalProps) {
     const [phone, setPhone] = useState('');
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
 
-    function handlePhoneChange(e) {
+    function handlePhoneChange(event: ChangeEvent<HTMLInputElement>) {
         // Buang otomatis non-digit
-        const value = e.target.value.replace(/\D/g, '');
+        const value = event.target.value.replace(/\D/g, '');
         setPhone(value);
         if (error) setError('');
     }
 
     async function handleSend() {
+        if (!order) return;
         if (!phone.trim()) {
             setError('Nomor WhatsApp tidak boleh kosong');
             return;
@@ -29,7 +40,7 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
         setSending(true);
         setError('');
         try {
-            const { data } = await axios.post(
+            const { data } = await axios.post<WhatsAppLinkResponse>(
                 route('kasir.order.whatsapp-link', { order: order.id }),
                 { phone },
             );
@@ -37,7 +48,9 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
             onClose();
         } catch (err) {
             setError(
-                err.response?.data?.message || 'Gagal membuat tautan WhatsApp',
+                isAxiosError<ApiError>(err)
+                    ? err.response?.data?.message || 'Gagal membuat tautan WhatsApp'
+                    : 'Gagal membuat tautan WhatsApp',
             );
         } finally {
             setSending(false);
@@ -49,14 +62,14 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
     }
 
     // Bangun pratinjau pesan sederhana dari data pesanan
-    const itemSummary =
-        order?.items
-            ?.slice(0, 2)
-            .map((i) => `${i.quantity}x ${i.name}`)
-            .join(', ') ?? '';
+    const items = order?.items ?? [];
+    const itemSummary = items
+        .slice(0, 2)
+        .map((item) => `${item.quantity}x ${item.name}`)
+        .join(', ');
     const previewMessage = itemSummary
-        ? `Pesanan: ${itemSummary}${order.items.length > 2 ? ` dan ${order.items.length - 2} item lainnya` : ''}\n\nStruk Belanja di MinePOS total ${formatRupiah(order?.total_amount || 0)}.`
-        : `Struk Belanja di MinePOS total ${formatRupiah(order?.total_amount || 0)}.`;
+        ? `Pesanan: ${itemSummary}${items.length > 2 ? ` dan ${items.length - 2} item lainnya` : ''}\n\nStruk Belanja di MinePOS total ${formatRupiah(order?.total_amount ?? 0)}.`
+        : `Struk Belanja di MinePOS total ${formatRupiah(order?.total_amount ?? 0)}.`;
 
     return (
         <Modal open={isOpen} onClose={onClose} title="Kirim Struk via WhatsApp">
@@ -88,9 +101,7 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }) {
                 {/* Pratinjau pesan tidak dapat diedit */}
                 <div>
                     <span className="wa-share__label">Pesan yang akan dikirim</span>
-                    <div className="wa-share__preview">
-                        {previewMessage}
-                    </div>
+                    <div className="wa-share__preview">{previewMessage}</div>
                 </div>
 
                 {/* Tombol aksi */}

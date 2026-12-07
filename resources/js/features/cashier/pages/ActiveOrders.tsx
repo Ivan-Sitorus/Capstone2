@@ -5,42 +5,66 @@
  * Side effects: PATCH order status, POST cancel, POST QRIS decision.
  */
 import { useState, useEffect, useRef } from 'react';
+import type { ChangeEvent } from 'react';
 import { router, Head, usePoll } from '@inertiajs/react';
 import axios from 'axios';
 import { X, QrCode, Calendar, CreditCard, ChevronDown } from 'lucide-react';
 import OrderCard from '@/features/cashier/components/OrderCard';
+import type { ConfirmPaymentMethod } from '@/features/cashier/components/OrderCard';
 import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Pagination from '@/Components/Common/Pagination';
 import SearchBox from '@/Components/Common/SearchBox';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
+import type { ActiveOrderStatus, ActiveOrderMethod } from '@/types/api';
+import type { OrderStatus } from '@/types/models';
+import type { ActiveOrderRow, CashierActiveOrdersPageProps } from '@/types/pages';
 
-export default function ActiveOrders({ orders: initialOrders, counts, filters = {} }) {
+/** Tab UI: `all` bukan nilai filter server, hanya penanda tanpa filter. */
+type ActiveOrderTab = 'all' | ActiveOrderStatus;
+
+type MethodFilter = ActiveOrderMethod | '';
+
+type FilterOverride = Partial<{
+    search: string;
+    date: string;
+    method: MethodFilter;
+    status: ActiveOrderTab;
+}>;
+
+const TABS: readonly { key: ActiveOrderTab; tone: 'neutral' | 'warning' | 'info' | 'danger' }[] = [
+    { key: 'all', tone: 'neutral' },
+    { key: 'pending', tone: 'warning' },
+    { key: 'processing', tone: 'info' },
+    { key: 'unpaid', tone: 'danger' },
+];
+
+export default function ActiveOrders({ orders: initialOrders, counts, filters }: CashierActiveOrdersPageProps) {
     // Backend mengirim cursor paginator Laravel: { data, next_page_url, ... }.
-    const initialRows = initialOrders?.data ?? initialOrders ?? [];
+    const initialRows = initialOrders?.data ?? [];
 
-    const [activeTab,    setActiveTab]    = useState(filters.status ?? 'all');
-    const [search,       setSearch]       = useState(filters.search ?? '');
-    const [date,         setDate]         = useState(filters.date ?? '');
-    const [method,       setMethod]       = useState(filters.method ?? '');
-    const [qrisOrder,    setQrisOrder]    = useState(null);
-    const [rejectNote,   setRejectNote]   = useState('');
-    const [cancelTarget, setCancelTarget] = useState(null);
+    const [activeTab, setActiveTab] = useState<ActiveOrderTab>(filters.status ?? 'all');
+    const [search, setSearch] = useState(filters.search ?? '');
+    const [date, setDate] = useState(filters.date ?? '');
+    const [method, setMethod] = useState<MethodFilter>(filters.method ?? '');
+    const [qrisOrder, setQrisOrder] = useState<ActiveOrderRow | null>(null);
+    const [rejectNote, setRejectNote] = useState('');
+    const [cancelTarget, setCancelTarget] = useState<ActiveOrderRow | null>(null);
     const [cancelReason, setCancelReason] = useState('');
-    const [processing,   setProcessing]   = useState(false);
-    const [localOrders,  setLocalOrders]  = useState(initialRows);
-    const pendingRemoveRef = useRef(new Set());
-    const pendingStatusRef = useRef(new Map()); // orderId → optimistic status
-    const searchTimer = useRef(null);
+    const [processing, setProcessing] = useState(false);
+    const [localOrders, setLocalOrders] = useState<ActiveOrderRow[]>(initialRows);
+    const pendingRemoveRef = useRef(new Set<number>());
+    const pendingStatusRef = useRef(new Map<number, OrderStatus>()); // orderId → optimistic status
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Sync saat Inertia reload: jaga optimistic state agar polling tidak timpa perubahan in-flight
     useEffect(() => {
         setLocalOrders(
-            (initialOrders?.data ?? initialOrders ?? [])
-                .filter(o => !pendingRemoveRef.current.has(o.id))
-                .map(o => pendingStatusRef.current.has(o.id)
-                    ? { ...o, status: pendingStatusRef.current.get(o.id) }
-                    : o
-                )
+            initialOrders.data
+                .filter((order) => !pendingRemoveRef.current.has(order.id))
+                .map((order) => {
+                    const optimisticStatus = pendingStatusRef.current.get(order.id);
+                    return optimisticStatus ? { ...order, status: optimisticStatus } : order;
+                }),
         );
     }, [initialOrders]);
 
@@ -53,19 +77,25 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
     }, []);
 
     /* ── Filter ── */
-    const tabs = [
-        { key: 'all',        label: `Semua (${counts.all})`,                    tone: 'neutral' },
-        { key: 'pending',    label: `Pending (${counts.pending})`,              tone: 'warning' },
-        { key: 'processing', label: `Diproses (${counts.processing})`,          tone: 'info' },
-        { key: 'unpaid',     label: `Belum Bayar (${counts.belum_bayar ?? 0})`, tone: 'danger' },
-    ];
+    const tabs = TABS.map((tab) => {
+        const label =
+            tab.key === 'all'
+                ? `Semua (${counts.all})`
+                : tab.key === 'pending'
+                  ? `Pending (${counts.pending})`
+                  : tab.key === 'processing'
+                    ? `Diproses (${counts.processing})`
+                    : `Belum Bayar (${counts.belum_bayar ?? 0})`;
+        return { ...tab, label };
+    });
 
     // Pencarian/tanggal/metode dan tab status dikerjakan server; URL halaman
     // ini adalah sumber filter sehingga polling dan pagination tetap konsisten.
-    function apply(overrides = {}) {
-        const params = { search, date, method, status: activeTab, ...overrides };
-        Object.keys(params).forEach(key => {
-            if (params[key] === '' || params[key] === null) delete params[key];
+    function apply(overrides: FilterOverride = {}) {
+        const params: Record<string, string> = { search, date, method, status: activeTab, ...overrides };
+        Object.keys(params).forEach((key) => {
+            const value = params[key];
+            if (value === '' || value === null) delete params[key];
         });
         if (params.status === 'all') delete params.status;
 
@@ -76,26 +106,26 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
         });
     }
 
-    function handleSearch(value) {
+    function handleSearch(value: string) {
         setSearch(value);
-        clearTimeout(searchTimer.current);
+        if (searchTimer.current !== null) clearTimeout(searchTimer.current);
         searchTimer.current = setTimeout(() => apply({ search: value }), 400);
     }
 
-    function handleDate(event) {
+    function handleDate(event: ChangeEvent<HTMLInputElement>) {
         const value = event.target.value;
         setDate(value);
         apply({ date: value });
     }
 
-    function handleMethod(event) {
-        const value = event.target.value;
+    function handleMethod(event: ChangeEvent<HTMLSelectElement>) {
+        const value = event.target.value as MethodFilter;
         setMethod(value);
         apply({ method: value });
     }
 
-    function handleTab(key) {
-        clearTimeout(searchTimer.current);
+    function handleTab(key: ActiveOrderTab) {
+        if (searchTimer.current !== null) clearTimeout(searchTimer.current);
         setActiveTab(key);
         apply({ status: key });
     }
@@ -108,9 +138,11 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
 
         // Optimistic: tutup modal + langsung tampilkan sebagai diproses
         pendingStatusRef.current.set(orderId, 'processing');
-        setLocalOrders(prev => prev.map(o =>
-            o.id === orderId ? { ...o, status: 'processing', payment_proof_url: null } : o
-        ));
+        setLocalOrders((prev) =>
+            prev.map((order) =>
+                order.id === orderId ? { ...order, status: 'processing', payment_proof_url: null } : order,
+            ),
+        );
         setQrisOrder(null);
 
         try {
@@ -140,16 +172,18 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
         }
     }
 
-    async function handleMarkDone(orderId, targetStatus) {
+    async function handleMarkDone(orderId: number, targetStatus: OrderStatus) {
         if (processing) return;
         setProcessing(true);
 
         if (targetStatus === 'completed') {
             pendingRemoveRef.current.add(orderId);
-            setLocalOrders(prev => prev.filter(o => o.id !== orderId));
+            setLocalOrders((prev) => prev.filter((order) => order.id !== orderId));
         } else {
             pendingStatusRef.current.set(orderId, targetStatus);
-            setLocalOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: targetStatus } : o));
+            setLocalOrders((prev) =>
+                prev.map((order) => (order.id === orderId ? { ...order, status: targetStatus } : order)),
+            );
         }
 
         try {
@@ -173,12 +207,12 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
     async function handleCancelOrder() {
         if (processing || !cancelTarget) return;
         const orderId = cancelTarget.id;
-        const reason  = cancelReason.trim();
+        const reason = cancelReason.trim();
         setProcessing(true);
 
         // Optimistic: hapus card dari daftar aktif
         pendingRemoveRef.current.add(orderId);
-        setLocalOrders(prev => prev.filter(o => o.id !== orderId));
+        setLocalOrders((prev) => prev.filter((order) => order.id !== orderId));
         setCancelTarget(null);
         setCancelReason('');
 
@@ -196,28 +230,30 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
         }
     }
 
-    async function handleConfirmPayment(orderId, paymentMethod) {
+    async function handleConfirmPayment(orderId: number, paymentMethod: ConfirmPaymentMethod) {
         if (processing) return;
         setProcessing(true);
         try {
-            await axios.patch(route('kasir.order.confirm-payment', { order: orderId }), { payment_method: paymentMethod });
+            await axios.patch(route('kasir.order.confirm-payment', { order: orderId }), {
+                payment_method: paymentMethod,
+            });
             router.reload({ only: ['orders', 'counts'] });
         } finally {
             setProcessing(false);
         }
     }
 
+    const qrisProofUrl = qrisOrder?.payment_proof_url ?? null;
+
     return (
-        <><Head title="Pesanan Aktif | MinePOS" />
+        <>
+            <Head title="Pesanan Aktif | MinePOS" />
             <div className="cashier-page">
                 <div className="cashier-page__card">
-
                     {/* ── Header ── */}
                     <div className="cashier-page__header">
                         <h1 className="cashier-page__title">Pesanan Aktif</h1>
-                        <p className="cashier-page__subtitle">
-                            Kelola semua pesanan yang sedang diproses
-                        </p>
+                        <p className="cashier-page__subtitle">Kelola semua pesanan yang sedang diproses</p>
                     </div>
 
                     {/* ── Filter Bilah Alat ── */}
@@ -266,7 +302,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
 
                     {/* ── Filter Tabs ── */}
                     <div className="cashier-tabs">
-                        {tabs.map(tab => (
+                        {tabs.map((tab) => (
                             <button
                                 key={tab.key}
                                 type="button"
@@ -286,25 +322,27 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                         <div className="active-orders__empty">Tidak ada pesanan aktif</div>
                     ) : (
                         <div className="active-orders__grid">
-                            {localOrders.map(order => (
+                            {localOrders.map((order) => (
                                 <OrderCard
                                     key={order.id}
                                     order={order}
-                                    onDetail={id => router.visit(route('kasir.order.show', { order: id }))}
-                                    onOpenQrisModal={o => { setQrisOrder(o); setRejectNote(''); }}
+                                    onDetail={(id) => router.visit(route('kasir.order.show', { order: id }))}
+                                    onOpenQrisModal={(target) => {
+                                        setQrisOrder(target);
+                                        setRejectNote('');
+                                    }}
                                     onMarkDone={handleMarkDone}
                                     onConfirmPayment={handleConfirmPayment}
-                                    onCancel={o => { setCancelTarget(o); setCancelReason(''); }}
+                                    onCancel={(target) => {
+                                        setCancelTarget(target);
+                                        setCancelReason('');
+                                    }}
                                 />
                             ))}
                         </div>
                     )}
 
-                    <Pagination
-                        paginator={initialOrders}
-                        variant="cursor"
-                        className="cashier-pagination"
-                    />
+                    <Pagination paginator={initialOrders} variant="cursor" className="cashier-pagination" />
 
                     {/* ── Modal Konfirmasi Pembatalan ── */}
                     {cancelTarget && (
@@ -313,7 +351,9 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                 <div className="cancel-modal__body">
                                     <h3 className="cashier-modal__title">Batalkan Pesanan?</h3>
                                     <p className="cancel-modal__text">
-                                        Pesanan <strong>{cancelTarget.order_code}</strong>{cancelTarget.table_number ? ` · Meja ${cancelTarget.table_number}` : ''} akan dibatalkan. Tindakan ini tidak dapat dibatalkan kembali.
+                                        Pesanan <strong>{cancelTarget.order_code}</strong>
+                                        {cancelTarget.table_number ? ` · Meja ${cancelTarget.table_number}` : ''} akan
+                                        dibatalkan. Tindakan ini tidak dapat dibatalkan kembali.
                                     </p>
 
                                     <label className="cancel-modal__label" htmlFor="cancel-reason">
@@ -322,7 +362,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                     <textarea
                                         id="cancel-reason"
                                         value={cancelReason}
-                                        onChange={e => setCancelReason(e.target.value)}
+                                        onChange={(event) => setCancelReason(event.target.value)}
                                         placeholder="Mis. menu habis, pelanggan batal..."
                                         rows={2}
                                         maxLength={255}
@@ -332,7 +372,10 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                 <div className="cashier-modal__footer">
                                     <button
                                         type="button"
-                                        onClick={() => { setCancelTarget(null); setCancelReason(''); }}
+                                        onClick={() => {
+                                            setCancelTarget(null);
+                                            setCancelReason('');
+                                        }}
                                         disabled={processing}
                                         className="cashier-btn"
                                         data-variant="secondary"
@@ -362,7 +405,8 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                     <div className="cashier-modal__heading">
                                         <span className="cashier-modal__title">Konfirmasi Pembayaran QRIS</span>
                                         <span className="cashier-modal__subtitle">
-                                            {qrisOrder.order_code}{qrisOrder.table_number ? ` · Meja ${qrisOrder.table_number}` : ''}
+                                            {qrisOrder.order_code}
+                                            {qrisOrder.table_number ? ` · Meja ${qrisOrder.table_number}` : ''}
                                         </span>
                                     </div>
                                     <button
@@ -377,18 +421,17 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
 
                                 {/* Body (scrollable) */}
                                 <div className="cashier-modal__body qris-modal__body">
-
                                     {/* LEFT: Bukti gambar */}
                                     <div className="qris-modal__proof">
                                         <span className="qris-modal__eyebrow">BUKTI TRANSFER</span>
                                         <div className="qris-modal__proof-box">
-                                            {qrisOrder.payment_proof_url ? (
+                                            {qrisProofUrl ? (
                                                 <>
                                                     <img
-                                                        src={qrisOrder.payment_proof_url}
+                                                        src={qrisProofUrl}
                                                         alt="Bukti QRIS"
                                                         className="qris-modal__proof-img"
-                                                        onClick={() => window.open(qrisOrder.payment_proof_url, '_blank')}
+                                                        onClick={() => window.open(qrisProofUrl, '_blank')}
                                                     />
                                                     <span className="qris-modal__proof-hint">
                                                         Klik untuk perbesar (tautan 5 menit)
@@ -404,7 +447,6 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
 
                                     {/* RIGHT: Info + items + textarea */}
                                     <div className="qris-modal__info-col">
-
                                         {/* Payment info */}
                                         <div className="qris-modal__info">
                                             <div className="qris-modal__info-row">
@@ -417,7 +459,8 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                             <div className="qris-modal__info-row">
                                                 <span>Waktu Bayar</span>
                                                 <span className="qris-modal__info-value">
-                                                    {formatTime(qrisOrder.created_at)} · {formatDate(qrisOrder.created_at)}
+                                                    {formatTime(qrisOrder.created_at)} ·{' '}
+                                                    {formatDate(qrisOrder.created_at)}
                                                 </span>
                                             </div>
                                             <div className="qris-modal__info-row">
@@ -446,14 +489,13 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                                 </div>
                                             ))}
                                         </div>
-
                                     </div>
                                 </div>
 
                                 {/* Footer */}
                                 <div className="qris-modal__footer">
                                     {/* Tolak hanya tersedia bila ada bukti */}
-                                    {qrisOrder.payment_proof_url && (
+                                    {qrisProofUrl && (
                                         <button
                                             type="button"
                                             onClick={handleRejectQris}
@@ -473,7 +515,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters = 
                                         data-variant="success"
                                         data-flex="2"
                                     >
-                                        {qrisOrder.payment_proof_url ? 'Konfirmasi Pembayaran' : 'Terima Tanpa Bukti'}
+                                        {qrisProofUrl ? 'Konfirmasi Pembayaran' : 'Terima Tanpa Bukti'}
                                     </button>
                                 </div>
                             </div>

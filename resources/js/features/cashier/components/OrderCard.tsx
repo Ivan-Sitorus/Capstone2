@@ -5,53 +5,98 @@
  */
 import { useState, useRef, useEffect } from 'react';
 import { MoreVertical, Banknote, QrCode, Check, Clock, Ban } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Badge } from '@/Components/ui/ds';
+import type { BadgeTone } from '@/Components/ui/ds';
 import { formatRupiah, formatDate, formatTime } from '@/helpers';
+import type { OrderStatus, PaymentMethod } from '@/types/models';
+import type { ActiveOrderRow } from '@/types/pages';
 
-const METHOD_META = {
-    cash: { label: 'Tunai', Icon: Banknote },
+interface MethodMeta {
+    label: string;
+    Icon: LucideIcon;
+}
+
+interface StatusMeta {
+    tone: BadgeTone;
+    label: string;
+}
+
+/** Metode pembayaran yang bisa dikonfirmasi dari kartu pesanan aktif. */
+export type ConfirmPaymentMethod = Extract<PaymentMethod, 'cash' | 'qris'>;
+
+const CASH_META: MethodMeta = { label: 'Tunai', Icon: Banknote };
+
+const METHOD_META: Partial<Record<PaymentMethod, MethodMeta>> = {
+    cash: CASH_META,
     qris: { label: 'QRIS', Icon: QrCode },
     pay_later: { label: 'Bayar Nanti', Icon: Clock },
 };
 
-const STATUS_META = {
-    pending:    { tone: 'warning', label: 'Pending' },
-    processing: { tone: 'info',    label: 'Diproses' },
-    completed:  { tone: 'success', label: 'Selesai' },
-    cancelled:  { tone: 'danger',  label: 'Dibatalkan' },
-    unpaid:     { tone: 'danger',  label: 'Belum Lunas' },
+const STATUS_META: Record<OrderStatus, StatusMeta> = {
+    pending: { tone: 'warning', label: 'Pending' },
+    processing: { tone: 'info', label: 'Diproses' },
+    completed: { tone: 'success', label: 'Selesai' },
+    cancelled: { tone: 'danger', label: 'Dibatalkan' },
+    unpaid: { tone: 'danger', label: 'Belum Lunas' },
 };
 
-export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone, onConfirmPayment, onCancel }) {
-    const [menuOpen,   setMenuOpen]   = useState(false);
+const ALL_STATUSES: OrderStatus[] = ['pending', 'processing', 'completed'];
+
+const PAY_METHODS: readonly { method: ConfirmPaymentMethod; label: string; Icon: LucideIcon }[] = [
+    { method: 'cash', label: 'Tunai', Icon: Banknote },
+    { method: 'qris', label: 'QRIS', Icon: QrCode },
+];
+
+export interface OrderCardProps {
+    order: ActiveOrderRow;
+    onDetail: (orderId: number) => void;
+    onOpenQrisModal: (order: ActiveOrderRow) => void;
+    onMarkDone: (orderId: number, status: OrderStatus) => void;
+    onConfirmPayment: (orderId: number, method: ConfirmPaymentMethod) => void;
+    onCancel?: (order: ActiveOrderRow) => void;
+}
+
+export default function OrderCard({
+    order,
+    onDetail,
+    onOpenQrisModal,
+    onMarkDone,
+    onConfirmPayment,
+    onCancel,
+}: OrderCardProps) {
+    const [menuOpen, setMenuOpen] = useState(false);
     const [payPopover, setPayPopover] = useState(false);
-    const menuRef = useRef(null);
-    const payRef  = useRef(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+    const payRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        if (!menuOpen) return;
-        function handler(e) {
-            if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+        if (!menuOpen) return undefined;
+        function handler(event: MouseEvent) {
+            if (menuRef.current && event.target instanceof Node && !menuRef.current.contains(event.target)) {
+                setMenuOpen(false);
+            }
         }
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
     }, [menuOpen]);
 
     useEffect(() => {
-        if (!payPopover) return;
-        function handler(e) {
-            if (payRef.current && !payRef.current.contains(e.target)) setPayPopover(false);
+        if (!payPopover) return undefined;
+        function handler(event: MouseEvent) {
+            if (payRef.current && event.target instanceof Node && !payRef.current.contains(event.target)) {
+                setPayPopover(false);
+            }
         }
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
     }, [payPopover]);
 
     const isQrisPending = order.status === 'pending' && order.payment_method === 'qris';
-    const hasProof      = !!order.payment_proof_url;
-    const notPaid       = order.is_paid === false;
-    const ALL_STATUSES  = ['pending', 'processing', 'completed'];
-    const statusIndex   = ALL_STATUSES.indexOf(order.status);
-    const statusMeta    = STATUS_META[order.status] ?? { tone: 'neutral', label: order.status ?? '-' };
+    const hasProof = !!order.payment_proof_url;
+    const notPaid = order.is_paid === false;
+    const statusIndex = ALL_STATUSES.indexOf(order.status);
+    const statusMeta = STATUS_META[order.status] ?? { tone: 'neutral' as const, label: order.status ?? '-' };
 
     return (
         <div className="order-card" data-status={order.status} data-unpaid={notPaid ? 'true' : 'false'}>
@@ -60,14 +105,17 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                 {/* Kiri */}
                 <div className="order-card__identity">
                     <span className="order-card__code">{order.order_code}</span>
-                    {order.payment_method && order.payment_method !== 'pay_later' && (() => {
-                        const meta = METHOD_META[order.payment_method] ?? METHOD_META.cash;
-                        return (
-                            <span className="order-card__method" data-method={order.payment_method}>
-                                <meta.Icon size={11} aria-hidden="true" />{meta.label}
-                            </span>
-                        );
-                    })()}
+                    {order.payment_method &&
+                        order.payment_method !== 'pay_later' &&
+                        (() => {
+                            const meta = METHOD_META[order.payment_method] ?? CASH_META;
+                            return (
+                                <span className="order-card__method" data-method={order.payment_method}>
+                                    <meta.Icon size={11} aria-hidden="true" />
+                                    {meta.label}
+                                </span>
+                            );
+                        })()}
                 </div>
 
                 {/* Kanan: status + elipsis */}
@@ -80,7 +128,7 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                         <div ref={menuRef} className="order-card__menu-wrap">
                             <button
                                 type="button"
-                                onClick={() => setMenuOpen(v => !v)}
+                                onClick={() => setMenuOpen((v) => !v)}
                                 aria-label="Opsi pesanan"
                                 aria-expanded={menuOpen}
                                 className="order-card__menu-btn"
@@ -93,9 +141,9 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                                     <div className="order-card__menu-title">Ubah Status</div>
 
                                     {ALL_STATUSES.map((status, index) => {
-                                        const meta      = STATUS_META[status];
+                                        const meta = STATUS_META[status];
                                         const isCurrent = status === order.status;
-                                        const isNext    = index === statusIndex + 1;
+                                        const isNext = index === statusIndex + 1;
                                         const isDisabled = !isCurrent && !isNext;
                                         // Blok "Selesai" jika belum bayar
                                         const isBlocked = status === 'completed' && notPaid;
@@ -113,11 +161,14 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                                                 }}
                                                 className="order-card__menu-item"
                                             >
-                                                <span className="order-card__menu-item-main">
-                                                    {meta.label}
-                                                </span>
+                                                <span className="order-card__menu-item-main">{meta.label}</span>
                                                 {isCurrent && (
-                                                    <Check size={14} className="order-card__menu-check" strokeWidth={2.5} aria-hidden="true" />
+                                                    <Check
+                                                        size={14}
+                                                        className="order-card__menu-check"
+                                                        strokeWidth={2.5}
+                                                        aria-hidden="true"
+                                                    />
                                                 )}
                                             </button>
                                         );
@@ -127,7 +178,10 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                                     <div className="order-card__menu-divider" aria-hidden="true" />
                                     <button
                                         type="button"
-                                        onClick={() => { setMenuOpen(false); onCancel?.(order); }}
+                                        onClick={() => {
+                                            setMenuOpen(false);
+                                            onCancel?.(order);
+                                        }}
                                         className="order-card__cancel"
                                     >
                                         <Ban size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -142,19 +196,15 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
 
             {/* ── Waktu ── */}
             <div className="order-card__meta">
-                <span>{formatTime(order.created_at)} · {formatDate(order.created_at)}</span>
-                {order.table_number && (
-                    <span>· Meja {order.table_number}</span>
-                )}
-                {notPaid && (
-                    <span className="order-card__unpaid">Belum Bayar</span>
-                )}
+                <span>
+                    {formatTime(order.created_at)} · {formatDate(order.created_at)}
+                </span>
+                {order.table_number && <span>· Meja {order.table_number}</span>}
+                {notPaid && <span className="order-card__unpaid">Belum Bayar</span>}
             </div>
 
             {/* ── Ringkasan item ── */}
-            <div className="order-card__items">
-                {order.itemsSummary || '-'}
-            </div>
+            <div className="order-card__items">{order.itemsSummary || '-'}</div>
 
             {/* ── Bawah: total + tombol ── */}
             <div className="order-card__footer">
@@ -177,7 +227,7 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                         <div ref={payRef} className="order-card__pay-wrap">
                             <button
                                 type="button"
-                                onClick={() => setPayPopover(v => !v)}
+                                onClick={() => setPayPopover((v) => !v)}
                                 aria-expanded={payPopover}
                                 className="order-card__action"
                                 data-variant="danger"
@@ -188,10 +238,7 @@ export default function OrderCard({ order, onDetail, onOpenQrisModal, onMarkDone
                             {payPopover && (
                                 <div className="order-card__pay-popover">
                                     <span className="order-card__pay-title">Metode Pembayaran</span>
-                                    {[
-                                        { method: 'cash', label: 'Tunai', Icon: Banknote },
-                                        { method: 'qris', label: 'QRIS', Icon: QrCode },
-                                    ].map(({ method, label, Icon }) => (
+                                    {PAY_METHODS.map(({ method, label, Icon }) => (
                                         <button
                                             key={method}
                                             type="button"

@@ -5,71 +5,82 @@
  * Side effects: query string Inertia (router.get), reload props.
  */
 import { useState, useRef, useEffect } from 'react';
+import type { ChangeEvent } from 'react';
 import { router, Link, Head } from '@inertiajs/react';
 import { Calendar, CreditCard, ChevronDown } from 'lucide-react';
 import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Money from '@/Components/Common/Money';
 import SearchBox from '@/Components/Common/SearchBox';
 import { formatDate, formatTime } from '@/helpers';
+import type { PaymentMethod } from '@/types/models';
+import type { CashierOrderHistoryPageProps, OrderHistoryRow } from '@/types/pages';
 
-const METHOD_LABELS = { cash: 'Tunai', qris: 'QRIS', pay_later: 'Bayar Nanti' };
+const METHOD_LABELS: Partial<Record<PaymentMethod, string>> = {
+    cash: 'Tunai',
+    qris: 'QRIS',
+    pay_later: 'Bayar Nanti',
+};
+
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 
-const COLUMNS = [
-    'ID Pesanan',
-    'Tanggal',
-    'Waktu',
-    'Total',
-    'Pembayaran',
-    'Kasir',
-    'Status',
-    'Aksi',
-];
+const COLUMNS = ['ID Pesanan', 'Tanggal', 'Waktu', 'Total', 'Pembayaran', 'Kasir', 'Status', 'Aksi'];
 
-export default function OrderHistory({ orders, filters }) {
+type SearchOverride = Partial<Record<'search' | 'date' | 'method', string>>;
+
+export default function OrderHistory({ orders, filters }: CashierOrderHistoryPageProps) {
     // orders adalah objek paginator Laravel: { data: [], links: {}, meta: {} }
-    const rows      = orders.data ?? [];
-    const prevUrl   = orders.prev_page_url ?? null;
-    const nextUrl   = orders.next_page_url ?? null;
-    const currPage  = orders.current_page  ?? 1;
-    const lastPage  = orders.last_page     ?? 1;
+    const rows = orders.data ?? [];
+    const prevUrl = orders.prev_page_url ?? null;
+    const nextUrl = orders.next_page_url ?? null;
+    const currPage = orders.current_page ?? 1;
+    const lastPage = orders.last_page ?? 1;
 
-    const [search, setSearch] = useState(filters.search  ?? '');
-    const [date,   setDate]   = useState(filters.date    ?? TODAY);
-    const [method, setMethod] = useState(filters.method  ?? '');
-    const searchTimer = useRef(null);
+    const [search, setSearch] = useState(filters.search ?? '');
+    const [date, setDate] = useState(filters.date ?? TODAY);
+    const [method, setMethod] = useState(filters.method ?? '');
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Ambil data fresh saat halaman dibuka: hindari snapshot stale dari cache prefetch
     useEffect(() => {
         router.reload({ only: ['orders'] });
     }, []);
 
-    function apply(overrides = {}) {
-        const params = { search, date, method, ...overrides };
-        Object.keys(params).forEach(k => { if (params[k] === '') delete params[k]; });
+    function apply(overrides: SearchOverride = {}) {
+        const params: Record<string, string> = { search, date, method, ...overrides };
+        Object.keys(params).forEach((key) => {
+            const value = params[key];
+            if (value === '') delete params[key];
+        });
         router.get(route('kasir.order-history'), params, { preserveState: true, replace: true });
     }
 
-    function handleSearch(value) {
+    function handleSearch(value: string) {
         setSearch(value);
-        clearTimeout(searchTimer.current);
+        if (searchTimer.current !== null) clearTimeout(searchTimer.current);
         searchTimer.current = setTimeout(() => apply({ search: value }), 400);
     }
 
-    function handleDate(e) { const val = e.target.value; setDate(val); apply({ date: val }); }
-    function handleMethod(e) { const val = e.target.value; setMethod(val); apply({ method: val }); }
+    function handleDate(event: ChangeEvent<HTMLInputElement>) {
+        const value = event.target.value;
+        setDate(value);
+        apply({ date: value });
+    }
+
+    function handleMethod(event: ChangeEvent<HTMLSelectElement>) {
+        const value = event.target.value;
+        setMethod(value);
+        apply({ method: value });
+    }
 
     return (
-        <><Head title="Riwayat Pesanan | MinePOS" />
+        <>
+            <Head title="Riwayat Pesanan | MinePOS" />
             <div className="cashier-page">
                 <div className="cashier-page__card">
-
                     {/* ── Kepala ── */}
                     <div className="cashier-page__header">
                         <h1 className="cashier-page__title">Riwayat Pesanan</h1>
-                        <p className="cashier-page__subtitle">
-                            Lihat semua transaksi yang telah selesai
-                        </p>
+                        <p className="cashier-page__subtitle">Lihat semua transaksi yang telah selesai</p>
                     </div>
 
                     {/* ── Bilah alat ── */}
@@ -123,7 +134,9 @@ export default function OrderHistory({ orders, filters }) {
                         <table className="history-table">
                             <thead>
                                 <tr>
-                                    {COLUMNS.map((label) => <th key={label}>{label}</th>)}
+                                    {COLUMNS.map((label) => (
+                                        <th key={label}>{label}</th>
+                                    ))}
                                 </tr>
                             </thead>
                             <tbody>
@@ -134,9 +147,7 @@ export default function OrderHistory({ orders, filters }) {
                                         </td>
                                     </tr>
                                 ) : (
-                                    rows.map(order => (
-                                        <OrderRow key={order.id} order={order} />
-                                    ))
+                                    rows.map((order) => <OrderRow key={order.id} order={order} />)
                                 )}
                             </tbody>
                         </table>
@@ -155,26 +166,22 @@ export default function OrderHistory({ orders, filters }) {
                                     </Link>
                                 )}
                                 {nextUrl && (
-                                    <Link
-                                        href={nextUrl}
-                                        className="cashier-pagination__link"
-                                        data-primary="true"
-                                    >
+                                    <Link href={nextUrl} className="cashier-pagination__link" data-primary="true">
                                         Berikutnya →
                                     </Link>
                                 )}
                             </div>
                         </div>
                     )}
-
                 </div>
             </div>
         </>
     );
 }
 
-function OrderRow({ order }) {
-    const methodLabel = METHOD_LABELS[order.payment_method] ?? order.payment_method ?? '-';
+function OrderRow({ order }: { order: OrderHistoryRow }) {
+    const methodLabel =
+        (order.payment_method ? METHOD_LABELS[order.payment_method] : undefined) ?? order.payment_method ?? '-';
 
     return (
         <tr>
@@ -186,18 +193,13 @@ function OrderRow({ order }) {
             </td>
             <td>{methodLabel}</td>
             <td>
-                <span className="history-table__cashier">
-                    {order.cashier_name ?? '-'}
-                </span>
+                <span className="history-table__cashier">{order.cashier_name ?? '-'}</span>
             </td>
             <td>
                 <OrderStatusText status={order.status} />
             </td>
             <td>
-                <Link
-                    href={route('kasir.order.show', { order: order.id })}
-                    className="cashier-link"
-                >
+                <Link href={route('kasir.order.show', { order: order.id })} className="cashier-link">
                     Detail
                 </Link>
             </td>

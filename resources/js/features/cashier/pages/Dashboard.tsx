@@ -10,20 +10,24 @@ import LiveClock from '@/features/cashier/components/LiveClock';
 import StatBar from '@/features/cashier/components/StatBar';
 import OrderStatusText from '@/features/cashier/components/OrderStatusText';
 import Money from '@/Components/Common/Money';
+import type { CashierDashboardPageProps } from '@/types/pages';
 
-export default function Dashboard({ totalSales, transactionCount, activeOrders, recentTransactions }) {
+export default function Dashboard({
+    totalSales,
+    transactionCount,
+    activeOrders,
+    recentTransactions,
+}: CashierDashboardPageProps) {
     return (
-        <><Head title="Dashboard | MinePOS" />
+        <>
+            <Head title="Dashboard | MinePOS" />
             <div className="cashier-page">
                 <div className="cashier-page__card">
-
                     {/* ── A. Header ── */}
                     <div className="cashier-dash__header">
                         <div className="cashier-dash__intro">
                             <h1 className="cashier-page__title">Dashboard</h1>
-                            <p className="cashier-page__subtitle">
-                                Selamat datang, Kasir! Berikut ringkasan hari ini.
-                            </p>
+                            <p className="cashier-page__subtitle">Selamat datang, Kasir! Berikut ringkasan hari ini.</p>
                         </div>
 
                         {/* Date chip */}
@@ -31,11 +35,7 @@ export default function Dashboard({ totalSales, transactionCount, activeOrders, 
                     </div>
 
                     {/* ── B. Stat Bar ── */}
-                    <StatBar
-                        totalSales={totalSales}
-                        transactionCount={transactionCount}
-                        activeOrders={activeOrders}
-                    />
+                    <StatBar totalSales={totalSales} transactionCount={transactionCount} activeOrders={activeOrders} />
 
                     {/* ── C. Quick Actions ── */}
                     <div className="cashier-dash__actions">
@@ -84,9 +84,11 @@ export default function Dashboard({ totalSales, transactionCount, activeOrders, 
                             <table className="cashier-table">
                                 <thead>
                                     <tr>
-                                        {['ID Pesanan', 'Item', 'Total', 'Pembayaran', 'Status'].map((heading, index) => (
-                                            <th key={index}>{heading}</th>
-                                        ))}
+                                        {['ID Pesanan', 'Item', 'Total', 'Pembayaran', 'Status'].map(
+                                            (heading, index) => (
+                                                <th key={index}>{heading}</th>
+                                            ),
+                                        )}
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -121,7 +123,6 @@ export default function Dashboard({ totalSales, transactionCount, activeOrders, 
                             </table>
                         </div>
                     </div>
-
                 </div>
             </div>
         </>

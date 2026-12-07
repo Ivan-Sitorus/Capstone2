@@ -8,8 +8,16 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import StatusText from '@/Components/Common/StatusText';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
 import ReceivableDetails from './ReceivableDetails';
+import type { Receivable } from '@/types/models';
 
-export default function ReceivableRow({ order, expanded, onToggle, onPay }) {
+export interface ReceivableRowProps {
+    order: Receivable;
+    expanded: boolean;
+    onToggle: () => void;
+    onPay: (order: Receivable) => void;
+}
+
+export default function ReceivableRow({ order, expanded, onToggle, onPay }: ReceivableRowProps) {
     const detailsId = `receivable-row-details-${order.id}`;
 
     return (
