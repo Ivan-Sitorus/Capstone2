@@ -3,7 +3,13 @@ import globals from 'globals';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
+import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+
+// TypeScript-only rules from `typescript-eslint`'s recommended set. They are
+// applied to `.ts`/`.tsx` only so the legacy JS/JSX files keep the same lint
+// baseline during the incremental migration.
+const tsRecommendedRules = Object.assign({}, ...tseslint.configs.recommended.map((config) => config.rules ?? {}));
 
 /**
  * ESLint flat config for the minePOS frontend (React 19 + Inertia + Vite).
@@ -26,12 +32,15 @@ export default [
         ],
     },
 
-    // Application source: React 19 (automatic JSX runtime).
+    // Application source: React 19 (automatic JSX runtime). The TypeScript
+    // parser accepts the existing JavaScript too, which keeps one parser for
+    // the whole `resources/js` tree during the JS -> TS transition.
     {
-        files: ['resources/js/**/*.{js,jsx}'],
+        files: ['resources/js/**/*.{js,jsx,ts,tsx}'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
+            parser: tseslint.parser,
             parserOptions: {
                 ecmaFeatures: { jsx: true },
             },
@@ -45,6 +54,7 @@ export default [
             react: { version: 'detect' },
         },
         plugins: {
+            '@typescript-eslint': tseslint.plugin,
             react,
             'react-hooks': reactHooks,
             'react-refresh': reactRefresh,
@@ -83,12 +93,36 @@ export default [
         },
     },
 
+    // TypeScript-only rules. Type-aware rules stay off until the migration has
+    // enough `.ts`/`.tsx` files for a useful typed lint pass (later P8 task).
+    {
+        files: ['resources/js/**/*.{ts,tsx}', '*.config.ts'],
+        plugins: {
+            '@typescript-eslint': tseslint.plugin,
+        },
+        rules: {
+            ...tsRecommendedRules,
+            // TypeScript's compiler owns unused-binding checks; keep the same
+            // underscore convention as the JS lane.
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': [
+                'error',
+                {
+                    argsIgnorePattern: '^_',
+                    varsIgnorePattern: '^_',
+                    caughtErrorsIgnorePattern: '^_',
+                },
+            ],
+        },
+    },
+
     // Config + tooling files run in Node, not the browser.
     {
-        files: ['*.config.js', '*.config.mjs'],
+        files: ['*.config.js', '*.config.mjs', '*.config.ts'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
+            parser: tseslint.parser,
             globals: { ...globals.node },
         },
     },
