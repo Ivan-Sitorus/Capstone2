@@ -5,17 +5,19 @@
  * rendering React.
  */
 
-export const ELLIPSIS = 'ellipsis';
+export const ELLIPSIS = 'ellipsis' as const;
+
+/** A numbered page or the ellipsis marker between page ranges. */
+export type PageItem = number | typeof ELLIPSIS;
 
 /**
  * Merge query parameters from the current URL into a paginator link.
  * Parameters already present on the link (page, cursor) win.
- *
- * @param {string|null|undefined} targetUrl
- * @param {string|null|undefined} currentUrl
- * @returns {string|null}
  */
-export function withPreservedQuery(targetUrl, currentUrl) {
+export function withPreservedQuery(
+    targetUrl: string | null | undefined,
+    currentUrl: string | null | undefined,
+): string | null {
     if (!targetUrl) return null;
 
     const target = new URL(targetUrl, 'http://localhost');
@@ -36,12 +38,8 @@ export function withPreservedQuery(targetUrl, currentUrl) {
 
 /**
  * Build an offset page URL from the current URL, keeping its query string.
- *
- * @param {string|null|undefined} currentUrl
- * @param {number} page
- * @returns {string}
  */
-export function pageHref(currentUrl, page) {
+export function pageHref(currentUrl: string | null | undefined, page: number): string {
     const url = new URL(currentUrl || '/', 'http://localhost');
 
     if (page <= 1) {
@@ -56,12 +54,8 @@ export function pageHref(currentUrl, page) {
 /**
  * Page numbers with ellipsis markers. First and last page stay visible while
  * the window around the current page follows it.
- *
- * @param {number} current
- * @param {number} last
- * @returns {Array<number|'ellipsis'>}
  */
-export function pageItems(current, last) {
+export function pageItems(current: number, last: number): PageItem[] {
     if (last <= 1) return [];
     if (last <= 7) {
         return Array.from({ length: last }, (_, index) => index + 1);
@@ -69,7 +63,7 @@ export function pageItems(current, last) {
 
     const start = Math.max(2, Math.min(current - 1, last - 3));
     const end = Math.min(last - 1, Math.max(current + 1, 4));
-    const items = [1];
+    const items: PageItem[] = [1];
 
     if (start > 2) items.push(ELLIPSIS);
 

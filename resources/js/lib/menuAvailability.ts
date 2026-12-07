@@ -9,7 +9,21 @@
  * `label` is the cashier-facing copy ("Sisa n" / "Habis"). Customer surfaces
  * only render it while sold out, so they never show a remaining count.
  */
-export function getMenuAvailability(menu) {
+
+/** Field ketersediaan minimum yang dibaca dari payload menu. */
+export interface MenuAvailabilityInput {
+    available_servings?: number | string | null;
+    is_available?: boolean;
+}
+
+/** Hasil normalisasi ketersediaan menu. */
+export interface MenuAvailability {
+    available: boolean;
+    servings: number | null;
+    label: string | null;
+}
+
+export function getMenuAvailability(menu: MenuAvailabilityInput | null | undefined): MenuAvailability {
     const raw = menu?.available_servings;
     const parsed = raw === null || raw === undefined || raw === '' ? null : Number(raw);
     const servings = parsed === null || Number.isFinite(parsed) ? parsed : 0;

@@ -11,8 +11,8 @@ import { useEffect, useState } from 'react';
  */
 export const MOBILE_BREAKPOINT_QUERY = '(max-width: 767px)';
 
-export default function useMediaQuery(query) {
-    const [matches, setMatches] = useState(() => {
+export default function useMediaQuery(query: string): boolean {
+    const [matches, setMatches] = useState<boolean>(() => {
         if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
             return false;
         }
@@ -25,7 +25,7 @@ export default function useMediaQuery(query) {
         }
 
         const mediaQueryList = window.matchMedia(query);
-        const handleChange = (event) => setMatches(event.matches);
+        const handleChange = (event: MediaQueryListEvent) => setMatches(event.matches);
 
         setMatches(mediaQueryList.matches);
 
@@ -37,6 +37,6 @@ export default function useMediaQuery(query) {
     return matches;
 }
 
-export function useIsMobile() {
+export function useIsMobile(): boolean {
     return useMediaQuery(MOBILE_BREAKPOINT_QUERY);
 }
