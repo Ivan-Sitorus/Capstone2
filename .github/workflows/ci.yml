@@ -90,6 +90,71 @@ jobs:
           path: .omo/evidence/testing/ci/phpunit-*.xml
           if-no-files-found: ignore
 
+  # Backend critical-path coverage gate (P11-05 / A5b). PCOV comes from
+  # shivammathur/setup-php's `coverage: pcov` option, the same setup action the
+  # other PHP jobs use, instead of a hand-copied DLL. phpunit.coverage.xml pins
+  # `sqlite` / `:memory:` with force="true", so this job never reads or mutates
+  # database/testing.sqlite.
+  backend-coverage:
+    name: Backend coverage gate (PCOV)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP with PCOV
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: pcov
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/composer/files
+            ~/.composer/cache/files
+          key: composer-${{ runner.os }}-php-${{ env.PHP_VERSION }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php-${{ env.PHP_VERSION }}-
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare application
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          mkdir -p .omo/evidence/testing/coverage
+
+      # Explicit in-memory isolation for the gate run; phpunit.coverage.xml
+      # forces the same values, this keeps the step independent of .env.
+      - name: Run critical-path coverage
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+        run: >-
+          php vendor/bin/phpunit
+          --configuration=phpunit.coverage.xml
+          --testsuite CriticalPath
+
+      # Exit 1 fails the job; no continue-on-error.
+      - name: Enforce 80% line gate
+        run: >-
+          php tools/coverage/check-coverage.php
+          .omo/evidence/testing/coverage/clover.xml
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: .omo/evidence/testing/coverage/
+          if-no-files-found: ignore
+
   static:
     name: Static analysis
     if: github.event_name != 'schedule'
