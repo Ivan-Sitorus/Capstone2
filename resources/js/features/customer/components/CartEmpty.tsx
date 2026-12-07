@@ -9,13 +9,16 @@ import { ShoppingCart } from 'lucide-react';
 import { Button, CardTitle } from '@/Components/ui/ds';
 import { formatRupiah } from '@/helpers';
 import CartSummary from '@/features/customer/components/CartSummary';
+import type { CartPanelVariant } from '@/features/customer/types';
 
-export default function CartEmpty({ variant = 'page', className }) {
+export interface CartEmptyProps {
+    variant?: CartPanelVariant;
+    className?: string;
+}
+
+export default function CartEmpty({ variant = 'page', className }: CartEmptyProps) {
     return (
-        <div
-            className={['cart-panel', className].filter(Boolean).join(' ')}
-            data-variant={variant}
-        >
+        <div className={['cart-panel', className].filter(Boolean).join(' ')} data-variant={variant}>
             {variant === 'aside' && (
                 <header className="cart-panel__head">
                     <CardTitle as="h2" className="cart-panel__title">

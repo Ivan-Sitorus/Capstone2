@@ -12,25 +12,18 @@ import { router, Head, usePage } from '@inertiajs/react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
 import useCart from '@/features/customer/hooks/useCart';
+import { readCustomerSession } from '@/features/customer/lib/customerSession';
 import { normalizeMaxItemQuantity } from '@/features/customer/lib/cartRules';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import { PageHeader } from '@/Components/ui/ds';
-
-function readCustomerSession() {
-    try {
-        const raw = window.sessionStorage.getItem('minepos_customer');
-        return raw ? JSON.parse(raw) : null;
-    } catch (_) {
-        return null;
-    }
-}
+import type { CustomerSession } from '@/features/customer/lib/customerSession';
 
 export default function CustomerCart() {
     const isMobile = useIsMobile();
     const { limits } = usePage().props;
     const maxItemQuantity = normalizeMaxItemQuantity(limits?.customer_max_item_quantity);
     const { setTable, hydrated, count } = useCart();
-    const [customer] = useState(readCustomerSession);
+    const [customer] = useState<CustomerSession | null>(readCustomerSession);
 
     useEffect(() => {
         setTable(customer?.tableCode ?? null);
@@ -40,9 +33,7 @@ export default function CustomerCart() {
         if (!hydrated || isMobile) return;
 
         router.visit(
-            customer?.tableCode
-                ? route('customer.menu', { meja: customer.tableCode })
-                : route('customer.menu'),
+            customer?.tableCode ? route('customer.menu', { meja: customer.tableCode }) : route('customer.menu'),
             { replace: true },
         );
     }, [customer, hydrated, isMobile]);

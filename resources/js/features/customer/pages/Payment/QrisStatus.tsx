@@ -10,8 +10,9 @@ import CustomerLayout from '@/Layouts/CustomerLayout';
 import useCart from '@/features/customer/hooks/useCart';
 import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { BodyText, Button, Card, MoneyText, PageTitle, Subtitle } from '@/Components/ui/ds';
+import type { CustomerQrisStatusPageProps } from '@/types/pages';
 
-export default function QrisStatus({ order }) {
+export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
     const isRejected = order.status === 'pending' && !!order.rejection_note;
     const isDone = order.status === 'completed';
     const { clearCart } = useCart();
@@ -21,11 +22,7 @@ export default function QrisStatus({ order }) {
     }, [order, clearCart]);
 
     const shouldPoll = !isDone && !isRejected;
-    const { start, stop } = usePoll(
-        15_000,
-        { only: ['order'] },
-        { autoStart: false, keepAlive: false },
-    );
+    const { start, stop } = usePoll(15_000, { only: ['order'] }, { autoStart: false, keepAlive: false });
 
     useEffect(() => {
         if (shouldPoll) start();
@@ -51,9 +48,7 @@ export default function QrisStatus({ order }) {
                             <br />
                             Mohon tunggu beberapa saat.
                         </BodyText>
-                        <Subtitle className="qris-actions__hint">
-                            Halaman ini otomatis update setiap 5 detik
-                        </Subtitle>
+                        <Subtitle className="qris-actions__hint">Halaman ini otomatis update setiap 5 detik</Subtitle>
                     </>
                 )}
 
@@ -97,15 +92,9 @@ export default function QrisStatus({ order }) {
                         <PageTitle as="h1" className="qris-status__title">
                             Pesanan Selesai!
                         </PageTitle>
-                        <BodyText className="qris-status__desc">
-                            Silakan ambil pesanan Anda di kasir.
-                        </BodyText>
+                        <BodyText className="qris-status__desc">Silakan ambil pesanan Anda di kasir.</BodyText>
                         <div className="qris-status__actions">
-                            <Button
-                                size="lg"
-                                block
-                                onClick={() => router.visit(route('customer.menu'))}
-                            >
+                            <Button size="lg" block onClick={() => router.visit(route('customer.menu'))}>
                                 Pesan Lagi
                             </Button>
                         </div>
@@ -135,9 +124,7 @@ export default function QrisStatus({ order }) {
                             <Button
                                 size="lg"
                                 block
-                                onClick={() =>
-                                    router.visit(route('customer.payment.qris', { order: order.id }))
-                                }
+                                onClick={() => router.visit(route('customer.payment.qris', { order: order.id }))}
                             >
                                 Upload Ulang Bukti
                             </Button>

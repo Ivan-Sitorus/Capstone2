@@ -1,10 +1,16 @@
 import { Coffee, Minus, Plus } from 'lucide-react';
-import {
-    effectiveUnitPrice,
-    maxQuantityForItem,
-    quantityIssue,
-} from '@/features/customer/lib/cartRules';
+import { effectiveUnitPrice, maxQuantityForItem, quantityIssue } from '@/features/customer/lib/cartRules';
 import { Card, CardTitle, MoneyText } from '@/Components/ui/ds';
+import type { CartItem } from '@/features/customer/types';
+
+export interface CartItemRowProps {
+    item: CartItem;
+    discountAccess: boolean;
+    maxItemQuantity: number;
+    loading: boolean;
+    onIncrement: (item: CartItem) => void;
+    onDecrement: (item: CartItem) => void;
+}
 
 export default function CartItemRow({
     item,
@@ -13,15 +19,14 @@ export default function CartItemRow({
     loading,
     onIncrement,
     onDecrement,
-}) {
+}: CartItemRowProps) {
     const unitPrice = effectiveUnitPrice(item, discountAccess);
     const hasUnitDiscount = unitPrice < item.price;
     const issue = quantityIssue(item, item.quantity, maxItemQuantity);
     const max = maxQuantityForItem(item, maxItemQuantity);
     const limitReached = item.quantity >= max;
     const hintId = `cart-item-hint-${item.menuId}`;
-    const decrementLabel =
-        item.quantity <= 1 ? `Hapus ${item.name}` : `Kurangi ${item.name}`;
+    const decrementLabel = item.quantity <= 1 ? `Hapus ${item.name}` : `Kurangi ${item.name}`;
 
     return (
         <Card as="article" className="cart-item" padding="none">
@@ -47,10 +52,7 @@ export default function CartItemRow({
                         <MoneyText value={unitPrice} /> × {item.quantity}
                     </p>
                     <p className="type-price type-price--strong cart-item__subtotal">
-                        <MoneyText
-                            className="type-price--strong"
-                            value={unitPrice * item.quantity}
-                        />
+                        <MoneyText className="type-price--strong" value={unitPrice * item.quantity} />
                     </p>
                 </div>
             </div>
@@ -89,13 +91,7 @@ export default function CartItemRow({
                 </div>
 
                 {issue && (
-                    <p
-                        id={hintId}
-                        className="cart-item__hint"
-                        data-tone={issue.tone}
-                        role="status"
-                        aria-live="polite"
-                    >
+                    <p id={hintId} className="cart-item__hint" data-tone={issue.tone} role="status" aria-live="polite">
                         {issue.message}
                     </p>
                 )}

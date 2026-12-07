@@ -13,10 +13,8 @@ import CafeLogo from '@/Components/Common/CafeLogo';
 import SearchBox from '@/Components/Common/SearchBox';
 import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
-import {
-    normalizeMaxItemQuantity,
-    maxQuantityForMenu,
-} from '@/features/customer/lib/cartRules';
+import { CUSTOMER_SESSION_KEY, parseCustomerSession } from '@/features/customer/lib/customerSession';
+import { normalizeMaxItemQuantity, maxQuantityForMenu, menuAvailability } from '@/features/customer/lib/cartRules';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import {
     Button,
@@ -28,7 +26,9 @@ import {
     QuantityStepper,
     SectionLabel,
 } from '@/Components/ui/ds';
-import { getMenuAvailability } from '@/lib/menuAvailability';
+import type { CustomerSession } from '@/features/customer/lib/customerSession';
+import type { CartItem, MenuWithCategory } from '@/features/customer/types';
+import type { CustomerMenuPageProps } from '@/types/pages';
 
 /*
  * The catalog ships as one payload, so the DOM is bounded client-side: cards
@@ -36,7 +36,23 @@ import { getMenuAvailability } from '@/lib/menuAvailability';
  */
 const CHUNK_SIZE = 30;
 
+interface ChunkState {
+    filterKey: string;
+    count: number;
+}
+
 /* ── Menu card ─────────────────────────────────────────────────── */
+interface MenuItemCardProps {
+    menu: MenuWithCategory;
+    cartItem: CartItem | undefined;
+    onAdd: () => void;
+    onIncrement: () => void;
+    onDecrement: () => void;
+    priority?: boolean;
+    hasDiscountAccess?: boolean;
+    maxItemQuantity: number;
+}
+
 function MenuItemCard({
     menu,
     cartItem,
@@ -46,16 +62,13 @@ function MenuItemCard({
     priority = false,
     hasDiscountAccess = false,
     maxItemQuantity,
-}) {
+}: MenuItemCardProps) {
     const normalPrice = Number(menu.price);
     const discountedPrice = menu.discounted_price != null ? Number(menu.discounted_price) : null;
     const hasDiscount =
-        hasDiscountAccess &&
-        discountedPrice !== null &&
-        discountedPrice > 0 &&
-        discountedPrice < normalPrice;
-    const effectivePrice = hasDiscount ? discountedPrice : normalPrice;
-    const availability = getMenuAvailability(menu);
+        hasDiscountAccess && discountedPrice !== null && discountedPrice > 0 && discountedPrice < normalPrice;
+    const effectivePrice = hasDiscount && discountedPrice !== null ? discountedPrice : normalPrice;
+    const availability = menuAvailability(menu);
     const soldOut = !availability.available;
     const maxQuantity = maxQuantityForMenu(menu, maxItemQuantity);
 
@@ -72,11 +85,7 @@ function MenuItemCard({
                 ) : (
                     <Coffee size={28} color="rgba(193,154,107,0.70)" strokeWidth={1.5} aria-hidden="true" />
                 )}
-                {soldOut && (
-                    <span className="menu-card__stock">
-                        {availability.label}
-                    </span>
-                )}
+                {soldOut && <span className="menu-card__stock">{availability.label}</span>}
             </div>
 
             <div className="menu-card__body">
@@ -124,10 +133,10 @@ function MenuItemCard({
 }
 
 /* ── Halaman utama ─────────────────────────────────────────────── */
-export default function CustomerMenu({ categories, table }) {
+export default function CustomerMenu({ categories, table }: CustomerMenuPageProps) {
     const [activeCategory, setActiveCategory] = useState('all');
     const [search, setSearch] = useState('');
-    const [customer, setCustomer] = useState(null);
+    const [customer, setCustomer] = useState<CustomerSession | null>(null);
     const [ready, setReady] = useState(false);
     const { limits, cafe } = usePage().props;
     const maxItemQuantity = normalizeMaxItemQuantity(limits?.customer_max_item_quantity);
@@ -139,31 +148,23 @@ export default function CustomerMenu({ categories, table }) {
 
     useEffect(() => {
         try {
-            const saved = sessionStorage.getItem('minepos_customer');
+            const saved = sessionStorage.getItem(CUSTOMER_SESSION_KEY);
             if (!saved) {
                 clearCart();
                 const fallback = table?.short_code ?? '';
-                router.visit(
-                    fallback
-                        ? route('customer.entry', { meja: fallback })
-                        : route('customer.entry'),
-                );
+                router.visit(fallback ? route('customer.entry', { meja: fallback }) : route('customer.entry'));
                 return;
             }
-            const data = JSON.parse(saved);
-            if (!data.name) {
-                sessionStorage.removeItem('minepos_customer');
+            const data = parseCustomerSession(JSON.parse(saved) as unknown);
+            if (!data?.name) {
+                sessionStorage.removeItem(CUSTOMER_SESSION_KEY);
                 clearCart();
                 const fallback = table?.short_code ?? '';
-                router.visit(
-                    fallback
-                        ? route('customer.entry', { meja: fallback })
-                        : route('customer.entry'),
-                );
+                router.visit(fallback ? route('customer.entry', { meja: fallback }) : route('customer.entry'));
                 return;
             }
             if (table?.short_code && data.tableCode !== table.short_code) {
-                sessionStorage.removeItem('minepos_customer');
+                sessionStorage.removeItem(CUSTOMER_SESSION_KEY);
                 clearCart();
                 router.visit(route('customer.entry', { meja: table.short_code }));
                 return;
@@ -178,23 +179,22 @@ export default function CustomerMenu({ categories, table }) {
     }, [table?.short_code, setTable, clearCart]);
 
     const cartMap = useMemo(() => {
-        const map = {};
+        const map = new Map<number, CartItem>();
         items.forEach((item) => {
-            map[item.menuId] = item;
+            map.set(item.menuId, item);
         });
         return map;
     }, [items]);
 
-    const allMenus = useMemo(
-        () => categories.flatMap((category) => category.menus.map((menu) => ({ ...menu, categoryName: category.name }))),
+    const allMenus = useMemo<MenuWithCategory[]>(
+        () =>
+            categories.flatMap((category) => category.menus.map((menu) => ({ ...menu, categoryName: category.name }))),
         [categories],
     );
 
-    const filtered = useMemo(() => {
+    const filtered = useMemo<MenuWithCategory[]>(() => {
         let list =
-            activeCategory === 'all'
-                ? allMenus
-                : allMenus.filter((menu) => menu.categoryName === activeCategory);
+            activeCategory === 'all' ? allMenus : allMenus.filter((menu) => menu.categoryName === activeCategory);
         if (search.trim()) {
             const query = search.toLowerCase();
             list = list.filter((menu) => menu.name.toLowerCase().includes(query));
@@ -203,12 +203,12 @@ export default function CustomerMenu({ categories, table }) {
     }, [allMenus, activeCategory, search]);
 
     const filterKey = `${activeCategory}|${search}`;
-    const [chunk, setChunk] = useState({ filterKey, count: CHUNK_SIZE });
+    const [chunk, setChunk] = useState<ChunkState>({ filterKey, count: CHUNK_SIZE });
     const visibleCount = chunk.filterKey === filterKey ? chunk.count : CHUNK_SIZE;
     const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
     const hasMore = visible.length < filtered.length;
 
-    const chipsRef = useRef(null);
+    const chipsRef = useRef<HTMLDivElement>(null);
     const chipsId = useId();
     const [chipsExpanded, setChipsExpanded] = useState(false);
     const [chipsOverflow, setChipsOverflow] = useState(false);
@@ -217,19 +217,19 @@ export default function CustomerMenu({ categories, table }) {
         const row = chipsRef.current;
         if (!row) return undefined;
 
-        function measure() {
-            const wrap = row.parentElement;
+        const rowElement: HTMLDivElement = row;
+
+        function measure(): void {
+            const wrap = rowElement.parentElement;
             const wrapStyle = wrap ? getComputedStyle(wrap) : null;
             const available =
                 wrap && wrapStyle
-                    ? wrap.clientWidth -
-                      parseFloat(wrapStyle.paddingLeft) -
-                      parseFloat(wrapStyle.paddingRight)
-                    : row.clientWidth;
-            const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-            const content = Array.from(row.children).reduce(
-                (sum, child) => sum + child.offsetWidth,
-                gap * Math.max(0, row.children.length - 1),
+                    ? wrap.clientWidth - parseFloat(wrapStyle.paddingLeft) - parseFloat(wrapStyle.paddingRight)
+                    : rowElement.clientWidth;
+            const gap = parseFloat(getComputedStyle(rowElement).columnGap) || 0;
+            const content = Array.from(rowElement.children).reduce(
+                (sum, child) => sum + (child instanceof HTMLElement ? child.offsetWidth : 0),
+                gap * Math.max(0, rowElement.children.length - 1),
             );
             const overflows = content > available + 1;
             setChipsOverflow(overflows);
@@ -238,8 +238,7 @@ export default function CustomerMenu({ categories, table }) {
 
         measure();
         window.addEventListener('resize', measure);
-        const observer =
-            typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
         observer?.observe(row);
 
         return () => {
@@ -250,18 +249,18 @@ export default function CustomerMenu({ categories, table }) {
 
     if (!ready) return null;
 
-    function renderCard(menu, index) {
+    function renderCard(menu: MenuWithCategory, index: number) {
         return (
             <MenuItemCard
                 key={menu.id}
                 menu={menu}
                 priority={index < 4}
-                cartItem={cartMap[menu.id]}
+                cartItem={cartMap.get(menu.id)}
                 hasDiscountAccess={!!customer?.hasDiscountAccess}
                 maxItemQuantity={maxItemQuantity}
                 onAdd={() => addItem(menu)}
-                onIncrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) + 1)}
-                onDecrement={() => updateQty(menu.id, (cartMap[menu.id]?.quantity ?? 0) - 1)}
+                onIncrement={() => updateQty(menu.id, (cartMap.get(menu.id)?.quantity ?? 0) + 1)}
+                onDecrement={() => updateQty(menu.id, (cartMap.get(menu.id)?.quantity ?? 0) - 1)}
             />
         );
     }
@@ -276,11 +275,7 @@ export default function CustomerMenu({ categories, table }) {
                 <header className="menu-page__header">
                     <div className="menu-hero">
                         <div className="menu-hero__logo">
-                            <CafeLogo
-                                src={cafe?.logo_url}
-                                alt={cafe?.name || 'MinePOS'}
-                                size={48}
-                            />
+                            <CafeLogo src={cafe?.logo_url} alt={cafe?.name || 'MinePOS'} size={48} />
                         </div>
 
                         <div className="menu-hero__text">
@@ -306,13 +301,7 @@ export default function CustomerMenu({ categories, table }) {
                 </header>
 
                 <div className="chips-wrap" data-expanded={chipsExpanded}>
-                    <div
-                        ref={chipsRef}
-                        id={chipsId}
-                        className="chips"
-                        role="group"
-                        aria-label="Kategori menu"
-                    >
+                    <div ref={chipsRef} id={chipsId} className="chips" role="group" aria-label="Kategori menu">
                         {[{ id: 'all', name: 'Semua' }, ...categories].map((category) => {
                             const categoryName = category.id === 'all' ? 'all' : category.name;
                             const active = activeCategory === categoryName;
@@ -336,16 +325,10 @@ export default function CustomerMenu({ categories, table }) {
                             className="chips-toggle"
                             aria-expanded={chipsExpanded}
                             aria-controls={chipsId}
-                            aria-label={
-                                chipsExpanded ? 'Ringkas kategori menu' : 'Tampilkan semua kategori'
-                            }
+                            aria-label={chipsExpanded ? 'Ringkas kategori menu' : 'Tampilkan semua kategori'}
                             onClick={() => setChipsExpanded((value) => !value)}
                         >
-                            <ChevronDown
-                                size={18}
-                                className="chips-toggle__icon"
-                                aria-hidden="true"
-                            />
+                            <ChevronDown size={18} className="chips-toggle__icon" aria-hidden="true" />
                         </button>
                     )}
                 </div>
@@ -380,9 +363,7 @@ export default function CustomerMenu({ categories, table }) {
                                 {hasMore && (
                                     <Button
                                         variant="secondary"
-                                        onClick={() =>
-                                            setChunk({ filterKey, count: visibleCount + CHUNK_SIZE })
-                                        }
+                                        onClick={() => setChunk({ filterKey, count: visibleCount + CHUNK_SIZE })}
                                     >
                                         Muat lebih banyak
                                     </Button>

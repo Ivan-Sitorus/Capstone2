@@ -1,13 +1,14 @@
-import {
-    Badge,
-    Card,
-    CardTitle,
-    MoneyText,
-    SectionLabel,
-    Subtitle,
-} from '@/Components/ui/ds';
+import { Badge, Card, CardTitle, MoneyText, SectionLabel, Subtitle } from '@/Components/ui/ds';
+import type { BadgeTone } from '@/Components/ui/ds';
+import type { PaymentMethod } from '@/types/models';
+import type { CustomerHistoryRow } from '@/types/pages';
 
-const STATUS_MAP = {
+interface StatusBadge {
+    label: string;
+    tone: BadgeTone;
+}
+
+const STATUS_MAP: Record<string, StatusBadge> = {
     pending: { label: 'Pending', tone: 'warning' },
     diproses: { label: 'Diproses', tone: 'info' },
     processing: { label: 'Diproses', tone: 'info' },
@@ -16,14 +17,19 @@ const STATUS_MAP = {
     cancelled: { label: 'Dibatalkan', tone: 'danger' },
 };
 
-function getPaymentLabel(method) {
+function getPaymentLabel(method: PaymentMethod | null): string {
     if (method === 'cash') return 'Tunai';
     if (method === 'qris') return 'QRIS';
     return '';
 }
 
-export default function HistoryCard({ order, onDetail }) {
-    const status = STATUS_MAP[order.status] ?? {
+export interface HistoryCardProps {
+    order: CustomerHistoryRow;
+    onDetail: (order: CustomerHistoryRow) => void;
+}
+
+export default function HistoryCard({ order, onDetail }: HistoryCardProps) {
+    const status: StatusBadge = STATUS_MAP[order.status] ?? {
         label: order.status,
         tone: 'neutral',
     };
@@ -71,11 +77,7 @@ export default function HistoryCard({ order, onDetail }) {
                         <MoneyText className="type-price--strong" value={order.total_amount} />
                     </p>
                 </div>
-                <button
-                    type="button"
-                    className="history-card__detail"
-                    onClick={() => onDetail(order)}
-                >
+                <button type="button" className="history-card__detail" onClick={() => onDetail(order)}>
                     Detail
                 </button>
             </div>

@@ -10,13 +10,27 @@
  * Side effects: menulis/menghapus sessionStorage, memanggil `clearCart` saat
  * pesanan cocok sudah diproses atau selesai.
  */
+import { isRecord } from './guards';
 
 export const PENDING_ORDER_STORAGE_KEY = 'minepos_customer_pending_order';
 
-const SETTLED_STATUSES = new Set(['processing', 'completed']);
-const CLOSED_STATUSES = new Set(['cancelled', 'unpaid']);
+const SETTLED_STATUSES = new Set<string>(['processing', 'completed']);
+const CLOSED_STATUSES = new Set<string>(['cancelled', 'unpaid']);
 
-function getSessionStorage() {
+export interface PendingOrder {
+    id: string | null;
+    code: string | null;
+}
+
+/** Bentuk longgar yang diterima dari response order / props halaman. */
+export interface PendingOrderSource {
+    id?: string | number | null;
+    order_id?: string | number | null;
+    code?: string | null;
+    order_code?: string | null;
+}
+
+function getSessionStorage(): Storage | null {
     if (typeof window === 'undefined') return null;
 
     try {
@@ -26,8 +40,8 @@ function getSessionStorage() {
     }
 }
 
-function normalizeOrder(order) {
-    if (!order || typeof order !== 'object') return null;
+function normalizeOrder(order: unknown): PendingOrder | null {
+    if (!isRecord(order)) return null;
 
     const id = order.id ?? order.order_id ?? null;
     const code = order.order_code ?? order.code ?? null;
@@ -41,7 +55,7 @@ function normalizeOrder(order) {
 }
 
 /** Simpan pesanan aktif yang belum dikonfirmasi. */
-export function rememberPendingOrder(order) {
+export function rememberPendingOrder(order: PendingOrderSource): void {
     const normalized = normalizeOrder(order);
     if (!normalized) return;
 
@@ -52,18 +66,20 @@ export function rememberPendingOrder(order) {
     }
 }
 
-export function readPendingOrder() {
+export function readPendingOrder(): PendingOrder | null {
     try {
         const raw = getSessionStorage()?.getItem(PENDING_ORDER_STORAGE_KEY);
         if (!raw) return null;
 
-        return normalizeOrder(JSON.parse(raw));
+        const parsed: unknown = JSON.parse(raw);
+
+        return normalizeOrder(parsed);
     } catch (_) {
         return null;
     }
 }
 
-export function forgetPendingOrder() {
+export function forgetPendingOrder(): void {
     try {
         getSessionStorage()?.removeItem(PENDING_ORDER_STORAGE_KEY);
     } catch (_) {
@@ -71,8 +87,8 @@ export function forgetPendingOrder() {
     }
 }
 
-function matchesPending(order, pending) {
-    if (!order || typeof order !== 'object') return false;
+function matchesPending(order: unknown, pending: PendingOrder): boolean {
+    if (!isRecord(order)) return false;
 
     const id = order.id ?? order.order_id ?? null;
     const code = order.order_code ?? order.code ?? null;
@@ -83,8 +99,8 @@ function matchesPending(order, pending) {
     );
 }
 
-function statusOf(order) {
-    return typeof order?.status === 'string' ? order.status.toLowerCase() : '';
+function statusOf(order: unknown): string {
+    return isRecord(order) && typeof order.status === 'string' ? order.status.toLowerCase() : '';
 }
 
 /**
@@ -94,7 +110,7 @@ function statusOf(order) {
  * - cancelled/unpaid: keranjang dipertahankan, penanda dihapus karena tidak
  *   akan pernah berubah menjadi sukses lagi.
  */
-export function reconcilePendingOrder(orders, clearCart) {
+export function reconcilePendingOrder(orders: readonly unknown[], clearCart: () => void): void {
     const pending = readPendingOrder();
     if (!pending || !Array.isArray(orders)) return;
 

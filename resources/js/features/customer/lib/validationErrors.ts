@@ -6,12 +6,18 @@
  */
 import { formatNumber } from '@/helpers';
 import { normalizeMaxItemQuantity } from './cartRules';
+import { isRecord } from './guards';
 
 const GENERIC_ERROR = 'Terjadi kesalahan. Coba lagi.';
 const NETWORK_ERROR = 'Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.';
 const QUANTITY_PATTERN = /items(\.\d+)?\.quantity/i;
 
-function flattenMessages(value) {
+interface FieldError {
+    field: string;
+    message: string;
+}
+
+function flattenMessages(value: unknown): string[] {
     if (typeof value === 'string') {
         return value.trim() === '' ? [] : [value.trim()];
     }
@@ -20,15 +26,15 @@ function flattenMessages(value) {
         return value.flatMap(flattenMessages);
     }
 
-    if (value && typeof value === 'object') {
+    if (isRecord(value)) {
         return Object.values(value).flatMap(flattenMessages);
     }
 
     return [];
 }
 
-function collectFieldErrors(errors) {
-    if (!errors || typeof errors !== 'object') {
+function collectFieldErrors(errors: unknown): FieldError[] {
+    if (!isRecord(errors)) {
         return [];
     }
 
@@ -37,59 +43,64 @@ function collectFieldErrors(errors) {
     );
 }
 
-function isQuantityError(entry) {
+function isQuantityError(entry: FieldError): boolean {
     return (
         QUANTITY_PATTERN.test(entry.field) ||
-        (/quantity/i.test(entry.message) &&
-            /(max|maximum|greater|melebihi|maksimal)/i.test(entry.message))
+        (/quantity/i.test(entry.message) && /(max|maximum|greater|melebihi|maksimal)/i.test(entry.message))
     );
 }
 
-function isStockError(entry) {
+function isStockError(entry: FieldError): boolean {
     return /stok|stock/i.test(entry.message);
 }
 
-function isTableError(entry) {
+function isTableError(entry: FieldError): boolean {
     return /(^|\.)table(_code|_id)?$/i.test(entry.field) || /meja|table/i.test(entry.message);
 }
 
-function isMenuUnavailableError(entry) {
+function isMenuUnavailableError(entry: FieldError): boolean {
     return /tidak tersedia|unavailable|menu .*tidak/i.test(entry.message);
 }
 
-function safeFallbackMessage(entries) {
-    const indonesian =
-        /(tidak|wajib|harus|minimal|maksimal|meja|stok|menu|jumlah|pesanan|silakan|gagal)/i;
+function safeFallbackMessage(entries: FieldError[]): string {
+    const indonesian = /(tidak|wajib|harus|minimal|maksimal|meja|stok|menu|jumlah|pesanan|silakan|gagal)/i;
 
     return (
         entries
             .map((entry) => entry.message)
             .find(
-                (message) =>
-                    indonesian.test(message) &&
-                    !QUANTITY_PATTERN.test(message) &&
-                    !/\bfield\b/i.test(message),
+                (message) => indonesian.test(message) && !QUANTITY_PATTERN.test(message) && !/\bfield\b/i.test(message),
             ) ?? GENERIC_ERROR
     );
 }
 
 /**
- * @param {unknown} error galat axios / fetch.
- * @param {{ maxItemQuantity?: number|string }} [options]
- * @returns {string} kalimat Indonesia yang siap ditampilkan.
+ * Ambil pesan galat API apa adanya; jatuh ke fallback bila pesan bukan string.
+ * Dipakai aksi pembayaran yang hanya butuh `response.data.message`.
  */
-export function resolveCartError(error, options = {}) {
-    const maxItemQuantity = normalizeMaxItemQuantity(options.maxItemQuantity);
-    const response = error?.response;
-    const status = response?.status;
-    const data = response?.data;
-    const message = typeof data?.message === 'string' ? data.message : '';
-    const fieldErrors = collectFieldErrors(data?.errors);
+export function extractApiErrorMessage(error: unknown, fallback: string): string {
+    if (!isRecord(error) || !isRecord(error.response)) return fallback;
 
-    if (
-        fieldErrors.some(isQuantityError) ||
-        /jumlah per (item|menu) maksimal|maksimal [\d.]+ porsi/i.test(message)
-    ) {
+    const data = error.response.data;
+    if (!isRecord(data)) return fallback;
+
+    return typeof data.message === 'string' ? data.message : fallback;
+}
+
+/**
+ * @param error galat axios / fetch.
+ * @param options batas kuantitas global untuk pesan batas.
+ * @returns kalimat Indonesia yang siap ditampilkan.
+ */
+export function resolveCartError(error: unknown, options: { maxItemQuantity?: number | string | null } = {}): string {
+    const maxItemQuantity = normalizeMaxItemQuantity(options.maxItemQuantity);
+    const response = isRecord(error) && isRecord(error.response) ? error.response : null;
+    const status = response && typeof response.status === 'number' ? response.status : undefined;
+    const data = response?.data;
+    const message = isRecord(data) && typeof data.message === 'string' ? data.message : '';
+    const fieldErrors = collectFieldErrors(isRecord(data) ? data.errors : undefined);
+
+    if (fieldErrors.some(isQuantityError) || /jumlah per (item|menu) maksimal|maksimal [\d.]+ porsi/i.test(message)) {
         return `Jumlah per item maksimal ${formatNumber(maxItemQuantity)} porsi.`;
     }
 
@@ -101,11 +112,7 @@ export function resolveCartError(error, options = {}) {
         return 'Meja tidak valid. Silakan scan ulang QR meja.';
     }
 
-    if (
-        status === 409 ||
-        fieldErrors.some(isMenuUnavailableError) ||
-        /tidak tersedia|unavailable/i.test(message)
-    ) {
+    if (status === 409 || fieldErrors.some(isMenuUnavailableError) || /tidak tersedia|unavailable/i.test(message)) {
         return 'Menu sudah tidak tersedia. Hapus menu tersebut dari keranjang lalu coba lagi.';
     }
 

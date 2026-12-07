@@ -6,13 +6,21 @@
  * Keranjang kosong memakai prop yang sama dengan subtotal/total 0.
  */
 import { Card, MoneyText, SectionLabel } from '@/Components/ui/ds';
+import type { CartPanelVariant } from '@/features/customer/types';
+
+export interface CartSummaryProps {
+    subtotal?: number;
+    discountTotal?: number;
+    variant?: CartPanelVariant;
+    className?: string;
+}
 
 export default function CartSummary({
     subtotal = 0,
     discountTotal = 0,
     variant = 'page',
     className,
-}) {
+}: CartSummaryProps) {
     const hasDiscount = discountTotal > 0;
     const total = Math.max(0, subtotal - discountTotal);
 
@@ -24,10 +32,7 @@ export default function CartSummary({
         >
             {hasDiscount && (
                 <>
-                    <SectionLabel
-                        as={variant === 'aside' ? 'h3' : 'h2'}
-                        className="summary__title"
-                    >
+                    <SectionLabel as={variant === 'aside' ? 'h3' : 'h2'} className="summary__title">
                         Ringkasan Pesanan
                     </SectionLabel>
 

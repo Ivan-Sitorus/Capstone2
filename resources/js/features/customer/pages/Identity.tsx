@@ -8,18 +8,12 @@ import { useState, useEffect } from 'react';
 import { router, Head } from '@inertiajs/react';
 import { User, Phone, Check } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import {
-    BodyText,
-    Button,
-    Card,
-    CardTitle,
-    Input,
-    PageTitle,
-    SectionLabel,
-    Subtitle,
-} from '@/Components/ui/ds';
+import { CUSTOMER_SESSION_KEY, readCustomerSession } from '@/features/customer/lib/customerSession';
+import { BodyText, Button, Card, CardTitle, Input, PageTitle, SectionLabel, Subtitle } from '@/Components/ui/ds';
+import type { CustomerSession } from '@/features/customer/lib/customerSession';
+import type { CustomerIdentityPageProps } from '@/types/pages';
 
-export default function Identitas({ table }) {
+export default function Identitas({ table }: CustomerIdentityPageProps) {
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [hasDiscountAccess, setHasDiscountAccess] = useState(false);
@@ -29,20 +23,15 @@ export default function Identitas({ table }) {
     /* Jika sudah pernah isi identitas untuk meja ini → skip ke menu */
     useEffect(() => {
         if (!table) return;
-        try {
-            const saved = sessionStorage.getItem('minepos_customer');
-            if (saved) {
-                const data = JSON.parse(saved);
-                if (data.name && data.tableCode === table.short_code) {
-                    router.visit(route('customer.menu', { meja: table.short_code }));
-                }
-            }
-        } catch (_) {
-            /* data sesi rusak: biarkan pelanggan mengisi ulang */
+
+        const data = readCustomerSession();
+
+        if (data?.name && data.tableCode === table.short_code) {
+            router.visit(route('customer.menu', { meja: table.short_code }));
         }
     }, [table]);
 
-    function handleSubmit() {
+    function handleSubmit(): void {
         let valid = true;
 
         if (!name.trim() || name.trim().length < 2) {
@@ -62,22 +51,17 @@ export default function Identitas({ table }) {
 
         if (!valid) return;
 
-        sessionStorage.setItem(
-            'minepos_customer',
-            JSON.stringify({
-                name: name.trim(),
-                phone: phoneClean,
-                hasDiscountAccess: hasDiscountAccess,
-                tableCode: table?.short_code ?? null,
-                tableNumber: table?.table_number ?? null,
-            }),
-        );
+        const session: CustomerSession = {
+            name: name.trim(),
+            phone: phoneClean,
+            hasDiscountAccess: hasDiscountAccess,
+            tableCode: table?.short_code ?? null,
+            tableNumber: table?.table_number ?? null,
+        };
 
-        router.visit(
-            table
-                ? route('customer.menu', { meja: table.short_code })
-                : route('customer.menu'),
-        );
+        sessionStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(session));
+
+        router.visit(table ? route('customer.menu', { meja: table.short_code }) : route('customer.menu'));
     }
 
     /* ── No table state ── */
@@ -96,9 +80,7 @@ export default function Identitas({ table }) {
                         <BodyText className="identity-bare__desc">
                             Silakan scan QR code yang ada di meja Anda untuk mulai memesan.
                         </BodyText>
-                        <Subtitle className="identity-bare__hint">
-                            Hubungi kasir jika membutuhkan bantuan.
-                        </Subtitle>
+                        <Subtitle className="identity-bare__hint">Hubungi kasir jika membutuhkan bantuan.</Subtitle>
                     </Card>
                 </main>
             </CustomerLayout>
@@ -146,9 +128,7 @@ export default function Identitas({ table }) {
                             type="tel"
                             inputMode="numeric"
                             value={phone}
-                            onChange={(event) =>
-                                setPhone(event.target.value.replace(/[^0-9]/g, ''))
-                            }
+                            onChange={(event) => setPhone(event.target.value.replace(/[^0-9]/g, ''))}
                             onKeyDown={(event) => event.key === 'Enter' && handleSubmit()}
                             placeholder="0812 3456 7890"
                             maxLength={15}

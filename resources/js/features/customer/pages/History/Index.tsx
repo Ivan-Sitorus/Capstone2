@@ -9,36 +9,38 @@ import { ClipboardList } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
 import useCart from '@/features/customer/hooks/useCart';
+import { readCustomerSession } from '@/features/customer/lib/customerSession';
 import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { formatDate, formatTime } from '@/helpers';
-import {
-    Button,
-    EmptyState,
-    MoneyText,
-    PageHeader,
-    PageTitle,
-    SectionLabel,
-    Subtitle,
-    Tabs,
-} from '@/Components/ui/ds';
+import { Button, EmptyState, MoneyText, PageHeader, PageTitle, SectionLabel, Subtitle, Tabs } from '@/Components/ui/ds';
+import type { TabItem } from '@/Components/ui/ds';
 import Modal from '@/Components/ui/ds/Modal';
 import Pagination from '@/Components/Common/Pagination';
+import type { PaginatedResponse } from '@/types/api';
+import type { CustomerHistoryPageProps, CustomerHistoryRow } from '@/types/pages';
 
-const TABS = [
+const TABS: readonly TabItem[] = [
     { key: 'all', label: 'Semua' },
     { key: 'pending', label: 'Pending' },
     { key: 'processing', label: 'Diproses' },
     { key: 'completed', label: 'Selesai' },
 ];
 
-const METHOD_LABEL = { cash: 'Tunai', qris: 'QRIS' };
+const METHOD_LABEL: Record<string, string> = { cash: 'Tunai', qris: 'QRIS' };
 
-function groupByDate(orders, fmtDate) {
+type CustomerHistoryProps = Omit<CustomerHistoryPageProps, 'orders'> & {
+    orders?: PaginatedResponse<CustomerHistoryRow> | null;
+};
+
+function groupByDate(
+    orders: CustomerHistoryRow[],
+    fmtDate: (value: string) => string,
+): Map<string, CustomerHistoryRow[]> {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-    const groups = new Map();
+    const groups = new Map<string, CustomerHistoryRow[]>();
 
     orders.forEach((order) => {
         const date = new Date(order.created_at);
@@ -50,49 +52,37 @@ function groupByDate(orders, fmtDate) {
                 : time === yesterday.getTime()
                   ? 'KEMARIN'
                   : fmtDate(order.created_at).toUpperCase();
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(order);
+        const group = groups.get(key);
+        if (group) group.push(order);
+        else groups.set(key, [order]);
     });
 
     return groups;
 }
 
-export default function CustomerRiwayat({ orders: paginator = null }) {
+export default function CustomerRiwayat({ orders: paginator = null }: CustomerHistoryProps) {
     const paginatorData = paginator?.data;
     const orders = useMemo(() => paginatorData ?? [], [paginatorData]);
     const totalOrders = paginator?.total ?? 0;
     const [activeTab, setActiveTab] = useState('all');
-    const [receiptOrder, setReceiptOrder] = useState(null);
+    const [receiptOrder, setReceiptOrder] = useState<CustomerHistoryRow | null>(null);
     const { clearCart } = useCart();
 
     useEffect(() => {
         reconcilePendingOrder(orders, clearCart);
     }, [orders, clearCart]);
 
-    const sessionName = (() => {
-        try {
-            const saved = sessionStorage.getItem('minepos_customer');
-            return saved ? (JSON.parse(saved)?.name ?? null) : null;
-        } catch (_) {
-            return null;
-        }
-    })();
+    const sessionName = readCustomerSession()?.name ?? null;
 
     const shouldPoll = orders.some((order) => order.status !== 'completed');
-    const { start, stop } = usePoll(
-        30_000,
-        { only: ['orders'], preserveState: true },
-        { autoStart: false, keepAlive: false },
-    );
+    const { start, stop } = usePoll(30_000, { only: ['orders'] }, { autoStart: false, keepAlive: false });
 
     useEffect(() => {
         if (shouldPoll) start();
         else stop();
     }, [shouldPoll, start, stop]);
 
-    const filteredOrders = orders.filter((order) =>
-        activeTab === 'all' ? true : order.status === activeTab,
-    );
+    const filteredOrders = orders.filter((order) => (activeTab === 'all' ? true : order.status === activeTab));
 
     const grouped = groupByDate(filteredOrders, formatDate);
 
@@ -133,11 +123,7 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                             </SectionLabel>
 
                             {groupOrders.map((order) => (
-                                <HistoryCard
-                                    key={order.id}
-                                    order={order}
-                                    onDetail={setReceiptOrder}
-                                />
+                                <HistoryCard key={order.id} order={order} onDetail={setReceiptOrder} />
                             ))}
                         </div>
                     ))
@@ -179,7 +165,9 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                             },
                             {
                                 label: 'Pembayaran',
-                                value: METHOD_LABEL[receiptOrder.payment_method] ?? '-',
+                                value: receiptOrder.payment_method
+                                    ? (METHOD_LABEL[receiptOrder.payment_method] ?? '-')
+                                    : '-',
                             },
                         ].map((row) => (
                             <div className="receipt-row" key={row.label}>
@@ -223,9 +211,7 @@ export default function CustomerRiwayat({ orders: paginator = null }) {
                         <MoneyText value={receiptOrder.total_amount} />
                     </div>
 
-                    <Subtitle className="receipt-modal__thanks">
-                        Terima kasih sudah memesan!
-                    </Subtitle>
+                    <Subtitle className="receipt-modal__thanks">Terima kasih sudah memesan!</Subtitle>
                 </Modal>
             )}
         </CustomerLayout>

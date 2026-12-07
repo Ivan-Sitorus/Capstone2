@@ -5,10 +5,12 @@
  * Side effects: POST multipart bukti QRIS, cart store clear, Inertia navigation.
  */
 import { useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';
 import { ChevronLeft, Camera, Send, CheckCircle } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import { extractApiErrorMessage } from '@/features/customer/lib/validationErrors';
 import {
     BodyText,
     Button,
@@ -20,19 +22,29 @@ import {
     PageTitle,
     Subtitle,
 } from '@/Components/ui/ds';
+import type { QrisProofResponse } from '@/types/api';
+import type { CustomerQrisUploadPageProps } from '@/types/pages';
 
-export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, rejectedMessage }) {
-    const [file, setFile] = useState(null);
-    const [preview, setPreview] = useState(null);
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+
+export default function QrisUpload({
+    order,
+    qrisImage,
+    qrisName,
+    totalAmount,
+    rejectedMessage,
+}: CustomerQrisUploadPageProps) {
+    const [file, setFile] = useState<File | null>(null);
+    const [preview, setPreview] = useState<string | null>(null);
     const [uploading, setUploading] = useState(false);
-    const [error, setError] = useState(rejectedMessage ?? '');
+    const [error, setError] = useState<string>(rejectedMessage ?? '');
     const [uploaded, setUploaded] = useState(false);
 
-    function handleFileChange(event) {
-        const selected = event.target.files[0];
+    function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
+        const selected = event.target.files?.[0];
         if (!selected) return;
 
-        if (!['image/jpeg', 'image/png', 'image/jpg', 'image/webp'].includes(selected.type)) {
+        if (!ALLOWED_IMAGE_TYPES.includes(selected.type)) {
             setError('File harus berupa gambar (JPG atau PNG)');
             return;
         }
@@ -44,23 +56,26 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
         setError('');
         setFile(selected);
         const reader = new FileReader();
-        reader.onload = (loadEvent) => setPreview(loadEvent.target.result);
+        reader.onload = (loadEvent) => {
+            const result = loadEvent.target?.result;
+            if (typeof result === 'string') setPreview(result);
+        };
         reader.readAsDataURL(selected);
     }
 
-    async function handleUpload() {
+    async function handleUpload(): Promise<void> {
         if (!file || uploading) return;
         setUploading(true);
         setError('');
         const formData = new FormData();
         formData.append('proof', file);
         try {
-            await axios.post(route('customer.payment.qris-proof', { order: order.id }), formData, {
+            await axios.post<QrisProofResponse>(route('customer.payment.qris-proof', { order: order.id }), formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             setUploaded(true);
         } catch (err) {
-            setError(err.response?.data?.message ?? 'Upload gagal. Coba lagi.');
+            setError(extractApiErrorMessage(err, 'Upload gagal. Coba lagi.'));
         } finally {
             setUploading(false);
         }
@@ -79,9 +94,7 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                         <IconButton
                             label="Kembali ke pilihan pembayaran"
                             size="sm"
-                            onClick={() =>
-                                router.visit(route('customer.payment.choose', { order: order.id }))
-                            }
+                            onClick={() => router.visit(route('customer.payment.choose', { order: order.id }))}
                         >
                             <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
                         </IconButton>
@@ -113,10 +126,7 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                             <div className="qris-amount">
                                 <Subtitle className="qris-amount__merchant">{qrisName || ''}</Subtitle>
                                 <p className="type-price type-price--xl type-price--strong qris-amount__value">
-                                    <MoneyText
-                                        className="type-price--strong"
-                                        value={totalAmount}
-                                    />
+                                    <MoneyText className="type-price--strong" value={totalAmount} />
                                 </p>
                                 <Subtitle className="qris-amount__hint">
                                     Scan QR dengan aplikasi dompet digital
@@ -131,10 +141,7 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                                 </CardTitle>
 
                                 <label htmlFor="proof-upload" aria-labelledby="proof-label">
-                                    <div
-                                        className="qris-drop"
-                                        data-has-file={file ? 'true' : 'false'}
-                                    >
+                                    <div className="qris-drop" data-has-file={file ? 'true' : 'false'}>
                                         {preview ? (
                                             <img
                                                 src={preview}
@@ -144,11 +151,7 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                                         ) : (
                                             <>
                                                 <span className="qris-drop__icon">
-                                                    <Camera
-                                                        size={18}
-                                                        strokeWidth={1.5}
-                                                        aria-hidden="true"
-                                                    />
+                                                    <Camera size={18} strokeWidth={1.5} aria-hidden="true" />
                                                 </span>
                                                 <span>
                                                     <CardTitle as="span" size="sm" className="qris-drop__title">
@@ -180,21 +183,14 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                         </Card>
 
                         <div className="qris-actions">
-                            <Button
-                                size="lg"
-                                block
-                                onClick={handleUpload}
-                                disabled={!file || uploading}
-                            >
+                            <Button size="lg" block onClick={handleUpload} disabled={!file || uploading}>
                                 <Send size={17} aria-hidden="true" />
                                 {uploading ? 'Mengupload...' : 'Kirim Bukti Pembayaran'}
                             </Button>
                             <Button
                                 variant="secondary"
                                 block
-                                onClick={() =>
-                                    router.visit(route('customer.order.status', { order: order.id }))
-                                }
+                                onClick={() => router.visit(route('customer.order.status', { order: order.id }))}
                                 disabled={uploading}
                             >
                                 Lewati unggah bukti
@@ -222,11 +218,7 @@ export default function QrisUpload({ order, qrisImage, qrisName, totalAmount, re
                         <BodyText className="qris-success__note ds-card">
                             Pantau status di tab <strong>Riwayat</strong> untuk update dari kasir.
                         </BodyText>
-                        <Button
-                            size="lg"
-                            block
-                            onClick={() => router.visit(route('customer.history'))}
-                        >
+                        <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
                             Cek Status Pesanan
                         </Button>
                     </div>

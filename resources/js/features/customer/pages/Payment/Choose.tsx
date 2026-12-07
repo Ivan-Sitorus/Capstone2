@@ -8,7 +8,10 @@ import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';
 import { ChevronLeft, Banknote, QrCode, Wallet } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
+import { readCustomerSession } from '@/features/customer/lib/customerSession';
+import { extractApiErrorMessage } from '@/features/customer/lib/validationErrors';
 import {
     BodyText,
     Button,
@@ -21,8 +24,19 @@ import {
     Subtitle,
 } from '@/Components/ui/ds';
 import Modal from '@/Components/ui/ds/Modal';
+import type { ChooseCashResponse, ChooseQrisResponse } from '@/types/api';
+import type { CustomerPaymentChoosePageProps } from '@/types/pages';
 
-const METHODS = [
+type PaymentChoice = 'cash' | 'qris';
+
+interface PaymentMethodOption {
+    key: PaymentChoice;
+    title: string;
+    desc: string;
+    Icon: LucideIcon;
+}
+
+const METHODS: readonly PaymentMethodOption[] = [
     {
         key: 'cash',
         title: 'Bayar ke Kasir (Cash)',
@@ -37,41 +51,36 @@ const METHODS = [
     },
 ];
 
-export default function PaymentChoose({ order, items, table_number }) {
-    const [selected, setSelected] = useState(null);
+export default function PaymentChoose({ order, items, table_number }: CustomerPaymentChoosePageProps) {
+    const [selected, setSelected] = useState<PaymentChoice | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [showCashModal, setShowCashModal] = useState(false);
     const [cashOrderCode, setCashOrderCode] = useState('');
 
-    async function handleSubmit() {
+    async function handleSubmit(): Promise<void> {
         if (!selected || loading) return;
         setLoading(true);
         setError('');
         try {
             if (selected === 'cash') {
-                const res = await axios.post(route('customer.payment.cash', { order: order.id }));
+                const res = await axios.post<ChooseCashResponse>(route('customer.payment.cash', { order: order.id }));
                 setCashOrderCode(res.data.order_code ?? '');
                 setShowCashModal(true);
             } else {
-                await axios.post(route('customer.payment.qris-init', { order: order.id }));
+                await axios.post<ChooseQrisResponse>(route('customer.payment.qris-init', { order: order.id }));
                 router.visit(route('customer.payment.qris', { order: order.id }));
             }
         } catch (err) {
-            setError(err.response?.data?.message ?? 'Terjadi kesalahan. Coba lagi.');
+            setError(extractApiErrorMessage(err, 'Terjadi kesalahan. Coba lagi.'));
         } finally {
             setLoading(false);
         }
     }
 
-    function handleAcknowledge() {
-        let tableCode = null;
-        try {
-            const saved = sessionStorage.getItem('minepos_customer');
-            if (saved) tableCode = JSON.parse(saved)?.tableCode;
-        } catch (_) {
-            tableCode = null;
-        }
+    function handleAcknowledge(): void {
+        const tableCode = readCustomerSession()?.tableCode ?? null;
+
         router.visit(tableCode ? route('customer.menu', { meja: tableCode }) : route('customer.menu'));
     }
 
@@ -116,10 +125,7 @@ export default function PaymentChoose({ order, items, table_number }) {
                             <div className="type-price type-price--lg type-price--strong payment-total">
                                 <span>Total</span>
                                 <span className="type-price--lg payment-total__value">
-                                    <MoneyText
-                                        className="type-price--strong"
-                                        value={order.total_amount}
-                                    />
+                                    <MoneyText className="type-price--strong" value={order.total_amount} />
                                 </span>
                             </div>
                         </Card>
@@ -141,11 +147,7 @@ export default function PaymentChoose({ order, items, table_number }) {
                                         onClick={() => setSelected(key)}
                                     >
                                         <span className="method__icon">
-                                            <Icon
-                                                size={20}
-                                                strokeWidth={2}
-                                                aria-hidden="true"
-                                            />
+                                            <Icon size={20} strokeWidth={2} aria-hidden="true" />
                                         </span>
 
                                         <span className="method__body">
@@ -171,12 +173,7 @@ export default function PaymentChoose({ order, items, table_number }) {
                             {error}
                         </div>
                     )}
-                    <Button
-                        size="lg"
-                        block
-                        onClick={handleSubmit}
-                        disabled={!selected || loading}
-                    >
+                    <Button size="lg" block onClick={handleSubmit} disabled={!selected || loading}>
                         {loading ? 'Memproses...' : 'Konfirmasi Pembayaran'}
                     </Button>
                 </div>
@@ -213,16 +210,12 @@ export default function PaymentChoose({ order, items, table_number }) {
                                 Total Pembayaran
                             </SectionLabel>
                             <span className="type-price type-price--xl type-price--strong cash-modal__amount">
-                                <MoneyText
-                                    className="type-price--strong"
-                                    value={order.total_amount}
-                                />
+                                <MoneyText className="type-price--strong" value={order.total_amount} />
                             </span>
                         </div>
 
                         <BodyText className="cash-modal__note">
-                            Pantau status pesananmu di tab <strong>Riwayat</strong> untuk melihat
-                            update dari kasir.
+                            Pantau status pesananmu di tab <strong>Riwayat</strong> untuk melihat update dari kasir.
                         </BodyText>
                     </div>
                 </Modal>

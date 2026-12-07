@@ -12,31 +12,29 @@ import CartEmpty from '@/features/customer/components/CartEmpty';
 import CartItemRow from '@/features/customer/components/CartItemRow';
 import CartSummary from '@/features/customer/components/CartSummary';
 import useCart from '@/features/customer/hooks/useCart';
-import {
-    effectiveUnitPrice,
-    hasQuantityBlockers,
-    maxQuantityForItem,
-} from '@/features/customer/lib/cartRules';
+import { readCustomerSession } from '@/features/customer/lib/customerSession';
+import { effectiveUnitPrice, hasQuantityBlockers, maxQuantityForItem } from '@/features/customer/lib/cartRules';
 import { rememberPendingOrder } from '@/features/customer/lib/pendingOrder';
 import { resolveCartError } from '@/features/customer/lib/validationErrors';
 import { Button, CardTitle } from '@/Components/ui/ds';
+import type { CartItem, CartPanelVariant } from '@/features/customer/types';
+import type { CustomerSession } from '@/features/customer/lib/customerSession';
+import type { Menu } from '@/types/models';
+import type { OrderStoreResponse } from '@/types/api';
 
-function readCustomerSession() {
-    try {
-        const raw = window.sessionStorage.getItem('minepos_customer');
-        return raw ? JSON.parse(raw) : null;
-    } catch (_) {
-        return null;
-    }
+function menuHref(tableCode: string | null): string {
+    return tableCode ? route('customer.menu', { meja: tableCode }) : route('customer.menu');
 }
 
-function menuHref(tableCode) {
-    return tableCode
-        ? route('customer.menu', { meja: tableCode })
-        : route('customer.menu');
-}
+const NO_MENUS: Menu[] = [];
 
-const NO_MENUS = [];
+export interface CustomerCartPanelProps {
+    variant?: CartPanelVariant;
+    menus?: Menu[];
+    maxItemQuantity: number;
+    hasDiscountAccess?: boolean;
+    className?: string;
+}
 
 export default function CustomerCartPanel({
     variant = 'page',
@@ -44,9 +42,9 @@ export default function CustomerCartPanel({
     maxItemQuantity,
     hasDiscountAccess,
     className,
-}) {
+}: CustomerCartPanelProps) {
     const { items, tableCode, updateQty, refreshItems, total, count } = useCart();
-    const [customer] = useState(readCustomerSession);
+    const [customer] = useState<CustomerSession | null>(readCustomerSession);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -60,16 +58,11 @@ export default function CustomerCartPanel({
     const blockingItems = hasQuantityBlockers(items, maxItemQuantity);
 
     const discountTotal = discountAccess
-        ? items.reduce(
-              (sum, item) =>
-                  sum +
-                  Math.max(0, item.price - effectiveUnitPrice(item, true)) * item.quantity,
-              0,
-          )
+        ? items.reduce((sum, item) => sum + Math.max(0, item.price - effectiveUnitPrice(item, true)) * item.quantity, 0)
         : 0;
     const grandTotal = Math.max(0, total - discountTotal);
 
-    function handleIncrement(item) {
+    function handleIncrement(item: CartItem): void {
         if (loading) return;
 
         const max = maxQuantityForItem(item, maxItemQuantity);
@@ -79,12 +72,12 @@ export default function CustomerCartPanel({
         updateQty(item.menuId, item.quantity + 1);
     }
 
-    function handleDecrement(item) {
+    function handleDecrement(item: CartItem): void {
         if (loading) return;
         updateQty(item.menuId, item.quantity - 1);
     }
 
-    async function handleCheckout() {
+    async function handleCheckout(): Promise<void> {
         if (loading || items.length === 0 || blockingItems) return;
 
         setError('');
@@ -97,7 +90,7 @@ export default function CustomerCartPanel({
         setLoading(true);
 
         try {
-            const response = await axios.post(route('customer.order.store'), {
+            const response = await axios.post<OrderStoreResponse>(route('customer.order.store'), {
                 customer_name: customer.name,
                 customer_phone: customer.phone || null,
                 table_code: customer.tableCode ?? activeTableCode,
@@ -138,14 +131,7 @@ export default function CustomerCartPanel({
         <div className={['cart-panel', className].filter(Boolean).join(' ')} data-variant={variant}>
             {heading}
 
-            <div
-                className={[
-                    'cart-panel__items',
-                    variant === 'page' ? 'cart-list' : null,
-                ]
-                    .filter(Boolean)
-                    .join(' ')}
-            >
+            <div className={['cart-panel__items', variant === 'page' ? 'cart-list' : null].filter(Boolean).join(' ')}>
                 {items.map((item) => (
                     <CartItemRow
                         key={item.menuId}
@@ -159,11 +145,7 @@ export default function CustomerCartPanel({
                 ))}
             </div>
 
-            <CartSummary
-                variant={variant}
-                subtotal={total}
-                discountTotal={discountTotal}
-            />
+            <CartSummary variant={variant} subtotal={total} discountTotal={discountTotal} />
 
             {error && (
                 <div className="notice" data-tone="danger" role="alert">
@@ -172,15 +154,8 @@ export default function CustomerCartPanel({
             )}
 
             <div className="page-cta">
-                <Button
-                    size="lg"
-                    block
-                    onClick={handleCheckout}
-                    disabled={loading || blockingItems}
-                >
-                    {loading
-                        ? 'Memproses...'
-                        : `Lanjut Pembayaran ${formatRupiah(grandTotal)}`}
+                <Button size="lg" block onClick={handleCheckout} disabled={loading || blockingItems}>
+                    {loading ? 'Memproses...' : `Lanjut Pembayaran ${formatRupiah(grandTotal)}`}
                 </Button>
             </div>
         </div>

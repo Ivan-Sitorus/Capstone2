@@ -18,22 +18,10 @@ export default function About() {
             <Head title={`Tentang - ${cafe?.name || appName}`} />
 
             <div className="about-page">
-                <PageHeader
-                    center
-                    flush
-                    titleVariant="eyebrow"
-                    title="Tentang"
-                    subtitle={cafe?.name || appName}
-                />
+                <PageHeader center flush titleVariant="eyebrow" title="Tentang" subtitle={cafe?.name || appName} />
 
                 <Card className="about-hero" padding="none">
-                    {cafe?.hero_url && (
-                        <img
-                            src={cafe.hero_url}
-                            alt=""
-                            className="about-hero__image"
-                        />
-                    )}
+                    {cafe?.hero_url && <img src={cafe.hero_url} alt="" className="about-hero__image" />}
                     <div className="about-brand">
                         <CafeLogo
                             src={cafe?.logo_url}
@@ -45,9 +33,7 @@ export default function About() {
                             <CardTitle as="div" className="about-brand__name">
                                 {cafe?.name || appName}
                             </CardTitle>
-                            {cafe?.address && (
-                                <Subtitle className="about-brand__address">{cafe.address}</Subtitle>
-                            )}
+                            {cafe?.address && <Subtitle className="about-brand__address">{cafe.address}</Subtitle>}
                         </div>
                     </div>
                 </Card>
@@ -74,11 +60,7 @@ export default function About() {
                     {(about?.contacts?.length ?? 0) > 0 && (
                         <div className="about-contacts">
                             {about.contacts.map((contact) => (
-                                <a
-                                    key={contact.label}
-                                    href={contact.href || undefined}
-                                    className="about-contact"
-                                >
+                                <a key={contact.label} href={contact.href || undefined} className="about-contact">
                                     <span className="about-contact__label">{contact.label}</span>
                                     <span className="about-contact__value">{contact.value}</span>
                                 </a>

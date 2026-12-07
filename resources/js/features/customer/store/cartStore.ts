@@ -9,12 +9,20 @@
  */
 import { create } from 'zustand';
 import { stockSnapshotForMenu } from '@/features/customer/lib/cartRules';
+import { isRecord } from '@/features/customer/lib/guards';
+import type { CartItem, CartStoreState } from '@/features/customer/types';
+import type { Menu } from '@/types/models';
 
 export const CART_STORAGE_KEY = 'minepos_customer_cart';
 
 const CART_STORAGE_VERSION = 1;
 
-function getSessionStorage() {
+interface PersistedCart {
+    tableCode: string | null;
+    items: CartItem[];
+}
+
+function getSessionStorage(): Storage | null {
     if (typeof window === 'undefined') return null;
 
     try {
@@ -24,8 +32,8 @@ function getSessionStorage() {
     }
 }
 
-function normalizeItem(raw) {
-    if (!raw || typeof raw !== 'object') return null;
+function normalizeItem(raw: unknown): CartItem | null {
+    if (!isRecord(raw)) return null;
 
     const menuId = Number(raw.menuId);
     const quantity = Number(raw.quantity);
@@ -38,12 +46,8 @@ function normalizeItem(raw) {
     const discounted = raw.discountedPrice == null ? null : Number(raw.discountedPrice);
     const rawStock = raw.availableServings;
     const stockNumber = rawStock == null || rawStock === '' ? null : Number(rawStock);
-    const availableServings =
-        stockNumber === null
-            ? null
-            : Number.isFinite(stockNumber)
-              ? Math.max(0, Math.floor(stockNumber))
-              : 0;
+    const availableServings: number | null =
+        stockNumber === null ? null : Number.isFinite(stockNumber) ? Math.max(0, Math.floor(stockNumber)) : 0;
 
     return {
         menuId,
@@ -57,7 +61,7 @@ function normalizeItem(raw) {
     };
 }
 
-function readPersistedCart() {
+function readPersistedCart(): PersistedCart | null {
     const storage = getSessionStorage();
     if (!storage) return null;
 
@@ -65,19 +69,16 @@ function readPersistedCart() {
         const raw = storage.getItem(CART_STORAGE_KEY);
         if (!raw) return null;
 
-        const parsed = JSON.parse(raw);
-        if (parsed?.version !== CART_STORAGE_VERSION) return null;
+        const parsed: unknown = JSON.parse(raw);
+        if (!isRecord(parsed) || parsed.version !== CART_STORAGE_VERSION) return null;
 
         const items = (Array.isArray(parsed.items) ? parsed.items : [])
             .map(normalizeItem)
-            .filter(Boolean);
+            .filter((item): item is CartItem => item !== null);
 
         if (items.length === 0) return null;
 
-        const tableCode =
-            typeof parsed.tableCode === 'string' && parsed.tableCode !== ''
-                ? parsed.tableCode
-                : null;
+        const tableCode = typeof parsed.tableCode === 'string' && parsed.tableCode !== '' ? parsed.tableCode : null;
 
         return { tableCode, items };
     } catch (_) {
@@ -85,12 +86,12 @@ function readPersistedCart() {
     }
 }
 
-function persistCart(state) {
+function persistCart(state: Pick<CartStoreState, 'items' | 'tableCode'>): void {
     const storage = getSessionStorage();
     if (!storage) return;
 
     try {
-        const items = state.items.map(normalizeItem).filter(Boolean);
+        const items = state.items.map(normalizeItem).filter((item): item is CartItem => item !== null);
 
         if (items.length === 0) {
             storage.removeItem(CART_STORAGE_KEY);
@@ -110,7 +111,7 @@ function persistCart(state) {
     }
 }
 
-function itemFromMenu(menu, quantity = 1) {
+function itemFromMenu(menu: Menu, quantity = 1): CartItem {
     const snapshot = stockSnapshotForMenu(menu);
     const discounted = menu.discounted_price != null ? Number(menu.discounted_price) : null;
 
@@ -126,7 +127,7 @@ function itemFromMenu(menu, quantity = 1) {
     };
 }
 
-const useCartStore = create((set, get) => ({
+const useCartStore = create<CartStoreState>()((set, get) => ({
     items: [],
     tableCode: null,
     hydrated: false,
@@ -167,9 +168,7 @@ const useCartStore = create((set, get) => ({
             if (existing) {
                 return {
                     items: state.items.map((item) =>
-                        item.menuId === menu.id
-                            ? { ...item, quantity: item.quantity + 1 }
-                            : item,
+                        item.menuId === menu.id ? { ...item, quantity: item.quantity + 1 } : item,
                     ),
                 };
             }
@@ -182,9 +181,7 @@ const useCartStore = create((set, get) => ({
             items:
                 quantity <= 0
                     ? state.items.filter((item) => item.menuId !== menuId)
-                    : state.items.map((item) =>
-                          item.menuId === menuId ? { ...item, quantity } : item,
-                      ),
+                    : state.items.map((item) => (item.menuId === menuId ? { ...item, quantity } : item)),
         })),
 
     /**
@@ -198,7 +195,7 @@ const useCartStore = create((set, get) => ({
                 return state;
             }
 
-            const byId = new Map(menus.map((menu) => [String(menu.id), menu]));
+            const byId = new Map(menus.map((menu) => [String(menu.id), menu] as const));
             let changed = false;
 
             const items = state.items.map((item) => {
@@ -213,17 +210,13 @@ const useCartStore = create((set, get) => ({
 
                 const snapshot = stockSnapshotForMenu(menu);
                 const price = Number(menu.price);
-                const discounted =
-                    menu.discounted_price != null ? Number(menu.discounted_price) : null;
+                const discounted = menu.discounted_price != null ? Number(menu.discounted_price) : null;
 
-                const next = {
+                const next: CartItem = {
                     ...item,
                     name: menu.name,
                     price: Number.isFinite(price) ? price : item.price,
-                    discountedPrice:
-                        discounted !== null && Number.isFinite(discounted)
-                            ? discounted
-                            : null,
+                    discountedPrice: discounted !== null && Number.isFinite(discounted) ? discounted : null,
                     image: menu.image ?? item.image ?? null,
                     availableServings: snapshot.availableServings,
                     isAvailable: snapshot.isAvailable,

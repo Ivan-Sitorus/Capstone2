@@ -1,14 +1,26 @@
 import { Link } from '@inertiajs/react';
 import { Home, ShoppingCart, Clock, Info } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 
-export default function BottomNav({ activeTab }) {
+interface BottomNavTab {
+    key: string;
+    label: string;
+    Icon: LucideIcon;
+    href: string;
+}
+
+export interface BottomNavProps {
+    activeTab?: string;
+}
+
+export default function BottomNav({ activeTab }: BottomNavProps) {
     const { count } = useCart();
     const isMobile = useIsMobile();
 
-    const tabs = [
+    const tabs: BottomNavTab[] = [
         { key: 'menu', label: 'Menu', Icon: Home, href: route('customer.menu') },
         { key: 'cart', label: 'Keranjang', Icon: ShoppingCart, href: route('customer.cart') },
         { key: 'riwayat', label: 'Riwayat', Icon: Clock, href: route('customer.history') },
@@ -32,15 +44,9 @@ export default function BottomNav({ activeTab }) {
                             >
                                 <span className="bottom-nav__icon-wrap">
                                     <span className="bottom-nav__icon">
-                                        <Icon
-                                            size={18}
-                                            aria-hidden="true"
-                                            strokeWidth={active ? 2.2 : 1.75}
-                                        />
+                                        <Icon size={18} aria-hidden="true" strokeWidth={active ? 2.2 : 1.75} />
                                     </span>
-                                    {showBadge && (
-                                        <NavCountBadge count={count} className="bottom-nav__badge" />
-                                    )}
+                                    {showBadge && <NavCountBadge count={count} className="bottom-nav__badge" />}
                                 </span>
                                 <span className="type-nav-label bottom-nav__label">{label}</span>
                             </Link>
