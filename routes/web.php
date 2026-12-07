@@ -13,6 +13,7 @@ use App\Http\Controllers\Cashier\CashierOrderHistoryController;
 use App\Http\Controllers\Cashier\CashierPendingCountController;
 use App\Http\Controllers\Cashier\CashierReceivableController;
 use App\Profiles\ProfileManager;
+use App\Support\AndroidBootstrap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -61,6 +62,16 @@ if ($profiles->can(Capability::Auth)) {
 // menghapus sesi owner karena logout bukan batas keamanan dan request
 // berikutnya akan auto-login kembali. Respons hanya kembali ke dashboard.
 if ($isAndroid) {
+    // Jalur pendarat Android. NativePHP membaca NATIVEPHP_START_URL dari .env
+    // perangkat; build yang tidak membawa nilai itu memakai "/" dan sebelumnya
+    // berakhir di 404 karena route pelanggan tidak terdaftar di profil ini.
+    // Route ini adalah jaring pengaman yang selalu mengarah ke dashboard.
+    Route::get('/', function () {
+        AndroidBootstrap::ensure();
+
+        return redirect()->route('kasir.dashboard');
+    })->name('android.landing');
+
     Route::match(['get', 'post'], '/logout', function () {
         return redirect()
             ->route('kasir.dashboard')
@@ -83,7 +94,7 @@ if ($isAndroid) {
 // mengizinkan admin pada route kasir. `password.changed` juga dilewati agar
 // owner tidak pernah diarahkan ke halaman ganti sandi yang tidak ada (D8).
 $cashierMiddleware = $isAndroid
-    ? ['auth:web', 'role:admin,cashier']
+    ? ['auth:web', 'role:admin,cashier', AndroidBootstrap::class]
     : ['auth:web', 'role:cashier', 'password.changed'];
 
 // Kasir pages
