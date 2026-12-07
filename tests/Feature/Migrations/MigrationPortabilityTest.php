@@ -15,6 +15,7 @@ class MigrationPortabilityTest extends TestCase
         '2026_06_28_000013_create_stock_adjustments_table.php',
         '2026_06_28_000015_create_cashier_histories_table.php',
         '2026_06_28_000019_create_jobs_tables.php',
+        '2026_12_07_000003_create_operational_schema_tables.php',
     ];
 
     private const ARCHIVED_MIGRATIONS = [

@@ -130,7 +130,10 @@ class DataFixCommandTest extends TestCase
 
         $targetAdmin = $this->createUser('admin@minepos.com', 'Admin POSMine', 'admin');
         $otherEmail = $this->createUser('owner@example.com', 'Admin POSMine', 'admin');
-        $otherCase = $this->createUser('ADMIN@minepos.com', 'Admin POSMine', 'admin');
+        // P2-04 makes email uniqueness case-insensitive, so a case-variant
+        // fixture can no longer exist in the same database. Use an unrelated
+        // admin to prove the rebrand command does not touch other rows.
+        $otherDomain = $this->createUser('admin@minepos.test', 'Admin POSMine', 'admin');
 
         $this->setSetting('qris_name', 'POSMine Cafe');
         $this->setSetting('qris_image', 'qris/qris-posmine.png');
@@ -157,7 +160,7 @@ class DataFixCommandTest extends TestCase
 
         $this->assertSame('Admin MinePOS', $this->userName($targetAdmin));
         $this->assertSame('Admin POSMine', $this->userName($otherEmail));
-        $this->assertSame('Admin POSMine', $this->userName($otherCase));
+        $this->assertSame('Admin POSMine', $this->userName($otherDomain));
         $this->assertSame('MinePOS Cafe', $this->setting('qris_name'));
         $this->assertSame('qris/qris-minepos.png', $this->setting('qris_image'));
         $this->assertSame('Dibuat oleh MinePOS', $this->setting('receipt_footer'));

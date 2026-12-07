@@ -164,9 +164,9 @@ class SchemaIndexParityTest extends TestCase
         }
 
         $this->assertSame(
-            24,
+            count(glob(database_path('migrations/*.php')) ?: []),
             DB::connection(self::CONNECTION)->table('migrations')->count(),
-            '23 create-only baselines plus this additive migration must be recorded',
+            'All active migrations (23 create-only baselines plus additive schema migrations) must be recorded',
         );
         $this->assertTrue(
             DB::connection(self::CONNECTION)->table('migrations')

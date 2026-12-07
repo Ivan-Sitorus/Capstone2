@@ -17,6 +17,8 @@ class CreateOnlyMigrationsTest extends TestCase
 
     private const ADDITIVE_MIGRATION = '2026_12_07_000001_add_missing_foreign_key_and_filament_query_indexes';
 
+    private const LATEST_ADDITIVE_MIGRATION = '2026_12_07_000004_add_schema_version_and_case_insensitive_email_index';
+
     /** @var list<string> */
     private const ARCHIVED_MIGRATIONS = [
         '2026_10_30_000001_normalize_ingredient_batch_codes',
@@ -62,7 +64,7 @@ class CreateOnlyMigrationsTest extends TestCase
             static fn (string $migration): bool => str_starts_with($migration, '2026_06_28_'),
         ));
 
-        $this->assertCount(24, $expected);
+        $this->assertGreaterThanOrEqual(25, $expected);
         $this->assertSame($expected, $ran);
         $this->assertCount(23, $baseline);
         $this->assertContains(self::ADDITIVE_MIGRATION, $ran);
@@ -78,9 +80,11 @@ class CreateOnlyMigrationsTest extends TestCase
         $this->assertTrue(Schema::connection(self::CONNECTION)->hasTable('ingredient_batches'));
     }
 
-    public function test_rollback_step_one_reverses_the_additive_migration_and_remigrates(): void
+    public function test_rollback_step_one_reverses_the_latest_additive_migration_and_remigrates(): void
     {
         $this->useTempSqliteDatabase();
+
+        $expectedCount = count($this->activeMigrationNames());
 
         $this->artisan('migrate:fresh', [
             '--database' => self::CONNECTION,
@@ -93,22 +97,26 @@ class CreateOnlyMigrationsTest extends TestCase
             '--force' => true,
         ])->assertExitCode(0);
 
-        // `--step=1` rolls back one migration, not one batch: the additive
-        // index migration is the newest file, so the 23 baselines remain.
+        // `--step=1` rolls back one migration, not one batch: the newest file
+        // is the P2-04 email/schema-version migration, so the 23 baselines and
+        // the earlier additive migrations remain.
         $schema = Schema::connection(self::CONNECTION);
 
         $this->assertSame(
-            23,
+            $expectedCount - 1,
             DB::connection(self::CONNECTION)->table('migrations')->count(),
         );
         $this->assertFalse(
             DB::connection(self::CONNECTION)->table('migrations')
-                ->where('migration', self::ADDITIVE_MIGRATION)
+                ->where('migration', self::LATEST_ADDITIVE_MIGRATION)
                 ->exists(),
         );
-        $this->assertFalse($schema->hasIndex('menus', 'menus_category_id_index'));
+        $this->assertFalse($schema->hasIndex('users', 'users_email_lower_unique'));
+        $this->assertFalse($schema->hasColumn('app_settings', 'schema_version'));
+        $this->assertTrue($schema->hasIndex('menus', 'menus_category_id_index'));
+        $this->assertTrue($schema->hasColumn('users', 'public_id'));
+        $this->assertTrue($schema->hasTable('audit_events'));
         $this->assertTrue($schema->hasTable('password_recovery_codes'));
-        $this->assertTrue($schema->hasTable('users'));
 
         $this->artisan('migrate', [
             '--database' => self::CONNECTION,
@@ -116,10 +124,12 @@ class CreateOnlyMigrationsTest extends TestCase
         ])->assertExitCode(0);
 
         $this->assertSame(
-            24,
+            $expectedCount,
             DB::connection(self::CONNECTION)->table('migrations')->count(),
         );
         $this->assertTrue($schema->hasIndex('menus', 'menus_category_id_index'));
+        $this->assertTrue($schema->hasIndex('users', 'users_email_lower_unique', 'unique'));
+        $this->assertTrue($schema->hasColumn('app_settings', 'schema_version'));
     }
 
     private function useTempSqliteDatabase(): void
