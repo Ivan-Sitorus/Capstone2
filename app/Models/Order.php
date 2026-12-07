@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
+use App\Models\Concerns\HasPublicId;
 use App\Support\DbDialect;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -20,7 +21,7 @@ use RuntimeException;
 
 class Order extends Model
 {
-    use HasFactory, HasUuids;
+    use HasFactory, HasPublicId, HasUuids;
 
     /**
      * Unique constraint yang aman dipulihkan dengan membuat ulang

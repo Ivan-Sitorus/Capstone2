@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MovementType;
 use App\Enums\SourceType;
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,7 @@ use LogicException;
 
 class StockMovement extends Model
 {
-    use HasFactory;
+    use HasFactory, HasPublicId;
 
     protected $fillable = [
         'ingredient_id',

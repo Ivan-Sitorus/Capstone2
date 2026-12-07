@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MenuStatus;
+use App\Models\Concerns\HasPublicId;
 use App\Services\MenuImageService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Menu extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasPublicId, SoftDeletes;
 
     protected $fillable = [
         'category_id',

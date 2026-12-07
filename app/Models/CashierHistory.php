@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CashierHistory extends Model
 {
+    use HasPublicId;
+
     protected $table = 'cashier_histories';
 
     protected $fillable = [

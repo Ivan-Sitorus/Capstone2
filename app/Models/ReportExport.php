@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Enums\ReportExportStatus;
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ReportExport extends Model
 {
+    use HasPublicId;
+
     protected $fillable = [
         'user_id',
         'report_type',

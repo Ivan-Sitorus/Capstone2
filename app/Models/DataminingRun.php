@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Enums\DataminingRunStatus;
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class DataminingRun extends Model
 {
+    use HasPublicId;
+
     protected $fillable = [
         'type',
         'status',
