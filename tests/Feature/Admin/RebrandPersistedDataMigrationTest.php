@@ -25,9 +25,7 @@ class RebrandPersistedDataMigrationTest extends TestCase
 
     private function runRebrandMigration(): void
     {
-        $migration = require database_path('migrations/2026_10_31_000001_rebrand_persisted_posmine_to_minepos.php');
-
-        $migration->up();
+        $this->artisan('minepos:rebrand-files')->assertSuccessful();
     }
 
     private function insertUser(string $name, string $email, string $role = 'admin'): int

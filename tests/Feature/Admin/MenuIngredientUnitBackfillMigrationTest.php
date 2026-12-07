@@ -6,8 +6,8 @@ use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\Menu;
 use App\Models\MenuIngredient;
-use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\PendingCommand;
 use Tests\TestCase;
 
 class MenuIngredientUnitBackfillMigrationTest extends TestCase
@@ -25,8 +25,8 @@ class MenuIngredientUnitBackfillMigrationTest extends TestCase
         $crossType = $this->makeRecipe('Menu Satuan Lintas Tipe', $sachet, 'ml');
         $sameTypeOverride = $this->makeRecipe('Menu Override Valid', $kg, 'gram');
 
-        // When the data-repair migration runs.
-        $this->migration()->up();
+        // When the replacement data-repair command runs.
+        $this->backfill()->assertSuccessful();
 
         // Then the null unit is backfilled from the ingredient.
         $this->assertSame('kg', $nullUnit->fresh()->unit?->value);
@@ -49,17 +49,17 @@ class MenuIngredientUnitBackfillMigrationTest extends TestCase
         $kg = $this->makeIngredient('Bahan Kg Idempoten', 'kg');
         $recipe = $this->makeRecipe('Menu Idempoten', $kg, 'gram');
 
-        // When the migration runs twice.
-        $this->migration()->up();
-        $this->migration()->up();
+        // When the command runs twice.
+        $this->backfill()->assertSuccessful();
+        $this->backfill()->assertSuccessful();
 
         // Then the valid override is untouched.
         $this->assertSame('gram', $recipe->fresh()->unit?->value);
     }
 
-    private function migration(): Migration
+    private function backfill(): PendingCommand
     {
-        return require database_path('migrations/2026_10_31_000002_backfill_menu_ingredient_units.php');
+        return $this->artisan('minepos:backfill-menu-units');
     }
 
     private function makeIngredient(string $name, string $unit): Ingredient

@@ -121,7 +121,7 @@ class OrderPresentationTest extends TestCase
             'total_amount' => 50000,
         ]);
 
-        $table = Livewire::test(RiwayatBayar::class, ['record' => $order->id])
+        $table = Livewire::test(RiwayatBayar::class, ['record' => $order->public_id])
             ->instance()
             ->getTable();
 

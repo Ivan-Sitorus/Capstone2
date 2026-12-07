@@ -47,7 +47,7 @@ class CafeProfileTest extends TestCase
 
     public function test_uploaded_images_are_converted_to_webp_with_a_hashed_filename(): void
     {
-        Storage::fake('public');
+        Storage::fake('media');
 
         $service = app(CafeProfileService::class);
 
@@ -59,17 +59,17 @@ class CafeProfileTest extends TestCase
         $this->assertStringStartsWith('cafe/hero-', $hero);
         $this->assertStringEndsWith('.webp', $hero);
 
-        Storage::disk('public')->assertExists($logo);
-        Storage::disk('public')->assertExists($hero);
+        Storage::disk('media')->assertExists($logo);
+        Storage::disk('media')->assertExists($hero);
 
         // Berkas WebP diawali RIFF....WEBP; ini membuktikan konversi berjalan.
-        $this->assertSame('RIFF', substr(Storage::disk('public')->get($logo), 0, 4));
-        $this->assertSame('WEBP', substr(Storage::disk('public')->get($logo), 8, 4));
+        $this->assertSame('RIFF', substr(Storage::disk('media')->get($logo), 0, 4));
+        $this->assertSame('WEBP', substr(Storage::disk('media')->get($logo), 8, 4));
     }
 
     public function test_identity_save_persists_fields_and_invalidates_the_profile_cache(): void
     {
-        Storage::fake('public');
+        Storage::fake('media');
 
         $service = app(CafeProfileService::class);
         $path = $service->storeImage(UploadedFile::fake()->image('logo.png', 800, 800), 'logo');
@@ -101,27 +101,27 @@ class CafeProfileTest extends TestCase
 
     public function test_replacing_a_logo_deletes_the_previous_file(): void
     {
-        Storage::fake('public');
+        Storage::fake('media');
 
         $service = app(CafeProfileService::class);
 
         $first = 'cafe/logo-old.webp';
         $second = 'cafe/logo-new.webp';
 
-        Storage::disk('public')->put($first, 'old-binary');
-        Storage::disk('public')->put($second, 'new-binary');
+        Storage::disk('media')->put($first, 'old-binary');
+        Storage::disk('media')->put($second, 'new-binary');
 
         $service->saveIdentity(['logo_path' => $first]);
         $service->saveIdentity(['logo_path' => $second]);
 
-        Storage::disk('public')->assertMissing($first);
-        Storage::disk('public')->assertExists($second);
+        Storage::disk('media')->assertMissing($first);
+        Storage::disk('media')->assertExists($second);
         $this->assertSame($second, $service->profile()['logo_path']);
     }
 
     public function test_reset_removes_the_image_and_restores_the_default_state(): void
     {
-        Storage::fake('public');
+        Storage::fake('media');
 
         $service = app(CafeProfileService::class);
         $path = $service->storeImage(UploadedFile::fake()->image('logo.webp', 512, 512), 'logo');
@@ -129,7 +129,7 @@ class CafeProfileTest extends TestCase
 
         $service->resetImage('logo');
 
-        Storage::disk('public')->assertMissing($path);
+        Storage::disk('media')->assertMissing($path);
 
         $profile = $service->profile();
         $this->assertNull($profile['logo_path']);
@@ -138,7 +138,7 @@ class CafeProfileTest extends TestCase
 
     public function test_reset_flag_on_save_removes_the_current_image(): void
     {
-        Storage::fake('public');
+        Storage::fake('media');
 
         $service = app(CafeProfileService::class);
         $path = $service->storeImage(UploadedFile::fake()->image('logo.webp', 512, 512), 'logo');
@@ -146,7 +146,7 @@ class CafeProfileTest extends TestCase
 
         $service->saveIdentity(['logo_path' => $path], ['logo' => true]);
 
-        Storage::disk('public')->assertMissing($path);
+        Storage::disk('media')->assertMissing($path);
         $this->assertNull($service->profile()['logo_path']);
     }
 }

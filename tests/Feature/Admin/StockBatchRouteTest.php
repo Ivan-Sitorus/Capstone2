@@ -39,7 +39,7 @@ class StockBatchRouteTest extends TestCase
         $path = parse_url($url, PHP_URL_PATH);
 
         // Then it uses the singular /batch slug and renders with a colon title.
-        $this->assertSame('/admin/bahan-baku/'.$ingredient->id.'/batch', $path);
+        $this->assertSame('/admin/bahan-baku/'.$ingredient->public_id.'/batch', $path);
 
         $this->get($path)->assertSuccessful()->assertSee('Batch Stok: '.$ingredient->name);
 
@@ -64,6 +64,6 @@ class StockBatchRouteTest extends TestCase
 
         // When the legacy plural URL is requested.
         // Then there is no redirect and the page is not found.
-        $this->get('/admin/bahan-baku/'.$ingredient->id.'/batches')->assertNotFound();
+        $this->get('/admin/bahan-baku/'.$ingredient->public_id.'/batches')->assertNotFound();
     }
 }

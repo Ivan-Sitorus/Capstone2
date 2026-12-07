@@ -144,7 +144,7 @@ class ReportExportQueueTest extends TestCase
         $url = URL::temporarySignedRoute(
             'filament.admin.exports.download',
             now()->addMinutes(30),
-            ['reportExport' => $export->getKey()],
+            ['reportExport' => $export->public_id],
         );
 
         $this->actingAs($owner, 'admin')
@@ -167,13 +167,13 @@ class ReportExportQueueTest extends TestCase
         Storage::disk('exports')->put((string) $export->path, 'xlsx');
 
         $this->actingAs($admin, 'admin')
-            ->get(route('filament.admin.exports.download', ['reportExport' => $export->getKey()]))
+            ->get(route('filament.admin.exports.download', ['reportExport' => $export->public_id]))
             ->assertForbidden();
 
         $expired = URL::temporarySignedRoute(
             'filament.admin.exports.download',
             now()->subMinute(),
-            ['reportExport' => $export->getKey()],
+            ['reportExport' => $export->public_id],
         );
 
         $this->actingAs($admin, 'admin')
@@ -191,7 +191,7 @@ class ReportExportQueueTest extends TestCase
         $url = URL::temporarySignedRoute(
             'filament.admin.exports.download',
             now()->addMinutes(30),
-            ['reportExport' => $export->getKey()],
+            ['reportExport' => $export->public_id],
         );
 
         $this->get($url)->assertRedirect(route('filament.admin.auth.login'));
@@ -231,7 +231,7 @@ class ReportExportQueueTest extends TestCase
         $url = URL::temporarySignedRoute(
             'filament.admin.exports.download',
             now()->addMinutes(30),
-            ['reportExport' => $export->getKey()],
+            ['reportExport' => $export->public_id],
         );
 
         $this->actingAs($admin, 'admin')

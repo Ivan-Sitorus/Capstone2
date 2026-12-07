@@ -70,7 +70,7 @@ class PaymentRecordDeleteTest extends TestCase
 
         $this->assertSame('completed', $order->fresh()->status->value);
 
-        Livewire::test(RiwayatBayar::class, ['record' => $order->id])
+        Livewire::test(RiwayatBayar::class, ['record' => $order->public_id])
             ->callAction(
                 TestAction::make('void_payment')->table($finalPayment),
                 data: ['reason' => 'Salah input nominal'],
@@ -106,7 +106,7 @@ class PaymentRecordDeleteTest extends TestCase
 
         $this->assertSame('paid', $batch->fresh()->payment_status->value);
 
-        Livewire::test(RiwayatBayarBatch::class, ['record' => $batch->id])
+        Livewire::test(RiwayatBayarBatch::class, ['record' => $batch->public_id])
             ->callAction($this->deleteAction($payment));
 
         $this->assertDatabaseMissing('batch_payments', ['id' => $payment->id]);
