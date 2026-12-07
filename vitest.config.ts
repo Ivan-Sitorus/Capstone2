@@ -27,9 +27,19 @@ export default defineConfig({
         coverage: {
             provider: 'v8',
             reporter: ['text', 'json-summary'],
-            reportsDirectory: './.omo/evidence/P8-08/coverage',
+            reportsDirectory: './.omo/evidence/A5a/coverage',
             include: ['resources/js/**/*.{ts,tsx}'],
             exclude: ['resources/js/types/**', 'resources/js/app.tsx', 'resources/js/types/ziggy*.d.ts'],
+            // A5a/P11-05 frontend coverage gate. Percentages are lines; the
+            // per-path thresholds match the plan targets for the design system
+            // and the pure lib/store layers. Keep these below the measured
+            // values so the suite fails only on real regressions.
+            thresholds: {
+                lines: 60,
+                'resources/js/Components/ui/ds/**': { lines: 80 },
+                'resources/js/lib/**': { lines: 90 },
+                'resources/js/features/customer/store/**': { lines: 90 },
+            },
         },
     },
 });

@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+
+const page = vi.hoisted(() => ({
+    props: { flash: { success: null, error: null, info: null as string | null } },
+}));
+
+const mobile = vi.hoisted(() => ({ value: false }));
+
+vi.mock('@inertiajs/react', async () => {
+    const React = await import('react');
+
+    return {
+        usePage: () => page,
+        Link: ({ href, children, ...rest }: { href: string; children?: import('react').ReactNode }) =>
+            React.createElement('a', { href, ...rest }, children),
+    };
+});
+
+vi.mock('@/Hooks/useMediaQuery', () => ({
+    default: () => mobile.value,
+    useIsMobile: () => mobile.value,
+}));
+
+const routeMock = vi.hoisted(() =>
+    vi.fn((name: string) => {
+        const known: Record<string, string> = {
+            'customer.menu': '/menu',
+            'customer.cart': '/keranjang',
+            'customer.history': '/riwayat',
+            'customer.about': '/tentang',
+        };
+        return known[name] ?? `/route/${name}`;
+    }),
+);
+
+import CustomerLayout from '@/Layouts/CustomerLayout';
+import BottomNav from '@/features/customer/components/BottomNav';
+import useCartStore from '@/features/customer/store/cartStore';
+import { CUSTOMER_SESSION_KEY } from '@/features/customer/lib/customerSession';
+
+function cartItems(count: number) {
+    return Array.from({ length: count }, (_, index) => ({
+        menuId: index + 1,
+        name: `Menu ${index + 1}`,
+        price: 10000,
+        discountedPrice: null,
+        quantity: 1,
+        image: null,
+        availableServings: null,
+        isAvailable: true,
+    }));
+}
+
+describe('CustomerLayout', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear();
+        page.props.flash = { success: null, error: null, info: null };
+        mobile.value = false;
+        useCartStore.setState({ items: [], tableCode: null, hydrated: false });
+        vi.stubGlobal('route', routeMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+
+    it('renders the shell, skip link, content, and bottom navigation', () => {
+        render(
+            <CustomerLayout activeTab="riwayat">
+                <p>Konten halaman</p>
+            </CustomerLayout>,
+        );
+
+        expect(screen.getByRole('link', { name: 'Lewati ke konten' })).toHaveAttribute('href', '#main-content');
+        expect(screen.getByText('Konten halaman')).toBeInTheDocument();
+        expect(document.querySelector('.app-shell')).toHaveAttribute('data-area', 'customer');
+
+        const nav = screen.getByRole('navigation', { name: 'Navigasi pelanggan' });
+        expect(nav).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.queryByRole('link', { name: /Keranjang/ })).not.toBeInTheDocument();
+    });
+
+    it('hides the bottom navigation and keeps the content', () => {
+        render(
+            <CustomerLayout showBottomNav={false} activeTab="menu">
+                <p>Konten</p>
+            </CustomerLayout>,
+        );
+
+        expect(screen.queryByRole('navigation', { name: 'Navigasi pelanggan' })).not.toBeInTheDocument();
+        expect(document.querySelector('.app-shell__inner')).toHaveAttribute('data-nav', 'false');
+    });
+
+    it('clears the cart on mount when no customer session exists', () => {
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(useCartStore.getState().items).toEqual([]);
+        expect(useCartStore.getState().tableCode).toBeNull();
+    });
+
+    it('keeps the cart when a customer session exists', () => {
+        window.sessionStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify({ name: 'Budi', tableCode: 'T01' }));
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(useCartStore.getState().items).toHaveLength(2);
+    });
+
+    it('shows a flash info toast and removes it after five seconds', () => {
+        vi.useFakeTimers();
+        page.props.flash = { success: null, error: null, info: 'Menunggu konfirmasi pembayaran' };
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(screen.getByRole('status')).toHaveTextContent('Menunggu konfirmasi pembayaran');
+
+        act(() => {
+            vi.advanceTimersByTime(5000);
+        });
+
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('does not show a toast when flash info is empty', () => {
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+});
+
+describe('BottomNav', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear();
+        mobile.value = false;
+        useCartStore.setState({ items: [], tableCode: null, hydrated: false });
+        vi.stubGlobal('route', routeMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('links the desktop tabs to their routes', () => {
+        render(<BottomNav activeTab="menu" />);
+
+        expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('href', '/menu');
+        expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/riwayat');
+        expect(screen.getByRole('link', { name: 'Tentang' })).toHaveAttribute('href', '/tentang');
+        expect(screen.queryByRole('link', { name: /Keranjang/ })).not.toBeInTheDocument();
+    });
+
+    it('adds the cart tab with a count badge on mobile', () => {
+        mobile.value = true;
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
+
+        render(<BottomNav activeTab="cart" />);
+
+        const cartLink = screen.getByRole('link', { name: 'Keranjang, 2 item' });
+        expect(cartLink).toHaveAttribute('href', '/keranjang');
+        expect(cartLink).toHaveAttribute('aria-current', 'page');
+        expect(cartLink.querySelector('.nav-count-badge')).toHaveTextContent('2');
+    });
+
+    it('omits the cart badge when the cart is empty', () => {
+        mobile.value = true;
+
+        render(<BottomNav activeTab="menu" />);
+
+        const cartLink = screen.getByRole('link', { name: 'Keranjang' });
+        expect(cartLink.querySelector('.nav-count-badge')).not.toBeInTheDocument();
+    });
+});
