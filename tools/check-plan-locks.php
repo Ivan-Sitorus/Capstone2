@@ -58,6 +58,9 @@ final class PlanLockValidator
     /** @var array<string,list<string>> */
     private array $taskFailures = [];
 
+    /** Declared unique task count from the plan prose, if present. */
+    private ?int $declaredTaskCount = null;
+
     public function __construct(private readonly string $planPath)
     {
     }
@@ -76,6 +79,8 @@ final class PlanLockValidator
 
             return self::EXIT_USAGE;
         }
+
+        $this->parseDeclaredTaskCount($source);
 
         if (!$this->parseTaskTable($source)) {
             $this->printReport();
@@ -102,6 +107,24 @@ final class PlanLockValidator
     // ---------------------------------------------------------------------
     // Parsing
     // ---------------------------------------------------------------------
+
+    /**
+     * Read the task count the plan declares about itself (section 15.4 prose,
+     * e.g. "Tabel ini memuat **<count> task unik**"). Leaves the count unset
+     * when absent so alternate/fixture plans without it still validate.
+     */
+    private function parseDeclaredTaskCount(string $source): void
+    {
+        if (preg_match('/\*\*(\d+)\s+task unik\*\*/iu', $source, $matches)) {
+            $this->declaredTaskCount = (int) $matches[1];
+
+            return;
+        }
+
+        if (preg_match('/\bTabel ini memuat\s+(\d+)\s+task unik/iu', $source, $matches)) {
+            $this->declaredTaskCount = (int) $matches[1];
+        }
+    }
 
     private function parseTaskTable(string $source): bool
     {
@@ -435,10 +458,13 @@ final class PlanLockValidator
 
     private function validateStructure(): void
     {
-        if (count($this->tasks) !== 114) {
+        $uniqueTaskCount = count(array_unique(array_column($this->tasks, 'id')));
+
+        if ($this->declaredTaskCount !== null && $uniqueTaskCount !== $this->declaredTaskCount) {
             $this->warnings[] = sprintf(
-                'master task table: parsed %d tasks; the plan documents 114 unique tasks',
-                count($this->tasks)
+                'master task table: parsed %d unique task(s); the plan declares %d unique task(s)',
+                $uniqueTaskCount,
+                $this->declaredTaskCount
             );
         }
 
