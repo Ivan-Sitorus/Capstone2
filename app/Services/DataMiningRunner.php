@@ -7,6 +7,7 @@ use App\Exceptions\QueryTooLargeException;
 use App\Jobs\RunDataMiningJob;
 use App\Models\DataminingRun;
 use App\Support\DataminingCacheKey;
+use App\Support\DataminingPayload;
 use App\Support\DataminingSelection;
 use App\Support\Feature;
 use App\Support\LimitGuard;
@@ -78,13 +79,22 @@ class DataMiningRunner
         $cached = Cache::get($cacheKey->toString());
 
         if (is_array($cached)) {
-            $run->forceFill([
-                'status' => DataminingRunStatus::Completed->value,
-                'payload' => $cached,
-                'error' => null,
-            ])->save();
+            // Cache lama bisa berisi payload v1. Hanya payload v2 yang
+            // diadopsi; bentuk lain dibuang tanpa fallback dan run tetap
+            // dikirim ke pipeline.
+            $canonical = DataminingPayload::parse($cached, $type);
 
-            return $run->refresh();
+            if ($canonical !== null) {
+                $run->forceFill([
+                    'status' => DataminingRunStatus::Completed->value,
+                    'payload' => $canonical,
+                    'error' => null,
+                ])->save();
+
+                return $run->refresh();
+            }
+
+            Cache::forget($cacheKey->toString());
         }
 
         RunDataMiningJob::dispatch(
@@ -106,10 +116,6 @@ class DataMiningRunner
     {
         if (! Feature::enabled('datamining')) {
             throw new QueryTooLargeException('Fitur data mining sedang dinonaktifkan.', 404);
-        }
-
-        if (in_array($type, self::PROPHET_TYPES, true) && ! Feature::enabled('prophet')) {
-            throw new QueryTooLargeException('Prediksi Prophet sedang dinonaktifkan.', 404);
         }
 
         if (! LimitGuard::allowsHeavyAnalytics()) {
