@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureCustomerOrderOwnership;
 use App\Http\Middleware\EnsureCustomerRequestOrigin;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\EnsureProfileCapability;
 use App\Http\Middleware\EnsureSystemWritable;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RoleMiddleware;
@@ -57,6 +58,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'customer.order' => EnsureCustomerOrderOwnership::class,
             'customer.origin' => EnsureCustomerRequestOrigin::class,
             'feature' => EnsureFeatureEnabled::class,
+            'profile.capability' => EnsureProfileCapability::class,
             'password.changed' => EnsurePasswordChanged::class,
             'system.writable' => EnsureSystemWritable::class,
         ]);
