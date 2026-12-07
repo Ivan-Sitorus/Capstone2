@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+>
+    <!--
+        Backend coverage gate (P11-05 / A5b).
+
+        This configuration is intentionally separate from phpunit.xml and
+        phpunit.memory.xml: PHPUnit 13 starts collecting coverage whenever a
+        <report> target is configured, so putting the reports in the everyday
+        configuration would slow every normal test run down. Use this file only
+        when a coverage driver (PCOV or Xdebug) is loaded:
+
+            php -d extension=pcov vendor/bin/phpunit -c phpunit.coverage.xml
+            php -d extension=pcov vendor/bin/phpunit -c phpunit.coverage.xml (CriticalPath testsuite)
+            php tools/coverage/check-coverage.php .omo/evidence/testing/coverage/clover.xml
+
+        PHPUnit 13 has no phpdbg coverage driver; CI installs PCOV through
+        shivammathur/setup-php (`coverage: pcov`).
+
+        The database configuration is copied from phpunit.memory.xml on
+        purpose: the gate must not depend on, or mutate, database/testing.sqlite.
+    -->
+    <testsuites>
+        <testsuite name="CriticalPath">
+            <directory>tests/Unit</directory>
+            <directory>tests/Feature</directory>
+            <directory>tests/Quality</directory>
+            <exclude>tests/Feature/Architecture</exclude>
+            <exclude>tests/Feature/Migrations</exclude>
+            <exclude>tests/Feature/Seeding</exclude>
+            <exclude>tests/Feature/Storage</exclude>
+            <exclude>tests/Feature/Vercel</exclude>
+            <exclude>tests/Feature/Vps</exclude>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <coverage includeUncoveredFiles="true"
+              pathCoverage="false"
+              ignoreDeprecatedCodeUnits="true">
+        <report>
+            <clover outputFile=".omo/evidence/testing/coverage/clover.xml"/>
+            <text outputFile=".omo/evidence/testing/coverage/coverage.txt" showUncoveredFiles="false"/>
+            <html outputDirectory=".omo/evidence/testing/coverage/html"/>
+        </report>
+    </coverage>
+    <php>
+        <ini name="memory_limit" value="512M"/>
+        <env name="APP_ENV" value="testing" force="true"/>
+        <server name="APP_ENV" value="testing"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="DB_CONNECTION" value="sqlite" force="true"/>
+        <env name="DB_DATABASE" value=":memory:" force="true"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <!-- CashierCustomerPagesSmokeTest calls seed(). Without a bounded
+             range the seeder spans 2025-01-01..today (~70k orders). -->
+        <env name="SEED_START_DATE" value="2026-09-01" force="true"/>
+        <env name="SEED_END_DATE" value="2026-09-05" force="true"/>
+        <env name="SEED_ORDERS_PER_DAY" value="3" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+    </php>
+</phpunit>

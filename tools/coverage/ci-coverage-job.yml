@@ -1,0 +1,63 @@
+# Drop-in CI job for the P11-05 / A5b backend coverage gate.
+#
+# Apply to .github/workflows/ci.yml by a lane that owns that file:
+# paste the job below under `jobs:` (for example after `php-sqlite`).
+# CI activation itself is not claimed by A5b; this fragment was not applied
+# because .github/workflows/ci.yml is outside the A5b file allowlist.
+#
+# Install PCOV through shivammathur/setup-php. Xdebug also works, but PCOV is
+# faster and is the driver used by the local evidence run.
+  backend-coverage:
+    name: Backend coverage gate (PCOV)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP with PCOV
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, exif, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: pcov
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/composer/files
+            ~/.composer/cache/files
+          key: composer-${{ runner.os }}-php-${{ env.PHP_VERSION }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php-${{ env.PHP_VERSION }}-
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare application
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          mkdir -p .omo/evidence/testing/coverage
+
+      # phpunit.coverage.xml uses in-memory SQLite (same contract as
+      # phpunit.memory.xml), so this job never creates or mutates
+      # database/testing.sqlite.
+      - name: Run critical-path coverage
+        run: >-
+          php vendor/bin/phpunit
+          --configuration=phpunit.coverage.xml
+
+      - name: Enforce 80% line gate
+        run: >-
+          php tools/coverage/check-coverage.php
+          .omo/evidence/testing/coverage/clover.xml
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: .omo/evidence/testing/coverage/
+          if-no-files-found: ignore
