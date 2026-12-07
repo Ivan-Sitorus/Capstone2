@@ -27,7 +27,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-07 | Indeks 3 profil |
 | [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-07 | Runbook VPS; **UNVERIFIED LIVE** |
 | [`deployment/vercel.md`](deployment/vercel.md) | DevOps | blocked | 2026-12-07 | Turso/storage/daemon belum |
-| [`deployment/android.md`](deployment/android.md) | Android + Security | blocked | 2026-12-07 | NativePHP belum terpasang |
+| [`deployment/android.md`](deployment/android.md) | Android + Security | draft | 2026-12-08 | Toolchain siap; APK debug terverifikasi statis; verifikasi device pending |
 | [`deployment/datamining-api-security.md`](deployment/datamining-api-security.md) | Security | current | 2026-12-07 | Kontrak FastAPI stateless |
 | [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-07 | SQLite/libSQL, PRAGMA, dialect |
 | [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-07 | B-clean 23 create-only + additive |
