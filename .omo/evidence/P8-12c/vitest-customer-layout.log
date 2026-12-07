@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 C:/dev/apps/Capstone2
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  03:10:27
+   Duration  7.67s (environment 52%, transform 14%, setup 14%, tests 11%, import 9%)
+

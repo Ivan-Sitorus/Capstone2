@@ -1,0 +1,130 @@
+
+> lint
+> eslint "resources/js/**/*.{js,jsx,ts,tsx}" "*.config.{js,mjs,ts}"
+
+
+C:\dev\apps\Capstone2\resources\js\Hooks\useMediaQuery.ts
+  30:9  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\dev\apps\Capstone2\resources\js\Hooks\useMediaQuery.ts:30:9
+  28 |         const handleChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+  29 |
+> 30 |         setMatches(mediaQueryList.matches);
+     |         ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  31 |
+  32 |         // Browser baseline: Safari 14+ (2020) has MediaQueryList.addEventListener.
+  33 |         mediaQueryList.addEventListener('change', handleChange);  react-hooks/set-state-in-effect
+
+C:\dev\apps\Capstone2\resources\js\Layouts\CashierLayout.tsx
+   59:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           react-refresh/only-export-components
+  190:13  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\dev\apps\Capstone2\resources\js\Layouts\CashierLayout.tsx:190:13
+  188 |     useEffect(() => {
+  189 |         if (flash?.success) {
+> 190 |             setToast({ type: 'success', message: flash.success });
+      |             ^^^^^^^^ Avoid calling setState() directly within an effect
+  191 |             const timer = setTimeout(() => setToast(null), 3000);
+  192 |             return () => clearTimeout(timer);
+  193 |         }  react-hooks/set-state-in-effect
+  209:24  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\dev\apps\Capstone2\resources\js\Layouts\CashierLayout.tsx:209:24
+  207 |     // Drawer hanya untuk layar ponsel: tutup otomatis saat kembali ke desktop.
+  208 |     useEffect(() => {
+> 209 |         if (!isMobile) setDrawerOpen(false);
+      |                        ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  210 |     }, [isMobile]);
+  211 |
+  212 |     useEffect(() => {                                      react-hooks/set-state-in-effect
+
+C:\dev\apps\Capstone2\resources\js\Layouts\CustomerLayout.tsx
+  44:9  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\dev\apps\Capstone2\resources\js\Layouts\CustomerLayout.tsx:44:9
+  42 |         if (!flash?.info) return undefined;
+  43 |
+> 44 |         setInfo(flash.info);
+     |         ^^^^^^^ Avoid calling setState() directly within an effect
+  45 |         const timer = setTimeout(() => setInfo(null), 5000);
+  46 |         return () => clearTimeout(timer);
+  47 |     }, [flash]);  react-hooks/set-state-in-effect
+
+C:\dev\apps\Capstone2\resources\js\features\cashier\pages\CreateOrder.tsx
+  149:9   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\dev\apps\Capstone2\resources\js\features\cashier\pages\CreateOrder.tsx:149:9
+  147 |     useEffect(() => {
+  148 |         if (!isPortrait || isMobile) return;
+> 149 |         setIsCartCollapsed(true);
+      |         ^^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  150 |     }, [isPortrait, isMobile]);
+  151 |
+  152 |     useEffect(() => {  react-hooks/set-state-in-effect
+  153:24  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\dev\apps\Capstone2\resources\js\features\cashier\pages\CreateOrder.tsx:153:24
+  151 |
+  152 |     useEffect(() => {
+> 153 |         if (!isMobile) setCartSheetOpen(false);
+      |                        ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  154 |     }, [isMobile]);
+  155 |
+  156 |     /* ── Cart actions ── */                        react-hooks/set-state-in-effect
+
+C:\dev\apps\Capstone2\resources\js\features\customer\pages\Menu\Index.tsx
+  172:13  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\dev\apps\Capstone2\resources\js\features\customer\pages\Menu\Index.tsx:172:13
+  170 |                 return;
+  171 |             }
+> 172 |             setCustomer(data);
+      |             ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  173 |             setTable(table?.short_code ?? data.tableCode ?? null);
+  174 |             setReady(true);
+  175 |         } catch (_) {  react-hooks/set-state-in-effect
+
+✖ 8 problems (0 errors, 8 warnings)
+

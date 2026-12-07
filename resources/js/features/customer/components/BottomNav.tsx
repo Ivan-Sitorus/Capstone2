@@ -42,13 +42,18 @@ export default function BottomNav({ activeTab }: BottomNavProps) {
                                 aria-current={active ? 'page' : undefined}
                                 aria-label={showBadge ? `${label}, ${count} item` : undefined}
                             >
-                                <span className="bottom-nav__icon-wrap">
+                                {/* Label precedes the icon in DOM so the visible text
+                                    reads "Keranjang 2"; `order` keeps the icon first
+                                    visually without changing layout. The whitespace
+                                    keeps the badge's count a separate visible-text
+                                    token for the aria-label match. */}
+                                <span className="type-nav-label bottom-nav__label">{label}</span>{' '}
+                                <span className="bottom-nav__icon-wrap" style={{ order: -1 }}>
                                     <span className="bottom-nav__icon">
                                         <Icon size={18} aria-hidden="true" strokeWidth={active ? 2.2 : 1.75} />
                                     </span>
                                     {showBadge && <NavCountBadge count={count} className="bottom-nav__badge" />}
                                 </span>
-                                <span className="type-nav-label bottom-nav__label">{label}</span>
                             </Link>
                         </li>
                     );

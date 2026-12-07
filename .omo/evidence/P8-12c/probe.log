@@ -1,0 +1,96 @@
+
+Running 1 test using 1 worker
+
+PROBE_RESULT={
+  "cart": {
+    "ariaLabel": "Keranjang, 2 item",
+    "textContent": "Keranjang 2",
+    "violations": [],
+    "passes": [
+      "label-content-name-mismatch"
+    ]
+  },
+  "dashboard": {
+    "360": {
+      "outerStart": "<div class=\"cashier-table-wrap\" role=\"region\" aria-label=\"Transaksi Terbaru\" tabindex=\"0\"><table class=\"cashier-table\"><thead><tr><th>ID Pesanan</th><th>Item</th><th>Total</th><th>",
+      "tabIndex": "0",
+      "role": "region",
+      "ariaLabel": "Transaksi Terbaru",
+      "focused": true,
+      "clientWidth": 262,
+      "scrollWidth": 720,
+      "overflows": true,
+      "rect": {
+        "x": 33,
+        "y": 622,
+        "width": 264,
+        "height": 144.5
+      },
+      "violations": [],
+      "passes": [
+        "scrollable-region-focusable"
+      ]
+    },
+    "768": {
+      "outerStart": "<div class=\"cashier-table-wrap\" role=\"region\" aria-label=\"Transaksi Terbaru\" tabindex=\"0\"><table class=\"cashier-table\"><thead><tr><th>ID Pesanan</th><th>Item</th><th>Total</th><th>",
+      "tabIndex": "0",
+      "role": "region",
+      "ariaLabel": "Transaksi Terbaru",
+      "focused": true,
+      "clientWidth": 410,
+      "scrollWidth": 720,
+      "overflows": true,
+      "rect": {
+        "x": 293,
+        "y": 656,
+        "width": 412,
+        "height": 144.5
+      },
+      "violations": [],
+      "passes": [
+        "scrollable-region-focusable"
+      ]
+    },
+    "1024": {
+      "outerStart": "<div class=\"cashier-table-wrap\" role=\"region\" aria-label=\"Transaksi Terbaru\" tabindex=\"0\"><table class=\"cashier-table\"><thead><tr><th>ID Pesanan</th><th>Item</th><th>Total</th><th>",
+      "tabIndex": "0",
+      "role": "region",
+      "ariaLabel": "Transaksi Terbaru",
+      "focused": true,
+      "clientWidth": 642,
+      "scrollWidth": 720,
+      "overflows": true,
+      "rect": {
+        "x": 305,
+        "y": 372.5,
+        "width": 644,
+        "height": 144.5
+      },
+      "violations": [],
+      "passes": [
+        "scrollable-region-focusable"
+      ]
+    },
+    "1440": {
+      "outerStart": "<div class=\"cashier-table-wrap\" role=\"region\" aria-label=\"Transaksi Terbaru\" tabindex=\"0\"><table class=\"cashier-table\"><thead><tr><th>ID Pesanan</th><th>Item</th><th>Total</th><th>",
+      "tabIndex": "0",
+      "role": "region",
+      "ariaLabel": "Transaksi Terbaru",
+      "focused": true,
+      "clientWidth": 1034,
+      "scrollWidth": 1034,
+      "overflows": false,
+      "rect": {
+        "x": 317,
+        "y": 384.5,
+        "width": 1036,
+        "height": 144.5
+      },
+      "violations": [],
+      "passes": []
+    }
+  }
+}
+  ✓  1 .omo\evidence\P8-12c\probe.spec.ts:4:1 › probe dashboard table wrapper and cart nav label (12.5s)
+
+  1 passed (26.8s)

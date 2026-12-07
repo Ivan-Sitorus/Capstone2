@@ -80,7 +80,14 @@ export default function Dashboard({
                         </div>
 
                         {/* Table card */}
-                        <div className="cashier-table-wrap">
+                        {/* The wrapper scrolls horizontally on narrow viewports, so it
+                            must be keyboard-reachable; role/name expose it as a region. */}
+                        <div
+                            className="cashier-table-wrap"
+                            role="region"
+                            aria-label="Transaksi Terbaru"
+                            tabIndex={0}
+                        >
                             <table className="cashier-table">
                                 <thead>
                                     <tr>
