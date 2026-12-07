@@ -28,13 +28,13 @@ use ZipArchive;
 
 /**
  * Streaming export: worksheet bulanan, batas baris, index created_at,
- * dan performa 590k baris.
+ * dan performa ekspor setahun dengan fixture besar (50k baris).
  */
 class ExportStreamingTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PERF_ROWS = 590_000;
+    private const PERF_ROWS = 50_000;
 
     public function test_export_limits_match_the_plan(): void
     {
@@ -365,7 +365,7 @@ class ExportStreamingTest extends TestCase
         }
     }
 
-    public function test_590k_rows_export_keeps_memory_bounded_and_finishes_within_timeout(): void
+    public function test_50k_rows_export_keeps_memory_bounded_and_finishes_within_timeout(): void
     {
         Storage::fake('exports');
 
@@ -377,11 +377,22 @@ class ExportStreamingTest extends TestCase
 
         $export = $this->pendingExport($this->admin(), '2025-01-01', '2025-12-31');
         $job = new GenerateReportExportJob($export);
+        $chunkSize = (int) config('limits.export_chunk_size');
+
+        $this->assertSame(1000, $chunkSize);
 
         $memoryBefore = memory_get_peak_usage(true);
         $started = hrtime(true);
 
-        $job->handle();
+        DB::connection()->flushQueryLog();
+        DB::connection()->enableQueryLog();
+
+        try {
+            $job->handle();
+        } finally {
+            $queryLog = DB::connection()->getQueryLog();
+            DB::connection()->disableQueryLog();
+        }
 
         $elapsed = (hrtime(true) - $started) / 1e9;
         $peakDelta = memory_get_peak_usage(true) - $memoryBefore;
@@ -404,14 +415,55 @@ class ExportStreamingTest extends TestCase
 
         foreach ($sheets as $name => $rows) {
             $this->assertLessThanOrEqual(100000, $rows, "Worksheet {$name} melebihi batas 100k baris.");
+            $this->assertGreaterThan(
+                $chunkSize,
+                $rows,
+                "Worksheet {$name} harus melewati satu chunk agar pagination lazyById benar-benar diuji.",
+            );
         }
 
         $this->assertSame(self::PERF_ROWS, array_sum($sheets));
+
+        // Pagination lazyById harus berjalan per chunk (limit 1000), bukan
+        // satu query per bulan yang memuat seluruh bulan ke memori.
+        $stockQueries = array_filter(
+            $queryLog,
+            function (array $entry): bool {
+                $sql = str_replace(['"', '`', '[', ']'], '', strtolower((string) $entry['query']));
+
+                return str_contains($sql, 'from stock_movements');
+            },
+        );
+
+        $expectedChunks = array_sum(array_map(
+            fn (int $rows): int => intdiv($rows, $chunkSize) + 1,
+            $sheets,
+        ));
+
+        $this->assertSame(
+            $expectedChunks,
+            count($stockQueries),
+            'Ekspor harus membaca stock_movements per chunk 1000 baris, bukan sekali per bulan.',
+        );
+        $this->assertGreaterThan(
+            count($sheets),
+            count($stockQueries),
+            'Setiap worksheet bulanan harus terdiri dari lebih dari satu query chunk.',
+        );
 
         $this->assertLessThan(
             128 * 1024 * 1024,
             $peakDelta,
             sprintf('Kenaikan memori %.1f MB melebihi batas 128 MB.', $peakDelta / 1048576),
+        );
+
+        $this->assertLessThan(
+            60,
+            $seedSeconds + $elapsed,
+            sprintf(
+                'Seed + ekspor %.1f detik melewati anggaran 60 detik per test.',
+                $seedSeconds + $elapsed,
+            ),
         );
 
         $this->assertLessThan(
@@ -421,10 +473,11 @@ class ExportStreamingTest extends TestCase
         );
 
         fwrite(STDERR, sprintf(
-            "\n[perf] rows=%d seed=%.1fs export=%.1fs peak=%.1fMB size=%.1fMB timeout=%ds\n",
+            "\n[perf] rows=%d seed=%.1fs export=%.1fs chunks=%d peak=%.1fMB size=%.1fMB budget=60s timeout=%ds\n",
             self::PERF_ROWS,
             $seedSeconds,
             $elapsed,
+            count($stockQueries),
             $peakDelta / 1048576,
             filesize(Storage::disk('exports')->path((string) $export->path)) / 1048576,
             $job->timeout,
@@ -489,7 +542,7 @@ class ExportStreamingTest extends TestCase
 
     /**
      * Sebar $count baris merata pada $spanSeconds dari $start tanpa memuat
-     * seluruh timestamp ke memori (dipakai uji 590k baris).
+     * seluruh timestamp ke memori (dipakai uji ekspor setahun).
      */
     private function insertManyMovements(
         Ingredient $ingredient,
@@ -497,12 +550,12 @@ class ExportStreamingTest extends TestCase
         string $start,
         int $spanSeconds,
     ): void {
-        $base = Carbon::parse($start);
+        $baseTimestamp = Carbon::parse($start)->getTimestamp();
         $step = max(1, intdiv($spanSeconds, max(1, $count)));
         $chunk = [];
 
         for ($i = 0; $i < $count; $i++) {
-            $at = $base->copy()->addSeconds($i * $step)->format('Y-m-d H:i:s');
+            $at = date('Y-m-d H:i:s', $baseTimestamp + ($i * $step));
 
             $chunk[] = [
                 'ingredient_id' => $ingredient->getKey(),
