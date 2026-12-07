@@ -7,11 +7,7 @@ import { route } from 'ziggy-js';
 import { ORANGE } from '@/theme';
 import AgentationToolbar from '@/Components/dev/AgentationToolbar';
 import CashierLayout from '@/Layouts/CashierLayout';
-import '../css/app.css';
-import '../css/system/tokens.css';
-import '../css/system/primitives.css';
-import '../css/system/typography.css';
-import '../css/system/customer.css';
+import '../css/index.css';
 
 interface PageModule {
     default: ResolvedComponent;
