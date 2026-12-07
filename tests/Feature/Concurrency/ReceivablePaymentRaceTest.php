@@ -62,6 +62,39 @@ class ReceivablePaymentRaceTest extends TestCase
         $this->assertSame('unpaid', (string) $order->status);
     }
 
+    public function test_two_concurrent_payments_can_fill_the_exact_remaining_balance(): void
+    {
+        $orderId = $this->insertRaceOrder([
+            'status' => 'unpaid',
+            'order_type' => 'cashier',
+            'payment_method' => 'pay_later',
+            'total_amount' => 10_000,
+        ]);
+
+        $firstCashier = $this->insertRaceUser();
+        $secondCashier = $this->insertRaceUser();
+
+        // Each payment is the exact last balance. The immediate transaction
+        // serialises the aggregate guard, so both must commit and exactly fill
+        // the order without exceeding it.
+        $results = $this->runRaceWorkers('payment', [
+            ['order_id' => $orderId, 'user_id' => $firstCashier, 'amount' => 5_000],
+            ['order_id' => $orderId, 'user_id' => $secondCashier, 'amount' => 5_000],
+        ]);
+
+        $this->assertWorkerStatuses($results, ['ok', 'ok']);
+
+        $db = DB::connection($this->raceConnection);
+        $payments = $db->table('order_payments')->where('order_id', $orderId)->whereNull('voided_at');
+
+        $this->assertSame(2, (int) (clone $payments)->count());
+        $this->assertSame(10_000, (int) (clone $payments)->sum('amount'));
+
+        $order = $db->table('orders')->where('id', $orderId)->first(['total_amount', 'status']);
+        $this->assertSame(10_000, (int) $order->total_amount);
+        $this->assertSame('completed', (string) $order->status);
+    }
+
     public function test_two_admins_voiding_the_same_payment_keep_one_audit_note(): void
     {
         $orderId = $this->insertRaceOrder([
