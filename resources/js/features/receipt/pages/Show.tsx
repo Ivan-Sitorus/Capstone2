@@ -1,25 +1,27 @@
 /**
  * Halaman struk publik untuk pesanan pelanggan.
  *
- * Data: props Inertia (order, cafe, receiptUrl).
+ * Data: props Inertia (order, cafe, receiptUrl) sesuai `ReceiptPageProps`.
  * Side effects: none (render-only).
  */
+import type { ReactNode } from 'react';
 import { Head } from '@inertiajs/react';
 import { MessageCircle, MapPin, Phone } from 'lucide-react';
 import CafeLogo from '@/Components/Common/CafeLogo';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
-import {
-    BodyText,
-    Button,
-    Card,
-    CardTitle,
-    MoneyText,
-    PageTitle,
-    SectionLabel,
-    Subtitle,
-} from '@/Components/ui/ds';
+import { BodyText, Button, Card, CardTitle, MoneyText, PageTitle, SectionLabel, Subtitle } from '@/Components/ui/ds';
+import type { OrderStatus } from '@/types/models';
+import type { ReceiptPageProps } from '@/types/pages';
 
-const STATUS_TONE = {
+type StatusTone = 'warning' | 'info' | 'success' | 'danger' | 'neutral';
+
+/**
+ * `confirmed` bukan anggota `OrderStatus` saat ini, tetapi masih disimpan di
+ * sini agar struk pesanan lama tetap memakai tone yang sama.
+ */
+type ReceiptStatus = OrderStatus | 'confirmed';
+
+const STATUS_TONE: Partial<Record<ReceiptStatus, StatusTone>> = {
     pending: 'warning',
     processing: 'info',
     confirmed: 'info',
@@ -28,7 +30,15 @@ const STATUS_TONE = {
     unpaid: 'danger',
 };
 
-function Row({ label, value, strong = false, muted = false, tone }) {
+interface RowProps {
+    label: string;
+    value: ReactNode;
+    strong?: boolean;
+    muted?: boolean;
+    tone?: StatusTone;
+}
+
+function Row({ label, value, strong = false, muted = false, tone }: RowProps) {
     return (
         <div className="receipt-row" data-strong={strong ? 'true' : undefined} data-muted={muted ? 'true' : undefined}>
             <span className="receipt-row__label">{label}</span>
@@ -39,8 +49,8 @@ function Row({ label, value, strong = false, muted = false, tone }) {
     );
 }
 
-export default function ReceiptShow({ order, cafe, receiptUrl }) {
-    const statusTone = STATUS_TONE[order.status] || 'neutral';
+export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProps) {
+    const statusTone: StatusTone = order.status ? (STATUS_TONE[order.status] ?? 'neutral') : 'neutral';
     const hasPayments = Array.isArray(order.payments) && order.payments.length > 0;
 
     const whatsappText = `Struk Pesanan ${order.order_code}\n${cafe.name || 'MinePOS'}\nTotal: ${formatRupiah(order.total_amount)}\n${receiptUrl}`;
@@ -60,11 +70,7 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                         {/* ── Cafe identity ── */}
                         <div className="receipt__head">
                             <div className="receipt__logo">
-                                <CafeLogo
-                                    src={cafe.logo_url}
-                                    alt={cafe.name}
-                                    size={56}
-                                />
+                                <CafeLogo src={cafe.logo_url} alt={cafe.name} size={56} />
                             </div>
 
                             <PageTitle as="h1" compact className="receipt__title">
@@ -95,20 +101,10 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                                 label="Waktu"
                                 value={`${formatDate(order.created_at)}, ${formatTime(order.created_at)}`}
                             />
-                            {order.customer_name && (
-                                <Row label="Pelanggan" value={order.customer_name} />
-                            )}
-                            {order.table_number && (
-                                <Row label="Meja" value={`Meja ${order.table_number}`} />
-                            )}
-                            {order.cashier_name && (
-                                <Row label="Kasir" value={order.cashier_name} />
-                            )}
-                            <Row
-                                label="Status"
-                                value={order.status_label || order.status || '-'}
-                                tone={statusTone}
-                            />
+                            {order.customer_name && <Row label="Pelanggan" value={order.customer_name} />}
+                            {order.table_number && <Row label="Meja" value={`Meja ${order.table_number}`} />}
+                            {order.cashier_name && <Row label="Kasir" value={order.cashier_name} />}
+                            <Row label="Status" value={order.status_label || order.status || '-'} tone={statusTone} />
                         </div>
 
                         {/* ── Items ── */}
@@ -147,25 +143,15 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                                 />
                             )}
                             <div className="receipt__divider" />
-                            <Row
-                                label="Total"
-                                value={<MoneyText value={order.total_amount} />}
-                                strong
-                            />
+                            <Row label="Total" value={<MoneyText value={order.total_amount} />} strong />
                         </div>
 
                         {/* ── Payment breakdown ── */}
                         <div className="receipt__section receipt__section--dashed">
-                            <Row
-                                label="Metode Pembayaran"
-                                value={order.payment_label || order.payment_method || '-'}
-                            />
+                            <Row label="Metode Pembayaran" value={order.payment_label || order.payment_method || '-'} />
                             <Row label="Dibayar" value={<MoneyText value={order.paid_amount} />} />
                             {order.remaining_amount > 0 && (
-                                <Row
-                                    label="Sisa"
-                                    value={<MoneyText value={order.remaining_amount} />}
-                                />
+                                <Row label="Sisa" value={<MoneyText value={order.remaining_amount} />} />
                             )}
 
                             {hasPayments && (
@@ -204,8 +190,7 @@ export default function ReceiptShow({ order, cafe, receiptUrl }) {
                                 </Button>
                             ) : (
                                 <Subtitle className="receipt-page__note">
-                                    Nomor WhatsApp cafe belum diatur. Hubungi kasir untuk
-                                    mendapatkan salinan struk.
+                                    Nomor WhatsApp cafe belum diatur. Hubungi kasir untuk mendapatkan salinan struk.
                                 </Subtitle>
                             )}
                         </div>
