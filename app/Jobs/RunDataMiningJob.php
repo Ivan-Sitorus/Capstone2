@@ -56,9 +56,17 @@ class RunDataMiningJob implements ShouldBeUnique, ShouldQueue
         $this->fingerprint = $fingerprint;
         $this->codeVersion = $codeVersion;
 
-        $settings = self::profileSettings();
+        $profile = Profile::fromConfig();
+        $settings = self::profileSettings($profile);
 
         $this->timeout = max(1, (int) ($settings['timeout'] ?? config('datamining.timeout', 900)));
+
+        // Defense-in-depth: config already caps Vercel at 780 detik, but a
+        // stale config cache or manual override must not exceed Daemon limits.
+        if ($profile === Profile::Vercel) {
+            $this->timeout = min(780, $this->timeout);
+        }
+
         $this->tries = max(1, (int) ($settings['tries'] ?? config('datamining.tries', 1)));
         $this->backoff = max(0, (int) ($settings['backoff'] ?? config('datamining.backoff', 60)));
 
@@ -186,9 +194,9 @@ class RunDataMiningJob implements ShouldBeUnique, ShouldQueue
     /**
      * @return array<string, mixed>
      */
-    private static function profileSettings(): array
+    private static function profileSettings(?Profile $profile = null): array
     {
-        $profile = Profile::fromConfig();
+        $profile ??= Profile::fromConfig();
         $settings = config('datamining.profiles.'.$profile->value);
 
         if (! is_array($settings)) {

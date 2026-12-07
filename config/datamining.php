@@ -40,7 +40,8 @@ $profiles = [
         'job_enabled' => true,
         'queue' => $queue,
         // Hard cap Vercel: Daemon/function maxDuration 800 detik. Nilai
-        // DATAMINING_TIMEOUT yang lebih besar tetap dipotong ke 780 detik.
+        // DATAMINING_TIMEOUT yang lebih besar tetap dipotong ke 780 detik;
+        // RunDataMiningJob juga menegakkan cap ini sebagai lapisan kedua.
         'timeout' => min(780, max(1, $intEnv('DATAMINING_TIMEOUT', 780))),
         'tries' => max(1, $intEnv('DATAMINING_TRIES', 1)),
         'backoff' => max(0, $intEnv('DATAMINING_BACKOFF', 60)),

@@ -49,6 +49,7 @@ class RunDataMiningJobTest extends TestCase
         $this->assertSame(60, $job->backoff);
         $this->assertSame('datamining-run:1', $job->uniqueId());
         $this->assertGreaterThanOrEqual(60, $job->uniqueFor());
+        $this->assertSame(3600, $job->uniqueFor());
         $this->assertNotEmpty(
             (new \ReflectionClass(RunDataMiningJob::class))->getAttributes(FailOnTimeout::class),
             'Job harus fail-on-timeout agar run ditandai gagal saat worker timeout.',

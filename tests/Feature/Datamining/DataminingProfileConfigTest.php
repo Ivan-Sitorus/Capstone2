@@ -88,6 +88,19 @@ class DataminingProfileConfigTest extends TestCase
         $this->assertFalse(config('datamining.profiles.android.job_enabled'));
     }
 
+    public function test_job_caps_vercel_timeout_even_if_profile_config_is_misconfigured(): void
+    {
+        config([
+            'profiles.active' => Profile::Vercel->value,
+            'datamining.profiles.vercel.timeout' => 900,
+        ]);
+
+        $job = new RunDataMiningJob(1, 'datamining:test');
+
+        $this->assertSame(780, $job->timeout);
+        $this->assertLessThanOrEqual(780, $job->timeout);
+    }
+
     /**
      * Muat file config langsung dengan environment yang dikontrol test,
      * sehingga nilai turunan APP_PROFILE bisa diverifikasi tanpa boot ulang.
