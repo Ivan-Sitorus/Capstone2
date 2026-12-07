@@ -5,9 +5,15 @@
          colors="true"
 >
     <!--
-        Focused test runner for local/CI checks that must not touch the shared
-        PostgreSQL test database. Example:
-            vendor/bin/phpunit -c phpunit.sqlite.xml tests/Feature/About
+        Legacy alias of phpunit.memory.xml (in-memory SQLite).
+
+        composer's test:sqlite script still targets this filename and P1-11's
+        baseline commands reference it, so the file is retained. New commands
+        should use phpunit.memory.xml. Keep the <php> block identical to
+        phpunit.memory.xml.
+
+        Example:
+            vendor/bin/phpunit -c phpunit.sqlite.xml
     -->
     <testsuites>
         <testsuite name="Unit">
@@ -29,12 +35,12 @@
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
         <env name="DB_CONNECTION" value="sqlite" force="true"/>
         <env name="DB_DATABASE" value=":memory:" force="true"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

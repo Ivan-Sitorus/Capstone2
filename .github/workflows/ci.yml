@@ -5,6 +5,9 @@ on:
     branches: [main, master, MinePOS]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Nightly at 01:00 Asia/Jakarta (18:00 UTC).
+    - cron: '0 18 * * *'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -14,37 +17,29 @@ permissions:
   contents: read
 
 env:
-  PHP_VERSION: '8.5'
+  # NativePHP 4.2.2 bundles PHP 8.4.28; composer.json pins config.platform to it.
+  PHP_VERSION: '8.4'
   NODE_VERSION: '24'
   # pip-audit/semgrep only read lockfiles and run on the runner's Python.
   PYTHON_SECURITY_VERSION: '3.13'
 
 jobs:
-  php-pgsql:
-    name: PHP tests (PostgreSQL)
+  php-sqlite:
+    name: PHP ${{ matrix.php }} SQLite (file)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    services:
-      pgsql:
-        image: postgres:18
-        env:
-          POSTGRES_DB: minepos_testing
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres -d minepos_testing"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
     steps:
       - uses: actions/checkout@v4
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ env.PHP_VERSION }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_pgsql, pdo_mysql, pdo_sqlite, sqlite3
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
           tools: composer:v2
           coverage: none
 
@@ -54,8 +49,8 @@ jobs:
           path: |
             ~/.cache/composer/files
             ~/.composer/cache/files
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: composer-${{ runner.os }}-
+          key: composer-${{ runner.os }}-php-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php-${{ matrix.php }}-
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
@@ -64,90 +59,87 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate --ansi
-          mkdir -p .omo/evidence/testing/ci
+          mkdir -p database .omo/evidence/testing/ci
+          touch database/testing.sqlite
 
-      - name: Run PHPUnit
-        run: php artisan test --log-junit .omo/evidence/testing/ci/phpunit-pgsql.xml
+      - name: Run PHPUnit (file-backed SQLite, WAL)
+        run: >-
+          php vendor/bin/phpunit
+          --configuration=phpunit.xml
+          --log-junit=.omo/evidence/testing/ci/phpunit-sqlite-${{ matrix.php }}.xml
 
-      - name: Upload PHPUnit report
+      # The quick in-memory subset runs on the platform-target PHP 8.4 leg only.
+      - name: Run PHPUnit (memory subset)
+        if: matrix.php == '8.4'
+        run: >-
+          php vendor/bin/phpunit
+          --configuration=phpunit.memory.xml
+          --log-junit=.omo/evidence/testing/ci/phpunit-memory.xml
+
+      # composer test:sqlite and P1-11 baseline commands still target the legacy
+      # filename; prove it stays parseable without running the suite twice.
+      - name: Check legacy memory config
+        if: matrix.php == '8.4'
+        run: php vendor/bin/phpunit --configuration=phpunit.sqlite.xml --list-tests > /dev/null
+
+      - name: Upload PHPUnit reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phpunit-pgsql
-          path: .omo/evidence/testing/ci/phpunit-pgsql.xml
+          name: phpunit-sqlite-${{ matrix.php }}
+          path: .omo/evidence/testing/ci/phpunit-*.xml
           if-no-files-found: ignore
 
-  php-database-matrix:
-    name: PHP tests (${{ matrix.database }})
+  static:
+    name: Static analysis
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - database: sqlite
-            connection: sqlite
-          - database: mysql
-            connection: mysql
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: minepos_testing
-          MYSQL_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=15
-    env:
-      DB_CONNECTION: ${{ matrix.connection }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Legacy name guard
+        run: bash tools/check-legacy-names.sh
+
+      - name: Stale test guard
+        run: bash tools/check-tests.sh
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_pgsql, pdo_mysql, pdo_sqlite, sqlite3
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
           tools: composer:v2
           coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/composer/files
+            ~/.composer/cache/files
+          key: composer-${{ runner.os }}-php-${{ env.PHP_VERSION }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php-${{ env.PHP_VERSION }}-
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Prepare application
-        run: |
-          cp .env.example .env
-          php artisan key:generate --ansi
-          mkdir -p .omo/evidence/testing/ci
+      - name: Validate Composer manifest and lock
+        run: composer validate --no-check-publish --no-interaction
 
-      # phpunit.xml marks DB_* as force="true"; rewrite only the generated
-      # copy in the runner so the same test suite can target SQLite/MySQL.
-      - name: Point PHPUnit at ${{ matrix.database }}
-        run: |
-          if [ "${{ matrix.database }}" = "sqlite" ]; then
-            sed -i 's#value="minepos_testing"#value=":memory:"#' phpunit.xml
-          else
-            sed -i 's#value="pgsql"#value="127.0.0.1"#' phpunit.xml
-            sed -i 's#value="5432"#value="3306"#' phpunit.xml
-            sed -i 's#value="postgres"#value="root"#g' phpunit.xml
-          fi
+      - name: Pint (code style)
+        run: vendor/bin/pint --test
 
-      - name: Run PHPUnit
-        run: php artisan test --log-junit .omo/evidence/testing/ci/phpunit-${{ matrix.database }}.xml
-
-      - name: Upload PHPUnit report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: phpunit-${{ matrix.database }}
-          path: .omo/evidence/testing/ci/phpunit-${{ matrix.database }}.xml
-          if-no-files-found: ignore
+      # phpstan.neon + full-app level 6 baseline lands with the static-analysis
+      # task; until then analyse the modernization core at level 0.
+      - name: PHPStan
+        run: >-
+          vendor/bin/phpstan analyse
+          app/Support app/Services app/Profiles app/Console
+          --no-progress --level=0 --memory-limit=1G
 
   node:
     name: Node lint and build
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -169,6 +161,7 @@ jobs:
 
   python:
     name: Python parity tests (3.15.1)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     container:
       image: python:3.15.1-slim
@@ -206,40 +199,6 @@ jobs:
           name: pytest
           path: .omo/evidence/testing/ci/pytest.xml
           if-no-files-found: ignore
-
-  static:
-    name: Static analysis
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Legacy name guard
-        run: bash tools/check-legacy-names.sh
-
-      - name: Stale test guard
-        run: bash tools/check-tests.sh
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ env.PHP_VERSION }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_pgsql, pdo_mysql, pdo_sqlite, sqlite3
-          tools: composer:v2
-          coverage: none
-
-      - name: Install Composer dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: Pint (code style)
-        run: vendor/bin/pint --test
-
-      - name: PHPStan / Larastan (when installed)
-        run: |
-          if [ -f vendor/bin/phpstan ]; then
-            vendor/bin/phpstan analyse --no-progress
-          else
-            echo "::notice::PHPStan/Larastan is not installed; static analysis skipped."
-          fi
 
   security:
     name: Security and dependency scans
@@ -311,6 +270,89 @@ jobs:
         with:
           name: semgrep
           path: semgrep.sarif
+          if-no-files-found: ignore
+
+  turso:
+    name: Turso contract (nightly/manual)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # Never commit Turso credentials: they come from repository secrets only.
+      # The job stays green-but-BLOCKED until both secrets and the P1-14 driver
+      # are present; it never reports PASS without running the contract.
+      - name: Check Turso prerequisites
+        id: turso
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          enabled=true
+
+          if [ -z "$TURSO_DATABASE_URL" ] || [ -z "$TURSO_AUTH_TOKEN" ]; then
+            echo "::warning::TURSO_DATABASE_URL/TURSO_AUTH_TOKEN are not configured; Turso contract is BLOCKED, not PASS."
+            enabled=false
+          fi
+
+          if ! php -m | grep -qi '^libsql$'; then
+            echo "::warning::libsql PHP extension is missing (P1-14); Turso contract is BLOCKED, not PASS."
+            enabled=false
+          fi
+
+          if ! composer show tursodatabase/turso-driver-laravel >/dev/null 2>&1; then
+            echo "::warning::tursodatabase/turso-driver-laravel is not installed (P1-14); Turso contract is BLOCKED, not PASS."
+            enabled=false
+          fi
+
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
+          if [ "$enabled" = "false" ]; then
+            {
+              echo "### Turso contract: BLOCKED"
+              echo "Missing secrets and/or the libsql driver/extension. No contract result is claimed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Migrate fresh against Turso
+        if: steps.turso.outputs.enabled == 'true'
+        env:
+          DB_CONNECTION: libsql
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          php artisan migrate:fresh --force
+
+      - name: Run Turso contract tests
+        if: steps.turso.outputs.enabled == 'true'
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          mkdir -p .omo/evidence/testing/ci
+          php vendor/bin/phpunit \
+            --configuration=phpunit.turso.xml \
+            --log-junit=.omo/evidence/testing/ci/phpunit-turso.xml
+
+      - name: Upload Turso report
+        if: always() && steps.turso.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phpunit-turso
+          path: .omo/evidence/testing/ci/phpunit-turso.xml
           if-no-files-found: ignore
 
   # Optional/manual container scan. Enable from the Actions tab or on release.
