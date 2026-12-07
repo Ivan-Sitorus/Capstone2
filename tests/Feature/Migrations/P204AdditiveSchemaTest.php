@@ -8,9 +8,10 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * P2-04/P2-11: additive schema for public ids, terminal identity, rate limits,
- * audit events, idempotency keys, schema version, case-insensitive email, and
- * the unique public_id indexes added by P2-11.
+ * P2-04/P2-11/P9-02: additive schema for public ids, terminal identity, rate
+ * limits, audit events, idempotency keys, schema version, case-insensitive
+ * email, the unique public_id indexes added by P2-11, and the recovery-code
+ * expiry column added by P9-02.
  *
  * These tests migrate a temporary SQLite file; they do not use seeders and do
  * not write any data except the two users needed to prove the unique index.
@@ -46,6 +47,8 @@ class P204AdditiveSchemaTest extends TestCase
 
     private const P211_MIGRATION = '2026_12_07_000005_add_unique_public_id_indexes';
 
+    private const P902_MIGRATION = '2026_12_07_000006_add_expires_at_to_password_recovery_codes_table';
+
     private ?string $databasePath = null;
 
     protected function tearDown(): void
@@ -75,7 +78,7 @@ class P204AdditiveSchemaTest extends TestCase
 
         $expected = $this->activeMigrationNames();
 
-        $this->assertCount(28, $expected);
+        $this->assertCount(29, $expected);
         $this->assertSame($expected, $applied);
         $this->assertCount(23, array_filter(
             $applied,
@@ -325,12 +328,13 @@ class P204AdditiveSchemaTest extends TestCase
     {
         $this->migrateFresh();
 
-        // Four additive migrations own the public_id schema: P2-04 adds the
-        // nullable columns and non-unique indexes, P2-11 adds the unique ones.
-        // All four must roll back before every public_id artifact is gone.
+        // Five additive migrations sit above the baseline: P2-04 adds the
+        // nullable public_id columns and non-unique indexes, P2-11 adds the
+        // unique ones, and P9-02 adds the recovery-code expiry column. All
+        // five must roll back before every public_id artifact is gone.
         $this->artisan('migrate:rollback', [
             '--database' => self::CONNECTION,
-            '--step' => count(self::P204_MIGRATIONS) + 1,
+            '--step' => count(self::P204_MIGRATIONS) + 2,
             '--force' => true,
         ])->assertExitCode(0);
 
@@ -341,12 +345,22 @@ class P204AdditiveSchemaTest extends TestCase
                 ->where('migration', self::P211_MIGRATION)
                 ->exists(),
         );
+        $this->assertFalse(
+            DB::connection(self::CONNECTION)->table('migrations')
+                ->where('migration', self::P902_MIGRATION)
+                ->exists(),
+        );
 
         foreach (self::PUBLIC_ID_TABLES as $table) {
             $this->assertFalse($schema->hasColumn($table, 'public_id'));
             $this->assertFalse($schema->hasIndex($table, $table.'_public_id_index'));
             $this->assertFalse($schema->hasIndex($table, $table.'_public_id_unique', 'unique'));
         }
+
+        $this->assertFalse($schema->hasColumn('password_recovery_codes', 'expires_at'));
+        $this->assertFalse(
+            $schema->hasIndex('password_recovery_codes', 'password_recovery_codes_user_id_expires_at_index'),
+        );
 
         $this->assertFalse($schema->hasColumn('orders', 'terminal_code'));
         $this->assertFalse($schema->hasColumn('orders', 'device_id'));
@@ -376,6 +390,10 @@ class P204AdditiveSchemaTest extends TestCase
         $this->assertTrue($schema->hasTable('audit_events'));
         $this->assertTrue($schema->hasColumn('app_settings', 'schema_version'));
         $this->assertTrue($schema->hasIndex('users', 'users_email_lower_unique', 'unique'));
+        $this->assertTrue($schema->hasColumn('password_recovery_codes', 'expires_at'));
+        $this->assertTrue(
+            $schema->hasIndex('password_recovery_codes', 'password_recovery_codes_user_id_expires_at_index'),
+        );
     }
 
     private function migrateFresh(): void

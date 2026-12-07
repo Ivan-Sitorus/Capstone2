@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * P2-01/P2-03/P2-11: fresh databases must run the 23 create-only baseline
- * migrations plus the five additive schema migrations, and never the archived
- * data migrations.
+ * P2-01/P2-03/P2-11/P9-02: fresh databases must run the 23 create-only
+ * baseline migrations plus the six additive schema migrations, and never the
+ * archived data migrations.
  */
 class CreateOnlyMigrationsTest extends TestCase
 {
@@ -17,9 +17,9 @@ class CreateOnlyMigrationsTest extends TestCase
 
     private const ADDITIVE_MIGRATION = '2026_12_07_000001_add_missing_foreign_key_and_filament_query_indexes';
 
-    private const PREVIOUS_ADDITIVE_MIGRATION = '2026_12_07_000004_add_schema_version_and_case_insensitive_email_index';
+    private const PREVIOUS_ADDITIVE_MIGRATION = '2026_12_07_000005_add_unique_public_id_indexes';
 
-    private const LATEST_ADDITIVE_MIGRATION = '2026_12_07_000005_add_unique_public_id_indexes';
+    private const LATEST_ADDITIVE_MIGRATION = '2026_12_07_000006_add_expires_at_to_password_recovery_codes_table';
 
     /** @var list<string> */
     private const PUBLIC_ID_TABLES = [
@@ -84,7 +84,7 @@ class CreateOnlyMigrationsTest extends TestCase
             static fn (string $migration): bool => str_starts_with($migration, '2026_06_28_'),
         ));
 
-        $this->assertCount(28, $expected);
+        $this->assertCount(29, $expected);
         $this->assertSame($expected, $ran);
         $this->assertCount(23, $baseline);
         $this->assertContains(self::ADDITIVE_MIGRATION, $ran);
@@ -119,8 +119,9 @@ class CreateOnlyMigrationsTest extends TestCase
         ])->assertExitCode(0);
 
         // `--step=1` rolls back one migration, not one batch: the newest file
-        // is the P2-11 unique public_id migration, so the 23 baselines, the
-        // earlier additive migrations, and the P2-04 public_id columns remain.
+        // is the P9-02 recovery expiry migration, so the 23 baselines, the
+        // earlier additive migrations (including the P2-11 unique public_id
+        // indexes), and the P2-04 public_id columns remain.
         $schema = Schema::connection(self::CONNECTION);
         $connection = DB::connection(self::CONNECTION);
 
@@ -136,18 +137,23 @@ class CreateOnlyMigrationsTest extends TestCase
                 ->exists(),
         );
 
+        $this->assertFalse($schema->hasColumn('password_recovery_codes', 'expires_at'));
+        $this->assertFalse(
+            $schema->hasIndex('password_recovery_codes', 'password_recovery_codes_user_id_expires_at_index'),
+        );
+
         foreach (self::PUBLIC_ID_TABLES as $table) {
-            $this->assertFalse(
+            $this->assertTrue(
                 $schema->hasIndex($table, $table.'_public_id_unique', 'unique'),
-                "{$table}.{$table}_public_id_unique must be dropped by the P2-11 rollback",
+                "{$table}.{$table}_public_id_unique from P2-11 must survive the P9-02 rollback",
             );
             $this->assertTrue(
                 $schema->hasIndex($table, $table.'_public_id_index'),
-                "{$table}.{$table}_public_id_index from P2-04 must survive the P2-11 rollback",
+                "{$table}.{$table}_public_id_index from P2-04 must survive the P9-02 rollback",
             );
             $this->assertTrue(
                 $schema->hasColumn($table, 'public_id'),
-                "{$table}.public_id from P2-04 must survive the P2-11 rollback",
+                "{$table}.public_id from P2-04 must survive the P9-02 rollback",
             );
         }
 
@@ -179,6 +185,10 @@ class CreateOnlyMigrationsTest extends TestCase
         $this->assertTrue($schema->hasIndex('menus', 'menus_category_id_index'));
         $this->assertTrue($schema->hasIndex('users', 'users_email_lower_unique', 'unique'));
         $this->assertTrue($schema->hasColumn('app_settings', 'schema_version'));
+        $this->assertTrue($schema->hasColumn('password_recovery_codes', 'expires_at'));
+        $this->assertTrue(
+            $schema->hasIndex('password_recovery_codes', 'password_recovery_codes_user_id_expires_at_index'),
+        );
     }
 
     private function useTempSqliteDatabase(): void
