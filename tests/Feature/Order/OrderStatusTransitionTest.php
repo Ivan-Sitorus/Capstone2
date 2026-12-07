@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Order;
 
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\QrisStatus;
 use App\Http\Controllers\Cashier\CashierOrderController;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\User;
 use App\Services\InventoryService;
 use App\Services\OrderProcessingService;
@@ -107,5 +110,131 @@ class OrderStatusTransitionTest extends TestCase
             ->assertJson(['message' => 'Status diperbarui.']);
 
         $this->assertSame('processing', $order->fresh()->status->value);
+    }
+
+    public function test_pending_order_cannot_jump_directly_to_completed(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder();
+
+        $this->actingAs($cashier)
+            ->patch(route('kasir.order.update-status', $order), ['status' => 'completed'])
+            ->assertStatus(409)
+            ->assertJson(['message' => 'Transisi status tidak valid.']);
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+    }
+
+    public function test_unsupported_status_value_is_rejected_as_validation_error(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder();
+
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.update-status', $order), ['status' => 'cancelled'])
+            ->assertStatus(422);
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+    }
+
+    public function test_completed_order_cannot_be_cancelled_over_http(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder(['status' => OrderStatus::Completed->value]);
+
+        $this->actingAs($cashier)
+            ->patch(route('kasir.order.cancel', $order), ['reason' => 'Terlambat'])
+            ->assertStatus(409)
+            ->assertJson(['message' => 'Pesanan ini tidak dapat dibatalkan.']);
+
+        $this->assertSame(OrderStatus::Completed, $order->fresh()->status);
+    }
+
+    public function test_unpaid_pay_later_order_cannot_be_completed_over_http(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Unpaid->value,
+            'payment_method' => PaymentMethod::PayLater->value,
+            'total_amount' => 50000,
+        ]);
+
+        $this->actingAs($cashier)
+            ->patch(route('kasir.order.update-status', $order), ['status' => 'completed'])
+            ->assertStatus(409)
+            ->assertJson(['message' => 'Pesanan belum lunas. Konfirmasi pembayaran terlebih dahulu.']);
+
+        $this->assertSame(OrderStatus::Unpaid, $order->fresh()->status);
+    }
+
+    public function test_pay_later_with_payment_cannot_be_cancelled_over_http(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Unpaid->value,
+            'payment_method' => PaymentMethod::PayLater->value,
+            'total_amount' => 50000,
+        ]);
+
+        OrderPayment::create([
+            'order_id' => $order->id,
+            'amount' => 10000,
+            'payment_method' => PaymentMethod::Cash->value,
+            'payment_date' => now(),
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $this->actingAs($cashier)
+            ->patch(route('kasir.order.cancel', $order), ['reason' => 'Batal'])
+            ->assertStatus(409)
+            ->assertJson([
+                'message' => 'Piutang ini sudah memiliki pembayaran. Hubungi admin untuk membatalkan pembayaran.',
+            ]);
+
+        $this->assertSame(OrderStatus::Unpaid, $order->fresh()->status);
+    }
+
+    public function test_confirm_cash_with_a_non_cash_order_is_unprocessable(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder(['payment_method' => PaymentMethod::Qris->value]);
+
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.confirm-cash', $order))
+            ->assertStatus(422)
+            ->assertJson(['message' => 'Metode pembayaran tidak sesuai.']);
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+    }
+
+    public function test_qris_reject_requires_a_reason(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder([
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+        ]);
+
+        $this->actingAs($cashier)
+            ->postJson(route('kasir.order.qris.reject', $order), [])
+            ->assertStatus(422);
+
+        $this->assertSame(QrisStatus::ProofSubmitted, $order->fresh()->qris_status);
+    }
+
+    public function test_qris_accept_rejects_an_order_whose_proof_is_not_in_review(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder([
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::Rejected->value,
+        ]);
+
+        $this->actingAs($cashier)
+            ->postJson(route('kasir.order.qris.accept', $order))
+            ->assertStatus(409)
+            ->assertJson(['message' => 'Bukti QRIS tidak dalam status review.']);
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
     }
 }

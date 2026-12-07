@@ -10,6 +10,7 @@ use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\OrderProcessingService;
+use App\Services\Orders\OrderTransitionException;
 use App\Services\ReceivableService;
 use App\Support\Feature;
 use Illuminate\Http\JsonResponse;
@@ -62,26 +63,12 @@ class CashierOrderController extends Controller
 
     public function cancel(Request $request, Order $order): JsonResponse
     {
-        if (in_array($order->status, [OrderStatus::Completed, OrderStatus::Cancelled])) {
-            return response()->json(['message' => 'Pesanan ini tidak dapat dibatalkan.'], 409);
-        }
+        $validated = $request->validate(['reason' => 'nullable|string|max:255']);
 
-        $request->validate(['reason' => 'nullable|string|max:255']);
-
-        // Pesanan utang yang sudah menerima pembayaran tidak boleh dibatalkan
-        // kasir: uang sudah masuk dan hanya admin yang dapat melakukan void.
-        if ($order->payment_method === PaymentMethod::PayLater && $order->paid_amount > 0) {
-            return response()->json([
-                'message' => 'Piutang ini sudah memiliki pembayaran. Hubungi admin untuk membatalkan pembayaran.',
-            ], 409);
-        }
-
-        // Update bersyarat berdasarkan status yang baru dibaca: jika kasir lain
-        // memproses pesanan di antaranya, update ini mengenai 0 baris dan kita
-        // menolak membatalkan pesanan yang sudah mulai disiapkan. Reservation
-        // aktif dilepas di transaksi yang sama agar stok langsung bisa dijual.
-        if (! $this->orderProcessingService->cancel($order, $request->reason)) {
-            return response()->json(['message' => 'Pesanan sudah diproses oleh kasir lain.'], 409);
+        try {
+            $this->orderProcessingService->cancel($order, $validated['reason'] ?? null);
+        } catch (OrderTransitionException $e) {
+            return $this->transitionFailure($e);
         }
 
         return response()->json(['message' => 'Pesanan dibatalkan.']);
@@ -89,38 +76,19 @@ class CashierOrderController extends Controller
 
     public function updateStatus(Request $request, Order $order): JsonResponse
     {
-        $request->validate(['status' => 'required|string|in:processing,completed']);
-
-        $currentStatus = $order->status->value;
-
-        $validTransitions = [
-            OrderStatus::Pending->value => OrderStatus::Processing->value,
-            OrderStatus::Processing->value => OrderStatus::Completed->value,
-        ];
-
-        $allowed = $validTransitions[$currentStatus] ?? null;
-        if (! $allowed || $allowed !== $request->status) {
-            return response()->json(['message' => 'Transisi status tidak valid.'], 409);
-        }
-
-        if ($request->status === OrderStatus::Completed->value && $order->payment_method === PaymentMethod::PayLater) {
-            return response()->json(['message' => 'Pesanan belum lunas. Konfirmasi pembayaran terlebih dahulu.'], 409);
-        }
+        $validated = $request->validate(['status' => 'required|string|in:processing,completed']);
 
         try {
-            // Transisi terjaga ada di OrderProcessingService: hanya update bila
-            // status tersimpan masih sama dengan yang dibaca kasir ini.
-            $updated = $request->status === OrderStatus::Processing->value
-                ? $this->orderProcessingService->startProcessing($order)
-                : $this->orderProcessingService->completeProcessing($order);
+            $this->orderProcessingService->transition(
+                $order,
+                OrderStatus::from($validated['status']),
+            );
+        } catch (OrderTransitionException $e) {
+            return $this->transitionFailure($e);
         } catch (InsufficientStockException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => 'Gagal memproses pesanan: '.$e->getMessage()], 500);
-        }
-
-        if (! $updated) {
-            return response()->json(['message' => 'Pesanan sudah diproses oleh kasir lain.'], 409);
         }
 
         return response()->json(['message' => 'Status diperbarui.']);
@@ -156,14 +124,12 @@ class CashierOrderController extends Controller
 
     public function confirmCash(Order $order): JsonResponse|RedirectResponse
     {
-        if ($order->status !== OrderStatus::Pending || $order->payment_method !== PaymentMethod::Cash) {
-            return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
-        }
-
         try {
             return response()->json($this->orderProcessingService->confirmCash($order));
         } catch (InsufficientStockException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
+        } catch (OrderTransitionException $e) {
+            return $this->transitionFailure($e);
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -176,10 +142,6 @@ class CashierOrderController extends Controller
      */
     public function acceptQrisProof(Order $order): JsonResponse|RedirectResponse
     {
-        if ($order->status !== OrderStatus::Pending || $order->payment_method !== PaymentMethod::Qris) {
-            return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
-        }
-
         // Saat fitur bukti QRIS dimatikan, penerimaan bukti ditutup. Penerimaan
         // tanpa bukti tetap dibuka agar pembayaran QRIS tidak ikut mati.
         if ($order->qris_status === QrisStatus::ProofSubmitted && ! Feature::enabled('qris_proof')) {
@@ -187,17 +149,13 @@ class CashierOrderController extends Controller
         }
 
         try {
-            if ($order->qris_status === QrisStatus::ProofSubmitted) {
-                $this->orderProcessingService->acceptQrisProof($order);
-            } elseif ($order->qris_status === null && $order->payment_proof === null) {
-                $this->orderProcessingService->acceptQrisWithoutProof($order);
-            } else {
-                return response()->json(['message' => 'Bukti QRIS tidak dalam status review.'], 409);
-            }
+            $this->orderProcessingService->acceptQris($order);
 
             return response()->json(['message' => 'Pembayaran QRIS diterima. Pesanan diproses.']);
         } catch (InsufficientStockException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
+        } catch (OrderTransitionException $e) {
+            return $this->transitionFailure($e);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         }
@@ -205,19 +163,17 @@ class CashierOrderController extends Controller
 
     public function rejectQrisProof(Request $request, Order $order): JsonResponse
     {
-        if ($order->qris_status !== QrisStatus::ProofSubmitted) {
-            return response()->json(['message' => 'Bukti QRIS tidak dalam status review.'], 409);
-        }
-
-        $request->validate(['reason' => 'required|string|max:500']);
+        $validated = $request->validate(['reason' => 'required|string|max:500']);
 
         try {
-            $this->orderProcessingService->rejectQrisProof($order, $request->reason);
-
-            return response()->json(['message' => 'Bukti QRIS ditolak.']);
+            $this->orderProcessingService->rejectQrisProof($order, $validated['reason']);
+        } catch (OrderTransitionException $e) {
+            return $this->transitionFailure($e);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         }
+
+        return response()->json(['message' => 'Bukti QRIS ditolak.']);
     }
 
     /**
@@ -251,5 +207,18 @@ class CashierOrderController extends Controller
         }
 
         return response()->json(['wa_link' => $waLink]);
+    }
+
+    /**
+     * Pemetaan satu-satunya exception domain transisi ke HTTP: payload/metode
+     * yang tidak cocok menjadi 422, bentrok state (termasuk kalah balapan
+     * conditional update) menjadi 409.
+     */
+    private function transitionFailure(OrderTransitionException $exception): JsonResponse
+    {
+        return response()->json(
+            ['message' => $exception->getMessage()],
+            $exception->isUnprocessable() ? 422 : 409,
+        );
     }
 }

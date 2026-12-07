@@ -7,6 +7,7 @@ use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
 use App\Models\Concerns\HasPublicId;
+use App\Services\Orders\OrderStateMachine;
 use App\Support\CodeGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -283,29 +284,7 @@ class Order extends Model
 
     public function recalculatePaymentStatus(): void
     {
-        if ($this->payment_method !== PaymentMethod::PayLater) {
-            return;
-        }
-
-        // Pesanan batal tidak boleh berubah menjadi lunas hanya karena ada
-        // pembayaran lama yang belum di-void.
-        if ($this->status === OrderStatus::Cancelled) {
-            return;
-        }
-
-        $this->load('orderPayments');
-
-        $totalPaid = (float) $this->orderPayments->whereNull('voided_at')->sum('amount');
-
-        if ($totalPaid > (float) $this->total_amount) {
-            throw new RuntimeException('Total pembayaran melebihi harga pesanan.');
-        }
-
-        $this->status = $totalPaid >= (float) $this->total_amount
-            ? OrderStatus::Completed
-            : OrderStatus::Unpaid;
-
-        $this->saveQuietly();
+        OrderStateMachine::syncPayLaterStatus($this);
     }
 
     public function getReceiptUrlAttribute(): string
