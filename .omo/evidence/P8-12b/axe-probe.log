@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests\playwright\visual.spec.ts:429:13 › P8-12 visual regression › kasir-login @360px (3.6s)
+
+  1 passed (11.9s)

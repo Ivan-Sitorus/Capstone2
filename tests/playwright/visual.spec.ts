@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { AxeBuilder } from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { E2E_CASHIER_EMAIL, E2E_CASHIER_PASSWORD, E2E_DB_FILE } from './support/e2e-env';
 
 /**
- * P8-12 visual regression matrix.
+ * P8-12 visual regression + accessibility matrix.
  *
  * Eight representative surfaces x four viewport widths. Chromium-only:
  * PNG baselines are renderer/font dependent, so Firefox and WebKit runs are
- * explicitly skipped instead of being reported as passing.
+ * explicitly skipped instead of being reported as passing. The axe scan is
+ * also Chromium-only here; no cross-browser axe result is claimed.
  */
 const WIDTHS = [360, 768, 1024, 1440] as const;
 const VIEWPORT_HEIGHT = 900;
@@ -198,6 +200,55 @@ function sha256(buffer: Buffer): string {
     return createHash('sha256').update(buffer).digest('hex');
 }
 
+type AxeResults = Awaited<ReturnType<AxeBuilder['analyze']>>;
+type AxeViolation = AxeResults['violations'][number];
+type AxeNodeResult = AxeViolation['nodes'][number];
+
+interface AxeFinding {
+    id: string;
+    impact: string;
+    help: string;
+    /** Human-readable CSS selector(s) for every affected element. */
+    selectors: string[];
+    /** First affected element's outerHTML (truncated) for diagnosis. */
+    html: string;
+}
+
+function formatAxeTarget(target: AxeNodeResult['target']): string {
+    return target.map((selector) => (Array.isArray(selector) ? `[${selector.join(' >>> ')}]` : selector)).join(' ');
+}
+
+function summarizeAxeViolations(violations: AxeViolation[]): AxeFinding[] {
+    return violations.map((violation) => ({
+        id: violation.id,
+        impact: violation.impact ?? 'unknown',
+        help: violation.help,
+        selectors: violation.nodes.map((node) => formatAxeTarget(node.target)),
+        html: violation.nodes[0]?.html.slice(0, 300) ?? '',
+    }));
+}
+
+function formatAxeFindings(findings: AxeFinding[], label: string): string {
+    return findings
+        .map(
+            (finding) =>
+                `${label} [${finding.impact}] ${finding.id}: ${finding.help}\n` +
+                finding.selectors.map((selector) => `  selector: ${selector}`).join('\n') +
+                `\n  html: ${finding.html}`,
+        )
+        .join('\n');
+}
+
+/**
+ * Runs the full axe-core rule set (including WCAG 2.x A/AA and best-practice
+ * rules) against the settled page. The P8-12 acceptance gate is zero
+ * critical/serious violations; moderate/minor findings are reported as
+ * annotations for follow-up rather than silenced.
+ */
+async function axeScan(page: Page): Promise<AxeResults> {
+    return new AxeBuilder({ page }).analyze();
+}
+
 async function settlePage(page: Page): Promise<void> {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
@@ -235,9 +286,10 @@ async function settlePage(page: Page): Promise<void> {
 }
 
 /**
- * Static accessibility smoke, used because this repository has no axe-core
- * dependency (adding one would require editing package.json, outside P8-12's
- * allowed scope). It deliberately does not claim axe critical/serious parity.
+ * Cheap supplementary static accessibility checks (title, lang, duplicate
+ * ids, alt text, accessible names). The axe-core scan below is the P8-12
+ * acceptance gate; this function only catches regressions in those basics
+ * without depending on the axe payload.
  */
 async function staticAccessibilityViolations(page: Page): Promise<string[]> {
     return page.evaluate(() => {
@@ -410,7 +462,7 @@ test.describe('P8-12 visual regression', () => {
                 const violations = await staticAccessibilityViolations(page);
                 testInfo.annotations.push({
                     type: 'a11y-smoke',
-                    description: `${scenario.name} @${width}px: ${violations.length} static findings; axe-core not installed`,
+                    description: `${scenario.name} @${width}px: ${violations.length} static findings`,
                 });
                 expect(violations, `static accessibility smoke: ${scenario.name} @${width}px`).toEqual([]);
 
@@ -439,6 +491,45 @@ test.describe('P8-12 visual regression', () => {
                 });
 
                 await expect(page).toHaveScreenshot(snapshotName);
+
+                const axeResults = await axeScan(page);
+                const critical = summarizeAxeViolations(
+                    axeResults.violations.filter((violation) => violation.impact === 'critical'),
+                );
+                const serious = summarizeAxeViolations(
+                    axeResults.violations.filter((violation) => violation.impact === 'serious'),
+                );
+                const moderate = summarizeAxeViolations(
+                    axeResults.violations.filter((violation) => violation.impact === 'moderate'),
+                );
+                const minor = summarizeAxeViolations(
+                    axeResults.violations.filter((violation) => violation.impact === 'minor'),
+                );
+                const criticalOrSerious = [...critical, ...serious];
+
+                testInfo.annotations.push({
+                    type: 'axe-summary',
+                    description:
+                        `${scenario.name} @${width}px: ` +
+                        `${critical.length} critical, ${serious.length} serious, ` +
+                        `${moderate.length} moderate, ${minor.length} minor ` +
+                        `(${axeResults.violations.reduce((sum, violation) => sum + violation.nodes.length, 0)} nodes, ` +
+                        `${axeResults.passes.length} rules passed)`,
+                });
+
+                for (const finding of [...moderate, ...minor]) {
+                    testInfo.annotations.push({
+                        type: 'axe-report',
+                        description:
+                            `${scenario.name} @${width}px [${finding.impact}] ${finding.id}: ` +
+                            `${finding.help} -> ${finding.selectors.join(' | ')}`,
+                    });
+                }
+
+                expect(
+                    criticalOrSerious,
+                    formatAxeFindings(criticalOrSerious, `axe critical/serious: ${scenario.name} @${width}px`),
+                ).toEqual([]);
             });
         }
     }
