@@ -1,7 +1,8 @@
 """Forecast option rules, cache key, backtest, and API handler tests.
 
 Run with:  python -m pytest datamining/test_forecast_selection.py -q
-No database or Prophet fit is used here; the API handler is called directly.
+No database or Prophet fit is used here; the API handler is called directly
+with a small bounded dataset and the compute call is mocked.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from unittest import mock
 from fastapi import HTTPException
 from minepos_mining.api.routers import run as run_router
 from minepos_mining.pipelines.backtest import aggregate_backtests, summarize_holdout
-from minepos_mining.repositories import runs as run_store
 from minepos_mining.services import runner as run_service
 from minepos_mining.services.cache_key import build_cache_key
 from minepos_mining.services.selection import (
@@ -23,6 +23,34 @@ from minepos_mining.services.selection import (
     normalize_horizon_days,
     normalize_selection,
 )
+
+
+DATASET = {
+    "schema_version": 1,
+    "total_transactions": 2,
+    "rows": [
+        {"Tanggal": "2026-01-01", "Nama Item": "Kopi", "Jumlah": 2, "Keuntungan": 10000},
+        {"Tanggal": "2026-01-01", "Nama Item": "Roti", "Jumlah": 1, "Keuntungan": 5000},
+        {"Tanggal": "2026-01-02", "Nama Item": "Kopi", "Jumlah": 3, "Keuntungan": 15000},
+        {"Tanggal": "2026-01-02", "Nama Item": "Roti", "Jumlah": 2, "Keuntungan": 9000},
+    ],
+}
+
+RESULT = {
+    "payload_schema_version": 2,
+    "summary": {
+        "total_menu": 2,
+        "total_ingredients": None,
+        "best_k": None,
+        "silhouette_score": None,
+        "total_rules": None,
+        "total_transactions": 2,
+        "horizon_days": 7,
+    },
+    "tables": {},
+    "charts": {},
+    "warnings": [],
+}
 
 
 class SelectionRulesTest(unittest.TestCase):
@@ -151,70 +179,63 @@ class BacktestTest(unittest.TestCase):
         self.assertEqual(1.0, summary["mae"])
 
 
-
 class ApiOptionsTest(unittest.TestCase):
-    RUN_ROW = {"id": 7, "type": "prediction", "status": "running"}
-    RESULT = {"status": "success", "total_menu": 2}
-
     def _call(self, extra=None):
         body = {
             "run_id": 7,
             "type": "prediction",
             "date_from": "2026-01-01",
             "date_to": "2026-01-31",
+            "dataset": DATASET,
         }
         body.update(extra or {})
         response = mock.Mock()
         response.headers = {}
-        self.fetch = mock.Mock(return_value=dict(self.RUN_ROW))
-        with (
-            mock.patch.object(run_store, "fetch_run", self.fetch),
-            mock.patch.object(run_service, "run_pipeline_for", return_value=self.RESULT) as pipeline,
-            mock.patch.object(run_store, "update_run", return_value=True),
-        ):
+        with mock.patch.object(
+            run_service, "run_request", return_value=RESULT
+        ) as compute:
             result = run_router.run(response, body)
-        return result, response, pipeline
+        return result, response, compute
 
     def test_handler_passes_horizon_and_deduplicated_selection_to_pipeline(self):
-        result, response, pipeline = self._call(
+        result, response, compute = self._call(
             {"horizon_days": 7, "menu_ids": [3, 1, 3], "fingerprint": "fp"}
         )
 
-        self.assertEqual({"status": "ok", "run_id": 7}, result)
-        pipeline.assert_called_once_with(
-            "prediction",
-            "2026-01-01",
-            "2026-01-31",
-            horizon_days=7,
-            menu_ids=[3, 1],
-            ingredient_ids=[],
-        )
+        self.assertEqual({"status": "ok", "run_id": 7, "payload": RESULT}, result)
+        compute.assert_called_once()
+        args, kwargs = compute.call_args
+        self.assertEqual("prediction", args[0])
+        self.assertEqual("2026-01-01", args[2])
+        self.assertEqual("2026-01-31", args[3])
+        self.assertEqual(7, kwargs["horizon_days"])
+        self.assertEqual([3, 1], kwargs["menu_ids"])
+        self.assertEqual([], kwargs["ingredient_ids"])
         cache_key = response.headers["X-Datamining-Cache-Key"]
         self.assertIn("menus=1,3", cache_key)
         self.assertIn("days=7", cache_key)
         self.assertIn("fp", cache_key)
 
-    def test_handler_rejects_more_than_ten_selected_items_before_db(self):
+    def test_handler_rejects_more_than_ten_selected_items_before_pipeline(self):
         with self.assertRaises(HTTPException) as raised:
             self._call({"menu_ids": list(range(1, 12))})
         self.assertEqual(400, raised.exception.status_code)
-        self.fetch.assert_not_called()
 
-    def test_handler_rejects_invalid_horizon_before_db(self):
+    def test_handler_rejects_invalid_horizon_before_pipeline(self):
         with self.assertRaises(HTTPException) as raised:
             self._call({"horizon_days": 8})
         self.assertEqual(400, raised.exception.status_code)
-        self.fetch.assert_not_called()
 
-    def test_handler_rejects_mixed_item_kinds_before_db(self):
+    def test_handler_rejects_mixed_item_kinds_before_pipeline(self):
         with self.assertRaises(HTTPException) as raised:
             self._call({"menu_ids": [1], "ingredient_ids": [2]})
         self.assertEqual(400, raised.exception.status_code)
-        self.fetch.assert_not_called()
 
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    def test_handler_rejects_missing_dataset_before_pipeline(self):
+        with self.assertRaises(HTTPException) as raised:
+            self._call({"dataset": None})
+        self.assertEqual(400, raised.exception.status_code)
+        self.assertIn("dataset", str(raised.exception.detail))
 
 
 if __name__ == "__main__":

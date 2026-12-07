@@ -1,16 +1,16 @@
-"""Security regression tests for the FastAPI data-mining service.
+"""Security and stateless-contract tests for the FastAPI data-mining service.
 
 Run with:  python -m pytest datamining/test_api_security.py -q
 (unittest style needs PYTHONPATH=datamining/src)
 
-The database layer and pipelines are replaced with fakes, so the tests never
-open a connection and never run K-Means/Prophet.
+The tests never open a database connection. ``run_request`` is mocked except in
+the dedicated stateless pipeline test module, so no K-Means/Prophet fit is
+needed here.
 """
 
 import importlib
 import inspect
 import os
-import tempfile
 import time
 import unittest
 from unittest import mock
@@ -22,20 +22,42 @@ except ImportError:
 
 from minepos_mining import api as mining_api
 from minepos_mining.api.routers import run as run_router
-from minepos_mining.db import get_adapter as get_connection
-from minepos_mining.repositories import runs as run_store
 from minepos_mining.services import runner as run_service
 
 API_KEY = "test-secret-key"
 ALLOWED_ORIGIN = "https://admin.example.test"
+DATASET = {
+    "schema_version": 1,
+    "total_transactions": 2,
+    "rows": [
+        {"Tanggal": "2026-01-01", "Nama Item": "Kopi", "Jumlah": 2, "Keuntungan": 10000},
+        {"Tanggal": "2026-01-01", "Nama Item": "Roti", "Jumlah": 1, "Keuntungan": 5000},
+        {"Tanggal": "2026-01-02", "Nama Item": "Kopi", "Jumlah": 3, "Keuntungan": 15000},
+        {"Tanggal": "2026-01-02", "Nama Item": "Roti", "Jumlah": 2, "Keuntungan": 9000},
+    ],
+}
 RUN_BODY = {
     "run_id": 7,
     "type": "clustering",
     "date_from": "2026-01-01",
     "date_to": "2026-01-31",
+    "dataset": DATASET,
 }
-RUNNING_ROW = {"id": 7, "type": "clustering", "status": "running"}
-MINE_RESULT = {"status": "success", "total_menu": 2}
+RESULT = {
+    "payload_schema_version": 2,
+    "summary": {
+        "total_menu": 2,
+        "total_ingredients": None,
+        "best_k": 2,
+        "silhouette_score": 0.5,
+        "total_rules": None,
+        "total_transactions": 2,
+        "horizon_days": None,
+    },
+    "tables": {},
+    "charts": {},
+    "warnings": [],
+}
 
 
 class ApiSecurityTest(unittest.TestCase):
@@ -69,42 +91,39 @@ class ApiSecurityTest(unittest.TestCase):
         return TestClient(mining_api.app)
 
     def _post_run(self, body=None, headers=None):
-        return self.client.post("/run", json=RUN_BODY if body is None else body, headers=headers or {})
+        return self.client.post(
+            "/run", json=RUN_BODY if body is None else body, headers=headers or {}
+        )
 
-    def test_run_without_api_key_is_rejected_before_db_lookup(self):
-        with mock.patch.object(run_store, "fetch_run") as fetch:
+    def test_run_without_api_key_is_rejected_before_pipeline(self):
+        with mock.patch.object(run_service, "run_request") as compute:
             response = self._post_run()
 
         self.assertEqual(401, response.status_code)
-        fetch.assert_not_called()
+        compute.assert_not_called()
 
     def test_run_with_wrong_api_key_is_forbidden(self):
-        with mock.patch.object(run_store, "fetch_run") as fetch:
+        with mock.patch.object(run_service, "run_request") as compute:
             response = self._post_run(headers={"X-API-Key": "wrong-key"})
 
         self.assertEqual(403, response.status_code)
-        fetch.assert_not_called()
+        compute.assert_not_called()
 
-    def test_run_accepts_bearer_token(self):
-        with (
-            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
-            mock.patch.object(run_service, "run_pipeline_for", return_value=MINE_RESULT),
-            mock.patch.object(run_store, "update_run", return_value=True) as update,
-        ):
+    def test_run_accepts_bearer_token_and_returns_payload_v2(self):
+        with mock.patch.object(
+            run_service, "run_request", return_value=RESULT
+        ) as compute:
             response = self._post_run(headers={"Authorization": f"Bearer {API_KEY}"})
 
         self.assertEqual(200, response.status_code)
-        self.assertEqual({"status": "ok", "run_id": 7}, response.json())
-        update.assert_called_once_with(
-            7, "completed", payload=MINE_RESULT, expected_status="running"
+        self.assertEqual(
+            {"status": "ok", "run_id": 7, "payload": RESULT}, response.json()
         )
+        compute.assert_called_once()
+        self.assertIn("X-Datamining-Cache-Key", response.headers)
 
     def test_run_accepts_x_api_key_header(self):
-        with (
-            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
-            mock.patch.object(run_service, "run_pipeline_for", return_value=MINE_RESULT),
-            mock.patch.object(run_store, "update_run", return_value=True),
-        ):
+        with mock.patch.object(run_service, "run_request", return_value=RESULT):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
         self.assertEqual(200, response.status_code)
@@ -120,76 +139,64 @@ class ApiSecurityTest(unittest.TestCase):
         for bad_run_id in ("7", 7.0, True, None, 0, -1):
             with self.subTest(run_id=bad_run_id):
                 body = {**RUN_BODY, "run_id": bad_run_id}
-                with mock.patch.object(run_store, "fetch_run") as fetch:
-                    response = self._post_run(body=body, headers={"X-API-Key": API_KEY})
+                with mock.patch.object(run_service, "run_request") as compute:
+                    response = self._post_run(
+                        body=body, headers={"X-API-Key": API_KEY}
+                    )
 
                 self.assertEqual(400, response.status_code)
-                fetch.assert_not_called()
+                compute.assert_not_called()
 
-    def test_run_id_must_exist(self):
-        with mock.patch.object(run_store, "fetch_run", return_value=None):
-            response = self._post_run(headers={"X-API-Key": API_KEY})
-
-        self.assertEqual(404, response.status_code)
-
-    def test_run_type_must_match_stored_run(self):
-        stored = {**RUNNING_ROW, "type": "prediction"}
-        with (
-            mock.patch.object(run_store, "fetch_run", return_value=stored),
-            mock.patch.object(run_service, "run_pipeline_for") as pipeline,
-        ):
-            response = self._post_run(headers={"X-API-Key": API_KEY})
-
-        self.assertEqual(409, response.status_code)
-        pipeline.assert_not_called()
-
-    def test_completed_run_cannot_be_overwritten(self):
-        stored = {**RUNNING_ROW, "status": "completed"}
-        with (
-            mock.patch.object(run_store, "fetch_run", return_value=stored),
-            mock.patch.object(run_service, "run_pipeline_for") as pipeline,
-            mock.patch.object(run_store, "update_run") as update,
-        ):
-            response = self._post_run(headers={"X-API-Key": API_KEY})
-
-        self.assertEqual(409, response.status_code)
-        pipeline.assert_not_called()
-        update.assert_not_called()
-
-    def test_unknown_run_type_is_rejected_before_db_lookup(self):
+    def test_unknown_run_type_is_rejected_before_pipeline(self):
         body = {**RUN_BODY, "type": "drop-table"}
-        with mock.patch.object(run_store, "fetch_run") as fetch:
+        with mock.patch.object(run_service, "run_request") as compute:
             response = self._post_run(body=body, headers={"X-API-Key": API_KEY})
 
         self.assertEqual(400, response.status_code)
-        fetch.assert_not_called()
+        compute.assert_not_called()
 
-    def test_pipeline_failure_marks_run_failed(self):
-        with (
-            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
-            mock.patch.object(
-                run_service, "run_pipeline_for", side_effect=ValueError("Tidak ada data.")
-            ),
-            mock.patch.object(run_store, "update_run", return_value=True) as update,
+    def test_missing_dataset_is_rejected_before_pipeline(self):
+        body = {key: value for key, value in RUN_BODY.items() if key != "dataset"}
+        with mock.patch.object(run_service, "run_request") as compute:
+            response = self._post_run(body=body, headers={"X-API-Key": API_KEY})
+
+        self.assertEqual(400, response.status_code)
+        self.assertIn("dataset", response.json()["detail"])
+        compute.assert_not_called()
+
+    def test_dataset_over_row_cap_is_rejected_before_pipeline(self):
+        too_many = {
+            "schema_version": 1,
+            "rows": [
+                {
+                    "Tanggal": "2026-01-01",
+                    "Nama Item": "Kopi",
+                    "Jumlah": 1,
+                    "Keuntungan": 1000,
+                }
+            ]
+            * 20_001,
+        }
+        with mock.patch.object(run_service, "run_request") as compute:
+            response = self._post_run(
+                body={**RUN_BODY, "dataset": too_many},
+                headers={"X-API-Key": API_KEY},
+            )
+
+        self.assertEqual(400, response.status_code)
+        self.assertIn("20000", response.json()["detail"])
+        compute.assert_not_called()
+
+    def test_pipeline_failure_returns_actionable_422(self):
+        with mock.patch.object(
+            run_service,
+            "run_request",
+            side_effect=ValueError("Data terlalu sedikit: butuh minimal 3 hari transaksi."),
         ):
             response = self._post_run(headers={"X-API-Key": API_KEY})
 
-        self.assertEqual(200, response.status_code)
-        self.assertEqual("error", response.json()["status"])
-        self.assertEqual(7, response.json()["run_id"])
-        update.assert_called_once()
-        self.assertEqual("failed", update.call_args.args[1])
-        self.assertEqual("running", update.call_args.kwargs["expected_status"])
-
-    def test_update_race_returns_conflict(self):
-        with (
-            mock.patch.object(run_store, "fetch_run", return_value=dict(RUNNING_ROW)),
-            mock.patch.object(run_service, "run_pipeline_for", return_value=MINE_RESULT),
-            mock.patch.object(run_store, "update_run", return_value=False),
-        ):
-            response = self._post_run(headers={"X-API-Key": API_KEY})
-
-        self.assertEqual(409, response.status_code)
+        self.assertEqual(422, response.status_code)
+        self.assertIn("butuh minimal 3 hari", response.json()["detail"])
 
     def test_health_is_public_and_fast(self):
         started = time.monotonic()
@@ -235,65 +242,10 @@ class ApiSecurityTest(unittest.TestCase):
         )
 
         self.assertEqual(200, allowed.status_code)
-        self.assertEqual(ALLOWED_ORIGIN, allowed.headers.get("access-control-allow-origin"))
+        self.assertEqual(
+            ALLOWED_ORIGIN, allowed.headers.get("access-control-allow-origin")
+        )
         self.assertNotIn("access-control-allow-origin", blocked.headers)
-
-
-class RunStoreTest(unittest.TestCase):
-    """Run storage guards against a real throwaway SQLite database."""
-
-    def setUp(self):
-        self.tmpdir = tempfile.TemporaryDirectory()
-        self.db_path = os.path.join(self.tmpdir.name, "runs.sqlite")
-        self.env = mock.patch.dict(
-            os.environ,
-            {"DB_DRIVER": "sqlite", "DB_DATABASE": self.db_path},
-            clear=False,
-        )
-        self.env.start()
-        self.addCleanup(self.tmpdir.cleanup)
-        self.addCleanup(self.env.stop)
-        self._create_schema()
-
-    def _create_schema(self):
-        conn = get_connection()
-        try:
-            conn.execute(
-                """
-                CREATE TABLE datamining_runs (
-                    id INTEGER PRIMARY KEY,
-                    type TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    payload TEXT NULL,
-                    error TEXT NULL,
-                    updated_at TEXT NULL
-                )
-                """
-            )
-            conn.execute(
-                "INSERT INTO datamining_runs (id, type, status) VALUES (7, 'clustering', 'running')"
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-    def test_fetch_run_returns_stored_row(self):
-        row = run_store.fetch_run(7)
-
-        self.assertEqual({"id": 7, "type": "clustering", "status": "running"}, row)
-        self.assertIsNone(run_store.fetch_run(999))
-
-    def test_completed_run_is_not_overwritten_by_late_writer(self):
-        first = run_store.update_run(
-            7, "completed", payload={"n": 1}, expected_status="running"
-        )
-        second = run_store.update_run(
-            7, "completed", payload={"n": 2}, expected_status="running"
-        )
-
-        self.assertTrue(first)
-        self.assertFalse(second)
-        self.assertEqual("completed", run_store.fetch_run(7)["status"])
 
 
 if __name__ == "__main__":

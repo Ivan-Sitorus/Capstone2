@@ -1,0 +1,232 @@
+{
+  "payload_schema_version": 2,
+  "summary": {
+    "total_menu": null,
+    "total_ingredients": 6,
+    "best_k": 3,
+    "silhouette_score": 0.5245,
+    "total_rules": null,
+    "total_transactions": 600,
+    "horizon_days": null
+  },
+  "tables": {
+    "table_rows": [
+      {
+        "Klaster": 0,
+        "Nama Bahan Baku": "Bahan 03",
+        "Satuan": "gram",
+        "Total Penggunaan": 771.0
+      },
+      {
+        "Klaster": 0,
+        "Nama Bahan Baku": "Bahan 02",
+        "Satuan": "pcs",
+        "Total Penggunaan": 726.0
+      },
+      {
+        "Klaster": 1,
+        "Nama Bahan Baku": "Bahan 04",
+        "Satuan": "ml",
+        "Total Penggunaan": 972.0
+      },
+      {
+        "Klaster": 2,
+        "Nama Bahan Baku": "Bahan 00",
+        "Satuan": "gram",
+        "Total Penggunaan": 638.0
+      },
+      {
+        "Klaster": 2,
+        "Nama Bahan Baku": "Bahan 01",
+        "Satuan": "ml",
+        "Total Penggunaan": 562.0
+      },
+      {
+        "Klaster": 2,
+        "Nama Bahan Baku": "Bahan 05",
+        "Satuan": "pcs",
+        "Total Penggunaan": 543.0
+      }
+    ],
+    "rata_rata_table": [
+      {
+        "Klaster": 1,
+        "Rata-rata Jumlah Penggunaan": 972.0
+      },
+      {
+        "Klaster": 0,
+        "Rata-rata Jumlah Penggunaan": 748.5
+      },
+      {
+        "Klaster": 2,
+        "Rata-rata Jumlah Penggunaan": 581.0
+      }
+    ],
+    "clusters": [
+      {
+        "Klaster": 0,
+        "count": 2,
+        "total_usage": 1497.0,
+        "avg_usage": 748.5
+      },
+      {
+        "Klaster": 1,
+        "count": 1,
+        "total_usage": 972.0,
+        "avg_usage": 972.0
+      },
+      {
+        "Klaster": 2,
+        "count": 3,
+        "total_usage": 1743.0,
+        "avg_usage": 581.0
+      }
+    ],
+    "cluster_ingredients": [
+      {
+        "Klaster": 0,
+        "Nama Bahan Baku": "Bahan 03",
+        "Satuan": "gram",
+        "Jumlah": 771.0
+      },
+      {
+        "Klaster": 0,
+        "Nama Bahan Baku": "Bahan 02",
+        "Satuan": "pcs",
+        "Jumlah": 726.0
+      },
+      {
+        "Klaster": 1,
+        "Nama Bahan Baku": "Bahan 04",
+        "Satuan": "ml",
+        "Jumlah": 972.0
+      },
+      {
+        "Klaster": 2,
+        "Nama Bahan Baku": "Bahan 00",
+        "Satuan": "gram",
+        "Jumlah": 638.0
+      },
+      {
+        "Klaster": 2,
+        "Nama Bahan Baku": "Bahan 01",
+        "Satuan": "ml",
+        "Jumlah": 562.0
+      },
+      {
+        "Klaster": 2,
+        "Nama Bahan Baku": "Bahan 05",
+        "Satuan": "pcs",
+        "Jumlah": 543.0
+      }
+    ],
+    "preprocessing_logs": [
+      {
+        "detail": "Diagregasi per Tanggal × Bahan Baku. Baris: 253, bahan baku unik: 6.",
+        "tahap": "Agregasi Harian"
+      },
+      {
+        "detail": "Tanggal hilang diisi Jumlah_Digunakan=0. Total baris: 350.",
+        "tahap": "Lengkapi Tanggal Kosong"
+      },
+      {
+        "detail": "Total nilai outlier di-cap: 16 baris.",
+        "tahap": "Outlier IQR Capping (per Bahan Baku)"
+      },
+      {
+        "detail": "Outlier total agregat di-cap: 0 bahan baku.",
+        "tahap": "Outlier IQR Capping (Total Agregat)"
+      },
+      {
+        "detail": "MinMaxScaler diterapkan pada 6 bahan baku.",
+        "tahap": "Feature Scaling"
+      },
+      {
+        "detail": "K terbaik: 3 (Silhouette Score: 0.5245). Range K: 2–5.",
+        "tahap": "Penentuan K Optimal (Silhouette)"
+      },
+      {
+        "detail": "K-Means dijalankan: K=3, random_state=42, n_init=10.",
+        "tahap": "K-Means Clustering"
+      },
+      {
+        "detail": "Rata-rata jumlah penggunaan dihitung per klaster, diurutkan dari tertinggi ke terendah.",
+        "tahap": "Analisis Rata-rata per Klaster"
+      }
+    ]
+  },
+  "charts": {
+    "cluster_averages": {
+      "type": "bar",
+      "labels": [
+        "Klaster 1",
+        "Klaster 0",
+        "Klaster 2"
+      ],
+      "datasets": [
+        {
+          "label": "Rata-rata pemakaian",
+          "data": [
+            972.0,
+            748.5,
+            581.0
+          ],
+          "unit": "unit"
+        }
+      ],
+      "options": {
+        "responsive": true
+      }
+    },
+    "elbow": {
+      "type": "line",
+      "labels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "datasets": [
+        {
+          "label": "Inertia",
+          "data": [
+            0.213909,
+            0.032963,
+            0.006482,
+            0.000981
+          ]
+        }
+      ],
+      "options": {
+        "responsive": true
+      }
+    },
+    "silhouette_curve": {
+      "type": "line",
+      "labels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "datasets": [
+        {
+          "label": "Silhouette score",
+          "data": [
+            0.48831,
+            0.524499,
+            0.450048,
+            0.258333
+          ]
+        }
+      ],
+      "options": {
+        "responsive": true
+      }
+    }
+  },
+  "warnings": [
+    "Pengelompokan bergantung pada rentang tanggal dan pola data yang dipilih.",
+    "Payload hanya berisi data; grafik dirender dari chart spec JSON."
+  ]
+}

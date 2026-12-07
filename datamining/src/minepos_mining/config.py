@@ -1,7 +1,8 @@
-"""Environment configuration for the data-mining service.
+"""Environment configuration for the stateless data-mining service.
 
-The service is configured entirely from the environment so the same image runs
-against PostgreSQL, MySQL/TiDB, and SQLite and can be locked down per deploy.
+Only the shared API secret and the CORS allowlist are runtime configuration.
+There are no database settings: Laravel owns the database and sends a bounded
+dataset with each request.
 
 Side effects: reads environment variables; :func:`prepare_runtime` also loads a
 local ``.env`` file and silences library warnings once at startup.

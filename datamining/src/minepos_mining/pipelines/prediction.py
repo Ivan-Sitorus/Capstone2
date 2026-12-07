@@ -342,7 +342,7 @@ def run_prediction_pipeline(
     strict_items: bool = False,
 ) -> dict:
     """
-    Input  : DataFrame dari repositories.orders.fetch_order_data()
+    Input  : DataFrame dari dataset bounded yang dikirim Laravel
     Output : dict JSON untuk endpoint /prediction
 
     ``horizon_days`` is limited to 1–7 daily rows. ``strict_items`` turns a

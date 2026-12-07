@@ -1,21 +1,21 @@
-"""``POST /run`` — execute one queue row created by Laravel.
+"""``POST /run`` — stateless data-mining compute.
 
-Sync ``def`` on purpose: FastAPI runs it in the threadpool so a long Prophet
-fit never blocks the event loop or ``/health``.
+The body carries a bounded ``dataset`` supplied by Laravel. The handler
+validates it, runs one pipeline in the threadpool (sync ``def``), and returns
+the canonical payload v2. It never reads or writes a database row and never
+emits chart images/files.
 
-Side effects: reads POS tables, writes one ``datamining_runs`` row, and sets
-the ``X-Datamining-Cache-Key`` response header.
+Side effects: none.
 """
 
 from __future__ import annotations
 
-from typing import Optional, Union
+from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Response
 
-from ...repositories import runs
-from ...schemas.requests import as_text, parse_run_request
-from ...schemas.responses import RunAccepted, RunFailed
+from ...schemas.requests import parse_run_request
+from ...schemas.responses import RunAccepted
 from ...services import runner
 from ..dependencies import require_api_key
 
@@ -23,7 +23,10 @@ router = APIRouter()
 
 
 @router.post("/run", dependencies=[Depends(require_api_key)])
-def run(response: Response, payload: Optional[dict] = Body(default=None)) -> Union[RunAccepted, RunFailed]:
+def run(
+    response: Response,
+    payload: Optional[dict] = Body(default=None),
+) -> RunAccepted:
     try:
         request = parse_run_request(payload)
     except ValueError as exc:
@@ -31,43 +34,19 @@ def run(response: Response, payload: Optional[dict] = Body(default=None)) -> Uni
 
     response.headers["X-Datamining-Cache-Key"] = request.cache_key
 
-    run_row = runs.fetch_run(request.run_id)
-    if run_row is None:
-        raise HTTPException(status_code=404, detail="Run data mining tidak ditemukan.")
-
-    if as_text(run_row.get("type")) != request.run_type:
-        raise HTTPException(status_code=409, detail="Tipe run tidak sesuai dengan data run.")
-
-    if as_text(run_row.get("status")) != runs.RUN_STATUS_RUNNING:
-        raise HTTPException(status_code=409, detail="Run sudah diproses; hasil tidak boleh ditimpa.")
-
     try:
-        result = runner.run_pipeline_for(
+        result = runner.run_request(
             request.run_type,
+            request.dataset,
             request.date_from,
             request.date_to,
             horizon_days=request.horizon_days,
             menu_ids=request.menu_ids,
             ingredient_ids=request.ingredient_ids,
         )
-    except Exception as e:
-        runs.update_run(
-            request.run_id,
-            "failed",
-            error=str(e)[:2000],
-            expected_status=runs.RUN_STATUS_RUNNING,
-        )
-        return {"status": "error", "run_id": request.run_id, "message": str(e)}
+    except ValueError as exc:
+        # Data-sufficiency / dataset errors are actionable client errors; the
+        # Laravel job maps the message onto datamining_runs.error.
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    if not runs.update_run(
-        request.run_id,
-        "completed",
-        payload=result,
-        expected_status=runs.RUN_STATUS_RUNNING,
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="Run tidak lagi berstatus berjalan; hasil tidak disimpan.",
-        )
-
-    return {"status": "ok", "run_id": request.run_id}
+    return {"status": "ok", "run_id": request.run_id, "payload": result}

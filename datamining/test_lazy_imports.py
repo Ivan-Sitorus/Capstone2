@@ -22,9 +22,13 @@ HEAVY_MODULES = ("pandas", "numpy", "sklearn", "prophet", "mlxtend", "matplotlib
 
 _API_PROBE = """
 import json
-import resource
 import sys
 import time
+
+try:
+    import resource
+except ModuleNotFoundError:  # Windows CPython does not ship resource
+    resource = None
 
 started = time.perf_counter()
 import minepos_mining.api as api
@@ -38,7 +42,10 @@ print(json.dumps({
     "import_seconds": import_seconds,
     "health_seconds": health_seconds,
     "health": payload,
-    "rss_kb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+    "rss_kb": (
+        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        if resource is not None else 0
+    ),
     "heavy_loaded": [
         name for name in %r if name in sys.modules
     ],

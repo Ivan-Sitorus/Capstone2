@@ -2,7 +2,7 @@
 
 Endpoints:
   GET  /health  — cek status server (publik, tanpa I/O database)
-  POST /run     — jalankan pipeline untuk satu baris datamining_runs
+  POST /run     — hitung payload v2 dari dataset bounded yang dikirim Laravel
 
 Keamanan:
   POST /run wajib mengirim shared secret dari env DATAMINING_API_KEY lewat

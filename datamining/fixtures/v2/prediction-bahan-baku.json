@@ -1,0 +1,388 @@
+{
+  "payload_schema_version": 2,
+  "summary": {
+    "total_menu": null,
+    "total_ingredients": 6,
+    "best_k": null,
+    "silhouette_score": null,
+    "total_rules": null,
+    "total_transactions": 600,
+    "horizon_days": 2
+  },
+  "tables": {
+    "predictions": [
+      {
+        "nama_bahan_baku": "Bahan 00",
+        "satuan": "gram",
+        "mae": 11.31,
+        "rmse": 13.36,
+        "mape": 231.55,
+        "smape": 102.1,
+        "total_forecast": 32.5
+      },
+      {
+        "nama_bahan_baku": "Bahan 04",
+        "satuan": "ml",
+        "mae": 18.21,
+        "rmse": 25.16,
+        "mape": 83.38,
+        "smape": 163.58,
+        "total_forecast": 2.3
+      },
+      {
+        "nama_bahan_baku": "Bahan 05",
+        "satuan": "pcs",
+        "mae": 14.21,
+        "rmse": 15.28,
+        "mape": 310.65,
+        "smape": 140.48,
+        "total_forecast": 38.8
+      },
+      {
+        "nama_bahan_baku": "Bahan 01",
+        "satuan": "ml",
+        "mae": 9.37,
+        "rmse": 12.0,
+        "mape": 81.72,
+        "smape": 109.43,
+        "total_forecast": 11.6
+      },
+      {
+        "nama_bahan_baku": "Bahan 02",
+        "satuan": "pcs",
+        "mae": 10.42,
+        "rmse": 14.95,
+        "mape": 62.51,
+        "smape": 109.23,
+        "total_forecast": 16.5
+      },
+      {
+        "nama_bahan_baku": "Bahan 03",
+        "satuan": "gram",
+        "mae": 11.17,
+        "rmse": 12.65,
+        "mape": 201.97,
+        "smape": 97.0,
+        "total_forecast": 30.2
+      }
+    ],
+    "summary_table": [
+      {
+        "avg_per_day": 19.4,
+        "mae": 14.21,
+        "mape": 310.65,
+        "model": "Prophet",
+        "nama_bahan_baku": "Bahan 05",
+        "rmse": 15.28,
+        "satuan": "pcs",
+        "smape": 140.48,
+        "total_forecast": 38.8
+      },
+      {
+        "avg_per_day": 16.2,
+        "mae": 11.31,
+        "mape": 231.55,
+        "model": "Prophet",
+        "nama_bahan_baku": "Bahan 00",
+        "rmse": 13.36,
+        "satuan": "gram",
+        "smape": 102.1,
+        "total_forecast": 32.5
+      },
+      {
+        "avg_per_day": 15.1,
+        "mae": 11.17,
+        "mape": 201.97,
+        "model": "Prophet",
+        "nama_bahan_baku": "Bahan 03",
+        "rmse": 12.65,
+        "satuan": "gram",
+        "smape": 97.0,
+        "total_forecast": 30.2
+      },
+      {
+        "avg_per_day": 8.2,
+        "mae": 10.42,
+        "mape": 62.51,
+        "model": "Prophet",
+        "nama_bahan_baku": "Bahan 02",
+        "rmse": 14.95,
+        "satuan": "pcs",
+        "smape": 109.23,
+        "total_forecast": 16.5
+      },
+      {
+        "avg_per_day": 5.8,
+        "mae": 9.37,
+        "mape": 81.72,
+        "model": "Prophet",
+        "nama_bahan_baku": "Bahan 01",
+        "rmse": 12.0,
+        "satuan": "ml",
+        "smape": 109.43,
+        "total_forecast": 11.6
+      },
+      {
+        "avg_per_day": 1.1,
+        "mae": 18.21,
+        "mape": 83.38,
+        "model": "Prophet",
+        "nama_bahan_baku": "Bahan 04",
+        "rmse": 25.16,
+        "satuan": "ml",
+        "smape": 163.58,
+        "total_forecast": 2.3
+      }
+    ],
+    "feature_importance": [
+      {
+        "item": "Bahan 00",
+        "Weekday": 9.7173,
+        "Weekend": 12.625
+      },
+      {
+        "item": "Bahan 04",
+        "Weekday": 16.9137,
+        "Weekend": 14.4861
+      },
+      {
+        "item": "Bahan 05",
+        "Weekday": 9.0833,
+        "Weekend": 8.9444
+      },
+      {
+        "item": "Bahan 01",
+        "Weekday": 8.7887,
+        "Weekend": 10.6111
+      },
+      {
+        "item": "Bahan 02",
+        "Weekday": 10.9077,
+        "Weekend": 14.5694
+      },
+      {
+        "item": "Bahan 03",
+        "Weekday": 13.2857,
+        "Weekend": 11.8333
+      }
+    ],
+    "preprocessing_logs": [
+      {
+        "detail": "Diagregasi per Tanggal×Bahan_Baku. Baris: 253, bahan baku unik: 6.",
+        "tahap": "Agregasi Harian"
+      },
+      {
+        "detail": "Tanggal hilang diisi Jumlah=0. Total baris: 360.",
+        "tahap": "Lengkapi Tanggal Kosong"
+      },
+      {
+        "detail": "Total nilai outlier di-cap: 16 baris.",
+        "tahap": "Outlier IQR Capping"
+      }
+    ]
+  },
+  "charts": {
+    "all_items": {
+      "type": "line",
+      "labels": [
+        "2026-03-02",
+        "2026-03-03"
+      ],
+      "datasets": [
+        {
+          "label": "Bahan 00",
+          "data": [
+            13.5,
+            19.0
+          ],
+          "unit": "gram"
+        },
+        {
+          "label": "Bahan 04",
+          "data": [
+            2.3,
+            0.0
+          ],
+          "unit": "ml"
+        },
+        {
+          "label": "Bahan 05",
+          "data": [
+            23.7,
+            15.1
+          ],
+          "unit": "pcs"
+        },
+        {
+          "label": "Bahan 01",
+          "data": [
+            7.7,
+            3.9
+          ],
+          "unit": "ml"
+        },
+        {
+          "label": "Bahan 02",
+          "data": [
+            8.1,
+            8.4
+          ],
+          "unit": "pcs"
+        },
+        {
+          "label": "Bahan 03",
+          "data": [
+            19.0,
+            11.2
+          ],
+          "unit": "gram"
+        }
+      ],
+      "options": {
+        "responsive": true
+      }
+    },
+    "forecast_ingredients": {
+      "type": "line",
+      "labels": [
+        "2026-03-02",
+        "2026-03-03"
+      ],
+      "datasets": [
+        {
+          "label": "Bahan 00",
+          "data": [
+            13.5,
+            19.0
+          ],
+          "unit": "gram"
+        },
+        {
+          "label": "Bahan 04",
+          "data": [
+            2.3,
+            0.0
+          ],
+          "unit": "ml"
+        },
+        {
+          "label": "Bahan 05",
+          "data": [
+            23.7,
+            15.1
+          ],
+          "unit": "pcs"
+        },
+        {
+          "label": "Bahan 01",
+          "data": [
+            7.7,
+            3.9
+          ],
+          "unit": "ml"
+        },
+        {
+          "label": "Bahan 02",
+          "data": [
+            8.1,
+            8.4
+          ],
+          "unit": "pcs"
+        },
+        {
+          "label": "Bahan 03",
+          "data": [
+            19.0,
+            11.2
+          ],
+          "unit": "gram"
+        }
+      ],
+      "options": {
+        "responsive": true
+      }
+    },
+    "feature_importance": {
+      "type": "bar",
+      "labels": [
+        "Bahan 00",
+        "Bahan 04",
+        "Bahan 05",
+        "Bahan 01",
+        "Bahan 02",
+        "Bahan 03"
+      ],
+      "datasets": [
+        {
+          "label": "Weekday",
+          "data": [
+            9.7173,
+            16.9137,
+            9.0833,
+            8.7887,
+            10.9077,
+            13.2857
+          ]
+        },
+        {
+          "label": "Weekend",
+          "data": [
+            12.625,
+            14.4861,
+            8.9444,
+            10.6111,
+            14.5694,
+            11.8333
+          ]
+        }
+      ],
+      "options": {
+        "responsive": true
+      }
+    },
+    "forecast_accuracy": {
+      "type": "bar",
+      "labels": [
+        "Bahan 05",
+        "Bahan 00",
+        "Bahan 03",
+        "Bahan 02",
+        "Bahan 01",
+        "Bahan 04"
+      ],
+      "datasets": [
+        {
+          "label": "MAPE",
+          "data": [
+            310.65,
+            231.55,
+            201.97,
+            62.51,
+            81.72,
+            83.38
+          ],
+          "unit": "%"
+        },
+        {
+          "label": "SMAPE",
+          "data": [
+            140.48,
+            102.1,
+            97.0,
+            109.23,
+            109.43,
+            163.58
+          ],
+          "unit": "%"
+        }
+      ],
+      "options": {
+        "responsive": true
+      }
+    }
+  },
+  "warnings": [
+    "Perkiraan memakai pola pemakaian historis; lonjakan mendadak tidak terhitung.",
+    "Payload hanya berisi data; grafik dirender dari chart spec JSON."
+  ]
+}

@@ -110,7 +110,7 @@ def load_ingredients() -> pd.DataFrame:
 
 
 def load_sales() -> pd.DataFrame:
-    """Aggregate order rows into the shape returned by fetch_order_data()."""
+    """Aggregate order rows into the menu-pipeline input shape."""
     orders, _ = load()
     return (
         orders.groupby(["Tanggal", "Nama Item"], as_index=False)

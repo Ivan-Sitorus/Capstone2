@@ -13,8 +13,9 @@ RUN apt-get update \
 
 COPY datamining/ ./datamining/
 
-# Jalankan sebagai non-root. Service ini hanya membaca kode dan menulis ke DB
-# jaringan (PostgreSQL/TiDB); profil SQLite memberi direktori DB lewat volume.
+# Jalankan sebagai non-root. Service ini stateless: tidak membuka koneksi DB,
+# tidak menyimpan kredensial, dan hanya menghitung payload v2 dari dataset yang
+# dikirim Laravel.
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app
 

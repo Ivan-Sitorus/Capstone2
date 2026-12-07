@@ -1,23 +1,38 @@
 """Forecast horizon, item-filter, and data-sufficiency tests.
 
-Run with:  python -m pytest datamining/test_forecast_pipeline.py -q
-The pipeline tests use the frozen parity fixtures; the filter tests use a
-throwaway SQLite database so no shared database is touched.
+Run:  python -m pytest datamining/test_forecast_pipeline.py -q
+The pipeline tests use the frozen parity fixtures. Dataset filtering is tested
+without a database: the service is stateless and receives bounded rows.
 """
 
 from __future__ import annotations
 
-import os
-import sqlite3
-import tempfile
 import unittest
-from unittest import mock
 
 import pandas as pd
 
 from datamining.make_parity_fixtures import load_ingredients, load_sales
+from minepos_mining.datasets import normalize_dataset
 from minepos_mining.pipelines import prediction, prediksibaku
-from minepos_mining.repositories import ingredients, orders
+from minepos_mining.services.runner import prepare_dataset, run_pipeline_for
+
+
+def _sales_dataset() -> dict:
+    frame = load_sales()
+    rows = [
+        {
+            "Tanggal": row["Tanggal"].date().isoformat(),
+            "Nama Item": row["Nama Item"],
+            "Jumlah": float(row["Jumlah"]),
+            "Keuntungan": float(row["Keuntungan"]),
+        }
+        for _, row in frame.iterrows()
+    ]
+    return {
+        "schema_version": 1,
+        "total_transactions": 120,
+        "rows": rows,
+    }
 
 
 class ForecastPipelineTest(unittest.TestCase):
@@ -71,82 +86,59 @@ class ForecastPipelineTest(unittest.TestCase):
             prediksibaku.run_prediction_pipeline_bahan_baku(short, strict_items=True)
 
 
-class FetchFilterTest(unittest.TestCase):
-    def setUp(self):
-        self.tmpdir = tempfile.TemporaryDirectory()
-        self.db_path = os.path.join(self.tmpdir.name, "filters.sqlite")
-        self.addCleanup(self.tmpdir.cleanup)
-        self.env = mock.patch.dict(
-            os.environ,
-            {"DB_DRIVER": "sqlite", "DB_DATABASE": self.db_path},
-            clear=False,
+class BoundedDatasetTest(unittest.TestCase):
+    def test_dataset_must_be_an_object_with_rows(self):
+        with self.assertRaisesRegex(ValueError, "dataset"):
+            normalize_dataset("clustering", None)
+        with self.assertRaisesRegex(ValueError, "rows"):
+            normalize_dataset("clustering", {"schema_version": 1})
+
+    def test_dataset_rejects_missing_required_column(self):
+        dataset = {
+            "schema_version": 1,
+            "rows": [{"Tanggal": "2026-01-01", "Nama Item": "Kopi", "Jumlah": 1}],
+        }
+        with self.assertRaisesRegex(ValueError, "Keuntungan"):
+            normalize_dataset("clustering", dataset)
+
+    def test_dataset_rejects_more_than_the_row_cap(self):
+        dataset = {"schema_version": 1, "rows": [{}] * 20_001}
+        with self.assertRaisesRegex(ValueError, "20000"):
+            normalize_dataset("clustering", dataset)
+
+    def test_date_filter_bounds_the_dataset_before_pipeline(self):
+        frame, metadata = prepare_dataset(
+            "clustering",
+            _sales_dataset(),
+            date_from="2026-01-10",
+            date_to="2026-01-12",
         )
-        self.env.start()
-        self.addCleanup(self.env.stop)
-        self._seed()
 
-    def _seed(self):
-        conn = sqlite3.connect(self.db_path)
-        try:
-            conn.executescript(
-                """
-                CREATE TABLE menus (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
-                CREATE TABLE orders (
-                    id INTEGER PRIMARY KEY,
-                    order_code TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-                CREATE TABLE order_items (
-                    id INTEGER PRIMARY KEY,
-                    order_id INTEGER NOT NULL,
-                    menu_id INTEGER NOT NULL,
-                    quantity INTEGER NOT NULL,
-                    subtotal REAL NOT NULL,
-                    cost_price REAL NOT NULL
-                );
-                CREATE TABLE ingredients (
-                    id INTEGER PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    unit TEXT NOT NULL
-                );
-                CREATE TABLE menu_ingredients (
-                    id INTEGER PRIMARY KEY,
-                    menu_id INTEGER NOT NULL,
-                    ingredient_id INTEGER NOT NULL,
-                    quantity_used REAL NOT NULL
-                );
-                INSERT INTO menus VALUES (1, 'Kopi'), (2, 'Roti');
-                INSERT INTO ingredients VALUES (1, 'Biji Kopi', 'gram'), (2, 'Tepung', 'gram');
-                INSERT INTO menu_ingredients VALUES (1, 1, 1, 10), (2, 2, 2, 20);
-                INSERT INTO orders VALUES
-                    (1, 'ORD-1', 'completed', '2026-01-01 10:00:00'),
-                    (2, 'ORD-2', 'completed', '2026-01-02 10:00:00'),
-                    (3, 'ORD-3', 'pending',   '2026-01-02 11:00:00');
-                INSERT INTO order_items VALUES
-                    (1, 1, 1, 2, 20000, 5000),
-                    (2, 1, 2, 1, 15000, 4000),
-                    (3, 2, 1, 3, 30000, 7500),
-                    (4, 3, 2, 9, 90000, 36000);
-                """
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-    def test_menu_filter_limits_order_rows_to_selected_ids(self):
-        frame = orders.fetch_order_data("2026-01-01", "2026-01-31", menu_ids=[2])
-        self.assertEqual({"Roti"}, set(frame["Nama Item"]))
-
-    def test_no_filter_keeps_all_completed_menus(self):
-        frame = orders.fetch_order_data("2026-01-01", "2026-01-31")
-        self.assertEqual({"Kopi", "Roti"}, set(frame["Nama Item"]))
-
-    def test_ingredient_filter_limits_rows_to_selected_ids(self):
-        frame = ingredients.fetch_ingredient_data(
-            "2026-01-01", "2026-01-31", ingredient_ids=[1]
+        self.assertEqual(
+            {pd.Timestamp("2026-01-10"), pd.Timestamp("2026-01-11"), pd.Timestamp("2026-01-12")},
+            set(frame["Tanggal"]),
         )
-        self.assertEqual({"Biji Kopi"}, set(frame["Bahan_Baku"]))
+        self.assertEqual(120, metadata["total_transactions"])
+
+    def test_run_pipeline_for_uses_the_supplied_dataset(self):
+        dataset = _sales_dataset()
+        dataset["rows"] = [
+            row
+            for row in dataset["rows"]
+            if row["Tanggal"] in {"2026-01-01", "2026-01-02", "2026-01-03"}
+            and row["Nama Item"] in {"Menu 00", "Menu 01"}
+        ]
+        result = run_pipeline_for(
+            "prediction",
+            dataset,
+            date_from="2026-01-01",
+            date_to="2026-01-03",
+            horizon_days=2,
+            menu_ids=[1, 2],
+        )
+
+        self.assertEqual(2, result["total_menu"])
+        self.assertEqual(2, len(result["predictions"]))
 
 
 if __name__ == "__main__":

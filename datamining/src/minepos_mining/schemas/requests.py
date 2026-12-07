@@ -1,9 +1,12 @@
-"""Request contract for ``POST /run``.
+"""Request contract for stateless ``POST /run``.
 
 The endpoint keeps manual parsing instead of a Pydantic body model: the
 existing contract rejects bad input with ``400`` and an Indonesian message,
 while FastAPI's model validation would answer ``422`` with a different shape.
 Parsing here keeps every rule in one place and leaves the router thin.
+
+The caller sends a bounded ``dataset``; the service does not read a database.
+See :mod:`minepos_mining.datasets` for the dataset schema and caps.
 
 Side effects: none (reads the ``DATAMINING_CODE_VERSION`` env via cache_key).
 """
@@ -11,8 +14,9 @@ Side effects: none (reads the ``DATAMINING_CODE_VERSION`` env via cache_key).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, TypedDict
+from typing import Any, Optional, TypedDict
 
+from ..datasets import normalize_dataset
 from ..services.cache_key import build_cache_key
 from ..services.selection import normalize_horizon_days, normalize_selection
 
@@ -26,7 +30,7 @@ ALLOWED_RUN_TYPES = frozenset({
 
 
 class RunBody(TypedDict, total=False):
-    """Accepted JSON body shape; every field is optional and validated below."""
+    """Accepted JSON body shape; every field is validated below."""
 
     run_id: int
     type: str
@@ -37,6 +41,7 @@ class RunBody(TypedDict, total=False):
     ingredient_ids: list[int]
     fingerprint: str
     code_version: str
+    dataset: dict
 
 
 def as_text(value) -> str:
@@ -61,10 +66,11 @@ class RunRequest:
     horizon_days: int
     menu_ids: list[int]
     ingredient_ids: list[int]
+    dataset: dict
     cache_key: str
 
 
-def parse_run_request(payload) -> RunRequest:
+def parse_run_request(payload: Any) -> RunRequest:
     """Validate a JSON body; raise ``ValueError`` with the API-facing message."""
     body = payload if isinstance(payload, dict) else {}
 
@@ -87,6 +93,8 @@ def parse_run_request(payload) -> RunRequest:
     if menu_ids and ingredient_ids:
         raise ValueError("Pilih menu atau bahan baku, tidak keduanya.")
 
+    dataset = normalize_dataset(run_type, body.get("dataset"))
+
     cache_key = build_cache_key(
         run_type,
         date_from,
@@ -106,5 +114,6 @@ def parse_run_request(payload) -> RunRequest:
         horizon_days=horizon_days,
         menu_ids=menu_ids,
         ingredient_ids=ingredient_ids,
+        dataset=dataset,
         cache_key=cache_key,
     )
