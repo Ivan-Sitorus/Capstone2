@@ -66,5 +66,8 @@
         "tailwind-merge": "^3.6.0",
         "ziggy-js": "^2.6.2",
         "zustand": "^5.0.11"
+    },
+    "overrides": {
+        "cross-spawn": "^7.1.2"
     }
 }
