@@ -3,11 +3,12 @@
 /*
  | Konfigurasi service data mining.
  |
- | Timeout, tries, dan backoff dibaca per profil deployment. Job
+ | Timeout, tries, backoff, dan TTL cache dibaca per profil deployment. Job
  | RunDataMiningJob memakai nilai profil aktif; Vercel dibatasi 780 detik
  | agar tetap di bawah maxDuration Daemon (800 detik) dan memberi ruang
  | untuk boot, HTTP, serta penulisan status. Android tidak menjalankan job
- | sama sekali (capability `datamining_run` dan `queue` false).
+ | sama sekali (capability `datamining_run` dan `queue` false). Cache payload
+ | hanya diandalkan pada profil dengan cache persisten; Vercel/Android TTL 0.
  |
  | Payload data mining adalah data-only v2 (`summary`/`tables`/`charts`
  | spec). Tidak ada file chart/gambar yang ditulis oleh job atau service.
@@ -34,6 +35,8 @@ $profiles = [
         'timeout' => max(1, $intEnv('DATAMINING_TIMEOUT', 900)),
         'tries' => max(1, $intEnv('DATAMINING_TRIES', 1)),
         'backoff' => max(0, $intEnv('DATAMINING_BACKOFF', 60)),
+        // Cache payload penuh hanya berguna pada cache persisten (database).
+        'cache_ttl' => max(0, $intEnv('DATAMINING_CACHE_TTL', 3600)),
     ],
 
     'vercel' => [
@@ -45,6 +48,9 @@ $profiles = [
         'timeout' => min(780, max(1, $intEnv('DATAMINING_TIMEOUT', 780))),
         'tries' => max(1, $intEnv('DATAMINING_TRIES', 1)),
         'backoff' => max(0, $intEnv('DATAMINING_BACKOFF', 60)),
+        // CACHE_STORE array Vercel hidup per request/instance dan hilang saat
+        // cold start; payload mining tidak boleh diandalkan dari cache ini.
+        'cache_ttl' => 0,
     ],
 
     'android' => [
@@ -53,6 +59,8 @@ $profiles = [
         'timeout' => 0,
         'tries' => 0,
         'backoff' => 0,
+        // Android tidak menjalankan job data mining.
+        'cache_ttl' => 0,
     ],
 ];
 
@@ -76,8 +84,8 @@ return [
     'tries' => (int) $active['tries'],
     'backoff' => (int) $active['backoff'],
 
-    // Cache payload penuh agar run dengan fingerprint data yang sama cepat.
-    'cache_ttl' => (int) env('DATAMINING_CACHE_TTL', 3600),
+    // TTL efektif profil aktif; VPS memakai cache database, Vercel/Android 0.
+    'cache_ttl' => (int) $active['cache_ttl'],
 
     // Satu queue khusus agar worker data mining bisa dibatasi 1 proses.
     'queue' => $queue,
@@ -94,7 +102,7 @@ return [
     // menolak semua run (fail-closed).
     'api_key' => env('DATAMINING_API_KEY', ''),
 
-    // Matriks timeout/tries/backoff per profil. Job memilih baris sesuai
-    // config('profiles.active'); Android sengaja tidak punya job.
+    // Matriks timeout/tries/backoff/cache_ttl per profil. Job memilih baris
+    // sesuai config('profiles.active'); Android sengaja tidak punya job.
     'profiles' => $profiles,
 ];
