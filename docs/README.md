@@ -36,6 +36,9 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`limit-runbook.md`](limit-runbook.md) | DevOps + Backend | current | 2026-12-07 | Mode degradasi per profil |
 | [`export.md`](export.md) | Backend | current | 2026-12-07 | Queue export, disk, retensi |
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
+| [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-07 | Threat model 3 profil + PII/retensi; bukan audit live |
+| [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-07 | Sign-off D8; **Android BLOCKED**, belum ditandatangani |
+| [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-07 | Runbook insiden; drill belum |
 | [`comment-style.md`](comment-style.md) | Backend Lead | needs-review | 2026-12-07 (inventory) | Contoh lama; konsolidasi menyusul |
 | [`design-system.md`](design-system.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
 | [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
