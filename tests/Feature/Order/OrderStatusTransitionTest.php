@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Order;
 
+use App\Actions\UploadQrisProofAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
@@ -14,6 +15,7 @@ use App\Services\OrderProcessingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class OrderStatusTransitionTest extends TestCase
@@ -110,6 +112,33 @@ class OrderStatusTransitionTest extends TestCase
             ->assertJson(['message' => 'Status diperbarui.']);
 
         $this->assertSame('processing', $order->fresh()->status->value);
+    }
+
+    public function test_generic_processing_transition_rejects_a_pending_qris_order(): void
+    {
+        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder([
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'payment_proof' => 'qris-proofs/proof.png',
+        ]);
+
+        // 422, bukan 409: state pesanan valid (pending), tetapi endpoint
+        // generik ini hanya untuk tunai. Exception yang dipakai adalah
+        // paymentMethodMismatch yang sudah menjadi kontrak 422.
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.update-status', $order), ['status' => 'processing'])
+            ->assertStatus(422)
+            ->assertJson(['message' => 'Metode pembayaran tidak sesuai.']);
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertSame('qris-proofs/proof.png', $fresh->payment_proof);
+        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/proof.png');
     }
 
     public function test_pending_order_cannot_jump_directly_to_completed(): void

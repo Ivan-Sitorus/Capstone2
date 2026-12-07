@@ -3,6 +3,7 @@
 namespace App\Actions\Receivable;
 
 use App\Actions\Receivable\Exceptions\ReceivablePaymentException;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\OrderPayment;
@@ -52,18 +53,25 @@ final class ReceivablePaymentLedger
 
         // Conditional aggregate guard. There is deliberately no read-then
         // compare precheck: the affected-row count is authoritative for both a
-        // single payment and a stale snapshot from another cashier. A failed
-        // guard is re-read only to build the 422 message.
+        // single payment and a stale snapshot from another cashier. The status
+        // filter keeps a cancelled order from growing a ledger row while its
+        // observer deliberately skips status projection. A failed guard is
+        // re-read only to build the matching message.
         $guarded = Order::query()
             ->whereKey($current->getKey())
             ->where('payment_method', PaymentMethod::PayLater->value)
+            ->where('status', '!=', OrderStatus::Cancelled->value)
             ->whereRaw(ReceivableLedger::paidAmountSql().' + ? <= orders.total_amount', [$amount])
             ->update(['updated_at' => now()]);
 
         if ($guarded !== 1) {
-            $remaining = Order::query()->whereKey($current->getKey())->firstOrFail()->remaining_amount;
+            $latest = Order::query()->whereKey($current->getKey())->firstOrFail();
 
-            throw ReceivablePaymentException::exceedsRemaining($remaining);
+            if ($latest->status === OrderStatus::Cancelled) {
+                throw ReceivablePaymentException::cancelledOrder();
+            }
+
+            throw ReceivablePaymentException::exceedsRemaining($latest->remaining_amount);
         }
 
         // Re-read after the guard so the ledger row is attached to the state

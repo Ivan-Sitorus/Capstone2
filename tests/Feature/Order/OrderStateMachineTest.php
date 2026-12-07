@@ -12,9 +12,13 @@ use App\Models\User;
 use App\Services\OrderProcessingService;
 use App\Services\Orders\OrderStateMachine;
 use App\Services\Orders\OrderTransitionException;
+use App\Services\ReceivableService;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PDOException;
 use ReflectionClass;
 use ReflectionIntersectionType;
 use ReflectionType;
@@ -222,6 +226,207 @@ class OrderStateMachineTest extends TestCase
         $this->assertSame(OrderStatus::Unpaid, $order->fresh()->status);
     }
 
+    public function test_cancellation_is_rejected_for_a_partially_paid_order(): void
+    {
+        $cashier = $this->cashier();
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Unpaid->value,
+            'payment_method' => PaymentMethod::PayLater->value,
+            'total_amount' => 50000,
+        ]);
+
+        OrderPayment::create([
+            'order_id' => $order->id,
+            'amount' => 10000,
+            'payment_method' => PaymentMethod::Cash->value,
+            'payment_date' => now(),
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->cancel($order->fresh(), 'Batal'),
+            'Piutang ini sudah memiliki pembayaran. Hubungi admin untuk membatalkan pembayaran.',
+        );
+
+        $this->assertSame(OrderStatus::Unpaid, $order->fresh()->status);
+    }
+
+    public function test_cancellation_is_rejected_when_the_loaded_payment_relation_is_stale(): void
+    {
+        $cashier = $this->cashier();
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Unpaid->value,
+            'payment_method' => PaymentMethod::PayLater->value,
+            'total_amount' => 50000,
+        ]);
+
+        $stale = Order::findOrFail($order->id);
+        $stale->load('orderPayments');
+
+        $this->assertCount(0, $stale->orderPayments);
+        $this->assertSame(0, $stale->paid_amount);
+
+        // Pembayaran masuk setelah model ini memuat relasi kosong.
+        OrderPayment::create([
+            'order_id' => $order->id,
+            'amount' => 10000,
+            'payment_method' => PaymentMethod::Cash->value,
+            'payment_date' => now(),
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->cancel($stale, 'Batal'),
+            'Piutang ini sudah memiliki pembayaran. Hubungi admin untuk membatalkan pembayaran.',
+        );
+
+        $this->assertSame(OrderStatus::Unpaid, $order->fresh()->status);
+        $this->assertDatabaseHas('order_payments', [
+            'order_id' => $order->id,
+            'amount' => 10000,
+            'voided_at' => null,
+        ]);
+    }
+
+    public function test_completion_is_rejected_when_the_payment_was_voided_after_loading(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $cashier = $this->cashier();
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Unpaid->value,
+            'payment_method' => PaymentMethod::PayLater->value,
+            'total_amount' => 50000,
+        ]);
+
+        // Baris pembayaran dibuat tanpa observer agar status pesanan tetap
+        // Unpaid sampai complete() pertama dijalankan.
+        $payment = OrderPayment::withoutEvents(fn () => OrderPayment::create([
+            'order_id' => $order->id,
+            'amount' => 50000,
+            'payment_method' => PaymentMethod::Cash->value,
+            'payment_date' => now(),
+            'cashier_id' => $cashier->id,
+        ]));
+
+        $stale = Order::findOrFail($order->id);
+        $stale->load('orderPayments');
+        $this->assertTrue($stale->is_paid);
+
+        $machine = $this->machine();
+        $machine->complete($stale);
+        $this->assertSame(OrderStatus::Completed, $order->fresh()->status);
+
+        // Void membuat pesanan kembali Unpaid, tetapi model `$stale` masih
+        // menyimpan relasi pembayaran lama dan status Unpaid.
+        app(ReceivableService::class)->voidPayment($payment, $admin, 'Koreksi');
+        $this->assertSame(OrderStatus::Unpaid, $order->fresh()->status);
+
+        $this->assertTransitionFailure(
+            fn () => $machine->complete($stale),
+            'Pesanan belum lunas. Konfirmasi pembayaran terlebih dahulu.',
+        );
+
+        $this->assertSame(OrderStatus::Unpaid, $order->fresh()->status);
+        $this->assertNull($order->fresh()->completed_at);
+    }
+
+    public function test_pay_later_settlement_sets_and_void_clears_completed_at(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $cashier = $this->cashier();
+        $service = app(ReceivableService::class);
+
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Unpaid->value,
+            'payment_method' => PaymentMethod::PayLater->value,
+            'total_amount' => 50000,
+        ]);
+
+        $payment = $service->recordPayment($order, [
+            'amount' => 50000,
+            'payment_method' => 'cash',
+        ], $cashier);
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Completed, $order->status);
+        $this->assertNotNull($order->completed_at);
+
+        $service->voidPayment($payment, $admin, 'Koreksi');
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Unpaid, $order->status);
+        $this->assertNull($order->completed_at);
+    }
+
+    public function test_qris_acceptance_rejects_a_resubmitted_proof_and_keeps_files(): void
+    {
+        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/old.png', 'old');
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/new.png', 'new');
+
+        $order = $this->makeOrder([
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'payment_proof' => 'qris-proofs/old.png',
+        ]);
+
+        $stale = Order::findOrFail($order->id);
+
+        // Pelanggan mengunggah ulang bukti setelah kasir membuka detail.
+        DB::table('orders')->where('id', $order->id)->update([
+            'payment_proof' => 'qris-proofs/new.png',
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'qris_resubmit_attempts' => 1,
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->acceptQrisProof($stale),
+            'Bukti QRIS sudah diproses oleh kasir lain.',
+        );
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertSame('qris-proofs/new.png', $fresh->payment_proof);
+
+        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/new.png');
+        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/old.png');
+    }
+
+    public function test_qris_rejection_rejects_a_resubmitted_proof_and_keeps_files(): void
+    {
+        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/old.png', 'old');
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/new.png', 'new');
+
+        $order = $this->makeOrder([
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'payment_proof' => 'qris-proofs/old.png',
+        ]);
+
+        $stale = Order::findOrFail($order->id);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'payment_proof' => 'qris-proofs/new.png',
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'qris_resubmit_attempts' => 1,
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->rejectQrisProof($stale, 'Bukti buram.'),
+            'Bukti QRIS sudah diproses oleh kasir lain.',
+        );
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertSame('qris-proofs/new.png', $fresh->payment_proof);
+
+        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/new.png');
+        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/old.png');
+    }
+
     public function test_qris_acceptance_with_proof_uses_the_shared_processing_sequence(): void
     {
         Storage::fake(UploadQrisProofAction::DISK);
@@ -321,6 +526,77 @@ class OrderStateMachineTest extends TestCase
         app(OrderProcessingService::class)->confirmCash($order);
 
         $this->assertSame(OrderStatus::Processing, $order->fresh()->status);
+    }
+
+    public function test_each_transition_unit_retries_a_sqlite_busy_update(): void
+    {
+        $cashier = $this->cashier();
+        $machine = $this->machine();
+
+        $pending = $this->makeOrder();
+        $this->assertTransitionRetriesOnBusy(
+            fn () => $machine->startProcessing($pending, PaymentMethod::Cash, $cashier->id),
+        );
+        $this->assertSame(OrderStatus::Processing, $pending->fresh()->status);
+
+        $processing = $this->makeOrder(['status' => OrderStatus::Processing->value]);
+        $this->assertTransitionRetriesOnBusy(
+            fn () => $machine->complete($processing, $cashier->id),
+        );
+        $this->assertSame(OrderStatus::Completed, $processing->fresh()->status);
+
+        $cancellable = $this->makeOrder();
+        $this->assertTransitionRetriesOnBusy(
+            fn () => $machine->cancel($cancellable, 'Batal', $cashier->id),
+        );
+        $this->assertSame(OrderStatus::Cancelled, $cancellable->fresh()->status);
+
+        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+
+        $qris = $this->makeOrder([
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'payment_proof' => 'qris-proofs/proof.png',
+        ]);
+
+        $this->assertTransitionRetriesOnBusy(
+            fn () => $machine->rejectQrisProof($qris, 'Bukti buram.'),
+        );
+
+        $qris->refresh();
+        $this->assertSame(QrisStatus::Rejected, $qris->qris_status);
+        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+    }
+
+    /**
+     * Run a transition while the first guarded order update fails with
+     * SQLITE_BUSY. Only the SqliteRetry wrapper makes the second attempt
+     * happen; without it the exception escapes the transition.
+     */
+    private function assertTransitionRetriesOnBusy(callable $transition): void
+    {
+        $attempts = 0;
+
+        DB::listen(function (QueryExecuted $query) use (&$attempts): void {
+            if (! str_starts_with(strtolower(ltrim($query->sql)), 'update "orders"')
+                || ! str_contains($query->sql, '"status"')) {
+                return;
+            }
+
+            $attempts++;
+
+            if ($attempts === 1) {
+                $previous = new PDOException('SQLSTATE[HY000]: General error: 5 database is locked');
+                $previous->errorInfo = ['HY000', 5, 'database is locked'];
+
+                throw new QueryException('sqlite', $query->sql, $query->bindings, $previous);
+            }
+        });
+
+        $transition();
+
+        $this->assertSame(2, $attempts, 'The transition must retry the busy unit once.');
     }
 
     public function test_domain_and_use_case_layers_have_no_http_types(): void

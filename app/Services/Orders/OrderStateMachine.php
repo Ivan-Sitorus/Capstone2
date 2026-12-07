@@ -2,12 +2,14 @@
 
 namespace App\Services\Orders;
 
+use App\Actions\Receivable\ReceivableLedger;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
 use App\Models\Order;
 use App\Services\InventoryService;
 use App\Services\Stock\StockReservationService;
+use App\Support\Database\SqliteRetry;
 use App\Support\StorageUrl;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -96,20 +98,21 @@ final class OrderStateMachine
             throw OrderTransitionException::invalidStatus();
         }
 
-        if ($expectedMethod !== null && $order->payment_method !== $expectedMethod) {
+        // Pemanggil generik (endpoint status kasir) tidak menyebut metode.
+        // Default ke tunai supaya pesanan QRIS yang masih pending tidak bisa
+        // melewati acceptQris()/rejectQrisProof() lewat jalur ini.
+        $expectedMethod ??= PaymentMethod::Cash;
+
+        if ($order->payment_method !== $expectedMethod) {
             throw OrderTransitionException::paymentMethodMismatch();
         }
 
         $this->assertTransition($order->status, OrderStatus::Processing);
 
-        $conditions = $expectedMethod === null
-            ? []
-            : ['payment_method' => $expectedMethod->value];
-
         $this->moveToProcessing(
             $order,
             $cashierId,
-            $conditions,
+            ['payment_method' => $expectedMethod->value],
             [],
             OrderTransitionException::alreadyProcessed(),
         );
@@ -126,27 +129,28 @@ final class OrderStateMachine
             throw OrderTransitionException::invalidTransition();
         }
 
-        // Pesanan bayar-nanti tidak boleh diselesaikan sebelum ledger
-        // order_payments menutup seluruh total. Kasir harus memakai alur
-        // konfirmasi pembayaran terlebih dahulu.
-        if ($order->payment_method === PaymentMethod::PayLater && ! $order->is_paid) {
-            throw OrderTransitionException::unpaid();
-        }
-
-        DB::transaction(function () use ($order, $cashierId): void {
-            $affected = Order::query()
+        // Guard lunas ikut di dalam conditional update: model yang dibaca
+        // sebelum pembayaran di-void tidak boleh membuat pesanan selesai tanpa
+        // saldo aktif. `where` agregat inilah precheck yang otoritatif.
+        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $cashierId): void {
+            $query = Order::query()
                 ->whereKey($order->id)
-                ->where('status', $order->status->value)
-                ->update([
-                    'status' => OrderStatus::Completed->value,
-                    'cashier_id' => $cashierId,
-                    'completed_at' => now(),
-                ]);
+                ->where('status', $order->status->value);
+
+            if ($order->payment_method === PaymentMethod::PayLater) {
+                $query->whereRaw(ReceivableLedger::paidAmountSql().' >= orders.total_amount');
+            }
+
+            $affected = $query->update([
+                'status' => OrderStatus::Completed->value,
+                'cashier_id' => $cashierId,
+                'completed_at' => now(),
+            ]);
 
             if ($affected === 0) {
-                throw OrderTransitionException::alreadyProcessed();
+                throw $this->completionConflict($order);
             }
-        });
+        }, 1));
     }
 
     /**
@@ -160,16 +164,14 @@ final class OrderStateMachine
             throw OrderTransitionException::cannotCancel();
         }
 
-        // Pesanan utang yang sudah menerima pembayaran tidak boleh dibatalkan
-        // kasir: uang sudah masuk dan hanya admin yang dapat melakukan void.
-        if ($order->payment_method === PaymentMethod::PayLater && $order->paid_amount > 0) {
-            throw OrderTransitionException::payLaterHasPayment();
-        }
-
-        DB::transaction(function () use ($order, $reason, $cashierId): void {
+        // Pembayaran aktif adalah kondisi `where`, bukan pembacaan
+        // `paid_amount` sebelum transaksi: relasi orderPayments yang sudah
+        // dimuat bisa basi, dan pembayaran bisa masuk di antara baca dan tulis.
+        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $reason, $cashierId): void {
             $affected = Order::query()
                 ->whereKey($order->id)
                 ->where('status', $order->status->value)
+                ->whereRaw(ReceivableLedger::paidAmountSql().' = 0')
                 ->update([
                     'status' => OrderStatus::Cancelled->value,
                     'rejection_note' => $reason,
@@ -178,11 +180,11 @@ final class OrderStateMachine
                 ]);
 
             if ($affected === 0) {
-                throw OrderTransitionException::alreadyProcessed();
+                throw $this->cancellationConflict($order);
             }
 
             $this->stockReservations->releaseForOrder($order, 'cancelled');
-        });
+        }, 1));
     }
 
     /**
@@ -227,7 +229,10 @@ final class OrderStateMachine
         $this->moveToProcessing(
             $order,
             $cashierId,
-            ['qris_status' => QrisStatus::ProofSubmitted->value],
+            [
+                'qris_status' => QrisStatus::ProofSubmitted->value,
+                'payment_proof' => $proofPath,
+            ],
             [
                 'qris_status' => QrisStatus::Accepted->value,
                 'payment_proof' => null,
@@ -283,11 +288,12 @@ final class OrderStateMachine
 
         $proofPath = $order->payment_proof;
 
-        DB::transaction(function () use ($order, $reason): void {
+        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $reason, $proofPath): void {
             $affected = Order::query()
                 ->whereKey($order->id)
                 ->where('status', OrderStatus::Pending->value)
                 ->where('qris_status', QrisStatus::ProofSubmitted->value)
+                ->where('payment_proof', $proofPath)
                 ->update([
                     'qris_status' => QrisStatus::Rejected->value,
                     'payment_proof' => null,
@@ -297,7 +303,7 @@ final class OrderStateMachine
             if ($affected === 0) {
                 throw OrderTransitionException::qrisAlreadyHandled();
             }
-        });
+        }, 1));
 
         $this->deleteProof($proofPath);
     }
@@ -336,6 +342,7 @@ final class OrderStateMachine
         }
 
         $order->status = $status;
+        $order->completed_at = $status === OrderStatus::Completed ? now() : null;
         $order->saveQuietly();
     }
 
@@ -365,7 +372,7 @@ final class OrderStateMachine
         array $attributes,
         OrderTransitionException $conflict,
     ): void {
-        DB::transaction(function () use ($order, $cashierId, $conditions, $attributes, $conflict): void {
+        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $cashierId, $conditions, $attributes, $conflict): void {
             $query = Order::query()
                 ->whereKey($order->id)
                 ->where('status', OrderStatus::Pending->value);
@@ -390,7 +397,41 @@ final class OrderStateMachine
             // tidak dihitung lagi sebagai stok tersedia.
             $this->inventoryService->processSaleForOrder($order->refresh());
             $this->stockReservations->consumeForOrder($order);
-        });
+        }, 1));
+    }
+
+    /**
+     * Alasan 0 baris pada complete(): status berubah lebih dulu, atau saldo
+     * aktif tidak lagi menutup total. Baca ulang untuk memilih exception yang
+     * sesuai tanpa mempercayai snapshot pemanggil.
+     */
+    private function completionConflict(Order $order): OrderTransitionException
+    {
+        $current = Order::query()->whereKey($order->getKey())->first();
+
+        if ($current !== null
+            && $current->status === $order->status
+            && $order->payment_method === PaymentMethod::PayLater
+            && ! $current->is_paid) {
+            return OrderTransitionException::unpaid();
+        }
+
+        return OrderTransitionException::alreadyProcessed();
+    }
+
+    /**
+     * Alasan 0 baris pada cancel(): status berubah lebih dulu, atau pembayaran
+     * aktif sudah masuk. Baca ulang status agar pesan 409 tepat.
+     */
+    private function cancellationConflict(Order $order): OrderTransitionException
+    {
+        $current = Order::query()->whereKey($order->getKey())->first();
+
+        if ($current !== null && $current->status === $order->status) {
+            return OrderTransitionException::payLaterHasPayment();
+        }
+
+        return OrderTransitionException::alreadyProcessed();
     }
 
     /**

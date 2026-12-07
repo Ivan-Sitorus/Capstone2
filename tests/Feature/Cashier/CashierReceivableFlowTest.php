@@ -353,6 +353,46 @@ class CashierReceivableFlowTest extends TestCase
         ]);
     }
 
+    public function test_receivables_payment_on_cancelled_order_returns_409_and_writes_nothing(): void
+    {
+        $cashier = $this->cashier();
+        $order = Order::factory()->payLater()->create([
+            'status' => 'cancelled',
+            'total_amount' => 50000,
+        ]);
+
+        $this->actingAs($cashier, 'web')->postJson(
+            route('kasir.receivables.pay', ['order' => $order->public_id]),
+            ['amount' => 10000, 'payment_method' => 'cash'],
+        )
+            ->assertStatus(409)
+            ->assertJson([
+                'message' => 'Pesanan sudah dibatalkan dan tidak dapat menerima pembayaran.',
+            ]);
+
+        $this->assertDatabaseCount('order_payments', 0);
+        $this->assertSame('cancelled', $order->fresh()->status->value);
+    }
+
+    public function test_confirm_payment_on_cancelled_order_returns_409_and_writes_nothing(): void
+    {
+        $cashier = $this->cashier();
+        $order = Order::factory()->payLater()->create([
+            'status' => 'cancelled',
+            'total_amount' => 50000,
+        ]);
+
+        $this->actingAs($cashier, 'web')
+            ->patchJson(route('kasir.order.confirm-payment', $order), ['payment_method' => 'cash'])
+            ->assertStatus(409)
+            ->assertJson([
+                'message' => 'Pesanan sudah dibatalkan dan tidak dapat menerima pembayaran.',
+            ]);
+
+        $this->assertDatabaseCount('order_payments', 0);
+        $this->assertSame('cancelled', $order->fresh()->status->value);
+    }
+
     public function test_receivable_list_filters_by_paid_status_using_the_shared_ledger_sql(): void
     {
         $cashier = $this->cashier();

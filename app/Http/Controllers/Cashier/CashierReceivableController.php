@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Cashier;
 
+use App\Actions\Receivable\Exceptions\ReceivablePaymentException;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
@@ -118,6 +119,10 @@ class CashierReceivableController extends Controller
             return back()->withErrors(['amount' => 'Pesanan ini bukan piutang.']);
         }
 
+        if ($order->status === OrderStatus::Cancelled) {
+            return $this->cancelledOrderResponse($request);
+        }
+
         $validated = $request->validate([
             'amount' => ['required', 'integer', 'min:1'],
             'payment_method' => ['required', 'in:cash,qris,transfer'],
@@ -128,11 +133,13 @@ class CashierReceivableController extends Controller
         try {
             $payment = $receivableService->recordPayment($order, $validated, $request->user());
         } catch (ValidationException $e) {
+            $status = $e instanceof ReceivablePaymentException && $e->status === 409 ? 409 : 422;
+
             if ($request->expectsJson() && ! $request->header('X-Inertia')) {
                 return response()->json([
                     'message' => collect($e->errors())->flatten()->first(),
                     'errors' => $e->errors(),
-                ], 422);
+                ], $status);
             }
 
             return back()->withErrors($e->errors())->withInput();
@@ -149,5 +156,16 @@ class CashierReceivableController extends Controller
         }
 
         return back()->with('success', 'Pembayaran berhasil dicatat.');
+    }
+
+    private function cancelledOrderResponse(Request $request): JsonResponse|RedirectResponse
+    {
+        $message = 'Pesanan sudah dibatalkan dan tidak dapat menerima pembayaran.';
+
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return response()->json(['message' => $message], 409);
+        }
+
+        return back()->withErrors(['amount' => $message]);
     }
 }

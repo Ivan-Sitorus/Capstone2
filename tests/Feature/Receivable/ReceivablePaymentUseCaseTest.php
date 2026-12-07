@@ -43,6 +43,17 @@ class ReceivablePaymentUseCaseTest extends TestCase
         ]);
     }
 
+    /**
+     * Bagian SET dari UPDATE; kolom pada WHERE (mis. status != cancelled)
+     * tidak boleh dihitung sebagai penulisan status.
+     */
+    private function setClause(string $sql): string
+    {
+        $where = strpos($sql, ' where ');
+
+        return $where === false ? $sql : substr($sql, 0, $where);
+    }
+
     public function test_overpayment_after_partial_payment_returns_422_and_writes_nothing(): void
     {
         $cashier = $this->cashier();
@@ -89,6 +100,30 @@ class ReceivablePaymentUseCaseTest extends TestCase
         $this->assertSame('unpaid', $order->fresh()->status->value);
     }
 
+    public function test_cancelled_order_rejects_payment_and_writes_no_ledger_row(): void
+    {
+        $cashier = $this->cashier();
+        $order = $this->openOrder(50_000);
+        $order->update(['status' => 'cancelled']);
+
+        try {
+            app(RecordReceivablePaymentAction::class)->handle($order->fresh(), [
+                'amount' => 10_000,
+                'payment_method' => 'cash',
+            ], $cashier);
+
+            $this->fail('A cancelled order must not accept a receivable payment.');
+        } catch (ReceivablePaymentException $e) {
+            $this->assertSame(409, $e->status);
+            $this->assertArrayHasKey('amount', $e->errors());
+        }
+
+        $this->assertDatabaseCount('order_payments', 0);
+        $fresh = $order->fresh();
+        $this->assertSame('cancelled', $fresh->status->value);
+        $this->assertSame(0, $fresh->paid_amount);
+    }
+
     public function test_duplicate_void_is_idempotent_and_keeps_the_first_audit_note(): void
     {
         $admin = $this->admin();
@@ -132,7 +167,7 @@ class ReceivablePaymentUseCaseTest extends TestCase
             }
 
             if (str_contains($sql, 'update "orders" set')
-                && str_contains($sql, '"status"')) {
+                && str_contains($this->setClause($sql), '"status"')) {
                 $statusUpdates++;
             }
         });
@@ -171,7 +206,7 @@ class ReceivablePaymentUseCaseTest extends TestCase
             }
 
             if (str_contains($sql, 'update "orders" set')
-                && str_contains($sql, '"status"')) {
+                && str_contains($this->setClause($sql), '"status"')) {
                 $statusUpdates++;
             }
         });

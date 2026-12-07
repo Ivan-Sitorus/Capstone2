@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Cashier;
 
+use App\Actions\Receivable\Exceptions\ReceivablePaymentException;
 use App\Actions\UploadQrisProofAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
@@ -101,6 +102,12 @@ class CashierOrderController extends Controller
             return response()->json(['message' => 'Pesanan ini bukan piutang.'], 409);
         }
 
+        if ($order->status === OrderStatus::Cancelled) {
+            return response()->json([
+                'message' => 'Pesanan sudah dibatalkan dan tidak dapat menerima pembayaran.',
+            ], 409);
+        }
+
         if ($order->is_paid) {
             return response()->json(['message' => 'Piutang ini sudah lunas.'], 409);
         }
@@ -115,9 +122,11 @@ class CashierOrderController extends Controller
                 'note' => 'Pelunasan dari Pesanan Aktif',
             ], $request->user());
         } catch (ValidationException $e) {
+            $status = $e instanceof ReceivablePaymentException && $e->status === 409 ? 409 : 422;
+
             return response()->json([
                 'message' => collect($e->errors())->flatten()->first(),
-            ], 422);
+            ], $status);
         }
 
         return response()->json(['message' => 'Pembayaran dikonfirmasi.']);

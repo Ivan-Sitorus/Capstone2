@@ -41,4 +41,20 @@ final class ReceivablePaymentException extends ValidationException
             'amount' => 'Jumlah pembayaran melebihi sisa hutang ('.Formatter::rupiah($remaining).').',
         ]);
     }
+
+    /**
+     * A cancelled order is a state conflict, not a validation error. The
+     * exception keeps the ValidationException contract for Filament, but
+     * carries 409 so HTTP controllers can map it without guessing.
+     */
+    public static function cancelledOrder(): self
+    {
+        $exception = self::withMessages([
+            'amount' => 'Pesanan sudah dibatalkan dan tidak dapat menerima pembayaran.',
+        ]);
+
+        $exception->status = 409;
+
+        return $exception;
+    }
 }
