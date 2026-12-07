@@ -323,7 +323,7 @@ class FilamentRegistryTest extends TestCase
         $this->assertNoWriteActions($cashierActions);
     }
 
-    public function test_datamining_snapshot_page_is_an_android_only_read_only_placeholder(): void
+    public function test_datamining_snapshot_page_is_android_only_and_read_only(): void
     {
         $androidPanel = $this->panelFor('android');
 
@@ -333,9 +333,18 @@ class FilamentRegistryTest extends TestCase
         foreach (['run', 'export', 'import', 'queue'] as $method) {
             $this->assertFalse(
                 method_exists(DataminingSnapshotPage::class, $method),
-                "DataminingSnapshotPage must not expose [{$method}] in the P3-06 placeholder.",
+                "DataminingSnapshotPage must not expose [{$method}].",
             );
         }
+
+        $headerActions = new \ReflectionMethod(DataminingSnapshotPage::class, 'getHeaderActions');
+        $headerActions->setAccessible(true);
+
+        $this->assertSame(
+            [],
+            $headerActions->invoke(app(DataminingSnapshotPage::class)),
+            'DataminingSnapshotPage must not expose header actions.',
+        );
     }
 
     public function test_android_direct_admin_cold_start_auto_logs_in_the_owner_without_the_login_page(): void
