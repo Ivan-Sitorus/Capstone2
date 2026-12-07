@@ -42,6 +42,10 @@ class OpsPruneTest extends TestCase
     {
         parent::setUp();
 
+        // Receipt test merender Blade/Inertia; jangan bergantung pada artefak
+        // build frontend lane lain yang bisa berubah kapan saja.
+        $this->withoutVite();
+
         Carbon::setTestNow(Carbon::parse('2026-12-07 10:00:00', 'UTC'));
 
         $path = tempnam(sys_get_temp_dir(), 'minepos-p115-');
