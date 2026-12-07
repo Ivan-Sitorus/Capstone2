@@ -64,7 +64,10 @@ class AndroidRouteCutTest extends TestCase
         $routes = $this->routeList('android');
         $names = array_filter(array_column($routes, 'name'));
 
-        $this->assertContains('kasir.login', $names);
+        // Android memakai auto-login owner; route auth kasir sudah dipangkas
+        // oleh P3-04b. Route kasir sendiri tetap harus terdaftar.
+        $this->assertNotContains('kasir.login', $names);
+        $this->assertContains('kasir.dashboard', $names);
 
         foreach (self::CUSTOMER_ROUTE_NAMES as $name) {
             $this->assertNotContains($name, $names, "Route [{$name}] must not be registered on Android.");

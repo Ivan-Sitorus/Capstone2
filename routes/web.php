@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Capability;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordChangeController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -11,41 +12,59 @@ use App\Http\Controllers\Cashier\CashierOrderCreateController;
 use App\Http\Controllers\Cashier\CashierOrderHistoryController;
 use App\Http\Controllers\Cashier\CashierPendingCountController;
 use App\Http\Controllers\Cashier\CashierReceivableController;
+use App\Profiles\ProfileManager;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-// Autentikasi kasir
-Route::get('/kasir/login', [AuthController::class, 'showLogin'])->name('kasir.login');
-Route::post('/kasir/login', [AuthController::class, 'login'])->name('kasir.login.attempt');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+$profiles = app(ProfileManager::class);
+$isAndroid = $profiles->isAndroid();
 
-// Pemulihan kata sandi kasir. Respons permintaan selalu generik agar tidak
-// membocorkan email mana yang terdaftar.
-Route::get('/kasir/lupa-sandi', [PasswordResetController::class, 'showForgot'])->name('kasir.forgot');
-Route::post('/kasir/lupa-sandi', [PasswordResetController::class, 'sendForgot'])
-    ->middleware('throttle:5,1')
-    ->name('kasir.forgot.send');
-Route::get('/kasir/reset-sandi/{token}', [PasswordResetController::class, 'showReset'])->name('kasir.reset.form');
-Route::post('/kasir/reset-sandi', [PasswordResetController::class, 'reset'])
-    ->middleware('throttle:5,1')
-    ->name('kasir.reset.submit');
+// Autentikasi kasir hanya terdaftar pada profil server (vps/vercel). Android
+// v1 memakai auto-login owner (D8), jadi route login, reset, recovery, logout,
+// dan ganti sandi tidak didaftarkan sama sekali. Path lama menjadi 404 dan
+// tidak pernah menyajikan halaman login/recovery.
+if ($profiles->can(Capability::Auth)) {
+    Route::get('/kasir/login', [AuthController::class, 'showLogin'])->name('kasir.login');
+    Route::post('/kasir/login', [AuthController::class, 'login'])->name('kasir.login.attempt');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
-// Login dengan kode pemulihan sekali pakai (offline/LAN).
-Route::get('/kasir/pemulihan', [RecoveryLoginController::class, 'show'])->name('kasir.login.recovery');
-Route::post('/kasir/pemulihan', [RecoveryLoginController::class, 'login'])
-    ->middleware('throttle:5,1')
-    ->name('kasir.login.recovery.attempt');
+    // Pemulihan kata sandi kasir. Respons permintaan selalu generik agar tidak
+    // membocorkan email mana yang terdaftar.
+    Route::get('/kasir/lupa-sandi', [PasswordResetController::class, 'showForgot'])->name('kasir.forgot');
+    Route::post('/kasir/lupa-sandi', [PasswordResetController::class, 'sendForgot'])
+        ->middleware('throttle:5,1')
+        ->name('kasir.forgot.send');
+    Route::get('/kasir/reset-sandi/{token}', [PasswordResetController::class, 'showReset'])->name('kasir.reset.form');
+    Route::post('/kasir/reset-sandi', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:5,1')
+        ->name('kasir.reset.submit');
 
-// Wajib ganti kata sandi setelah reset admin. Mendukung guard web dan admin.
-Route::get('/ubah-sandi', [PasswordChangeController::class, 'show'])
-    ->middleware('auth:web,admin')
-    ->name('password.change');
-Route::post('/ubah-sandi', [PasswordChangeController::class, 'update'])
-    ->middleware(['auth:web,admin', 'throttle:10,1'])
-    ->name('password.change.update');
+    // Login dengan kode pemulihan sekali pakai (offline/LAN).
+    Route::get('/kasir/pemulihan', [RecoveryLoginController::class, 'show'])->name('kasir.login.recovery');
+    Route::post('/kasir/pemulihan', [RecoveryLoginController::class, 'login'])
+        ->middleware('throttle:5,1')
+        ->name('kasir.login.recovery.attempt');
+
+    // Wajib ganti kata sandi setelah reset admin. Mendukung guard web dan admin.
+    // Android tidak mendaftarkan route ini: owner tidak punya UI ganti sandi.
+    Route::get('/ubah-sandi', [PasswordChangeController::class, 'show'])
+        ->middleware('auth:web,admin')
+        ->name('password.change');
+    Route::post('/ubah-sandi', [PasswordChangeController::class, 'update'])
+        ->middleware(['auth:web,admin', 'throttle:10,1'])
+        ->name('password.change.update');
+}
+
+// Android owner adalah admin. Middleware `role:cashier` akan menolaknya dan
+// mengarahkan ke `kasir.login` yang sudah tidak terdaftar; karena itu Android
+// mengizinkan admin pada route kasir. `password.changed` juga dilewati agar
+// owner tidak pernah diarahkan ke halaman ganti sandi yang tidak ada (D8).
+$cashierMiddleware = $isAndroid
+    ? ['auth:web', 'role:admin,cashier']
+    : ['auth:web', 'role:cashier', 'password.changed'];
 
 // Kasir pages
-Route::prefix('kasir')->middleware(['auth:web', 'role:cashier', 'password.changed'])->group(function () {
+Route::prefix('kasir')->middleware($cashierMiddleware)->group(function () {
     Route::get('/pesanan-baru', [CashierOrderCreateController::class, 'index'])->name('kasir.order.create');
     Route::post('/pesanan-baru', [CashierOrderCreateController::class, 'store'])
         ->middleware('system.writable')
