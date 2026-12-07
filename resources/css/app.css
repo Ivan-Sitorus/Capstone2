@@ -1,81 +1,19 @@
+/*
+ * MinePOS app entry — temporary base until P8-11 splits
+ * `resources/css/index.css` and `resources/css/system/base.css`.
+ *
+ * Tailwind is retained only for the login/shadcn surface, which is still
+ * owned by L-FE-SHARED and has not migrated to `.ds-*` yet. Filament keeps its
+ * own theme in `resources/css/filament/admin/theme.css`. P8-11 removes this
+ * file and the non-Filament Tailwind dependency once that migration lands.
+ */
 @import "tailwindcss";
 
-@theme {
-  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-inter: 'Inter', system-ui, sans-serif;
+* {
+    box-sizing: border-box;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --radius: 0.5rem;
-}
-
-:root {
-    --orange-primary: #C4531C;
-    --orange-light:   #FFF0E8;
-    --navy-sidebar:   #1A2332;
-    --navy-dark:      #0F1621;
-    --blue-active:    #3B6FD4;
-    --gray-bg:        #F8F9FA;
-    --gray-border:    #E9ECEF;
-    --gray-text:      #6C757D;
-    --text-dark:      #1A1A2E;
-    --green-success:  #28A745;
-    --red-danger:     #DC3545;
-
-    /* Shadcn semantic tokens: blue accent */
-    --background: oklch(0.985 0.005 255);
-    --foreground: oklch(0.15 0.02 260);
-    --card: oklch(1.00 0.002 255);
-    --card-foreground: oklch(0.15 0.02 260);
-    --popover: oklch(1.00 0.002 255);
-    --popover-foreground: oklch(0.15 0.02 260);
-    --primary: oklch(0.48 0.18 255);
-    --primary-foreground: oklch(1.00 0 0);
-    --secondary: oklch(0.96 0.02 255);
-    --secondary-foreground: oklch(0.48 0.18 255);
-    --muted: oklch(0.96 0.005 255);
-    --muted-foreground: oklch(0.55 0.01 260);
-    --accent: oklch(0.96 0.02 255);
-    --accent-foreground: oklch(0.48 0.18 255);
-    --destructive: oklch(0.53 0.20 25);
-    --destructive-foreground: oklch(1.00 0 0);
-    --border: oklch(0.90 0.01 260);
-    --input: oklch(0.90 0.01 260);
-    --ring: oklch(0.48 0.18 255);
-    --radius: 0.5rem;
-}
-
-* { box-sizing: border-box; }
-body { font-family: var(--font-inter); margin: 0; }
-
-@keyframes shimmer {
-  0%   { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+body {
+    margin: 0;
+    font-family: var(--font-sans);
 }

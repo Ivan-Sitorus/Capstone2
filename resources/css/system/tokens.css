@@ -8,6 +8,7 @@
     color-scheme: light;
 
     /* ── Brand ───────────────────────────────────────────────── */
+    --color-brand-800: #8a3d15;
     --color-brand-700: #8a3c10;
     --color-brand-600: #b4531f;
     --color-brand-500: #c4531c;
@@ -23,7 +24,7 @@
     --color-navy-500: #0f1621;
 
     /* ── Warm neutral (identitas visual pelanggan) ───────────── */
-    --color-stone-0: #ffffff;
+    --color-stone-0: #fff;
     --color-stone-25: #faf8f5;
     --color-stone-50: #f7f5f2;
     --color-stone-100: #efede9;
@@ -43,6 +44,7 @@
     --color-green-100: #e8f5e9;
     --color-amber-700: #b45309;
     --color-amber-100: #fef9ec;
+    --color-blue-700: #1d4ed8;
     --color-blue-600: #2563eb;
     --color-blue-500: #3b6fd4;
     --color-blue-100: #e3f2fd;
@@ -50,6 +52,7 @@
     --color-red-600: #dc2626;
     --color-red-100: #fdedec;
     --color-whatsapp: #25d366;
+    --color-whatsapp-hover: #1fbe5a;
 
     /* ── Surface ─────────────────────────────────────────────── */
     --surface-page: var(--color-stone-50);
@@ -57,6 +60,7 @@
     --surface-sunken: var(--color-stone-100);
     --surface-muted: var(--color-stone-150);
     --surface-glass: rgba(255, 255, 255, 0.88);
+    --surface-inverse-soft: rgba(255, 255, 255, 0.12);
     --surface-inverse: var(--color-stone-900);
     --surface-accent-soft: var(--color-brand-50);
     --surface-scrim: rgba(28, 25, 23, 0.55);
@@ -93,6 +97,7 @@
     --action-disabled-bg: var(--color-stone-100);
     --action-disabled-fg: var(--color-stone-600);
     --focus-ring: 0 0 0 3px rgba(196, 83, 28, 0.38);
+
     /* Netral untuk kontrol yang mengikuti chip aktif (bukan aksen coral). */
     --focus-ring-neutral: 0 0 0 3px rgba(68, 64, 60, 0.28);
     --border-focus-neutral: var(--color-stone-700);
@@ -112,7 +117,7 @@
     --status-danger-fg: var(--color-red-700);
     --status-danger-dot: var(--color-red-600);
     --status-danger-bg: var(--color-red-100);
-    --status-info-fg: #1d4ed8;
+    --status-info-fg: var(--color-blue-700);
     --status-info-dot: var(--color-blue-500);
     --status-info-bg: var(--color-blue-100);
     --status-neutral-fg: var(--text-muted);
@@ -151,11 +156,13 @@
     --shadow-lg: 0 10px 30px rgba(28, 25, 23, 0.1);
     --shadow-xl: 0 20px 60px rgba(28, 25, 23, 0.22);
     --shadow-nav: 0 -2px 16px rgba(28, 25, 23, 0.08);
+    --shadow-accent: 0 2px 8px rgba(196, 83, 28, 0.22);
+    --shadow-tab: 0 4px 12px rgba(68, 64, 60, 0.24);
 
     /* ── Typography ──────────────────────────────────────────── */
     --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, monospace;
+    --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Menlo', monospace;
 
     --text-2xs: 0.625rem; /* 10px */
     --text-xs: 0.6875rem; /* 11px */
@@ -270,6 +277,7 @@
         url('/images/wallpaper-botanical.svg') type('image/svg+xml')
     );
     --backdrop-size: 360px;
+
     /* 8–12% wash only: the motif must stay readable, not be painted over. */
     --backdrop-overlay: linear-gradient(
         180deg,
@@ -277,12 +285,4 @@
         rgba(248, 244, 234, 0.08) 46%,
         rgba(248, 244, 234, 0.12) 100%
     );
-
-    /* ── Palet kasir (belum dimigrasi; disiapkan untuk Wave 3b-2) ─ */
-    --cashier-sidebar: #1a2332;
-    --cashier-sidebar-logo: #0f1621;
-    --cashier-sidebar-border: #2a3441;
-    --cashier-active: #3b6fd4;
-    --cashier-text: #1a1a2e;
-    --cashier-muted: #6c757d;
 }
