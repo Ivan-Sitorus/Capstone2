@@ -74,7 +74,11 @@ class PlaceCashierOrderAction
         });
 
         return [
-            'order_id' => $orderModel?->id,
+            // Nilai ini diteruskan ke flash dan dapat dipakai untuk membangun
+            // tautan detail pesanan; pakai route key, bukan primary key numerik.
+            'id' => $orderModel?->id,
+            'public_id' => $orderModel?->public_id,
+            'order_id' => $orderModel?->getRouteKey(),
             'order_total' => $orderModel?->total_amount,
             'order_code' => $orderModel?->order_code,
         ];

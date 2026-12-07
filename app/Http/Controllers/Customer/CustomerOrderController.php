@@ -56,7 +56,7 @@ class CustomerOrderController extends Controller
                 'items' => fn ($q) => $q->select(['id', 'order_id', 'menu_id', 'quantity', 'subtotal']),
                 'items.menu' => fn ($q) => $q->select(['id', 'name']),
             ])
-                ->select(['id', 'order_code', 'status', 'total_amount', 'created_at', 'payment_method', 'customer_name', 'phone'])
+                ->select(['id', 'public_id', 'order_code', 'status', 'total_amount', 'created_at', 'payment_method', 'customer_name', 'phone'])
                 ->where('phone', $phone)
                 ->when($request->filled('from'), fn ($q) => $q->where(
                     'created_at',
@@ -73,6 +73,7 @@ class CustomerOrderController extends Controller
                 ->withQueryString()
                 ->through(fn ($o) => [
                     'id' => $o->id,
+                    'public_id' => $o->public_id,
                     'order_code' => $o->order_code,
                     'status' => $o->status,
                     'total_amount' => $o->total_amount,
@@ -94,13 +95,14 @@ class CustomerOrderController extends Controller
 
     public function status(string $code): Response
     {
-        $order = Order::select(['id', 'order_code', 'status', 'total_amount', 'payment_method', 'created_at'])
+        $order = Order::select(['id', 'public_id', 'order_code', 'status', 'total_amount', 'payment_method', 'created_at'])
             ->where('order_code', $code)
             ->firstOrFail();
 
         return Inertia::render('Customer/Order/Status', [
             'order' => [
                 'id' => $order->id,
+                'public_id' => $order->public_id,
                 'order_code' => $order->order_code,
                 'status' => $order->status,
                 'total_amount' => $order->total_amount,

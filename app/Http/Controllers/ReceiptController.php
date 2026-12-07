@@ -33,6 +33,7 @@ class ReceiptController extends Controller
         return Inertia::render('Receipt/Show', [
             'order' => [
                 'id' => $order->id,
+                'public_id' => $order->public_id,
                 'receipt_token' => $order->receipt_token,
                 'order_code' => $order->order_code,
                 'status' => $order->status?->value,

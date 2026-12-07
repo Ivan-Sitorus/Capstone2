@@ -29,7 +29,7 @@ class CustomerPaymentController extends Controller
             $order->load(['items.menu', 'cafeTable']);
 
             return [
-                'order' => $order->only(['id', 'order_code', 'total_amount', 'customer_name']),
+                'order' => $order->only(['id', 'public_id', 'order_code', 'total_amount', 'customer_name']),
                 'items' => $order->items->map(fn ($i) => [
                     'name' => $i->menu?->name ?? 'Menu dihapus',
                     'qty' => $i->quantity,
@@ -63,7 +63,7 @@ class CustomerPaymentController extends Controller
             : null;
 
         return Inertia::render('Customer/Payment/QrisUpload', [
-            'order' => $order->only(['id', 'order_code', 'total_amount']),
+            'order' => $order->only(['id', 'public_id', 'order_code', 'total_amount']),
             'qrisImage' => StorageUrl::public(Setting::get('qris_image')) ?? '',
             'qrisName' => Setting::get('qris_name') ?? '',
             'totalAmount' => $order->total_amount,
@@ -85,6 +85,7 @@ class CustomerPaymentController extends Controller
     {
         return [
             'id' => $order->id,
+            'public_id' => $order->public_id,
             'order_code' => $order->order_code,
             'status' => $order->status,
             'total_amount' => $order->total_amount,

@@ -58,7 +58,9 @@ class ReportExportService
         return URL::temporarySignedRoute(
             'filament.admin.exports.download',
             now()->addMinutes(30),
-            ['reportExport' => $export->getKey()],
+            // Route ini di-bind oleh `public_id` (HasPublicId); memakai primary
+            // key numerik akan menghasilkan URL bertanda tangan yang 404.
+            ['reportExport' => $export->getRouteKey()],
         );
     }
 }

@@ -55,6 +55,7 @@ class CashierActiveOrdersController extends Controller
             ->withQueryString()
             ->through(fn (Order $o) => [
                 'id' => $o->id,
+                'public_id' => $o->public_id,
                 'order_code' => $o->order_code,
                 'status' => $o->status,
                 'payment_method' => $o->payment_method,

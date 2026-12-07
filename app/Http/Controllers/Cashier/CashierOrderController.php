@@ -32,7 +32,10 @@ class CashierOrderController extends Controller
 
         return Inertia::render('Cashier/Order/Show', [
             'order' => [
+                // `id` hanya untuk key/join internal React; semua URL memakai
+                // `public_id` agar cocok dengan route binding.
                 'id' => $order->id,
+                'public_id' => $order->public_id,
                 'order_code' => $order->order_code,
                 'status' => $order->status,
                 'total_amount' => $order->total_amount,

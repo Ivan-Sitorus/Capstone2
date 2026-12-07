@@ -24,7 +24,7 @@ class CashierOrderHistoryController extends Controller
         $perPage = max(1, (int) config('limits.per_page', 25));
 
         $orders = Order::with(['cashier' => fn ($q) => $q->select('id', 'name')])
-            ->select('id', 'order_code', 'cashier_id', 'customer_name', 'total_amount', 'payment_method', 'status', 'created_at')
+            ->select('id', 'public_id', 'order_code', 'cashier_id', 'customer_name', 'total_amount', 'payment_method', 'status', 'created_at')
             ->whereIn('status', [OrderStatus::Completed->value, OrderStatus::Cancelled->value])
             ->when($request->search, fn ($q) => $q->where('order_code', 'like', '%'.$request->search.'%')
                 ->orWhere('customer_name', 'like', '%'.$request->search.'%'))
@@ -34,6 +34,7 @@ class CashierOrderHistoryController extends Controller
             ->paginate($perPage)
             ->through(fn ($o) => [
                 'id' => $o->id,
+                'public_id' => $o->public_id,
                 'order_code' => $o->order_code,
                 'created_at' => $o->created_at->toISOString(),
                 'total_amount' => $o->total_amount,

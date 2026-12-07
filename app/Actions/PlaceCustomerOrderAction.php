@@ -139,9 +139,15 @@ class PlaceCustomerOrderAction
             CustomerSession::rememberOrder($order);
 
             return response()->json([
+                // `id` hanya untuk key/join internal. Semua URL wajib memakai
+                // `public_id`; `order_id` dipertahankan sebagai alias route-safe
+                // agar klien lama yang langsung mengarahkan ke halaman pembayaran
+                // tidak lagi menghasilkan 404.
+                'id' => $order->id,
+                'public_id' => $order->public_id,
+                'order_id' => $order->public_id,
                 'order_code' => $order->order_code,
                 'total_amount' => $order->total_amount,
-                'order_id' => $order->id,
             ], 201);
         }, 3);
     }

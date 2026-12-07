@@ -61,6 +61,7 @@ class CashierReceivableController extends Controller
 
         $orders->through(fn (Order $order) => [
             'id' => $order->id,
+            'public_id' => $order->public_id,
             'order_code' => $order->order_code,
             'customer_name' => $order->customer_name,
             'phone' => $order->phone,
