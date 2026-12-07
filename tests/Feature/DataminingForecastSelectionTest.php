@@ -6,6 +6,7 @@ use App\Jobs\RunDataMiningJob;
 use App\Models\DataminingRun;
 use App\Services\DataMiningFingerprint;
 use App\Services\DataMiningRunner;
+use App\Support\DataminingPayload;
 use App\Support\DataminingSelection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -13,22 +14,26 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Datamining\Fixtures\DataminingPayloadFixtures;
+use Tests\Feature\Datamining\Fixtures\SeedsDataminingOrders;
 use Tests\TestCase;
 
 class DataminingForecastSelectionTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsDataminingOrders;
 
     private function payload(string $menu = 'Kopi'): array
     {
-        return [
-            'status' => 'success',
-            'total_menu' => 1,
-            'horizon_days' => 7,
-            'summary_table' => [
-                ['nama_menu' => $menu, 'total_forecast' => 70.0],
-            ],
-        ];
+        $payload = DataminingPayloadFixtures::menuPrediction();
+
+        foreach (['predictions', 'summary_table'] as $table) {
+            foreach ($payload['tables'][$table] as $index => $row) {
+                $payload['tables'][$table][$index]['nama_menu'] = $menu;
+            }
+        }
+
+        return $payload;
     }
 
     private function runner(string $fingerprint = 'fp'): DataMiningRunner
@@ -172,7 +177,7 @@ class DataminingForecastSelectionTest extends TestCase
 
         $firstRun = $runner->dispatch('prediction', '2026-01-01', '2026-01-31', $firstChoice);
         $this->assertSame('completed', $firstRun->status);
-        $this->assertSame('Menu lama', $firstRun->payload['summary_table'][0]['nama_menu']);
+        $this->assertSame('Menu lama', $firstRun->payload['tables']['predictions'][0]['nama_menu']);
         Queue::assertNothingPushed();
 
         $secondChoice = DataminingSelection::fromInput([3], null, 7);
@@ -190,19 +195,12 @@ class DataminingForecastSelectionTest extends TestCase
     public function test_job_forwards_selection_and_adopts_the_python_cache_key(): void
     {
         config(['datamining.api_key' => '']);
+        $this->seedDataminingOrders();
+        $payload = $this->payload();
 
-        Http::fake(function ($request) {
-            $body = json_decode($request->body(), true);
-
-            DataminingRun::find($body['run_id'])->forceFill([
-                'status' => 'completed',
-                'payload' => $this->payload(),
-            ])->save();
-
-            return Http::response(['status' => 'ok'], 200, [
-                'X-Datamining-Cache-Key' => 'datamining:prediction:2026-01-01:2026-01-31:menus=1,3:days=7:fp:3a',
-            ]);
-        });
+        Http::fake(fn () => Http::response(['status' => 'ok', 'payload' => $payload], 200, [
+            'X-Datamining-Cache-Key' => 'datamining:prediction:2026-01-01:2026-01-31:menus=1,3:days=7:fp:3a',
+        ]));
 
         $run = DataminingRun::create([
             'type' => 'prediction',
@@ -229,8 +227,9 @@ class DataminingForecastSelectionTest extends TestCase
                 && $body['code_version'] === '3a';
         });
 
+        $this->assertSame('completed', $run->refresh()->status);
         $this->assertEquals(
-            $this->payload(),
+            DataminingPayload::normalize($payload, 'prediction'),
             Cache::get('datamining:prediction:2026-01-01:2026-01-31:menus=1,3:days=7:fp:3a'),
         );
         $this->assertNull(Cache::get('datamining:local'));

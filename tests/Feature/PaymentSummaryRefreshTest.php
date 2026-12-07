@@ -38,7 +38,7 @@ class PaymentSummaryRefreshTest extends TestCase
             'total_amount' => 100000,
         ]);
 
-        $component = Livewire::test(RiwayatBayar::class, ['record' => $order->id])
+        $component = Livewire::test(RiwayatBayar::class, ['record' => $order->public_id])
             ->assertOk()
             ->assertSee('Rp100.000');
 
@@ -71,7 +71,7 @@ class PaymentSummaryRefreshTest extends TestCase
             'payment_status' => 'unpaid',
         ]);
 
-        $component = Livewire::test(RiwayatBayarBatch::class, ['record' => $batch->id])
+        $component = Livewire::test(RiwayatBayarBatch::class, ['record' => $batch->public_id])
             ->assertOk()
             ->assertSee('Rp100.000');
 

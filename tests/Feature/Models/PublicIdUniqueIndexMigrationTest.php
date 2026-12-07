@@ -189,9 +189,21 @@ class PublicIdUniqueIndexMigrationTest extends TestCase
 
     private function rollbackUniqueIndexMigration(): void
     {
+        // The unique-index migration is no longer the last file in
+        // database/migrations; later schema migrations were added after it.
+        // Roll back a step window that starts at this migration, but limit the
+        // path to this file so the later migrations stay applied and recorded.
+        $steps = DB::connection(self::CONNECTION)
+            ->table('migrations')
+            ->where('migration', '>=', self::MIGRATION)
+            ->count();
+
+        $this->assertGreaterThanOrEqual(1, $steps, 'Migration target tidak ditemukan pada tabel migrations.');
+
         $this->artisan('migrate:rollback', [
             '--database' => self::CONNECTION,
-            '--step' => 1,
+            '--path' => ['database/migrations/'.self::MIGRATION.'.php'],
+            '--step' => $steps,
             '--force' => true,
         ])->assertExitCode(0);
 

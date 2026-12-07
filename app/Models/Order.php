@@ -326,7 +326,7 @@ class Order extends Model
         return URL::temporarySignedRoute(
             'kasir.order.qris.proof',
             now()->addMinutes(5),
-            ['order' => $this->id],
+            ['order' => $this->getRouteKey()],
         );
     }
 }

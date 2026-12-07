@@ -8,37 +8,64 @@ use App\Filament\Widgets\DataminingBusinessSummaryWidget;
 use App\Filament\Widgets\PredictionSummaryWidget;
 use App\Models\DataminingRun;
 use App\Models\User;
+use App\Support\DataminingPayload;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Feature\Datamining\Fixtures\DataminingPayloadFixtures;
 use Tests\TestCase;
 
 class DataminingBusinessSummaryWidgetTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        DataminingPayload::flush();
+    }
+
+    protected function tearDown(): void
+    {
+        DataminingPayload::flush();
+
+        parent::tearDown();
+    }
+
     private function makeRun(): DataminingRun
     {
+        $payload = DataminingPayloadFixtures::menuPrediction();
+        $payload['summary']['total_menu'] = 1;
+        $payload['tables']['predictions'] = [[
+            'nama_menu' => 'Kopi Robusta',
+            'total_forecast' => 12.0,
+            'forecast_7d' => 42.0,
+            'forecast_30d' => 180.0,
+            'mape' => 8.5,
+            'satuan' => 'unit',
+        ]];
+        $payload['tables']['summary_table'] = [[
+            'nama_menu' => 'Kopi Robusta',
+            'total_forecast' => 12.0,
+            'avg_per_day' => 6.0,
+            'mae' => 1.2,
+            'rmse' => 1.8,
+            'mape' => 8.5,
+            'smape' => 8.0,
+            'model' => 'Prophet',
+        ]];
+        $payload['tables']['feature_importance'] = [[
+            'item' => 'Kopi Robusta',
+            'Weekday' => 2.0,
+            'Weekend' => 3.0,
+        ]];
+
         return DataminingRun::create([
             'type' => 'prediction',
             'status' => 'completed',
             'parameters' => ['date_from' => '2026-01-01', 'date_to' => '2026-01-31'],
-            'payload' => [
-                'status' => 'success',
-                'total_menu' => 1,
-                'predictions' => [[
-                    'nama_menu' => 'Kopi Robusta',
-                    'total_forecast' => 12.0,
-                    'forecast_7d' => 42.0,
-                    'forecast_30d' => 180.0,
-                    'mape' => 8.5,
-                ]],
-                'feature_importance' => [[
-                    'item' => 'Kopi Robusta',
-                    'Weekday' => 2.0,
-                    'Weekend' => 3.0,
-                ]],
-            ],
+            'payload' => $payload,
         ]);
     }
 

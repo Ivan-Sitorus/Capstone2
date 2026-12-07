@@ -6,25 +6,23 @@ use App\Exceptions\QueryTooLargeException;
 use App\Jobs\RunDataMiningJob;
 use App\Models\DataminingRun;
 use App\Services\DataMiningRunner;
+use App\Support\DataminingPayload;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Tests\Feature\Datamining\Fixtures\DataminingPayloadFixtures;
+use Tests\Feature\Datamining\Fixtures\SeedsDataminingOrders;
 use Tests\TestCase;
 
 class DataminingRunnerTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsDataminingOrders;
 
     private function payload(): array
     {
-        return [
-            'status' => 'success',
-            'total_menu' => 2,
-            'predictions' => [
-                ['nama_menu' => 'Kopi', 'total_forecast' => 10.0, 'forecast_7d' => 35.0, 'forecast_30d' => 150.0],
-            ],
-        ];
+        return DataminingPayloadFixtures::menuPrediction();
     }
 
     public function test_dispatch_enqueues_background_job_and_keeps_run_running(): void
@@ -48,13 +46,14 @@ class DataminingRunnerTest extends TestCase
         Http::fake();
 
         $runner = app(DataMiningRunner::class);
+        $payload = $this->payload();
         $key = $runner->cacheKey('prediction', '2026-01-01', '2026-01-31');
-        Cache::put($key, $this->payload(), 3600);
+        Cache::put($key, $payload, 3600);
 
         $run = $runner->dispatch('prediction', '2026-01-01', '2026-01-31');
 
         $this->assertSame('completed', $run->status);
-        $this->assertEquals($this->payload(), $run->payload);
+        $this->assertEquals(DataminingPayload::normalize($payload, 'prediction'), $run->payload);
         Queue::assertNothingPushed();
         Http::assertNothingSent();
     }
@@ -62,16 +61,10 @@ class DataminingRunnerTest extends TestCase
     public function test_two_consecutive_runs_hit_cache_on_the_second_run(): void
     {
         Cache::flush();
+        $this->seedDataminingOrders();
+        $payload = $this->payload();
 
-        Http::fake(function ($request) {
-            $body = json_decode($request->body(), true);
-            DataminingRun::find($body['run_id'])->update([
-                'status' => 'completed',
-                'payload' => $this->payload(),
-            ]);
-
-            return Http::response(['status' => 'ok']);
-        });
+        Http::fake(fn () => Http::response(['status' => 'ok', 'payload' => $payload]));
 
         $runner = app(DataMiningRunner::class);
         $first = $runner->dispatch('prediction', '2026-01-01', '2026-01-31');
@@ -79,7 +72,7 @@ class DataminingRunnerTest extends TestCase
 
         $this->assertSame('completed', $first->refresh()->status);
         $this->assertSame('completed', $second->status);
-        $this->assertEquals($this->payload(), $second->payload);
+        $this->assertEquals(DataminingPayload::normalize($payload, 'prediction'), $second->payload);
         Http::assertSentCount(1);
     }
 
@@ -113,17 +106,12 @@ class DataminingRunnerTest extends TestCase
     public function test_run_job_sends_api_key_header_to_python_service(): void
     {
         config(['datamining.api_key' => 'shared-secret']);
+        $this->seedDataminingOrders();
 
-        Http::fake(function ($request) {
-            $body = json_decode($request->body(), true);
-
-            DataminingRun::find($body['run_id'])->forceFill([
-                'status' => 'completed',
-                'payload' => $this->payload(),
-            ])->save();
-
-            return Http::response(['status' => 'ok']);
-        });
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => DataminingPayloadFixtures::menuClustering(),
+        ]));
 
         $run = DataminingRun::create([
             'type' => 'clustering',
@@ -135,6 +123,8 @@ class DataminingRunnerTest extends TestCase
 
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/run')
             && $request->hasHeader('X-API-Key', 'shared-secret'));
+
+        $this->assertSame('completed', $run->refresh()->status);
     }
 
     public function test_forecast_range_uses_configured_limit(): void
@@ -167,14 +157,16 @@ class DataminingRunnerTest extends TestCase
         app(DataMiningRunner::class)->dispatch('clustering', '2026-01-01', '2026-01-31');
     }
 
-    public function test_disabled_prophet_feature_rejects_prediction_dispatch(): void
+    public function test_legacy_prophet_flag_is_not_a_kill_switch(): void
     {
+        Queue::fake();
+        Cache::flush();
         config(['features.prophet' => false]);
 
-        $this->expectException(QueryTooLargeException::class);
-        $this->expectExceptionMessage('Prediksi Prophet sedang dinonaktifkan.');
+        $run = app(DataMiningRunner::class)->dispatch('prediction', '2026-01-01', '2026-01-31');
 
-        app(DataMiningRunner::class)->dispatch('prediction', '2026-01-01', '2026-01-31');
+        $this->assertSame('running', $run->status);
+        Queue::assertPushed(RunDataMiningJob::class);
     }
 
     public function test_conserve_mode_rejects_heavy_datamining(): void

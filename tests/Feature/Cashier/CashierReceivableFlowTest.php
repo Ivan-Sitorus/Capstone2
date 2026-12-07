@@ -332,7 +332,7 @@ class CashierReceivableFlowTest extends TestCase
         ]);
 
         $response = $this->actingAs($cashier, 'web')->postJson(
-            route('kasir.receivables.pay', ['order' => $order->id]),
+            route('kasir.receivables.pay', ['order' => $order->public_id]),
             [
                 'amount' => 20000,
                 'payment_method' => 'qris',
@@ -530,7 +530,7 @@ class CashierReceivableFlowTest extends TestCase
         ]);
 
         $this->actingAs($cashier, 'web')->postJson(
-            route('kasir.receivables.pay', ['order' => $order->id]),
+            route('kasir.receivables.pay', ['order' => $order->public_id]),
             ['amount' => 60000, 'payment_method' => 'cash'],
         )->assertStatus(422)->assertJsonValidationErrors('amount');
 

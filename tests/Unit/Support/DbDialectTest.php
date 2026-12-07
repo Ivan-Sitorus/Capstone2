@@ -6,8 +6,8 @@ use App\Support\DbDialect;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Mockery;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\TestCase;
 
 class DbDialectTest extends TestCase
 {
