@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Enums\PaymentStatus;
 use App\Models\Concerns\HasPublicId;
-use App\Support\DbDialect;
+use App\Support\CodeGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -50,20 +50,16 @@ class IngredientBatch extends Model
         });
     }
 
+    /**
+     * Bangun kode batch berikutnya (mis. "BAT-071226-001") lewat
+     * CodeGenerator. Baris soft-deleted ikut dihitung karena generator membaca
+     * tabel mentah, sehingga kode yang pernah dipakai tidak diberikan lagi.
+     * Unique index batch_code + retry di create()/retryOnCodeCollision()
+     * menjadi lapisan kedua saat penyisipan bersamaan.
+     */
     public static function generateBatchCode(): string
     {
-        $date = now();
-        $prefix = 'BAT-'.$date->format('dmy').'-';
-        $offset = strlen($prefix) + 1;
-
-        $row = static::withTrashed()
-            ->where('batch_code', 'like', $prefix.'%')
-            ->selectRaw('COALESCE(MAX('.DbDialect::integerCast("SUBSTR(batch_code, {$offset})").'), 0) AS max_suffix')
-            ->first();
-
-        $next = (int) ($row?->max_suffix ?? 0) + 1;
-
-        return $prefix.str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+        return CodeGenerator::batch();
     }
 
     /**

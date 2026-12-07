@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Concurrency;
 
+use App\Services\StockReconciliationService;
 use App\Support\CodeGenerator;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -16,11 +17,13 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * Format and gap-behavior tests for the reusable P2-05 code generator.
+ * Format and gap-behavior tests for the reusable P2-05 code generator plus the
+ * P2-10 service wiring for adjustment codes.
  *
- * The generator is exercised directly here; model/service wiring belongs to
- * P2-10. Codes are inserted raw so the test controls the exact suffixes and
- * cannot accidentally rely on a model hook that still uses the old logic.
+ * The generator is exercised directly here; model/service wiring is verified
+ * by the P2-10 cases at the end and by the race harness. Codes are inserted raw
+ * so the test controls the exact suffixes and cannot accidentally rely on a
+ * model hook that still uses the old logic.
  */
 class CodeFormatTest extends TestCase
 {
@@ -85,6 +88,18 @@ class CodeFormatTest extends TestCase
         // COUNT(*) + 1 would return 3 here; MAX(SUBSTR(...)) must return 8.
         $this->assertSame(2, DB::table('stock_adjustments')->count());
         $this->assertSame('ADJ-071226-8', CodeGenerator::adjustment($this->at));
+    }
+
+    public function test_service_adjustment_generator_uses_highest_suffix_not_count(): void
+    {
+        $prefix = 'ADJ-'.now()->format('dmy').'-';
+
+        $this->insertAdjustment($prefix.'1');
+        $this->insertAdjustment($prefix.'7');
+
+        // COUNT(*) + 1 would return 3 here; the wired service must return 8.
+        $this->assertSame(2, DB::table('stock_adjustments')->count());
+        $this->assertSame($prefix.'8', StockReconciliationService::generateAdjustmentCode());
     }
 
     public function test_generators_ignore_rows_from_another_date(): void

@@ -9,6 +9,7 @@ use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Support\CodeGenerator;
 use App\Support\Database\SqliteRetry;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -29,12 +30,37 @@ class StockReconciliationService
         protected InventoryService $inventoryService
     ) {}
 
+    /**
+     * Kode penyesuaian berikutnya dengan format lama `ADJ-DDMMYY-N`.
+     *
+     * Nomor urut memakai MAX(SUBSTR(...)) lewat CodeGenerator, bukan
+     * COUNT(*) + 1, sehingga celah akibat baris yang dihapus tidak membuat
+     * kode yang pernah dipakai diberikan lagi.
+     */
     public static function generateAdjustmentCode(): string
     {
-        $dateKey = now()->format('dmy');
-        $todayCount = StockAdjustment::whereDate('created_at', today())->count();
+        return CodeGenerator::adjustment();
+    }
 
-        return sprintf('ADJ-%s-%d', $dateKey, $todayCount + 1);
+    /**
+     * Simpan baris penyesuaian dengan kode yang dialokasikan atomik.
+     *
+     * Pembacaan nomor urut dan insert berjalan dalam satu transaksi
+     * BEGIN IMMEDIATE (CodeGenerator::create). Unique index `code` + retry
+     * generator menjadi lapisan kedua bila kode tetap bertabrakan.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function createAdjustment(array $attributes): StockAdjustment
+    {
+        return CodeGenerator::create(
+            CodeGenerator::ADJUSTMENT,
+            static function (string $code) use ($attributes): StockAdjustment {
+                $attributes['code'] = $code;
+
+                return StockAdjustment::create($attributes);
+            },
+        );
     }
 
     public function createManualAdjustment(
@@ -60,8 +86,7 @@ class StockReconciliationService
             $quantityBefore = (float) $ingredient->getTotalStock();
 
             if ($adjustmentType === AdjustmentType::Decrease->value) {
-                $adjustment = StockAdjustment::create([
-                    'code' => self::generateAdjustmentCode(),
+                $adjustment = self::createAdjustment([
                     'ingredient_id' => $ingredientId,
                     'adjustment_type' => AdjustmentType::Decrease,
                     'quantity' => -$quantity,
@@ -116,8 +141,7 @@ class StockReconciliationService
 
             $quantityAfter = (float) Ingredient::findOrFail($ingredientId)->getTotalStock();
 
-            $adjustment = StockAdjustment::create([
-                'code' => self::generateAdjustmentCode(),
+            $adjustment = self::createAdjustment([
                 'ingredient_id' => $ingredientId,
                 'adjustment_type' => AdjustmentType::Increase,
                 'quantity' => $quantity,

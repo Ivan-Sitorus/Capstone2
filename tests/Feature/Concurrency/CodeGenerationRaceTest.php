@@ -12,12 +12,13 @@ use Tests\TestCase;
  * Multi-process SQLite race harness for the three code generators.
  *
  * Skipped by default (RUN_RACE_TESTS=1 enables it). The original P1-07
- * scenarios cover the model/service call sites; the adjustment scenario still
- * uses the pre-P2-10 COUNT(*) generator and is expected to fail until P2-10
- * wires the service. P2-05 adds generator-* scenarios that call
+ * scenarios cover the model/service call sites; after P2-10 the adjustment
+ * scenario uses StockReconciliationService::createAdjustment(), which
+ * allocates the ADJ code and inserts the row in one BEGIN IMMEDIATE
+ * transaction. P2-05 adds generator-* scenarios that call
  * App\Support\CodeGenerator directly (generate + insert in one BEGIN
- * IMMEDIATE transaction) so the reusable generator can be proven before the
- * call-site wiring lands.
+ * IMMEDIATE transaction) so the reusable generator is proven independently of
+ * the call-site wiring.
  *
  * RACE_WORKERS may lower the worker count for local diagnosis; the default and
  * evidence target is 20 separate PHP processes.

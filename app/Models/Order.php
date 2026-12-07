@@ -7,7 +7,7 @@ use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
 use App\Models\Concerns\HasPublicId;
-use App\Support\DbDialect;
+use App\Support\CodeGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -130,26 +130,16 @@ class Order extends Model
     /**
      * Bangun kode pesanan berikutnya yang mudah dibaca (mis. "ORD-270926-0001").
      *
-     * Urutan diturunkan dari sufiks numerik tertinggi yang sudah tersimpan
-     * untuk hari ini, bukan dari jumlah baris, sehingga celah akibat penghapusan
-     * tidak membuat kode yang pernah dipakai diberikan lagi. Keunikan pada
-     * penyisipan bersamaan dijamin oleh indeks unik order_code ditambah loop
-     * percobaan ulang di create()/retryOnCodeCollision().
+     * Alokasi didelegasikan ke CodeGenerator: urutan diturunkan dari sufiks
+     * numerik tertinggi yang sudah tersimpan untuk hari ini, bukan dari jumlah
+     * baris, sehingga celah akibat penghapusan tidak membuat kode yang pernah
+     * dipakai diberikan lagi. Keunikan pada penyisipan bersamaan dijamin oleh
+     * indeks unik order_code ditambah loop percobaan ulang di
+     * create()/retryOnCodeCollision() sebagai lapisan kedua.
      */
     public static function generateCode(): string
     {
-        $date = now();
-        $prefix = 'ORD-'.$date->format('dmy').'-';
-        $offset = strlen($prefix) + 1;
-
-        $row = static::query()
-            ->where('order_code', 'like', $prefix.'%')
-            ->selectRaw('COALESCE(MAX('.DbDialect::integerCast("SUBSTR(order_code, {$offset})").'), 0) AS max_suffix')
-            ->first();
-
-        $next = (int) ($row?->max_suffix ?? 0) + 1;
-
-        return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        return CodeGenerator::order();
     }
 
     protected $fillable = [

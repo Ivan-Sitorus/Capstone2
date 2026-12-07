@@ -8,7 +8,6 @@ use App\Enums\OrderType;
 use App\Enums\PaymentStatus;
 use App\Models\IngredientBatch;
 use App\Models\Order;
-use App\Models\StockAdjustment;
 use App\Services\StockReconciliationService;
 use App\Support\CodeGenerator;
 use Illuminate\Contracts\Console\Kernel;
@@ -95,10 +94,10 @@ try {
             break;
 
         case 'adjustment':
-            $generatedCode = StockReconciliationService::generateAdjustmentCode();
-
-            StockAdjustment::create([
-                'code' => $generatedCode,
+            // P2-10: the service allocates the ADJ code and inserts the row in
+            // one BEGIN IMMEDIATE transaction (unique index + retry as the
+            // second layer), mirroring createManualAdjustment().
+            $adjustment = StockReconciliationService::createAdjustment([
                 'ingredient_id' => $ingredientId,
                 'adjustment_type' => AdjustmentType::Decrease->value,
                 'quantity' => 1,
@@ -106,6 +105,7 @@ try {
                 'quantity_after' => 0,
                 'adjusted_at' => now(),
             ]);
+            $generatedCode = $adjustment->code;
             break;
 
         case 'generator-order':
