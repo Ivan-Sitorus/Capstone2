@@ -1,0 +1,47 @@
+# MinePOS VPS Prometheus configuration (P5-07).
+#
+# Static baseline only: this file has not been applied to a live Prometheus.
+# The monitoring compose stack scrapes the app health endpoint through
+# blackbox_exporter and reads SQLite/queue/backup metrics from node_exporter's
+# textfile collector. No secrets belong in this file.
+global:
+  scrape_interval: 60s
+  scrape_timeout: 10s
+  evaluation_interval: 60s
+  external_labels:
+    monitor: minepos-vps
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090
+
+  - job_name: minepos-health
+    metrics_path: /probe
+    scrape_interval: 30s
+    scrape_timeout: 6s
+    params:
+      module:
+        - http_2xx
+    static_configs:
+      - targets:
+          - http://app:80/up
+    relabel_configs:
+      - source_labels:
+          - __address__
+        target_label: __param_target
+      - source_labels:
+          - __param_target
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  - job_name: minepos-metrics
+    scrape_interval: 60s
+    static_configs:
+      - targets:
+          - node-exporter:9100

@@ -1,0 +1,225 @@
+# MinePOS VPS alert rules (P5-07).
+#
+# Every alert has a severity/service/component label, a numeric threshold, a
+# duration, and a runbook anchor in docker/monitoring/RUNBOOK.md. Thresholds
+# mirror the table in that runbook. The rule file is syntax-checked statically;
+# it has not been loaded into a live Prometheus/Alertmanager.
+groups:
+  - name: minepos-availability
+    rules:
+      - alert: MineposHealthEndpointDown
+        expr: 'probe_success{job="minepos-health"} == 0'
+        for: 2m
+        labels:
+          severity: critical
+          service: minepos
+          component: health
+          runbook: 'docker/monitoring/RUNBOOK.md#health-endpoint-down'
+        annotations:
+          summary: 'MinePOS /up health probe is failing'
+          description: 'blackbox_exporter has failed to get HTTP 200 from http://app:80/up for 2 minutes.'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#health-endpoint-down'
+      - alert: MineposHealthEndpointSlow
+        expr: 'probe_duration_seconds{job="minepos-health"} > 2.5'
+        for: 5m
+        labels:
+          severity: warning
+          service: minepos
+          component: health
+          runbook: 'docker/monitoring/RUNBOOK.md#health-endpoint-slow'
+        annotations:
+          summary: 'MinePOS /up health probe is slow'
+          description: 'The health probe has taken more than 2.5 seconds for 5 minutes (current {{ $value }}s).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#health-endpoint-slow'
+
+  - name: minepos-capacity
+    rules:
+      - alert: MineposDiskSpaceLow
+        expr: 'minepos_disk_total_bytes > 0 and (minepos_disk_avail_bytes / minepos_disk_total_bytes) < 0.15'
+        for: 10m
+        labels:
+          severity: warning
+          service: minepos
+          component: disk
+          runbook: 'docker/monitoring/RUNBOOK.md#disk-space-low'
+        annotations:
+          summary: 'MinePOS disk free space below 15 percent'
+          description: 'The filesystem holding the SQLite database or backups has less than 15 percent free for 10 minutes.'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#disk-space-low'
+      - alert: MineposDiskSpaceCritical
+        expr: 'minepos_disk_total_bytes > 0 and (minepos_disk_avail_bytes / minepos_disk_total_bytes) < 0.05'
+        for: 5m
+        labels:
+          severity: critical
+          service: minepos
+          component: disk
+          runbook: 'docker/monitoring/RUNBOOK.md#disk-space-critical'
+        annotations:
+          summary: 'MinePOS disk free space below 5 percent'
+          description: 'The filesystem holding the SQLite database or backups has less than 5 percent free for 5 minutes.'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#disk-space-critical'
+      - alert: MineposSqliteWalLarge
+        expr: 'minepos_sqlite_wal_bytes > 67108864'
+        for: 10m
+        labels:
+          severity: warning
+          service: minepos
+          component: sqlite
+          runbook: 'docker/monitoring/RUNBOOK.md#sqlite-wal-large'
+        annotations:
+          summary: 'MinePOS SQLite WAL file is larger than 64 MiB'
+          description: 'The WAL file has exceeded 64 MiB for 10 minutes (current {{ $value }} bytes).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#sqlite-wal-large'
+      - alert: MineposSqliteWalCritical
+        expr: 'minepos_sqlite_wal_bytes > 268435456'
+        for: 5m
+        labels:
+          severity: critical
+          service: minepos
+          component: sqlite
+          runbook: 'docker/monitoring/RUNBOOK.md#sqlite-wal-critical'
+        annotations:
+          summary: 'MinePOS SQLite WAL file is larger than 256 MiB'
+          description: 'The WAL file has exceeded 256 MiB for 5 minutes (current {{ $value }} bytes).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#sqlite-wal-critical'
+
+  - name: minepos-sqlite
+    rules:
+      - alert: MineposSqliteBusySpike
+        expr: 'max_over_time(minepos_sqlite_busy_events[10m]) > 3'
+        for: 5m
+        labels:
+          severity: warning
+          service: minepos
+          component: sqlite
+          runbook: 'docker/monitoring/RUNBOOK.md#sqlite-busy-spike'
+        annotations:
+          summary: 'SQLITE_BUSY events detected in the MinePOS log window'
+          description: 'More than 3 SQLITE_BUSY or database-locked log lines were seen in a 10 minute window.'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#sqlite-busy-spike'
+      - alert: MineposSqliteErrors
+        expr: 'max_over_time(minepos_sqlite_error_events[10m]) > 0'
+        for: 2m
+        labels:
+          severity: critical
+          service: minepos
+          component: sqlite
+          runbook: 'docker/monitoring/RUNBOOK.md#sqlite-errors'
+        annotations:
+          summary: 'SQLite corruption, I/O, full, or read-only errors detected'
+          description: 'At least one SQLite error line was seen in the last 10 minute log window.'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#sqlite-errors'
+      - alert: MineposCollectorStale
+        expr: 'time() - minepos_collector_last_success_timestamp_seconds > 300'
+        for: 5m
+        labels:
+          severity: warning
+          service: minepos
+          component: collector
+          runbook: 'docker/monitoring/RUNBOOK.md#collector-stale'
+        annotations:
+          summary: 'MinePOS metrics collector has not succeeded for 5 minutes'
+          description: 'The textfile metrics are older than 5 minutes (current age {{ $value }} seconds).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#collector-stale'
+      - alert: MineposCollectorMissing
+        expr: 'absent(minepos_collector_last_success_timestamp_seconds)'
+        for: 10m
+        labels:
+          severity: critical
+          service: minepos
+          component: collector
+          runbook: 'docker/monitoring/RUNBOOK.md#collector-missing'
+        annotations:
+          summary: 'MinePOS metrics collector has never reported'
+          description: 'Prometheus has not received minepos_collector_last_success_timestamp_seconds for 10 minutes.'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#collector-missing'
+
+  - name: minepos-queue
+    rules:
+      - alert: MineposQueueBacklogHigh
+        expr: 'minepos_queue_backlog > 100'
+        for: 10m
+        labels:
+          severity: warning
+          service: minepos
+          component: queue
+          runbook: 'docker/monitoring/RUNBOOK.md#queue-backlog-high'
+        annotations:
+          summary: 'MinePOS queue backlog is above 100 jobs'
+          description: 'The database queue has held more than 100 jobs for 10 minutes (current {{ $value }}).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#queue-backlog-high'
+      - alert: MineposQueueBacklogCritical
+        expr: 'minepos_queue_backlog > 500'
+        for: 20m
+        labels:
+          severity: critical
+          service: minepos
+          component: queue
+          runbook: 'docker/monitoring/RUNBOOK.md#queue-backlog-critical'
+        annotations:
+          summary: 'MinePOS queue backlog is above 500 jobs'
+          description: 'The database queue has held more than 500 jobs for 20 minutes (current {{ $value }}).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#queue-backlog-critical'
+      - alert: MineposFailedJobs
+        expr: 'minepos_failed_jobs > 0'
+        for: 5m
+        labels:
+          severity: warning
+          service: minepos
+          component: queue
+          runbook: 'docker/monitoring/RUNBOOK.md#failed-jobs'
+        annotations:
+          summary: 'MinePOS has failed jobs'
+          description: 'The failed_jobs table has at least one row (current {{ $value }}).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#failed-jobs'
+      - alert: MineposFailedJobsCritical
+        expr: 'minepos_failed_jobs > 10'
+        for: 5m
+        labels:
+          severity: critical
+          service: minepos
+          component: queue
+          runbook: 'docker/monitoring/RUNBOOK.md#failed-jobs-critical'
+        annotations:
+          summary: 'MinePOS failed job count is above 10'
+          description: 'The failed_jobs table has more than 10 rows (current {{ $value }}).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#failed-jobs-critical'
+
+  - name: minepos-backup
+    rules:
+      - alert: MineposBackupMissing
+        expr: 'minepos_backup_count == 0'
+        for: 10m
+        labels:
+          severity: critical
+          service: minepos
+          component: backup
+          runbook: 'docker/monitoring/RUNBOOK.md#backup-missing'
+        annotations:
+          summary: 'MinePOS has no SQLite backups'
+          description: 'No sqlite-*.sqlite backup has been found in the backup directory for 10 minutes.'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#backup-missing'
+      - alert: MineposBackupTooOld
+        expr: 'minepos_backup_age_seconds > 93600'
+        for: 10m
+        labels:
+          severity: warning
+          service: minepos
+          component: backup
+          runbook: 'docker/monitoring/RUNBOOK.md#backup-too-old'
+        annotations:
+          summary: 'MinePOS newest backup is older than 26 hours'
+          description: 'The newest backup is older than 26 hours (current age {{ $value }} seconds).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#backup-too-old'
+      - alert: MineposBackupCritical
+        expr: 'minepos_backup_age_seconds > 172800'
+        for: 10m
+        labels:
+          severity: critical
+          service: minepos
+          component: backup
+          runbook: 'docker/monitoring/RUNBOOK.md#backup-critical'
+        annotations:
+          summary: 'MinePOS newest backup is older than 48 hours'
+          description: 'The newest backup is older than 48 hours (current age {{ $value }} seconds).'
+          runbook_url: 'docker/monitoring/RUNBOOK.md#backup-critical'

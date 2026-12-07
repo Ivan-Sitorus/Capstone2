@@ -1,0 +1,82 @@
+# Optional MinePOS monitoring sidecar stack (P5-07).
+#
+# This file is a static baseline; it has not been started in this repository's
+# environment. It joins the already-running VPS compose project through an
+# external network and reads the app SQLite volume read-only.
+#
+# Start:
+#   docker compose -f docker/monitoring/docker-compose.monitoring.yml up -d
+#
+# The collector is intentionally not a long-running compose service: it runs
+# from a host cron/systemd timer because SQLITE_BUSY lines must be read from
+# `docker compose logs` on the host. See docker/monitoring/README.md.
+name: minepos-monitoring
+
+services:
+  prometheus:
+    image: 'prom/prometheus:v3.1.0'
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+    ports:
+      - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
+    volumes:
+      - './prometheus.yml:/etc/prometheus/prometheus.yml:ro'
+      - './alerts.yml:/etc/prometheus/alerts.yml:ro'
+      - 'prometheus-data:/prometheus'
+    networks:
+      - minepos
+    security_opt:
+      - 'no-new-privileges:true'
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  blackbox-exporter:
+    image: 'prom/blackbox-exporter:v0.27.0'
+    command:
+      - '--config.file=/etc/blackbox_exporter/config.yml'
+    volumes:
+      - './blackbox.yml:/etc/blackbox_exporter/config.yml:ro'
+    networks:
+      - minepos
+    security_opt:
+      - 'no-new-privileges:true'
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  node-exporter:
+    image: 'prom/node-exporter:v1.9.1'
+    command:
+      - '--collector.disable-defaults'
+      - '--collector.textfile'
+      - '--collector.textfile.directory=/var/lib/node_exporter/textfile'
+    volumes:
+      - '${MINEPOS_TEXTFILE_DIR:-/var/lib/minepos-monitoring/textfile}:/var/lib/node_exporter/textfile:ro'
+    networks:
+      - minepos
+    security_opt:
+      - 'no-new-privileges:true'
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+networks:
+  minepos:
+    external: true
+    name: '${MINEPOS_NETWORK:-minepos-vps_minepos}'
+
+volumes:
+  prometheus-data:
+    driver: local
