@@ -13,6 +13,9 @@ return [
     |
     */
 
+    // SQLite/database by default on VPS, Android, and Vercel. Vercel keeps
+    // the database queue and overrides DB_QUEUE_CONNECTION=libsql via env;
+    // no profile logic belongs in this file.
     'default' => env('QUEUE_CONNECTION', 'database'),
 
     /*
@@ -37,14 +40,18 @@ return [
 
         'database' => [
             'driver' => 'database',
-            'connection' => env('DB_QUEUE_CONNECTION'),
+            // Explicit SQLite default. Vercel overrides this with
+            // DB_QUEUE_CONNECTION=libsql via env.
+            'connection' => env('DB_QUEUE_CONNECTION', 'sqlite'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
             // Harus lebih besar dari LIMIT_EXPORT_JOB_TIMEOUT (default 1800)
             // dan --timeout worker, supaya ekspor besar (590k baris) tidak
             // diambil ulang worker lain saat masih berjalan.
             'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 1900),
-            'after_commit' => false,
+            // Jangan dispatch job sebelum transaksi bisnis commit. Rollback
+            // membatalkan callback sehingga tidak ada job untuk data gagal.
+            'after_commit' => true,
         ],
 
         'beanstalkd' => [

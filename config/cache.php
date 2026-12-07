@@ -15,6 +15,8 @@ return [
     |
     */
 
+    // Default SQLite/database. Profile-specific overrides stay in env, not
+    // here: Vercel uses CACHE_STORE=array; VPS/Android use database.
     'default' => env('CACHE_STORE', 'database'),
 
     /*
@@ -41,10 +43,13 @@ return [
 
         'database' => [
             'driver' => 'database',
-            'connection' => env('DB_CACHE_CONNECTION'),
+            // Explicit SQLite default. Vercel overrides this with
+            // DB_CACHE_CONNECTION=libsql (or CACHE_STORE=array).
+            'connection' => env('DB_CACHE_CONNECTION', 'sqlite'),
             'table' => env('DB_CACHE_TABLE', 'cache'),
-            'lock_connection' => env('DB_CACHE_LOCK_CONNECTION'),
-            'lock_table' => env('DB_CACHE_LOCK_TABLE'),
+            // Follow the cache connection unless explicitly overridden.
+            'lock_connection' => env('DB_CACHE_LOCK_CONNECTION', env('DB_CACHE_CONNECTION', 'sqlite')),
+            'lock_table' => env('DB_CACHE_LOCK_TABLE', 'cache_locks'),
         ],
 
         'file' => [
