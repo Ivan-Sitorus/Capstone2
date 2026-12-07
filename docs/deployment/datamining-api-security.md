@@ -1,91 +1,103 @@
 # Keamanan API data mining (FastAPI)
 
-Dokumen ini menjelaskan kontrak keamanan `POST /run` pada service Python di
-`datamining/`. Perubahan perilaku bisnis/pipeline tidak tercakup di sini.
+Dokumen ini menjelaskan kontrak keamanan layanan Python stateless di
+`datamining/`. Python **tidak** membuka koneksi database dan **tidak** menulis
+tabel aplikasi. Laravel mengirim dataset bounded; Python mengembalikan payload
+v2 (`summary`/`tables`/`charts` spec).
 
-## Variabel environment
+## 1. Environment
 
-| Variabel | Dibaca oleh | Wajib | Arti |
+| Variable | Dibaca oleh | Wajib | Arti |
 |---|---|---|---|
-| `DATAMINING_API_KEY` | FastAPI + Laravel | ya (produksi) | Shared secret untuk `POST /run`. Laravel mengirimnya sebagai `X-API-Key`; service Python juga menerima `Authorization: Bearer <secret>`. |
-| `DATAMINING_ALLOWED_ORIGINS` | FastAPI | tidak | Daftar origin browser dipisah koma, mis. `https://pos.example.com,https://admin.example.com`. Kosong berarti tidak ada origin yang diizinkan (bukan `*`). |
-| `DATAMINING_URL` | Laravel | tidak | URL internal service, default `http://datamining:8001`. |
+| `DATAMINING_API_KEY` | FastAPI + Laravel | ya (produksi) | shared secret `POST /run` |
+| `DATAMINING_ALLOWED_ORIGINS` | FastAPI | tidak | origin browser dipisah koma; kosong = tidak ada origin (bukan `*`) |
+| `DATAMINING_URL` | Laravel | tidak | URL internal service, default `http://datamining:8001` |
 
-Dengan Docker Compose, satu nilai di `.env` sudah cukup: Laravel membacanya
-dari `config/datamining.php` → `datamining.api_key` (dipakai
-`App\Services\DataMiningRunner::authHeaders()` dan `RunDataMiningJob`), dan
-Compose menginterpolasi `${DATAMINING_API_KEY}` ke environment container
-`datamining` karena container Python tidak me-mount `.env` Laravel. Jalankan
-ulang `docker compose up -d` setelah nilai berubah.
+Laravel mengirim secret sebagai `X-API-Key`; FastAPI juga menerima
+`Authorization: Bearer <secret>`. Di Docker Compose, satu nilai
+`DATAMINING_API_KEY` di `.env` diinterpolasi ke container `datamining` dan
+dibaca Laravel lewat `config/datamining.php` → `datamining.api_key`.
 
-Di Vercel, isi variabel yang sama pada environment service `web` **dan**
-`mining` (project → Settings → Environment Variables). Jangan menaruh nilai
-nyata di repository.
+Bila secret kosong di sisi Python, semua `POST /run` ditolak `503`
+(fail-closed). Bila kosong di sisi Laravel, job gagal dan run menjadi `failed`.
+Jangan commit nilai asli.
 
-Bila `DATAMINING_API_KEY` kosong di sisi Python, semua `POST /run` ditolak
-dengan `503` (fail-closed). Bila kosong di sisi Laravel, job gagal dengan
-`401` dari Python dan status run menjadi `failed`; ini disengaja agar
-konfigurasi yang lupa diisi tidak diam-diam menjalankan pipeline.
+## 2. Kontrak endpoint
 
-## Kontrak endpoint
-
-- `GET /health` publik, tidak menyentuh database, dipakai healthcheck compose.
-- `POST /run` memerlukan secret:
+- `GET /health` publik, tanpa I/O database, dipakai healthcheck.
+- `POST /run` membutuhkan secret:
   - tanpa header → `401`
   - secret salah → `403`
-  - secret server belum diisi → `503`
+  - server belum dikonfigurasi → `503`
+- Body memuat `run_id`, tipe run, rentang tanggal, dan `dataset` bounded yang
+  dikirim Laravel. Dataset tidak boleh kosong; error validasi → `400`,
+  data tidak cukup → `422`.
 - Handler `/run` adalah `def` sinkron sehingga FastAPI menjalankannya di
   threadpool; pipeline panjang tidak memblokir event loop atau `/health`.
-- Body `run_id` harus integer JSON positif dan harus ada di `datamining_runs`.
-  Tipe pada body harus sama dengan tipe baris tersebut, dan baris harus masih
-  berstatus `running`. Run yang sudah selesai/gagal ditolak `409`, sehingga
-  hasil tidak bisa ditimpa. Update status memakai guard
-  `WHERE id = ? AND status = 'running'`.
+- Response sukses: `{"status":"ok","run_id":...,"payload":{...}}`.
+  `payload_schema_version` harus `2`; payload v1 lama tidak didukung.
+- Tidak ada file gambar, PNG/SVG, base64, atau path chart di response.
+  `charts` adalah spec JSON (`type`, `labels`, `datasets`, `options`), dan
+  `options` harus JSON-safe (tanpa fungsi JavaScript).
 
-Contoh panggilan dari host (hanya untuk debugging; port tidak dipublikasikan):
+Contoh debug dari dalam network (port tidak dipublikasikan):
 
 ```bash
-docker compose exec app curl -sS \
+docker compose -f docker-compose.vps.yml exec app curl -sS \
   -H "X-API-Key: $DATAMINING_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"run_id":1,"type":"clustering","date_from":"2026-01-01","date_to":"2026-01-31"}' \
+  -d '{"run_id":1,"type":"clustering-menu","date_from":"2026-01-01","date_to":"2026-01-31","dataset":{"rows":[],"schema_version":1,"total_transactions":0}}' \
   http://datamining:8001/run
 ```
 
-## Jaringan dan port
+Body di atas hanya contoh bentuk; dataset nyata dikirim oleh
+`RunDataMiningJob`/`DataMiningRunner`.
 
-Service `datamining` **tidak** lagi mempublikasikan `8001` ke host. Compose
-memakai `expose: 8001` pada network internal (`pos` atau `lite`), sehingga
-hanya container Laravel (app/worker) yang bisa menjangkau FastAPI. Variabel
-`DATAMINING_PORT` dan `LITE_DATAMINING_PORT` sudah tidak dipakai.
+## 3. Jaringan dan port
 
-Untuk mengakses endpoint dari laptop saat debugging, gunakan
-`docker compose exec app ...` atau port-forward sementara lewat SSH; jangan
-menambahkan kembali `ports:` tanpa secret.
+- VPS: hanya `expose: 8001` di network Compose; tidak ada `ports:` host.
+- Hanya `app`/worker/scheduler di network yang sama dapat menjangkau service.
+- Untuk debugging, gunakan `docker compose exec app ...` atau SSH port-forward
+  sementara; jangan menambah `ports:` tanpa secret dan firewall.
+- Vercel: `mining` adalah service internal yang di-bind ke `web`/daemon lewat
+  `DATAMINING_URL`; tidak diekspos publik.
 
-## Container non-root
+## 4. Container non-root
 
 `datamining/Dockerfile` membuat user `appuser` (UID 10001) dan menjalankan
-uvicorn sebagai user tersebut. Profil lite menimpanya dengan `user: '82:82'`
-agar volume SQLite tetap bisa ditulis bersama container PHP. Pipeline hanya
-menulis ke database, bukan ke filesystem image.
+uvicorn sebagai user tersebut. Di VPS, service `datamining` memakai `user:
+'82:82'` agar file SQLite/WAL yang di-mount dapat dibaca. Pipeline tidak
+menulis file chart atau file bisnis; output hanya JSON.
 
-## Verifikasi cepat
+## 5. Verifikasi cepat
 
 ```bash
-# 401 tanpa secret (dari dalam network compose)
-docker compose exec app curl -s -o /dev/null -w '%{http_code}\n' -X POST \
-  http://datamining:8001/run -H 'Content-Type: application/json' \
-  -d '{"run_id":1,"type":"clustering"}'
+# 401 tanpa secret
+docker compose -f docker-compose.vps.yml exec app curl -s -o /dev/null \
+  -w '%{http_code}\n' -X POST http://datamining:8001/run \
+  -H 'Content-Type: application/json' -d '{}'
 
 # /health tetap cepat
-docker compose exec datamining python -c \
+docker compose -f docker-compose.vps.yml exec datamining python -c \
   "import time,urllib.request; t=time.time(); urllib.request.urlopen('http://127.0.0.1:8001/health'); print(time.time()-t)"
 
-# Port tidak dipublikasikan ke host (perintah ini harus error/kosong)
-docker compose port datamining 8001
+# Port tidak dipublikasikan ke host (harus kosong/error)
+docker compose -f docker-compose.vps.yml port datamining 8001
 ```
 
-Uji regresi otomatis ada di `datamining/test_api_security.py`
-(`python -m unittest datamining.test_api_security`) dan
-`tests/Feature/DataminingRunnerTest.php`.
+Test regresi:
+
+```bash
+python -m pytest datamining/test_api_security.py -q
+python -m pytest datamining -q
+vendor/bin/phpunit --filter=DataminingRunnerTest
+```
+
+## 6. Batasan
+
+- Service mining hanya aktif dengan profile `mining` di VPS.
+- Di Vercel, run mining masih **BLOCKED** oleh capability `datamining_run=false`
+  dan daemon/binding yang belum diverifikasi.
+- Jangan mengklaim mining Vercel berjalan sebelum gate G6 lulus.
+- Jangan menambahkan koneksi database ke Python; itu melanggar kontrak
+  stateless dan membuat Vercel/Android tidak portabel.

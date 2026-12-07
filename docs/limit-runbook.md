@@ -1,234 +1,168 @@
-# Runbook Limit TiDB + Vercel
+# Runbook limit dan degradasi
 
-Dokumen ini dipakai saat pemakaian Request Unit (RU), koneksi, durasi
-function, atau queue mendekati batas. Prinsip: **Prevent → Detect → Degrade →
-Recover**. Semua perintah dijalankan dari root repo.
+Dokumen ini dipakai saat kuota database, durasi request, queue, atau resource
+host mendekati batas. Prinsip: **Prevent → Detect → Degrade → Recover**.
+Perintah dijalankan dari root repo.
 
-Referensi batas: plan bagian 19 dan `docs/deployment/tidb-vercel.md`.
+Batas query ada di `config/limits.php`; mode degradasi dibaca
+`App\Support\LimitGuard`. `LIMIT_MODE` eksplisit selalu menang atas persentase.
 
-## 1. Ambang dan mode
+## 1. Mode dan ambang
 
-| RU bulanan | Ambang | Mode | Perilaku aplikasi |
-|---|---|---|---|
-| < 70% | < 35 juta RU | `NORMAL` | Semua fitur |
-| ≥ 70% | 35 juta RU | `CONSERVE` | Dashboard dari cache; data mining berat mati; export masuk queue; banner aktif |
-| ≥ 90% | 45 juta RU | `READ_ONLY` | Baca dari cache; tulis ditolak dengan pesan; POS menampilkan maintenance |
-| ≥ 100% | 50 juta RU | `MAINTENANCE` | 503 + `Retry-After`; job ditahan; tidak ada data hilang |
-
-Alert monitoring: **70%**, **85%** (42,5 juta), **95%** (47,5 juta).
-Angka ambang mode dibaca dari `config/limits.php`:
+| Mode | Ambang default | Perilaku |
+|---|---|---|
+| `NORMAL` | < 70% | semua fitur sesuai capability profil |
+| `CONSERVE` | ≥ 70% | dashboard dari cache; export/mining berat ditahan/ditunda |
+| `READ_ONLY` | ≥ 90% | tulis ditolak `503` + `Retry-After`; baca tetap |
+| `MAINTENANCE` | ≥ 100% | `503` + `Retry-After`; job ditahan, tidak dihapus |
 
 ```dotenv
-LIMIT_MODE=                 # kosong = otomatis dari RU
-LIMIT_RU_PERCENT=0          # diisi health check/monitoring
+LIMIT_MODE=                 # kosong = otomatis dari persentase
+LIMIT_RU_PERCENT=0          # diisi monitoring kuota database (0 = belum ada data)
 LIMIT_CONSERVE_RU_PERCENT=70
 LIMIT_READ_ONLY_RU_PERCENT=90
 LIMIT_MAINTENANCE_RU_PERCENT=100
 ```
 
-`LIMIT_MODE` (mis. `CONSERVE`) selalu menang atas persentase. Setelah
-mengubah `.env` di server/Vercel, jalankan `php artisan config:clear`
-(config Vercel di-cache saat build, jadi ubah variable project lalu redeploy).
+`LIMIT_RU_PERCENT` adalah persentase anggaran database dari monitoring. Di
+VPS/SQLite biarkan `0` kecuali operator mengisi dari monitoring disk/resource.
+Di Vercel/Turso isi dari kuota plan. Nama env dipertahankan untuk kompatibilitas
+kode; artinya bukan engine tertentu.
 
-Verifikasi mode yang sedang aktif:
+Cek mode:
 
 ```bash
 php artisan tinker --execute="echo App\\Support\\LimitGuard::mode();"
 php artisan tinker --execute="echo App\\Support\\LimitGuard::label();"
 ```
 
-## 2. Tindakan per ambang
+## 2. Tindakan per mode
 
-### 70% — `CONSERVE`
+### `CONSERVE`
 
-1. Set `LIMIT_MODE=CONSERVE` (atau isi `LIMIT_RU_PERCENT=70`).
-2. Matikan data mining berat / Prophet: `FEATURE_PYTHON_PROPHET=false` bila
-   tidak dibutuhkan; jalankan data mining lewat queue.
-3. Pastikan dashboard memakai cache (`CACHE_STORE=database` atau Redis),
-   bukan query raw berulang.
-4. Cek query lambat > 2 detik dan query tanpa filter tanggal.
+1. Set `LIMIT_MODE=CONSERVE` atau isi `LIMIT_RU_PERCENT` sesuai monitoring.
+2. Matikan data mining berat: `FEATURE_DATAMINING=false` bila perlu; hentikan
+   run baru.
+3. Tunda export besar; biarkan queue export selesai atau hentikan sementara.
+4. Pastikan dashboard memakai cache dan query bertanggal terbatas.
+5. Cari query > `LIMIT_MAX_QUERY_SECONDS` (default 5 detik).
 
-### 85% — tetap `CONSERVE`, eskalasi
-
-1. Beri tahu pemilik; siapkan opsi upgrade/spending limit.
-2. Kurangi frekuensi export dan job nightly non-esensial.
-3. Audit endpoint dengan RU tertinggi (dashboard, laporan, data mining).
-4. Siapkan fallback PostgreSQL/Neon/Supabase bila tren bulanan melewati 100%.
-
-### 95% — siap `READ_ONLY`
+### `READ_ONLY`
 
 1. Set `LIMIT_MODE=READ_ONLY` sebelum kuota habis.
-2. Umumkan mode baca-saja ke kasir; transaksi baru ditahan, bukan dihapus.
-3. Pastikan halaman maintenance tampil dan pesan penolakan tulis jelas.
-4. Jangan flush cache; cache adalah satu-satunya jalur baca yang murah.
+2. Umumkan mode baca-saja; transaksi baru ditahan, bukan dihapus.
+3. Pastikan halaman maintenance/penolakan tulis tampil untuk HTML dan JSON.
+4. Jangan flush cache; cache adalah jalur baca murah.
 
-### 100% — `MAINTENANCE`
+### `MAINTENANCE`
 
 1. Set `LIMIT_MODE=MAINTENANCE`.
-2. Pastikan respons 503 + `Retry-After` dan job tetap di tabel `jobs`
-   (tidak hilang, tidak diproses berulang).
-3. Tunggu reset kuota, upgrade plan, atau pindah koneksi ke PostgreSQL.
-4. Setelah pulih, ikuti bagian 7 (recovery).
+2. Pastikan `503` + `Retry-After`; job tetap di tabel `jobs`.
+3. Tunggu reset kuota, upgrade plan, atau pindahkan beban ke profile lain.
+4. Setelah pulih, ikuti §7.
 
-## 3. Koneksi penuh (`Connection limit exceeded`)
+## 3. VPS: SQLite dan disk
 
-Gejala: error koneksi baru, request menggantung, log `too many connections`.
-
-1. Cek jumlah koneksi aktif di dashboard TiDB.
-2. Turunkan concurrency worker/function; jangan menambah retry agresif.
-3. Pastikan `PDO::ATTR_PERSISTENT` mati dan queue worker memakai
-   `--max-time=1500` (recycle sebelum batas umur koneksi 30 menit).
-4. Cari kebocoran: job tanpa `finally`, transaksi tanpa commit/rollback,
-   koneksi yang dipegang selama panggilan HTTP ke layanan data mining.
-5. Bila perlu restart worker queue (bukan database) dan pantau 5 menit.
+Gejala: `database is locked`, request menggantung, disk penuh, queue backlog.
 
 ```bash
-php artisan queue:restart
-php artisan queue:monitor datamining:10,default:100
+docker compose -f docker-compose.vps.yml ps
+docker compose -f docker-compose.vps.yml logs --tail=200 app worker scheduler
+docker compose -f docker-compose.vps.yml exec -u www-data app php artisan db:doctor
+docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor default:100,exports:10,datamining:10
+df -h
 ```
 
-Retry/backoff hanya untuk error koneksi sementara. Setelah N kegagalan,
-sajikan data cache/503 — jangan 500 mentah.
+- `database is locked` biasanya berarti ada writer kedua, transaksi panjang,
+  atau file DB di NFS/SMB. Pastikan hanya satu `app` dan satu file SQLite.
+- Jangan menambah replika `app`; SQLite satu writer.
+- Disk > 80%: hapus export kedaluwarsa (`exports:cleanup`), prune run mining
+  (`datamining:prune`), dan arsipkan backup lama. Jangan hapus database.
+- Queue macet: pastikan `worker`, `mining-worker`, dan `scheduler` berjalan;
+  cek `failed_jobs`; restart worker dengan `php artisan queue:restart`.
+- Worker export timeout 1800 detik; `DB_QUEUE_RETRY_AFTER=1900` harus lebih
+  besar agar job tidak diambil ulang saat masih berjalan.
 
-## 4. Vercel function timeout
+## 4. Vercel: Turso, daemon, dan durasi
 
-Gejala: `FUNCTION_INVOCATION_TIMEOUT`, 504, respons terpotong.
+Status Vercel masih **BLOCKED**; runbook ini target setelah gate.
 
-1. Pindahkan pekerjaan > 5 detik ke queue/daemon; function hanya menerima
-   permintaan dan mengembalikan `202`.
-2. Persempit rentang tanggal sesuai `config/limits.php` (dashboard 30 hari,
-   laporan 366 hari, forecast 90 hari).
-3. Pecah export per bulan/chunk; jangan memuat 100 ribu baris di memori
-   function.
-4. Pastikan job idempoten supaya retry tidak menggandakan order/export.
-5. Jika tetap timeout, naikkan plan Vercel atau pindahkan worker ke host
-   eksternal (VPS/Fly/Railway) dengan `QUEUE_CONNECTION=database`.
+- Kuota Turso (storage/reads/writes) dipantau; isi `LIMIT_RU_PERCENT` dari
+  dashboard. Alert 70/85/95%.
+- Turso lambat/timeout: kurangi concurrency, persempit rentang tanggal,
+  pastikan query memakai index, dan jangan retry agresif.
+- Durasi function: pekerjaan > 5 detik masuk queue; export/mining berat butuh
+  daemon. Tanpa daemon, job tertahan dan UI menampilkan pending.
+- Cold start: jangan menyimpan state di filesystem container; session cookie,
+  cache array, data di Turso/S3.
+- Daemon Vercel adalah public beta: fixed instances, ephemeral storage, tanpa
+  autoscale. Cek status daemon di dashboard dan log.
+- Hobby: kuota 420 GB-hours + 5 Active CPU-hours/bulan; daemon berhenti saat
+  kuota habis. Untuk selalu-on gunakan Pro.
+- Bila daemon tidak layak: worker eksternal (Fly/Railway/VPS kecil) dengan
+  `QUEUE_CONNECTION=database` dan Turso/S3 yang sama; atau VPS-only untuk
+  export/mining berat.
 
-## 5. Queue backlog
+## 5. Android: storage dan crash
 
-Gejala: `jobs`/`failed_jobs` naik, run data mining tetap `pending`.
+- Tidak ada queue/scheduler/FastAPI. Job panjang harus ditolak atau dijalankan
+  sinkron dengan batas waktu.
+- Storage penuh: prune backup/export lama, cek `VACUUM`/file WAL, dan pastikan
+  file backup dipindahkan ke PC.
+- Setelah crash: jalankan `PRAGMA integrity_check`; bila gagal, restore backup
+  terenkripsi terakhir. Jangan lanjut transaksi di database korup.
+- Jangan mengandalkan background job Android untuk backup; backup manual.
 
-1. Cek jumlah job dan umur job tertua:
+## 6. Queue backlog
 
 ```bash
-php artisan queue:monitor datamining:10,default:100
+php artisan queue:monitor default:100,exports:10,datamining:10
 php artisan tinker --execute="echo DB::table('jobs')->count();"
 php artisan tinker --execute="echo DB::table('failed_jobs')->count();"
 ```
 
-2. Pastikan ada worker yang benar-benar berjalan (Vercel butuh
-   daemon/background service; tanpa itu job tidak pernah diproses).
-3. Naikkan worker hanya untuk queue ringan; queue `datamining` tetap
-   concurrency 1 agar Prophet tidak menghabiskan RAM.
-4. Job gagal: periksa `failed_jobs`, perbaiki penyebab, lalu
+1. Pastikan worker yang benar-benar berjalan (VPS container; Vercel daemon;
+   Android tidak ada).
+2. Queue `datamining` tetap concurrency 1 agar model tidak paralel.
+3. Job gagal: periksa `failed_jobs`, perbaiki penyebab, lalu
    `php artisan queue:retry all`. Jangan retry massal saat `MAINTENANCE`.
-5. Job yang tidak lagi relevan boleh di-flush setelah bukti disimpan.
-
-## 6. Maintenance dan komunikasi
-
-- `MAINTENANCE` hanya untuk profil Vercel/TiDB; PostgreSQL LAN tetap lokal.
-- Tulis status + estimasi pemulihan di banner admin dan halaman customer.
-- Jangan menghapus data, jangan `migrate:fresh`, jangan `Cache::flush()`.
-- Tahan job (jangan jalankan worker) sampai koneksi/kuota pulih.
+4. Job tidak relevan boleh di-flush setelah bukti disimpan.
+5. Jangan `migrate:fresh` atau menghapus tabel `jobs` untuk “membersihkan”.
 
 ## 7. Recovery
 
-Urutan pemulihan:
-
-1. Kembalikan `LIMIT_MODE` ke `NORMAL` (atau kosongkan agar otomatis).
-2. Cek koneksi database dan migrasi: `php artisan migrate:status`.
-3. Jalankan `php artisan queue:restart`, lalu proses job tertunda.
-4. Verifikasi data: jumlah order, stok, pembayaran, dan satu run data mining.
-5. Jalankan cek aplikasi: `curl -fsS https://<domain>/up`.
-6. Catat insiden: waktu mulai/pulih, mode, penyebab, RU terpakai, job
+1. Kembalikan `LIMIT_MODE` ke `NORMAL` atau kosongkan.
+2. Cek database: `php artisan migrate:status` dan `php artisan db:doctor`.
+3. `php artisan queue:restart`, lalu proses job tertunda.
+4. Verifikasi jumlah order, stok, pembayaran, dan satu run data mining.
+5. `curl -fsS https://<domain>/up`.
+6. Catat insiden: waktu mulai/pulih, mode, penyebab, kuota/resource, job
    tertunda, dan tindakan pencegahan.
 
-## 8. Bukti dan perintah pemeriksaan
+## 8. Guard di kode
 
-```bash
-# Konfigurasi limit terbaca
-php artisan tinker --execute="dump(config('limits'));"
-
-# Mode dan izin
-php artisan tinker --execute="dump([App\\Support\\LimitGuard::mode(), App\\Support\\LimitGuard::allowsWrites(), App\\Support\\LimitGuard::allowsHeavyAnalytics()]);"
-
-# Feature flag aktif
-php artisan tinker --execute="dump(App\\Support\\Feature::all());"
-
-# Kesehatan web + data mining
-curl -fsS https://<domain>/up
-curl -fsS http://<datamining-host>:8001/health
-
-# Antrean
-php artisan queue:monitor datamining:10,default:100
-
-# Log query lambat (jika terpasang)
-grep -i "slow" storage/logs/laravel.log | tail -50
-```
-
-Simpan output sebagai bukti di laporan insiden. Tanpa bukti, insiden dianggap
-belum ditangani.
-
-## 9. Integrasi guard di kode
-
-Guard tidak lagi hanya berupa helper; sejak integrasi ini ia dipakai di route,
-Filament action, dan job. Semua default tetap aktif sehingga lingkungan normal
-tidak berubah perilaku.
-
-### 9.1 Middleware
-
-| Alias | Kelas | Perilaku |
-|---|---|---|
-| `feature:<flag>` | `App\Http\Middleware\EnsureFeatureEnabled` | `Feature::enabled($flag)` false -> 404 (route dipotong tidak membocorkan keberadaan) |
-| `system.writable` | `App\Http\Middleware\EnsureSystemWritable` | `LimitGuard::allowsWrites()` false -> 503 + `Retry-After: 60`; JSON `{message}` untuk permintaan JSON, halaman error Inertia untuk HTML |
-
-`EnsureSystemWritable` hanya memeriksa `POST/PUT/PATCH/DELETE`. `GET/HEAD`
-tetap jalan agar halaman baca dan cache masih bisa dipakai. Route autentikasi
-(`kasir.login.attempt`, `customer.login.attempt`, `logout`) tidak dipasangi
-middleware ini dan tetap dikecualikan sebagai pengaman tambahan.
-
-Halaman error Inertia menyalin header `Retry-After` (serta `Cache-Control` dan
-`Pragma`) dari exception aslinya, jadi browser/proxy tetap tahu kapan boleh
-mencoba lagi.
-
-### 9.2 Titik pasang
-
-| Area | Route/aksi | Middleware / guard |
-|---|---|---|
-| Web pelanggan | `/pelanggan/*` | `feature:customer_web` |
-| Pesanan pelanggan | `POST /api/pesanan`, `POST /api/pesanan/{order}/pay/*` | `system.writable` |
-| Bukti QRIS pelanggan | `GET /pelanggan/pesanan/{order}/payment/qris`, `POST /api/pesanan/{order}/qris-proof` | `feature:qris_proof`, `system.writable` |
-| Pesanan kasir | `POST /kasir/pesanan-baru`, `PATCH .../status`, `.../cancel`, `.../konfirmasi-*` | `system.writable` |
-| Piutang kasir | `POST /kasir/piutang/{order}/pembayaran` | `system.writable` |
-| Bukti QRIS kasir | `GET .../qris/proof`, `POST .../qris/reject` | `feature:qris_proof`, `system.writable` |
-| Terima QRIS | `POST .../qris/accept` | `system.writable`; penerimaan bukti ditolak 404 di controller bila `qris_proof` mati, penerimaan tanpa bukti tetap hidup agar QRIS tidak ikut mati |
-| Struk/WhatsApp | `GET /struk-pesanan/{token}`, `POST .../whatsapp-link` | `feature:receipt_whatsapp` |
-| Filament data mining | 5 resource analitik | `canViewAny()` membaca `datamining`; prediksi juga `prophet` |
-| Trigger data mining | `DataMiningRunner::assertAllowed()` + `RunDataMiningJob::handle()` | flag, mode, dan batas rentang divalidasi ulang sebelum pipeline Python dipanggil |
-| Piutang/penyesuaian stok Filament | Buat piutang, catat/void pembayaran, buat penyesuaian stok | tombol disembunyikan dan aksi ditolak saat `LimitGuard::allowsWrites()` false |
-
-### 9.3 QueryGuard dan LimitGuard
-
-| Call site | Batas |
+| Alias/helper | Perilaku |
 |---|---|
-| `ExportReports::download()` dan `GenerateReportExportJob` | `limits.report_max_days` (default 366) lewat `QueryGuard::assertDateRange()` |
-| `CustomerOrderController::history()` (`from`/`to` opsional) | `limits.customer_history_max_days` (default 90) |
-| `DataMiningRunner` tipe forecast (`prediction`, `prediction-bahan-baku`) | `limits.datamining_forecast_max_days` (default 90) |
-| `DataMiningRunner` tipe training (`clustering`, `clustering-bahan-baku`, `association`) | `limits.datamining_training_max_days` (default 365) |
-| Export berat | `LimitGuard::allowsHeavyAnalytics()`; pada `CONSERVE`/`READ_ONLY`/`MAINTENANCE` ekspor ditunda dengan notifikasi dan tidak dijalankan inline |
-| Data mining berat | `LimitGuard::allowsHeavyAnalytics()`; di luar `NORMAL` trigger ditolak dengan pesan mode |
+| `feature:<flag>` | `Feature::enabled()` false → 404 |
+| `system.writable` | `LimitGuard::allowsWrites()` false → 503 + `Retry-After` |
+| `QueryGuard::assertDateRange()` | rentang melebihi limit → 422 (JSON) / field error (Livewire) |
+| `LimitGuard::allowsHeavyAnalytics()` | membatasi export/mining berat di luar `NORMAL` |
 
-Bila `QueryGuard` menolak rentang dari request JSON hasilnya **422**; dari
-halaman Livewire/Filament error ditampilkan sebagai validasi field.
-
-### 9.4 Verifikasi cepat
+Verifikasi wiring:
 
 ```bash
 php artisan route:list --except-vendor -v | grep -E 'EnsureSystemWritable|EnsureFeatureEnabled'
-php artisan tinker --execute="dump(App\\Support\\LimitGuard::allowsWrites());"
-docker compose exec -T app php artisan test --filter=GuardIntegrationTest
+php artisan tinker --execute="dump([App\\Support\\LimitGuard::mode(), App\\Support\\LimitGuard::allowsWrites(), App\\Support\\LimitGuard::allowsHeavyAnalytics()]);"
+docker compose -f docker-compose.vps.yml exec -T app php artisan test --filter=GuardIntegrationTest
 ```
 
-Test bukti integrasi ada di `tests/Feature/GuardIntegrationTest.php`,
-`tests/Feature/Admin/ExportReportsTest.php`, dan
+Test terkait: `tests/Feature/GuardIntegrationTest.php`,
+`tests/Feature/Admin/ExportReportsTest.php`,
 `tests/Feature/DataminingRunnerTest.php`.
+
+## 9. Batasan
+
+- Angka 70/90/100 adalah default awal, bukan hasil benchmark final.
+- `LIMIT_RU_PERCENT` hanya berguna bila monitoring benar-benar mengisinya.
+- Vercel/Turso belum live; semua langkah Vercel adalah target.
+- Jangan mengklaim mode degradasi sudah diuji di produksi.

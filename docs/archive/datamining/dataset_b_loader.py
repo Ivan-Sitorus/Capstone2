@@ -1,3 +1,9 @@
+<!-- ARCHIVE: Dokumen historis. Tidak berlaku untuk arsitektur SQLite/Turso current. -->
+
+> **STATUS: ARSIP HISTORIS (2026-12-07).** Dokumen ini tidak berlaku untuk
+> arsitektur current. Pengganti: `docs/README.md`. Lihat `docs/archive/README.md`.
+> Perintah, angka, dan klaim di sini tidak boleh dipakai sebagai hasil live.
+
 """Dataset B loader — replikasi spesifikasi seeder data-mining repo asli
 (ShandovaaGame/Capstone_POS_Cafe) ke schema MinePOS (DB pos_cafe).
 

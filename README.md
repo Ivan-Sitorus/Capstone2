@@ -1,7 +1,11 @@
 # MinePOS: Sistem Point of Sale
 
-Sistem POS berbasis web PWA untuk kafe (studi kasus MinePOS STIE Totalwin Semarang).
-**Fase aktif:** Modul Transaksi (Kasir + Pelanggan) + Panel Admin (Filament) + Data Mining.
+Sistem POS untuk kafe (studi kasus MinePOS STIE Totalwin Semarang). Satu
+codebase Laravel dengan **tiga profil deployment**: `vps`, `vercel`, dan
+`android`. Perbedaan profil adalah komposisi konfigurasi, bukan fork kode.
+
+**Fase aktif:** transaksi kasir + pelanggan, panel admin Filament, data mining,
+dan modernisasi SQLite/Turso.
 
 ---
 
@@ -9,24 +13,43 @@ Sistem POS berbasis web PWA untuk kafe (studi kasus MinePOS STIE Totalwin Semara
 
 | Layer | Teknologi |
 |---|---|
-| Backend | Laravel 13, PHP 8.5 |
-| Admin Panel | Filament v5 (Livewire) |
-| Frontend (Kasir & Pelanggan) | React 19 + Inertia.js v2 |
-| CSS | Bootstrap 5.3 + Tailwind 4 |
-| Build | Vite 7 |
-| Database | PostgreSQL 18 |
-| Auth | Session-based multi-guard (web/admin) |
-| State (cart) | Zustand + IndexedDB (offline) |
-| Data Mining | Python 3.15.1 + FastAPI + scikit-learn + Prophet |
-| Payment | Manual (Cash / QRIS) |
-| Deployment | Docker (FrankenPHP/NGINX) + Vercel (opsional) |
+| Backend | Laravel 13 (13.40), PHP 8.4–8.5 |
+| Admin Panel | Filament 5.11 (Livewire 4) |
+| Frontend | React 19.3 + Inertia 3.11, TypeScript |
+| CSS | Native CSS + token; Tailwind 4 hanya untuk Filament |
+| Build | Vite 7, Node 24 (engines `>=24.22.1`) |
+| Database | SQLite (VPS/local/Android), Turso/libSQL (Vercel) |
+| Queue/scheduler | Database queue; worker + `schedule:work` per profil server |
+| Auth | Session multi-guard (`web`/`admin`); Android auto-login owner |
+| Data Mining | Python 3.15 + FastAPI stateless, payload v2 data-only |
+| Payment | Manual (tunai/QRIS) |
+| Deployment | Docker Compose (VPS), Vercel container (draft), NativePHP (draft) |
+
+Tidak ada driver database di luar keluarga SQLite. Chart data mining adalah
+spec JSON di `datamining_runs.payload`, bukan file gambar.
 
 ---
 
-## Cara Install
+## Profil Deployment
+
+| Profil | Database | Runtime | Status | Dokumen |
+|---|---|---|---|---|
+| `vps` | SQLite `/data/database.sqlite` | NGINX + PHP-FPM 8.5.12 | **UNVERIFIED LIVE** | [docs/deployment/vps.md](docs/deployment/vps.md) |
+| `vercel` | Turso/libSQL | FrankenPHP + daemon | **BLOCKED** | [docs/deployment/vercel.md](docs/deployment/vercel.md) |
+| `android` | SQLite app storage | NativePHP 4.9.0 / PHP 8.4.28 | **BLOCKED** | [docs/deployment/android.md](docs/deployment/android.md) |
+
+`APP_PROFILE` wajib di produksi. Nilai valid: `vps`, `vercel`, `android`.
+Profil tidak dikenal fail closed saat boot.
+
+Status di atas adalah status gate, bukan klaim deploy. Belum ada host VPS,
+project Vercel, instance Turso, atau APK yang diverifikasi dari repo ini.
+
+---
+
+## Cara Install (local)
 
 ```bash
-# 1. Clone & install dependencies
+# 1. Dependency
 composer install
 npm install
 
@@ -34,118 +57,109 @@ npm install
 cp .env.example .env
 php artisan key:generate
 
-# 3. Database
-php artisan migrate:fresh --seed
+# 3. Database SQLite lokal
+touch database/database.sqlite
+php artisan migrate
+# Opsional data demo (hanya local/testing):
+# php artisan migrate:fresh --seed
 
-# 4. Jalankan
-npm run build          # production
-# atau
-npm run dev &          # development (hot reload)
-php artisan serve
+# 4. Build frontend
+npm run dev
+# atau: npm run build
 ```
 
-### Docker
+Jalankan `php artisan serve` di terminal lain. Login admin pertama:
 
 ```bash
-# Development: docker-compose.override.yml dimuat otomatis
-docker compose up -d
-docker compose exec -T app php artisan migrate:fresh --seed
-
-# Production: sertakan overlay prod secara eksplisit (override dev tidak dimuat)
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+php artisan make:filament-user
 ```
 
-> `docker-compose.override.yml` dimuat otomatis oleh `docker compose up`. Di
-> server, wajib pakai `-f docker-compose.yml -f docker-compose.prod.yml`.
-
-- **app**: FrankenPHP/NGINX + PHP-FPM (port 8081)
-- **pgsql**: PostgreSQL 18 (port 5432)
-- **datamining**: FastAPI data mining (port 8001; opsional, aktif dengan `--profile mining`)
+Jangan memakai `DatabaseSeeder`/`DemoCafeSeeder`/`UserSeeder` di produksi.
+Instalasi produksi memakai `ProductionSeeder` dengan `MINE_OWNER_PASSWORD`.
 
 ---
 
-## Akun Default (setelah seeding)
+## Perintah Penting
 
-| Peran | Email | Password |
-|---|---|---|
-| Admin | `admin@minepos.com` | `password` |
-| Kasir | `kasir@minepos.com` | `password` |
+```bash
+# Profil dan database
+php artisan profile:check
+php artisan db:doctor
+php artisan migrate:status
 
-> Login pelanggan (mahasiswa) memakai **Nama Lengkap** sebagai username dan **NIM** sebagai password.
+# Test (default file-backed SQLite; buat file dulu)
+touch database/testing.sqlite
+php artisan test
+vendor/bin/phpunit -c phpunit.memory.xml
+
+# Frontend
+npm run lint
+npm run typecheck
+npm run build
+
+# Code style
+composer lint
+```
+
+Kontrak Turso (`phpunit.turso.xml`) berstatus **BLOCKED** sampai driver libSQL,
+extension, dan secret tersedia. Jangan melaporkannya sebagai PASS.
 
 ---
 
-## Halaman Admin (Filament): `/admin`
+## Struktur Singkat
 
-| URL | Halaman |
+```text
+app/
+├── Actions, Services, Models, Policies
+├── Filament/{Resources,Pages,Widgets}
+├── Http/{Controllers,Middleware,Requests}
+├── Profiles/{Profile,ProfileManager}
+├── Providers/ProfileServiceProvider
+└── Support/{DbDialect,LimitGuard,QueryGuard,...}
+
+resources/js/
+├── Pages/            # shell Inertia tipis
+├── features/         # cashier, customer, receipt
+└── components/       # design system + UI
+
+database/migrations/  # 23 create-only + additive
+database/migrations-archive/  # 3 data migration lama
+datamining/           # FastAPI stateless
+docs/                 # dokumentasi + indeks
+```
+
+Arsitektur lengkap: [docs/architecture.md](docs/architecture.md). Indeks
+dokumentasi dengan owner/status/last_verified: [docs/README.md](docs/README.md).
+
+---
+
+## Halaman Utama
+
+| Area | URL |
 |---|---|
-| `/admin` | Dashboard (statistik + filter rentang tanggal) |
-| `/admin/menu` | Kelola menu (Harga & Biaya Modal) |
-| `/admin/kategori-menu` | Kategori menu |
-| `/admin/bahan-baku` | Bahan baku, batch, riwayat pemakaian & pembayaran |
-| `/admin/penyesuaian-stok` | Penyesuaian stok |
-| `/admin/pesanan` | Pesanan |
-| `/admin/piutang` | Piutang & pembayaran |
-| `/admin/qr-code-meja` | QR code meja (token opaque) |
-| `/admin/riwayat-kasir` | Riwayat sesi kasir |
-| `/admin/akun-staff` | Akun staff (status Aktif/Nonaktif) |
-| `/admin/pengaturan-struk-dan-whatsapp` | Pengaturan struk & template WhatsApp |
-| `/admin/prediksi-menu` | Data mining: Prediksi Menu (Resource native Filament) |
-| `/admin/klasterisasi-menu` | Data mining: Klasterisasi Menu Penjualan |
-| `/admin/prediksi-bahan-baku` | Data mining: Prediksi Penggunaan Bahan Baku |
-| `/admin/klasterisasi-bahan-baku` | Data mining: Klasterisasi Bahan Baku |
-| `/admin/asosiatif-menu` | Data mining: Asosiatif Menu |
+| Admin Filament | `/admin` |
+| Login kasir | `/kasir/login` |
+| Dashboard kasir | `/kasir/dashboard` |
+| Pesanan baru | `/kasir/pesanan-baru` |
+| Pesanan aktif | `/kasir/pesanan-aktif` |
+| Riwayat pesanan | `/kasir/riwayat-pesanan` |
+| Pelanggan | `/pelanggan/menu` |
+| Struk publik | `/struk-pesanan/{token}` |
 
----
-
-## Halaman Kasir (Desktop)
-
-| URL | Route name | Halaman |
-|---|---|---|
-| `/kasir/login` | `kasir.login` | Login kasir |
-| `/kasir/dashboard` | `kasir.dashboard` | Dashboard |
-| `/kasir/pesanan-baru` | `kasir.new-order` | POS interface |
-| `/kasir/pesanan-aktif` | `kasir.active-orders` | Pesanan aktif |
-| `/kasir/riwayat-pesanan` | `kasir.order-history` | Riwayat pesanan |
-| `/kasir/pesanan/{order}` | `kasir.order.show` | Detail pesanan |
-| `/kasir/profil` | `kasir.profile` | Profil kasir |
-
-## Halaman Pelanggan (Mobile PWA)
-
-| URL | Route name | Halaman |
-|---|---|---|
-| `/pelanggan/login` | `customer.login` | Login mahasiswa |
-| `/pelanggan/menu` | `customer.menu` | Menu |
-| `/pelanggan/keranjang` | `customer.cart` | Keranjang |
-| `/pelanggan/riwayat` | `customer.history` | Riwayat pesanan |
-| `/order?table={token}` | `customer.order.entry` | Entry QR meja |
-| `/struk-pesanan/{uuid}` | `receipt.show-by-uuid` | Struk publik |
+Android memotong customer web/API, struk publik, upload gambar/QRIS proof,
+export, dan run data mining. Panel Android memakai Filament whitelist.
 
 ---
 
 ## Data Mining
 
-Layanan FastAPI di `datamining/` (port 8001) menjalankan pipeline K-Means (klasterisasi), Prophet (prediksi), dan FP-Growth (asosiasi) untuk menu maupun bahan baku. Python mengembalikan **data JSON saja** (elbow/silhouette, forecast, association rules) — bukan gambar.
+Layanan FastAPI di `datamining/` bersifat stateless: Laravel mengirim dataset
+bounded, Python mengembalikan `summary`/`tables`/`charts` spec JSON
+(`payload_schema_version` 2), dan tidak menulis database. Widget Filament
+merender chart dari spec data-only; tidak ada PNG/SVG/base64.
 
-Admin memakai **komponen native Filament**: Filament Resources + Widget (chart dan tabel) membaca hasil dari tabel `datamining_runs`. Proses dijalankan `App\Services\DataMiningRunner` (fire-and-forget `POST /run`). Utilitas pemilihan K ada di `datamining/kmeans_utils.py` (+ uji paritas).
-
----
-
-## Variabel Environment Penting
-
-```env
-APP_NAME=MinePOS
-APP_LOCALE=id
-
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=minepos
-
-DATAMINING_URL=http://datamining:8001
-SEED_START_DATE=2025-01-01
-SEED_END_DATE=
-```
+Run disimpan di `datamining_runs` dengan retensi 90 hari atau 3 run/tipe.
+Payload v1 lama tidak didukung; data dev direset dengan `migrate:fresh --seed`.
 
 ---
 

@@ -1,344 +1,260 @@
 # Backup dan restore database
 
-Dokumen ini adalah acuan tunggal untuk backup dan restore MinePOS. Git hanya
-mengembalikan kode, bukan data. Backup database inilah yang melindungi data
-kafe.
-
-Script yang dipakai:
-
-| Script | Database | Mode |
-|---|---|---|
-| `scripts/backup-postgres.sh` | PostgreSQL | container Compose atau host |
-| `scripts/restore-postgres.sh` | PostgreSQL | container Compose atau host |
-| `scripts/backup-sqlite.sh` | SQLite | container (online) atau host |
-| `scripts/restore-sqlite.sh` | SQLite | volume Docker atau host |
-
-Semua script menulis sidecar `.sha256`, menolak file kosong, dan memverifikasi
-format file sebelum publish.
+Dokumen ini adalah acuan backup/restore untuk tiga profil. Git hanya
+mengembalikan kode, bukan data. Backup database dan file storage adalah yang
+melindungi data kafe.
 
 ## RPO dan RTO
 
-RPO (Recovery Point Objective) adalah seberapa banyak data yang boleh hilang.
-RTO (Recovery Time Objective) adalah target waktu pemulihan.
+| Profil | Metode baseline | RPO target | RTO target |
+|---|---|---|---|
+| `vps` | `VACUUM INTO`/`.backup` harian + sebelum deploy, checksum, manifest | 24 jam | 30–60 menit |
+| `vercel` | Turso PITR + `turso db dump` | mengikuti PITR/plan | 30–60 menit |
+| `android` | `VACUUM INTO` manual mingguan + sebelum update APK, terenkripsi | 7 hari | 15 menit |
 
-| Profil | Backup baseline | RPO realistis | RPO target | RTO target |
-|---|---|---|---|---|
-| `prod-postgres` | `pg_dump` harian | sampai 24 jam | 24 jam | 1 sampai 2 jam |
-| `lite-sqlite` | `VACUUM INTO` harian | sampai 24 jam | 24 jam | 30 sampai 60 menit |
-| `prod-tidb` | backup TiDB Cloud / `mysqldump` | tergantung kebijakan cloud | 24 jam | 1 sampai 2 jam |
-
-Catatan penting:
-
-- Angka di atas adalah **target**, bukan jaminan. Tanpa WAL archiving,
-  Litestream, atau backup kontinu, RPO sebenarnya sama dengan interval backup
-  terakhir. Kalau backup terakhir 23 jam lalu, 23 jam data bisa hilang.
-- `prod-postgres` belum dikonfigurasi dengan WAL archiving. Untuk RPO di bawah
-  24 jam, tambahkan `archive_mode` + `pgBackRest`/`wal-g`, atau backup lebih
-  sering.
-- `lite-sqlite` belum memakai Litestream. Backup hanya snapshot berkala.
-- `prod-tidb` belum punya instance. Backup cloud belum bisa diverifikasi.
-- Simpan minimal satu salinan di luar mesin. Backup di disk yang sama dengan
-  database bukan backup.
+Angka di atas adalah **target**, bukan jaminan. Tanpa WAL archiving, Litestream,
+atau backup kontinu, RPO sebenarnya sama dengan interval backup terakhir.
+`vps` belum memakai Litestream. `vercel` belum punya instance Turso, sehingga
+PITR belum diverifikasi.
 
 ## Lokasi dan retensi
 
-Default output: `storage/backups/` (diabaikan git). File berisi data bisnis,
-jadi:
+- VPS: `/srv/minepos/backups` (host), di-mount ke container sebagai `/backups`.
+- Vercel: bucket object storage terenkripsi + fitur backup/PITR Turso.
+- Android: app storage, lalu disalin ke PC sebagai file terenkripsi.
+- Permission file `600`, direktori `700`; jangan commit dan jangan taruh di
+  folder yang disajikan web server.
+- Retensi disarankan: 7 harian, 4 mingguan, 12 bulanan. Script backup tidak
+  menghapus file lama; pruning adalah keputusan operator/cron.
+- Simpan minimal satu salinan di luar mesin. Backup di disk yang sama dengan
+  database bukan backup.
 
-- Permission `600` untuk file dan `700` untuk direktori.
-- Jangan commit, jangan taruh di folder yang disajikan web server.
-- Enkripsi sebelum dikirim ke cloud pihak ketiga, misalnya
-  `age` atau `gpg`.
-- Retensi yang disarankan: 7 harian, 4 mingguan, 12 bulanan. Sesuaikan dengan
-  kebijakan kafe dan kapasitas disk.
-
-Cek umur backup:
-
-```bash
-ls -lh storage/backups/
-find storage/backups -name '*.dump' -mtime +1 -print
-find storage/backups -name '*.sqlite' -mtime +1 -print
-```
-
-## PostgreSQL
+## VPS (SQLite)
 
 ### Backup
 
-Script memilih container Compose secara otomatis bila `docker` tersedia dan
-service `pgsql` berjalan. Password tidak pernah ditulis di command line:
-mode container memakai autentikasi lokal di dalam container.
+Gunakan `scripts/backup-sqlite.sh`. Script memakai `VACUUM INTO`/online backup,
+bukan `cp`, sehingga snapshot konsisten saat WAL aktif.
 
 ```bash
-# Stack Compose hidup
-PG_COMPOSE_SERVICE=pgsql ./scripts/backup-postgres.sh
-```
+# Dari dalam container app (online, tanpa menghentikan stack)
+SQLITE_CONTAINER="$(docker compose -f docker-compose.vps.yml ps -q app)" \
+SQLITE_CONTAINER_PATH=/data/database.sqlite \
+BACKUP_DIR=/srv/minepos/backups \
+    ./scripts/backup-sqlite.sh
 
-Hasil:
-
-```
-storage/backups/postgres-minepos-<YYYYmmddTHHMMSSZ>.dump
-storage/backups/postgres-minepos-<YYYYmmddTHHMMSSZ>.dump.sha256
-```
-
-Environment yang dikenali:
-
-| Env | Default | Fungsi |
-|---|---|---|
-| `BACKUP_DIR` | `storage/backups` | direktori output |
-| `DB_NAME` | `$POSTGRES_DB` atau `minepos` | database yang di-dump |
-| `PG_CONTAINER` | kosong (auto-detect) | container tujuan `docker exec` |
-| `PG_COMPOSE_SERVICE` | `pgsql` | service Compose untuk auto-detect |
-| `PG_COMPOSE_FILE` | `docker-compose.yml` | file Compose |
-| `DB_HOST` / `DB_PORT` / `DB_USER` | `127.0.0.1` / `5432` / `postgres` | mode host |
-
-Contoh mode host (misalnya PostgreSQL di VPS tanpa Compose):
-
-```bash
-DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=minepos DB_NAME=minepos \
-PGPASSWORD="$(cat /run/secrets/pg_password)" \
-    ./scripts/backup-postgres.sh
-```
-
-Jangan menaruh password literal di shell history. Pakai `~/.pgpass`, secret
-file, atau prompt.
-
-### Verifikasi checksum dan isi dump
-
-```bash
-cd storage/backups
-sha256sum -c postgres-minepos-<ts>.dump.sha256
-
-# TOC harus terbaca
-docker compose exec -T pgsql pg_restore -l < postgres-minepos-<ts>.dump | head
-```
-
-Script sudah memeriksa header `PGDMP` dan TOC sebelum file dipublish. Pemeriksaan
-manual tetap berguna untuk memastikan file hasil salinan tidak rusak.
-
-### Restore
-
-Restore ke database baru adalah cara teraman:
-
-```bash
-./scripts/restore-postgres.sh storage/backups/postgres-minepos-<ts>.dump minepos_restore
-```
-
-Perilaku mode:
-
-| Mode | Syarat | Efek |
-|---|---|---|
-| default (`create`) | target belum ada | membuat database lalu restore, tidak menyentuh yang lain |
-| `--force` | target sudah ada | `pg_restore --clean --if-exists`, objek diganti, database tetap |
-| `--recreate` | target sudah ada | drop database, buat ulang, lalu restore |
-
-`--force` dan `--recreate` selalu menulis safety dump ke `BACKUP_DIR` lebih
-dulu. Restore memakai `--single-transaction`, jadi gagal di tengah berarti
-tidak ada perubahan setengah jadi.
-
-Setelah restore, jalankan migrasi:
-
-> Di server, sebutkan overlay prod secara eksplisit: `docker-compose.override.yml`
-> dimuat otomatis bila `-f` tidak diberikan.
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan migrate --force
-```
-
-## SQLite
-
-### Backup
-
-Mode container memakai `VACUUM INTO` melalui PHP, sehingga snapshot konsisten
-walau WAL aktif. Mode host memakai `sqlite3 .backup`.
-
-```bash
-# Stack lite hidup
-CID="$(docker compose -f docker-compose.lite.yml ps -q app)"
-SQLITE_CONTAINER="$CID" \
-SQLITE_CONTAINER_PATH=/var/www/html/database/database.sqlite \
+# Atau dari host, bila file database dapat diakses langsung
+SQLITE_DB_PATH=/data/database.sqlite \
+BACKUP_DIR=/srv/minepos/backups \
     ./scripts/backup-sqlite.sh
 ```
 
-Hasil:
+Satu backup menghasilkan tiga artefak dengan timestamp yang sama:
 
-```
-storage/backups/sqlite-database-<YYYYmmddTHHMMSSZ>.sqlite
-storage/backups/sqlite-database-<YYYYmmddTHHMMSSZ>.sqlite.sha256
+```text
+sqlite-database-<YYYYmmddTHHMMSSZ>.sqlite
+sqlite-database-<YYYYmmddTHHMMSSZ>.sqlite.sha256
+sqlite-database-<YYYYmmddTHHMMSSZ>.sqlite.manifest.json
 ```
 
-Mode host, untuk file di luar container:
+Manifest memuat `created_at`, ukuran, SHA-256, row count per tabel,
+`integrity_check`, dan `foreign_key_violations`.
+
+Verifikasi:
 
 ```bash
-SQLITE_DB_PATH=/srv/minepos/database/database.sqlite \
-    ./scripts/backup-sqlite.sh
-```
-
-Jangan menyalin file `database.sqlite` dengan `cp` saat aplikasi menulis.
-Salinan mentah bisa menangkap state WAL yang tidak lengkap. Selalu pakai
-`.backup` atau `VACUUM INTO`.
-
-### Verifikasi checksum dan integritas
-
-```bash
-cd storage/backups
+cd /srv/minepos/backups
 sha256sum -c sqlite-database-<ts>.sqlite.sha256
-sqlite3 sqlite-database-<ts>.sqlite "PRAGMA integrity_check;"
-# harus mencetak: ok
+
+# Verifikasi read-only lengkap (checksum, ukuran, integrity, FK, row count, umur)
+docker compose -f docker-compose.vps.yml exec -u www-data scheduler \
+    php artisan backup:verify --dir=/backups --max-age=26
+```
+
+`backup:verify` menolak backup yang lebih tua dari 26 jam secara default,
+checksum tidak cocok, `integrity_check` bukan `ok`, ada pelanggaran FK, atau
+row count berbeda dari manifest.
+
+Enkripsi sebelum keluar host:
+
+```bash
+# Contoh: enkripsi dengan age; private key disimpan offline
+age -r <age-public-key> -o sqlite-database-<ts>.sqlite.age \
+    sqlite-database-<ts>.sqlite
+sha256sum sqlite-database-<ts>.sqlite.age > sqlite-database-<ts>.sqlite.age.sha256
+```
+
+Script juga menerima `AGE_RECIPIENT` atau `GPG_RECIPIENT` untuk langsung
+menulis artefak terenkripsi. Salin artefak, `.sha256`, dan manifest ke
+NAS/S3/B2 dengan akun terpisah.
+
+Jadwal yang disarankan:
+
+```cron
+# 02:00 setiap hari
+0 2 * * * cd /opt/minepos && \
+  SQLITE_CONTAINER="$(docker compose -f docker-compose.vps.yml ps -q app)" \
+  SQLITE_CONTAINER_PATH=/data/database.sqlite \
+  BACKUP_DIR=/srv/minepos/backups ./scripts/backup-sqlite.sh \
+  >> storage/logs/backup.log 2>&1
+
+# 02:30 verifikasi backup terbaru
+30 2 * * * cd /opt/minepos && \
+  docker compose -f docker-compose.vps.yml exec -u www-data scheduler \
+  php artisan backup:verify --dir=/backups --max-age=26 \
+  >> storage/logs/backup-verify.log 2>&1
 ```
 
 ### Restore
 
-Restore ke volume Docker. Stack harus berhenti dan `--force` wajib karena
-target tidak bisa diperiksa dengan aman dari host.
+Restore penuh membutuhkan maintenance window. Hentikan **semua** writer:
+`app`, `worker`, `mining-worker`, `scheduler`, dan `datamining` bila aktif.
 
 ```bash
-docker compose -f docker-compose.lite.yml stop app worker datamining
-SQLITE_VOLUME=minepos-lite_lite-database \
-    ./scripts/restore-sqlite.sh storage/backups/sqlite-database-<ts>.sqlite --force
-docker compose -f docker-compose.lite.yml up -d
-docker compose -f docker-compose.lite.yml exec app php artisan migrate --force
+docker compose -f docker-compose.vps.yml stop app worker mining-worker scheduler
+docker compose -f docker-compose.vps.yml --profile mining stop datamining
+
+# Restore ke named volume. Script memverifikasi checksum, integrity,
+# foreign_key_check, dan row count manifest sebelum menimpa target.
+LITE_IMAGE="${POS_IMAGE:-minepos-vps}:${IMAGE_TAG:-latest}" \
+SQLITE_VOLUME=minepos-vps_minepos-data \
+SQLITE_OWNER_UID=82 \
+    ./scripts/restore-sqlite.sh /srv/minepos/backups/<file>.sqlite --force
+
+docker compose -f docker-compose.vps.yml up -d
+docker compose -f docker-compose.vps.yml exec -u www-data app \
+    php artisan migrate --force
+curl -fsS http://127.0.0.1:8080/up
 ```
 
-Script akan:
-
-1. Memverifikasi `.sha256` bila ada.
-2. Menolak volume yang masih dipakai container.
-3. Menulis salinan pre-restore ke `storage/backups/`.
-4. Menghapus `-wal`/`-shm` basi.
-5. Menjalankan `PRAGMA integrity_check`.
-6. Mengembalikan ownership ke UID 82 (`www-data` Alpine).
-
-Mode host, untuk restore ke file langsung:
+`scripts/restore-sqlite.sh` selalu menulis snapshot pre-restore ke `BACKUP_DIR` dan
+menolak melanjutkan bila snapshot itu gagal. Untuk restore ke file host:
 
 ```bash
-SQLITE_DB_PATH=/srv/minepos/database/database.sqlite \
-    ./scripts/restore-sqlite.sh storage/backups/sqlite-database-<ts>.sqlite --force
+SQLITE_DB_PATH=/srv/minepos/database.sqlite \
+BACKUP_DIR=/srv/minepos/backups \
+    ./scripts/restore-sqlite.sh /srv/minepos/backups/<file>.sqlite --force
 ```
 
-## TiDB / MySQL
+### Drill VPS
 
-Belum ada instance, jadi prosedur ini belum diuji. Saat gate T0 dibuka:
+1. Ambil backup baru dan verifikasi checksum.
+2. Catat baseline: jumlah `orders`, `order_items`, `order_payments`, `menus`,
+   `ingredients`, `datamining_runs`; order terbaru.
+3. Restore ke volume uji atau file uji.
+4. Jalankan `PRAGMA integrity_check` dan `PRAGMA foreign_key_check`.
+5. Bandingkan row count dengan manifest/sumber.
+6. Jalankan aplikasi terhadap database uji, login, buka satu order lama.
+7. Catat waktu total sebagai RTO terukur.
+8. Hapus target uji setelah selesai.
 
-- Aktifkan backup otomatis TiDB Cloud bila tersedia di plan.
-- Untuk dump manual dari workstation:
+## Vercel (Turso/libSQL)
+
+Status: **BELUM DIVERIFIKASI — profil Vercel masih BLOCKED.** Jangan mengklaim
+backup Turso berjalan sebelum ada instance dan kredensial.
+
+Target prosedur setelah gate:
 
 ```bash
-mysqldump --host <gateway>.tidbcloud.com --port 4000 \
-    --user <user> --ssl-mode=VERIFY_IDENTITY \
-    --single-transaction --set-gtid-purged=OFF \
-    --databases minepos > storage/backups/tidb-minepos-<ts>.sql
-sha256sum storage/backups/tidb-minepos-<ts>.sql \
-    > storage/backups/tidb-minepos-<ts>.sql.sha256
+# Backup logis dari workstation/CI yang punya token
+turso db dump <database-name> > minepos-<ts>.sql
+sha256sum minepos-<ts>.sql > minepos-<ts>.sql.sha256
 ```
 
-Password diminta interaktif atau lewat file konfigurasi `mysql` dengan
-permission ketat. Jangan tulis di command line.
+- Aktifkan backup/PITR sesuai plan Turso; catat retensi dan waktu restore.
+- Restore ke branch/database baru terlebih dahulu, jalankan migrasi dan smoke,
+  baru promote.
+- Jangan restore langsung ke database produksi tanpa maintenance window.
+- Simpan dump terenkripsi di bucket terpisah dari akun Turso.
+- `[PERLU VERIFIKASI: DevOps, G6]` untuk perintah, kuota, dan PITR nyata.
 
-Restore ke TiDB harus lewat maintenance window karena aplikasi akan menulis ke
-database yang sama. Uji dulu di database staging.
+## Android (SQLite)
 
-## Restore drill
+```bash
+# Di perangkat/aplikasi: snapshot konsisten ke app storage
+# VACUUM INTO '/data/user/0/<package>/files/backup-<ts>.sqlite';
 
-Drill wajib minimal sekali sebelum go-live dan setiap kuartal. Tujuannya
-membuktikan backup bisa dipakai, bukan hanya ada.
+# Enkripsi sebelum keluar perangkat (contoh age; key offline)
+age -r <age-public-key> -o backup-<ts>.sqlite.age backup-<ts>.sqlite
+sha256sum backup-<ts>.sqlite.age > backup-<ts>.sqlite.age.sha256
+```
 
-### Drill PostgreSQL (30 sampai 60 menit)
+- Backup mingguan + sebelum update APK.
+- Verifikasi `PRAGMA integrity_check` dan `PRAGMA foreign_key_check` sebelum
+  mengenkripsi.
+- Uji restore di perangkat fisik; backup tanpa uji restore bukan backup.
+- Jangan menyalin `database.sqlite` mentah saat aplikasi menulis.
+- SQLite tidak terenkripsi; enkripsi hanya melindungi artefak backup.
 
-1. Ambil backup baru: `PG_COMPOSE_SERVICE=pgsql ./scripts/backup-postgres.sh`.
-2. Catat baseline: `SELECT count(*) FROM orders;` dan order terbaru.
-3. Restore ke database baru: `./scripts/restore-postgres.sh <dump> drill_<tanggal>`.
-4. Jalankan `php artisan migrate:status` dengan `DB_DATABASE=drill_<tanggal>`.
-5. Bandingkan jumlah baris tabel utama: `orders`, `order_items`,
-   `order_payments`, `menus`, `ingredients`, `datamining_runs`.
-6. Jalankan aplikasi sementara terhadap database drill (port berbeda), login,
-   buka satu order lama.
-7. Catat waktu total. Ini RTO terukur.
-8. Hapus database drill setelah selesai: `dropdb drill_<tanggal>`.
+## File non-database
 
-### Drill SQLite (20 sampai 40 menit)
+Database saja tidak cukup. Backup file storage pada waktu yang berdekatan
+dengan backup database.
 
-1. Backup: `SQLITE_CONTAINER=... ./scripts/backup-sqlite.sh`.
-2. Copy file backup ke mesin uji.
-3. `sqlite3 <file> "PRAGMA integrity_check;"` harus `ok`.
-4. Restore ke volume uji atau file uji dengan script yang sama.
-5. Jalankan stack lite terhadap volume uji (project name berbeda), login, buka
-   satu order lama.
-6. Bandingkan `SELECT count(*) FROM orders;` dengan sumber.
-7. Catat waktu total.
+| Profil | Path | Isi |
+|---|---|---|
+| `vps` | volume `minepos-vps_minepos-storage` (`storage/app`) | `media` (gambar menu/kafe), `private` (bukti QRIS), `exports` |
+| `vercel` | bucket S3/R2 `media`, `private`, `exports` | gambar, bukti QRIS, XLSX |
+| `android` | app storage | gambar lokal (jika ada), backup, file sementara |
 
-### Kriteria drill lulus
+Contoh arsip volume VPS:
 
-- Checksum cocok.
-- `integrity_check` PostgreSQL/`pg_restore -l` terbaca.
-- Jumlah baris tabel utama sama dengan sumber pada saat backup.
+```bash
+docker run --rm \
+    -v minepos-vps_minepos-storage:/data:ro \
+    -v /srv/minepos/backups:/backup \
+    alpine tar czf /backup/minepos-storage-<ts>.tar.gz -C /data .
+
+sha256sum /srv/minepos/backups/minepos-storage-<ts>.tar.gz \
+    > /srv/minepos/backups/minepos-storage-<ts>.tar.gz.sha256
+```
+
+## Verifikasi setelah restore
+
+```bash
+# VPS
+docker compose -f docker-compose.vps.yml exec -u www-data app \
+    php artisan migrate:status
+docker compose -f docker-compose.vps.yml exec -u www-data app \
+    php artisan db:doctor
+docker compose -f docker-compose.vps.yml exec -u www-data app \
+    php artisan tinker --execute="echo App\\Models\\Order::count();"
+
+# Turso
+php artisan migrate:status
+php artisan db:doctor
+```
+
+Cek manual:
+
+- Login admin dan kasir.
+- Riwayat order terbaru muncul.
+- Stok bahan baku konsisten.
+- Gambar menu dan bukti QRIS masih ada.
+- Satu order baru bisa dibuat dan dibayar.
+- Satu run data mining lama dapat dibaca (payload v2).
+
+## Kriteria drill lulus
+
+- Checksum cocok dan ukuran > 0.
+- `PRAGMA integrity_check` = `ok`.
+- `PRAGMA foreign_key_check` = 0 baris.
+- Row count tabel utama sama dengan manifest/sumber.
 - Aplikasi bisa login dan membaca order lama.
 - Waktu restore di bawah RTO target.
 - Tidak ada error permission setelah restore.
 
 Jika salah satu gagal, backup dianggap tidak valid. Perbaiki sebelum go-live.
 
-## Verifikasi setelah restore
-
-```bash
-# PostgreSQL
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php artisan migrate:status
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec pgsql psql -U "$DB_USERNAME" -d "$DB_DATABASE" \
-    -c "SELECT count(*) FROM orders;"
-
-# SQLite
-docker compose -f docker-compose.lite.yml exec app php artisan migrate:status
-docker compose -f docker-compose.lite.yml exec app php artisan tinker \
-    --execute="echo App\\Models\\Order::count();"
-```
-
-Lalu cek manual:
-
-- Login admin dan kasir.
-- Riwayat order terbaru muncul.
-- Stok bahan baku konsisten.
-- Gambar menu dan bukti QRIS masih ada (file storage ikut dipulihkan).
-- Satu order baru bisa dibuat dan dibayar.
-
-## File non-database
-
-Database saja tidak cukup. Yang juga perlu disalin:
-
-| Profil | Path | Isi |
-|---|---|---|
-| `prod-postgres` | volume `storage-data` / `storage/app/public` | gambar menu dan kafe |
-| `lite-sqlite` | volume `minepos-lite_lite-uploads` | gambar menu dan kafe |
-| `lite-sqlite` | volume `minepos-lite_lite-private` | bukti QRIS |
-| `prod-tidb` | bucket S3/R2 | gambar dan bukti QRIS |
-
-Backup volume dengan container helper, contoh:
-
-```bash
-docker run --rm \
-    -v minepos-lite_lite-private:/data:ro \
-    -v "$PWD/storage/backups:/backup" \
-    alpine tar czf /backup/lite-private-<ts>.tar.gz -C /data .
-```
-
-Verifikasi arsip: `tar tzf <file> | head`. Simpan sidecar checksum yang sama.
-
-## Jadwal yang disarankan
-
-| Waktu | Aksi |
-|---|---|
-| Setiap hari 02:15 | backup database + storage |
-| Setiap hari 02:45 | salin ke disk/NAS kedua |
-| Setiap minggu | cek umur backup dan ukuran file |
-| Setiap bulan | uji restore ke database drill |
-| Sebelum migrasi/upgrade | backup manual + verifikasi checksum |
-| Setiap kuartal | drill penuh + catat RTO |
-
 ## Status
 
 | Item | Status | Catatan |
 |---|---|---|
-| Script lolos `bash -n` | PASS lokal | 4 script |
-| Backup/restore PostgreSQL nyata | BELUM | butuh stack berjalan |
-| Backup/restore SQLite nyata | BELUM | butuh stack berjalan |
-| Drill restore | BELUM | dijadwalkan |
-| Backup TiDB | BLOCKED | belum ada instance/kredensial |
-| WAL archiving / Litestream | BELUM | RPO masih 24 jam |
+| `scripts/backup-sqlite.sh` | Tersedia | `bash -n`/drill lokal tercatat di evidence P5 |
+| `scripts/restore-sqlite.sh` | Tersedia | verifikasi checksum + manifest |
+| `php artisan backup:verify` | Tersedia | read-only, default max-age 26 jam |
+| Backup/restore VPS live | **UNVERIFIED LIVE** | butuh host |
+| Turso PITR/dump | **BLOCKED** | belum ada instance/driver |
+| Android backup terenkripsi | **BELUM** | APK belum ada |
+| Drill restore | **BELUM** | dijadwalkan |
+| Litestream/WAL archiving | **BELUM** | RPO masih 24 jam |

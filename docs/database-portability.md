@@ -1,159 +1,122 @@
-# Database Portability
+# Database: SQLite dan Turso/libSQL
 
-MinePOS runs on three database engines from one codebase:
+MinePOS memakai satu keluarga database: **SQLite**. VPS, local, testing, dan
+Android memakai file SQLite; profil Vercel memakai Turso/libSQL remote. Tidak
+ada driver database lain yang didukung runtime.
 
-| Profile | Engine | Laravel `DB_CONNECTION` | Python `DB_DRIVER` |
+## Matriks profil
+
+| Profil | `DB_CONNECTION` | Lokasi | Session/cache/queue |
 |---|---|---|---|
-| `prod-postgres` | PostgreSQL 18 | `pgsql` | `postgres` |
-| `prod-tidb` | MySQL 8.4 / TiDB Cloud Starter | `mysql` | `mysql` |
-| `lite-sqlite` | SQLite 3 | `sqlite` | `sqlite` |
+| `vps` | `sqlite` | `/data/database.sqlite` di volume `minepos-data` | database |
+| `vercel` | `libsql` | `TURSO_DATABASE_URL` remote | cookie / array / database |
+| `android` | `sqlite` | app storage perangkat | database / database / sync |
+| local | `sqlite` | `database/database.sqlite` | database |
+| testing | `sqlite` | `database/testing.sqlite` atau `:memory:` | array / array / sync |
 
-Laravel uses the driver configured in `config/database.php`. Python
-(`datamining/src/minepos_mining/db/`) uses the same names through `DB_DRIVER` (or the
-Laravel-style `DB_CONNECTION` fallback). Both layers accept the aliases
-`postgresql`/`pgsql` and `mariadb`/`tidb`.
+`config/database.php` hanya mendefinisikan koneksi `sqlite` dan `libsql`.
+`DbDialect` menolak driver di luar `sqlite`, `libsql`, dan `turso`, sehingga
+tidak ada fallback SQL dari engine lain yang diam-diam dipakai.
 
-## PHP SQL dialect layer
+## SQLite PRAGMA
 
-All engine-specific SQL lives in `app/Support/DbDialect.php`. Application code
-never branches on `DB::connection()->getDriverName()` itself.
+Nilai berikut dipakai di VPS dan Android:
 
-| Need | PostgreSQL | MySQL / TiDB | SQLite |
-|---|---|---|---|
-| Date only | `(expr)::date` | `DATE(expr)` | `DATE(expr)` |
-| Date format | `to_char(expr, 'YYYY-MM-DD')` | `DATE_FORMAT(expr, '%Y-%m-%d')` | `strftime('%Y-%m-%d', expr)` |
-| Case-insensitive match | `LOWER(col) LIKE LOWER(?)` | same | same |
-| JSON bind | `?::json` | `CAST(? AS JSON)` | `?` |
-| Integer cast | `CAST(expr AS INTEGER)` | `CAST(expr AS SIGNED)` | `CAST(expr AS INTEGER)` |
-| Disable FKs | `SET session_replication_role = replica` | `SET FOREIGN_KEY_CHECKS = 0` | `PRAGMA foreign_keys = OFF` |
-| Enable FKs | `SET session_replication_role = origin` | `SET FOREIGN_KEY_CHECKS = 1` | `PRAGMA foreign_keys = ON` |
-
-`DbDialect::dateFormat()` accepts portable tokens (`YYYY`, `YY`, `MM`, `DD`,
-`HH24`, `HH`, `MI`, `SS`, `MON`, `MONTH`) and translates them to the native
-format string.
-
-### Replaced raw SQL
-
-| Location | Before (PostgreSQL only) | After (portable) |
+| Env | Nilai | Arti |
 |---|---|---|
-| `CashierHistoryTable` | `email ILIKE '%…%'` | `LOWER(email) LIKE LOWER(?)` |
-| `PemakaianBahanBakuWidget` | `m.created_at::date` | `DbDialect::date('m.created_at')` |
-| `PenjualanChartWidget` | `to_char(created_at, 'YYYY-MM-DD')` | `DbDialect::dateFormat('created_at', 'YYYY-MM-DD')` |
-| `Order::generateCode()` | `CAST(SUBSTR(...) AS INTEGER)` | `DbDialect::integerCast('SUBSTR(...)')` |
+| `DB_FOREIGN_KEYS` | `true` | foreign key aktif |
+| `DB_SQLITE_JOURNAL_MODE` | `WAL` | pembaca tidak memblokir penulis |
+| `DB_SQLITE_BUSY_TIMEOUT` | `5000` | tunggu 5 detik sebelum `SQLITE_BUSY` |
+| `DB_SQLITE_SYNCHRONOUS` | `NORMAL` | kompromi aman untuk WAL |
+| `DB_SQLITE_TRANSACTION_MODE` | `IMMEDIATE` | ambil reserved lock di awal transaksi |
 
-## Python SQL dialect layer
+Jangan memakai `journal_mode=DELETE` untuk aplikasi normal; WAL dibutuhkan
+agar satu writer dan beberapa pembaca dapat hidup bersama. Jangan menaruh file
+SQLite di NFS/SMB: WAL membutuhkan file locking POSIX yang benar.
 
-`minepos_mining.db` exposes `PostgresAdapter`, `MySQLAdapter`, and
-`SQLiteAdapter` plus the helpers `placeholder()`, `date_sql()`,
-`float_cast_sql()`, and `json_cast_sql()`.
+`php artisan db:doctor` memeriksa FK, journal, busy timeout, synchronous,
+integrity, dan WAL tanpa menulis atau melakukan migrasi.
 
-| Query fragment | PostgreSQL | MySQL / TiDB | SQLite |
-|---|---|---|---|
-| Placeholder | `%s` | `%s` | `?` |
-| `o.created_at::date` | `(o.created_at)::date` | `DATE(o.created_at)` | `DATE(o.created_at)` |
-| `SUM(...)::float` | `CAST(SUM(...) AS DOUBLE PRECISION)` | `CAST(SUM(...) AS DOUBLE)` | `CAST(SUM(...) AS REAL)` |
-| `payload = %s::json` | plain `%s` (column type drives the cast) | plain `%s` | `?` |
-| `NOW()` | `CURRENT_TIMESTAMP` | `CURRENT_TIMESTAMP` | `CURRENT_TIMESTAMP` |
+## Konkurensi
 
-`get_connection()` returns a DB-API connection whose rows are dictionaries
-(`RealDictCursor`, `DictCursor`, or `sqlite3.Row`).
+SQLite hanya punya **satu writer**. Aturan:
 
-## Environment examples
+- Satu instance `app` untuk satu file SQLite. Jangan menambah replika.
+- Transaksi tulis memakai `IMMEDIATE`; retry hanya untuk `SQLITE_BUSY`.
+- Tidak ada row lock seperti database server. Conditional update, transaksi
+  pendek, dan unique index adalah pengganti `lockForUpdate()`.
+- Worker, scheduler, dan web berbagi file yang sama; SQLite menyerialkan
+  penulis, bukan menjalankannya paralel.
+- VPS dengan banyak kasir simultan tetap memakai satu writer; skala horizontal
+  hanya lewat profil Vercel/Turso.
 
-### PostgreSQL
+## Dialek SQL
 
-```dotenv
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=minepos
-DB_USERNAME=postgres
-DB_PASSWORD=secret
-```
+`app/Support/DbDialect.php` adalah satu-satunya tempat fragmen SQL spesifik
+engine. API saat ini:
 
-Python:
+| Kebutuhan | Helper | Output |
+|---|---|---|
+| Tanggal | `DbDialect::date($expr)` | `DATE(expr)` |
+| Format tanggal | `DbDialect::dateFormat($expr, 'YYYY-MM-DD')` | `strftime('%Y-%m-%d', expr)` |
+| Pencarian case-insensitive | `DbDialect::likeInsensitive($column)` | `LOWER(col) LIKE LOWER(?)` |
+| JSON bind | `DbDialect::jsonCast($placeholder)` | placeholder apa adanya (SQLite menyimpan JSON sebagai TEXT) |
+| Cast integer | `DbDialect::integerCast($expr)` | `CAST(expr AS INTEGER)` |
+| Matikan/aktifkan FK | `disableForeignKeys()` / `enableForeignKeys()` | `PRAGMA foreign_keys = OFF/ON` |
 
-```dotenv
-DB_DRIVER=postgres
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_NAME=minepos
-DB_USER=postgres
-DB_PASSWORD=secret
-DB_TIMEZONE=Asia/Jakarta
-```
+Token nama bulan (`MON`/`MONTH`) tidak didukung `strftime()` dan ditolak
+dengan `InvalidArgumentException`; format nama bulan di PHP.
 
-### MySQL / TiDB
+Aplikasi tidak boleh memanggil `DB::connection()->getDriverName()` langsung
+untuk bercabang SQL. Gunakan `DbDialect` atau query Eloquent portabel.
 
-```dotenv
-DB_CONNECTION=mysql
-DB_HOST=gateway01.ap-southeast-1.prod.aws.tidbcloud.com
-DB_PORT=4000
-DB_DATABASE=minepos
-DB_USERNAME=root
-DB_PASSWORD=secret
-# Optional TLS CA bundle (TiDB Cloud)
-MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
-# Offset, not a named zone: works without MySQL timezone tables.
-DB_MYSQL_TIMEZONE=+07:00
-```
+## Migrasi dan seed
 
-Python:
+- Baseline: **23 create-only** `2026_06_28_000001`–`000023`, tanpa squash.
+- Migrasi additive setelah baseline: index, `public_id`, tabel operasional,
+  `schema_version`, dan `expires_at` recovery code.
+- **Tidak ada data-writing migration** di `database/migrations/`. Tiga data
+  migration lama ada di `database/migrations-archive/` dan diganti command:
+  `minepos:normalize-batch-codes`, `minepos:rebrand-files`,
+  `minepos:backfill-menu-units`.
+- `migrate:fresh --seed` hanya untuk local/testing/demo. Produksi memakai
+  `migrate --force`; rollback data memakai restore backup, bukan
+  `migrate:rollback`.
+- Backfill `public_id` adalah command terpisah:
+  `public_ids:backfill` lalu `public_ids:verify`, baru unique index.
+- `migrate --pretend` dipakai di CI untuk memastikan DDL didukung libSQL.
 
-```dotenv
-DB_DRIVER=mysql
-DB_HOST=gateway01.ap-southeast-1.prod.aws.tidbcloud.com
-DB_PORT=4000
-DB_NAME=minepos
-DB_USER=root
-DB_PASSWORD=secret
-MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
-```
+Detail: [`docs/migrations-baseline.md`](migrations-baseline.md).
 
-MySQL connections use `utf8mb4` / `utf8mb4_unicode_ci`, strict SQL mode, and
-`ONLY_FULL_GROUP_BY` (Laravel's `strict => true`). Queries group by selected
-columns or by a selected alias; avoid `SELECT *` with `GROUP BY`.
+## Python data mining
 
-### SQLite
+FastAPI bersifat **stateless**: Laravel mengirim dataset bounded, Python
+mengembalikan `summary`/`tables`/`charts` spec JSON v2, dan Python tidak
+membuka koneksi database, tidak menulis tabel aplikasi, dan tidak memakai
+adapter Turso. Jangan menambahkan koneksi database ke layanan mining.
 
-```dotenv
-DB_CONNECTION=sqlite
-DB_DATABASE=/absolute/path/to/database.sqlite
-DB_FOREIGN_KEYS=true
-DB_SQLITE_TRANSACTION_MODE=IMMEDIATE
-DB_SQLITE_BUSY_TIMEOUT=5000
-DB_SQLITE_JOURNAL_MODE=WAL
-DB_SQLITE_SYNCHRONOUS=NORMAL
-```
-
-Python:
-
-```dotenv
-DB_DRIVER=sqlite
-DB_DATABASE=/absolute/path/to/database.sqlite
-```
-
-SQLite uses WAL, a 5-second busy timeout, `synchronous=NORMAL`, and
-`IMMEDIATE` transactions by default so a reader does not starve a writer.
-Set `DB_SQLITE_JOURNAL_MODE=DELETE` for read-only media where WAL files cannot
-be created.
-
-## PHP extensions
-
-Both images ship the drivers:
-
-* `Dockerfile`: `pdo_pgsql`, `pgsql`, `pdo_mysql`, `pdo_sqlite`, `sqlite3`.
-* `Dockerfile.vercel`: same set installed with `install-php-extensions`.
-
-## Checking without a database
+## Verifikasi
 
 ```bash
-php -l app/Support/DbDialect.php
-php vendor/bin/phpunit tests/Unit/Support/DbDialectTest.php --no-coverage
-python -m py_compile datamining/src/minepos_mining/db/*.py \
-  datamining/src/minepos_mining/api/main.py
-python -m unittest datamining.test_db_portability
+# Test cepat tanpa database file
+vendor/bin/phpunit -c phpunit.memory.xml
+
+# Test default file-backed SQLite (butuh database/testing.sqlite)
+touch database/testing.sqlite
+php artisan test
+
+# Kontrak Turso (nightly/manual; BLOCKED bila driver/secret belum ada)
+vendor/bin/phpunit -c phpunit.turso.xml
+
+# Kesehatan database
+php artisan db:doctor
 ```
 
-Migration/seed parity is verified separately per engine; these checks do not
-open a database connection.
+## Batasan
+
+- SQLite tidak terenkripsi. Enkripsi volume/host dan backup; jangan
+  mengklaim database terenkripsi.
+- Turso/libSQL belum terpasang sebagai driver; `phpunit.turso.xml` berstatus
+  **BLOCKED**, bukan PASS.
+- Backup dan restore SQLite ada di [`docs/backup-restore.md`](backup-restore.md).
+- Deployment per profil ada di [`docs/deployment/`](deployment/README.md).

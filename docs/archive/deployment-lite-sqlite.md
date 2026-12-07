@@ -1,3 +1,9 @@
+<!-- ARCHIVE: Dokumen historis. Tidak berlaku untuk arsitektur SQLite/Turso current. -->
+
+> **STATUS: ARSIP HISTORIS (2026-12-07).** Dokumen ini tidak berlaku untuk
+> arsitektur current. Pengganti: `docs/deployment/vps.md`. Lihat `docs/archive/README.md`.
+> Perintah, angka, dan klaim di sini tidak boleh dipakai sebagai hasil live.
+
 # Profil `lite-sqlite`: satu server, SQLite
 
 `docker-compose.lite.yml` menjalankan MinePOS dengan SQLite di satu mini-PC
@@ -133,7 +139,7 @@ file SQLite bisa dibaca dan skema sesuai.
 
 Port 8001 tidak dipublikasikan ke host; service hanya bisa dijangkau dari
 network compose. Untuk debugging, pakai `docker compose ... exec app curl`
-seperti contoh di [Keamanan API data mining](datamining-api-security.md).
+seperti contoh di [Keamanan API data mining](../deployment/datamining-api-security.md).
 Jangan menambahkan `ports:` untuk 8001.
 
 ## Data mining

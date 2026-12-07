@@ -7,6 +7,18 @@ current month (first day through today). Files are generated as plain XLSX:
 one header row followed by data rows, with no bold text, colors, borders,
 merged cells, or other formatting.
 
+## Profile scope
+
+| Profile | Export | Catatan |
+|---|---|---|
+| `vps` | Ya | worker `default,exports`; disk `exports` di volume `minepos-storage` |
+| `vercel` | **Belum** | capability `exports=false` sampai daemon + S3/R2 adapter diverifikasi |
+| `android` | **Cut** | tanpa queue/worker; export di VPS/Vercel |
+
+Export membutuhkan queue async. Di Android tidak ada tombol export dan route
+tidak didaftarkan. Di Vercel, jangan mengaktifkan `FEATURE_EXPORTS` selama
+capability `exports` masih false.
+
 ## Reports
 
 | Report | File prefix | Columns |
@@ -91,17 +103,18 @@ characters. Set `QUEUE_CONNECTION=database` (or another async driver) so the
 export runs on a worker:
 
 ```bash
-# Dev: docker-compose.override.yml dimuat otomatis, worker ikut berjalan
-docker compose up -d
+# VPS: worker dan scheduler sudah termasuk di compose
+docker compose -f docker-compose.vps.yml up -d
 
-# Prod: overlay prod eksplisit (override dev tidak dimuat)
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Cek worker export
+docker compose -f docker-compose.vps.yml exec -u www-data app \
+    php artisan queue:monitor exports:10,default:100
 ```
 
-The worker consumes `--queue=default,exports`. In dev, the code bind mount shares
-`storage/app/exports`; in prod, the `exports-data` named volume is mounted into
-both `app` and `worker`. Set `EXPORT_DISK` to a
-different configured disk (for example `s3`) for multi-host deployments.
+The worker consumes `--queue=default,exports` (VPS `worker`) and writes to the
+private `exports` logical disk. In VPS, `minepos-storage` is mounted into both
+`app` and `worker`, so the download sees the same file. Set `EXPORT_DISK` to
+`s3` only after the S3/R2 adapter and bucket are verified.
 
 Downloads use a short-lived **signed URL** (`/admin/exports/{id}/download`)
 issued only to the admin who created the record; another admin gets 403 and a

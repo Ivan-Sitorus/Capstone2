@@ -1,3 +1,9 @@
+<!-- ARCHIVE: Dokumen historis. Tidak berlaku untuk arsitektur SQLite/Turso current. -->
+
+> **STATUS: ARSIP HISTORIS (2026-12-07).** Dokumen ini tidak berlaku untuk
+> arsitektur current. Pengganti: `docs/deployment/android.md`. Lihat `docs/archive/README.md`.
+> Perintah, angka, dan klaim di sini tidak boleh dipakai sebagai hasil live.
+
 # NativePHP lite: fitur yang dipotong dan spike Chaquopy
 
 Dokumen ini menetapkan cakupan profil `nativephp-lite`: aplikasi Android untuk

@@ -1,3 +1,9 @@
+<!-- ARCHIVE: Dokumen historis. Tidak berlaku untuk arsitektur SQLite/Turso current. -->
+
+> **STATUS: ARSIP HISTORIS (2026-12-07).** Dokumen ini tidak berlaku untuk
+> arsitektur current. Pengganti: `docs/deployment/vercel.md`. Lihat `docs/archive/README.md`.
+> Perintah, angka, dan klaim di sini tidak boleh dipakai sebagai hasil live.
+
 # Profil `prod-tidb`: TiDB Cloud Starter + Vercel
 
 Status: **konfigurasi dan runbook saja.** Belum ada instance TiDB yang dibuat
@@ -265,8 +271,9 @@ Konsekuensinya:
 
 ## Object storage
 
-`FILESYSTEM_DISK=s3` dengan endpoint S3-compatible (Cloudflare R2, Vercel Blob
-S3 API). Isi placeholder `AWS_*` di `.env.tidb.example`.
+`FILESYSTEM_DISK=s3` dengan endpoint S3-compatible (Cloudflare R2 atau S3).
+Vercel Blob **tidak** dipakai. Layanan itu bukan object storage yang
+kompatibel dengan API S3. Isi placeholder `AWS_*` di template env lama.
 
 Gap yang harus diverifikasi saat gate: `UploadQrisProofAction` menulis bukti ke
 disk privat `local` (`app/Actions/UploadQrisProofAction.php`, `DISK = 'local'`,

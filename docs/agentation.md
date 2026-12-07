@@ -1,11 +1,12 @@
 # Agentation (dev only)
 
 Toolbar anotasi UI untuk agent. Hanya dirender saat `import.meta.env.DEV` bernilai
-true; build produksi tidak memuat paketnya (lihat `resources/js/Components/dev/AgentationToolbar.jsx`).
+true; build produksi tidak memuat paketnya (lihat
+`resources/js/Components/dev/AgentationToolbar.tsx`).
 
 - Paket: `agentation@^3.1.2` (devDependency, peer React `>=18`)
-- Komponen: `resources/js/Components/dev/AgentationToolbar.jsx`
-- Mount: `resources/js/app.jsx`, di root render sebagai sibling `<App />`
+- Komponen: `resources/js/Components/dev/AgentationToolbar.tsx`
+- Mount: `resources/js/app.tsx`, di root render sebagai sibling `<App />`
 - Endpoint: `http://localhost:4747`
 
 ## Jalankan server MCP

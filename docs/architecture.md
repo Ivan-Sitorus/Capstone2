@@ -1,183 +1,185 @@
-# Arsitektur MinePOS (targeted extraction)
+# Arsitektur MinePOS
 
-Dokumen ini mencatat aturan final per stack setelah T20, T21, dan T22. Backend
-memakai struktur Laravel biasa: **tidak** ada `app/Domain`, repository layer,
-atau DDD penuh. Tujuannya menjaga controller/Filament tetap tipis tanpa
-memindahkan semua kode. React memakai feature folder terbatas, dan Python
-memakai paket `src`.
+Dokumen ini menjelaskan arsitektur current: satu codebase Laravel dengan tiga
+profil deployment, database keluarga SQLite, frontend TypeScript, dan layanan
+data mining stateless.
 
-## Alur lapisan
+## 1. Profil
+
+Satu codebase, tiga profil. Perbedaan profil adalah komposisi konfigurasi,
+bukan fork controller/service/model.
+
+```text
+┌────────────────────────── SHARED CORE ──────────────────────────┐
+│ app/Actions, Services, Models, Policies, Enums                  │
+│ app/Filament/{Resources,Pages,Widgets}                          │
+│ resources/js (TypeScript + native CSS token)                    │
+│ routes/web.php, routes/customer-*.php, routes/console.php       │
+│ database/migrations (23 create-only + additive)                 │
+└──────────────────────────────┬──────────────────────────────────┘
+                               │
+┌──────────────────────────────▼──────────────────────────────────┐
+│ PROFILE LAYER                                                   │
+│ app/Profiles/Profile + ProfileManager                           │
+│ config/profiles.php + config/features.php                       │
+│ ProfileServiceProvider: route, disk, queue, session, auth       │
+│ Middleware: profile.capability, feature:*, system.writable      │
+└───────┬──────────────────────┬──────────────────────┬───────────┘
+        │                      │                      │
+┌───────▼────────┐   ┌─────────▼────────┐   ┌─────────▼──────────┐
+│ vps            │   │ vercel           │   │ android            │
+│ NGINX + FPM    │   │ FrankenPHP       │   │ NativePHP v4       │
+│ SQLite file    │   │ Turso/libSQL     │   │ SQLite app storage │
+│ local disk     │   │ S3/R2            │   │ local app storage  │
+│ database queue │   │ daemon + cron    │   │ sync queue         │
+│ full Filament  │   │ full Filament    │   │ Filament whitelist │
+└────────────────┘   └──────────────────┘   └────────────────────┘
+```
+
+`config/profiles.php` memuat 13 capability per profil. `config/features.php`
+hanya enam kill switch dan tidak boleh menyalakan fitur yang dipotong profil.
+`APP_PROFILE` adalah satu-satunya sumber profil; nilai tidak dikenal fail
+closed.
+
+Status: `vps` **UNVERIFIED LIVE**, `vercel` **BLOCKED**, `android` **BLOCKED**.
+Detail: [`docs/deployment/`](deployment/README.md).
+
+## 2. Layering backend
 
 ```text
 Controller / Filament / Livewire
         ↓
 Action (satu use case + batas transaksi)
         ↓
-Service (kemampuan domain yang dapat dipakai ulang)
+Service (kemampuan domain reusable)
         ↓
 Model / DB / queue
 ```
 
-## Action vs Service
-
 | Kebutuhan | Pakai | Aturan |
 |---|---|---|
-| Satu use case/command | **Action** | Satu method publik (`handle()`/`execute()`), stateless, memiliki batas transaksi, boleh memanggil Service, tidak boleh memanggil Action lain. |
-| Kemampuan domain yang dipakai ulang | **Service** | Beberapa method terkait, stateless, **tidak** membuka transaksi secara default, tidak boleh memanggil Action. |
-| Invariant entity | **Model / value object** | Dekat dengan data; contoh `Order::recalculatePaymentStatus()`. |
-| Authorization | **Policy** | Tidak disembunyikan di Action/Service. |
-| Pekerjaan async | **Job** | Idempotent, timeout dan queue eksplisit. |
-| CRUD admin sederhana | **Filament Resource** | Tidak perlu dibungkus ceremony Action/Service. |
+| Satu use case/command | **Action** | satu method publik, stateless, batas transaksi, boleh memanggil Service |
+| Kemampuan domain reusable | **Service** | beberapa method, stateless, tidak membuka transaksi default |
+| Invariant entity | **Model/value object** | dekat data, mis. `Order::recalculatePaymentStatus()` |
+| Authorization | **Policy** | tidak disembunyikan di Action/Service |
+| Pekerjaan async | **Job** | idempotent, timeout/queue eksplisit |
+| CRUD admin | **Filament Resource** | tidak perlu ceremony Action/Service |
 
-Aturan tambahan:
+Aturan:
 
-- Controller/Filament hanya memvalidasi input, memanggil Action/Service, lalu
-  memetakan hasil ke response/props. Tidak ada penulisan order/stok langsung.
-- Hindari `OrderService` yang mengerjakan place/cancel/pay/stock/struk sekaligus.
-- Jika dua use case berbagi langkah, ekstrak langkah itu menjadi Service, bukan
-  Action yang memanggil Action.
+- Controller/Filament hanya validasi input, panggil Action/Service, petakan
+  response. Tidak ada penulisan order/stok langsung.
+- Action tidak memanggil Action lain; ekstrak langkah bersama ke Service.
+- Transaksi ditentukan oleh Action atau method Service yang menulis beberapa
+  tabel. Service read-only tidak membuka transaksi.
+- SQLite tidak punya row lock. Gunakan transaksi pendek, conditional update,
+  unique index, dan retry terbatas untuk `SQLITE_BUSY`.
+- Jangan menambah `app/Domain`, repository layer, atau DDD penuh.
 
-## Batas transaksi
+## 3. Database
 
-Transaksi dimiliki oleh Action untuk satu use case, atau oleh method Service
-yang memang menulis beberapa tabel. Service read-only tidak membuka transaksi
-sendiri; pemanggil yang mengunci baris dan menentukan batasnya.
+Satu keluarga SQLite:
 
-| Kelas | Transaksi | Catatan |
+| Profil | Koneksi | Lokasi |
 |---|---|---|
-| `PlaceCashierOrderAction`, `PlaceCustomerOrderAction` | Ya | Order, item, validasi/reservasi stok, dan pemotongan batch dalam satu transaksi. |
-| `ChooseCashAction` | Ya | Update order dan kode di dalam `retryOnCodeCollision()`; retry hanya untuk tabrakan kode. |
-| `ChooseQrisAction` | Tidak | Satu update order; gambar QR dibaca dari cache setting. |
-| `UploadQrisProofAction` | Ya | Update order di transaksi; penulisan dan penghapusan file disk dilakukan di luar transaksi. |
-| `ReceivableService::recordPayment()` | Ya | `lockForUpdate()` baris order + validasi sisa + ledger. |
-| `ReceivableService::voidPayment()` | Ya | Lock payment dan order, lalu rekalkulasi status. |
-| `ReceivableService::createReceivable()` | Ya | Order + item + stok + pembayaran awal. |
-| `InventoryService::processSaleForOrder()` | Ya | Deteksi idempotensi lalu `decreaseStockForOrder()` yang membuka transaksi. |
-| `InventoryService::decreaseStockForOrder()`, `decreaseStockForIngredient()` | Ya | Lock bahan dan batch, lalu tulis movement. |
-| `OrderProcessingService::startProcessing()` | Ya | Conditional update status + potong stok + konsumsi reservation. |
-| `OrderProcessingService::completeProcessing()` | Ya | Conditional update status. |
-| `OrderProcessingService::cancel()` | Ya | Conditional update status + lepas reservation. |
-| `OrderProcessingService::rejectQrisProof()`, `acceptQrisProof()`, `acceptQrisWithoutProof()` | Ya | Conditional update status/bukti + konsumsi reservation; file bukti dihapus setelah commit. |
-| `StockReconciliationService::createManualAdjustment()` | Ya | Adjustment + batch + movement dalam satu transaksi. |
-| `Auth\RecoveryCodeService::generate()` | Ya | Hapus kode lama dan insert kode baru; `redeem()` memakai conditional update. |
-| `StockReservationService` | Pemanggil (kecuali `releaseExpired`) | `releaseExpired()` satu UPDATE atomik dari scheduler. |
-| `MenuStockService` | Tidak | Read-only; pemanggil yang bertindak harus mengunci baris di transaksinya. |
-| `OrderLineBuilder` | Tidak | Read-only; menu dikunci `lockForUpdate()` di transaksi pemanggil. |
-| `ActiveOrderQuery` | Tidak | Read-only. |
-| `DashboardService`, `DataMiningFingerprint`, `ReportExportHistory` | Tidak | Read-only. |
-| `AboutService`, `CafeProfileService` | Tidak | Setting, cache, dan file disk; bukan transaksi multi-tabel. |
-| `CashierHistoryService`, `Auth\AuthSessionInvalidator` | Tidak | Penulisan satu tabel per operasi. |
-| `Auth\PasswordResetService` | Tidak | Setiap langkah menulis tabelnya sendiri; tidak ada transaksi lintas tabel. |
-| `MenuImageService` | Tidak | Hanya disk publik; tidak menyentuh database. |
-| `ReportExportService` | Tidak | Membuat record + dispatch job; penulisan file dilakukan Job. |
-| `GenerateReportExportJob` | Tidak | Menulis file dan memperbarui status record; bukan transaksi multi-tabel. |
-| `DataMiningRunner`, `RunDataMiningJob` | Tidak | Record run, cache, HTTP ke service Python, dan status job ditangani terpisah. |
+| `vps` | `sqlite` | `/data/database.sqlite` |
+| `vercel` | `libsql` | Turso remote |
+| `android` | `sqlite` | app storage |
+| local/testing | `sqlite` | `database/database.sqlite` / `:memory:` |
 
-## Titik ekstraksi utama
+- PRAGMA: foreign key ON, WAL, busy timeout 5000, synchronous NORMAL,
+  transaction IMMEDIATE.
+- `app/Support/DbDialect.php` adalah satu-satunya tempat fragmen SQL spesifik
+  engine.
+- 23 create-only baseline + migrasi additive; tanpa data-writing migration.
+- Python data mining tidak membuka database; Laravel mengirim dataset bounded.
 
-- **Stok katalog:** `MenuStockService::decorateCategoriesWithAvailability()`
-  dipakai grid kasir dan katalog pelanggan; model cache di-clone agar angka stok
-  tidak ikut tersimpan.
-- **Baris pesanan:** `Orders\OrderLineBuilder` menyatukan lock menu, validasi
-  status aktif, cost snapshot, kuantitas gabungan, dan total untuk pesanan
-  kasir, QR, dan piutang.
-- **Pesanan aktif:** `Orders\ActiveOrderQuery` menjadi satu definisi pesanan
-  aktif dan hitungan tab; `Order::scopeCashierVisible()` dipakai juga oleh badge
-  pending.
-- **Piutang:** `ReceivableService::paidAmountSql()` dan `applyStatusFilter()`
-  menjaga definisi lunas sama antara daftar piutang dan hitungan pesanan aktif.
-- **Ekspor:** `ReportExportService::temporaryDownloadUrl()` memusatkan aturan
-  kapan tautan unduh boleh muncul; status record tetap di model.
+Detail: [`docs/database-portability.md`](database-portability.md),
+[`docs/migrations-baseline.md`](migrations-baseline.md),
+[`docs/backup-restore.md`](backup-restore.md).
 
-## Pohon target final
-
-Pohon di bawah adalah hasil akhir setelah T20 (Python `src`), T21 (React
-feature folder), dan T22 (dokumen ini). T23 menangani Filament dan T24
-menangani migrasi, jadi T26 tidak mengubah kedua area tersebut.
-
-### Laravel
-
-```text
-app/
-├── Actions/
-│   ├── Orders/{PlaceCashierOrderAction.php, PlaceCustomerOrderAction.php}
-│   └── Payments/{ChooseCashAction.php, ChooseQrisAction.php, UploadQrisProofAction.php}
-├── Exports/{...}
-├── Filament/{Pages,Resources,Widgets,Tables,Support}
-├── Http/{Controllers/{Admin,Auth,Cashier,Customer},Middleware,Requests}
-├── Jobs/{GenerateReportExportJob.php, RunDataMiningJob.php}
-├── Models/
-├── Services/
-│   ├── Stock/{MenuStockService.php, StockReservationService.php}
-│   ├── Orders/{OrderLineBuilder.php, ActiveOrderQuery.php}
-│   ├── Reports/{...}
-│   ├── Auth/{PasswordResetService.php, RecoveryCodeService.php, ...}
-│   └── InventoryService.php, ReceivableService.php, OrderProcessingService.php, ...
-├── Support/{DbDialect,LimitGuard,QueryGuard}
-├── Enums, Observers, Policies, Providers
-└── (tidak ada app/Domain atau repository layer)
-```
-
-Folder `Actions` saat ini masih datar. Subfolder di atas adalah target saat
-action bertambah; pemindahan tidak wajib selama satu action tetap satu file
-dengan satu method publik.
-
-### React
+## 4. Frontend
 
 ```text
 resources/js/
-├── Pages/                         # shell Inertia tipis, re-export feature page
-│   ├── Cashier/*.jsx
-│   ├── Customer/...
-│   └── Receipt/Show.jsx
+├── Pages/                 # shell Inertia tipis (.tsx)
 ├── features/
-│   ├── cashier/{components,hooks,store,pages}
-│   ├── customer/{components,hooks,store,pages}
-│   └── receipt/{components,pages}
-├── components/{ui,shared}
-├── layouts/, hooks/, lib/, stores/
+│   ├── cashier/{components,hooks,pages,types}
+│   ├── customer/{components,hooks,store,pages,types}
+│   └── receipt/pages
+├── components/            # design system + UI
+├── layouts/, hooks/, lib/
+├── app.tsx                # entry Vite
+└── bootstrap.ts           # axios/Ziggy
 ```
 
-Tidak ada migrasi massal 21 layar dan tidak ada migrasi TypeScript pada tahap
-ini.
+- React 19 + Inertia 3 + TypeScript; `npm run typecheck` wajib.
+- Halaman `Pages` hanya re-export fitur; logika ada di `features`.
+- CSS: native CSS + token di `resources/css/system`; komponen `.ds-*`.
+  Filament tetap Tailwind; tidak ada framework CSS lain di halaman React.
+- State cart memakai Zustand; tidak ada offline store browser.
+- Chart data mining adalah spec JSON yang dirender widget Filament, bukan file
+  gambar dan bukan surface React terpisah.
 
-### Python data mining
+## 5. Filament
+
+| Profil | Registrasi |
+|---|---|
+| `vps`/`vercel` | auto-discovery penuh (`discoverResources/Pages/Widgets`) |
+| `android` | whitelist eksplisit: 7 resource, 3 page + snapshot, 5 widget |
+
+Android cut: customer/QR meja/user management/5 resource mining, 2 page
+export/receipt settings, 22 widget mining + `AccountWidget`. Order dan cashier
+history read-only. Detail: [`docs/deployment/android.md`](deployment/android.md).
+
+## 6. Data mining
 
 ```text
-datamining/
-├── pyproject.toml
-├── requirements.in
-├── requirements.txt               # lock untuk image
-├── src/minepos_mining/
-│   ├── api/{main.py, dependencies.py, routers/*}
-│   ├── pipelines/{prediction.py, ...}
-│   ├── repositories/{orders.py, ingredients.py, runs.py}
-│   ├── schemas/{requests.py, responses.py}
-│   ├── services/{runner.py, selection.py, cache_key.py}
-│   ├── db/{adapters.py, queries.py}
-│   └── config.py
-└── tests/ + parity fixtures
+Filament action
+  → DataMiningRunner (flag, capability, LimitGuard, QueryGuard)
+  → RunDataMiningJob (queue datamining)
+  → dataset bounded via HTTP
+  → FastAPI stateless
+  → payload v2 {summary, tables, charts spec, warnings}
+  → datamining_runs.payload
+  → widget Filament
 ```
 
-Entrypoint image tetap `uvicorn minepos_mining.api:app`; `requirements.txt`
-tetap menjadi lock yang dipasang ke image.
+- `payload_schema_version` = 2; payload v1 lama tidak didukung.
+- Chart data-only: `type`, `labels`, `datasets`, `options`; tanpa PNG/SVG/
+  base64/path/file.
+- Batas: summary + tables + charts < 256 KB; hard row < 1 MiB; 500 baris/tabel,
+  100 rules, 365 titik/seri, 20 series/chart; `all_items` 44 subplot dipecah.
+- Retensi 90 hari atau 3 run/tipe; `datamining:prune` hanya baris.
+- Android hanya snapshot read-only `summary`/`tables`.
 
-## Konvensi header file
+## 7. Keamanan
 
-Aturan lengkap ada di `docs/comment-style.md`. Ringkasnya:
+- `SecurityHeaders` (CSP, X-Frame-Options, nosniff, Referrer-Policy,
+  Permissions-Policy) untuk web/error response.
+- Session cookie: `Secure`, `HttpOnly`, `SameSite=Lax`; `SESSION_ENCRYPT=true`
+  di produksi server; Android `SESSION_SECURE_COOKIE=false` karena lokal.
+- Rate limit login/API, CSRF, signed URL QRIS/export, policy ownership.
+- Secret hanya dari env/secret store: `APP_KEY`, `TURSO_AUTH_TOKEN`,
+  `DATAMINING_API_KEY`, kredensial S3/R2, password owner.
+- SQLite tidak terenkripsi; enkripsi volume/host dan backup.
+- Android no-login adalah risiko diterima (D8), bukan kontrol keamanan.
+  Detail: [`docs/deployment/android.md`](deployment/android.md).
 
-- Header wajib untuk `app/Actions`, `app/Services`, `app/Jobs`, modul Python
-  di `datamining/src`, serta halaman/hook React yang mengambil data atau
-  melakukan side effect.
-- Header Filament dimiliki T23; header migrasi dimiliki T24.
-- Header memuat tanggung jawab, batas transaksi, `Side effects`, dan pemanggil.
-- Baris `Side effects` selalu ditulis dalam bahasa Inggris; penjelasan lain
-  memakai bahasa Indonesia.
-- Tidak ada `@author`, `@since`, atau changelog di header; riwayat ada di git.
+## 8. Testing
 
-## Referensi
+- PHPUnit default file-backed SQLite (`phpunit.xml`); subset memory
+  (`phpunit.memory.xml`); kontrak Turso (`phpunit.turso.xml`, BLOCKED).
+- CI PHP 8.4/8.5, Node 24, Python 3.15.1; security scan; Turso nightly/manual.
+- Playwright smoke, k6 load, guard `tools/check-legacy-names.sh` dan
+  `tools/check-tests.sh`.
+- Detail: [`docs/testing.md`](testing.md).
 
-- `docs/comment-style.md` untuk tier header dan contoh per stack.
-- `docs/receivables.md` untuk ledger piutang.
-- `docs/export.md` untuk format, batas, queue, dan retensi ekspor.
-- `docs/testing.md` untuk perintah verifikasi.
+## 9. Referensi
+
+- [`docs/deployment/README.md`](deployment/README.md) — 3 profil.
+- [`docs/database-portability.md`](database-portability.md) — SQLite/libSQL.
+- [`docs/migrations-baseline.md`](migrations-baseline.md) — B-clean.
+- [`docs/comment-style.md`](comment-style.md) — konvensi komentar.
+- [`docs/export.md`](export.md) — format export.
+- [`docs/receivables.md`](receivables.md) — ledger piutang.

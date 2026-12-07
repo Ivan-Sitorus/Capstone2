@@ -31,7 +31,7 @@ sama.
 
 ## Penyimpanan gambar
 
-- Disk: `public` (`storage/app/public`), diakses lewat `/storage/...`.
+- Disk logis: `media` (VPS/local: `storage/app/public`; Vercel: bucket S3/R2).
 - Folder: `cafe/`.
 - Semua upload dikonversi ke **WebP** memakai Intervention Image.
   - Logo: `cover(512, 512)`.
@@ -41,7 +41,8 @@ sama.
   (cache busting) tanpa query string.
 - Mengganti gambar akan menghapus file lama. **Reset** menghapus file dan
   mengosongkan setting sehingga tampilan kembali ke default.
-- Tidak memakai S3 pada wave ini.
+- Akses file memakai `StorageUrl`; jangan hardcode disk fisik atau URL publik.
+- Di Android, upload logo/hero dipotong (settings text-only).
 
 ## Brand fallback
 
@@ -49,10 +50,10 @@ sama.
 atau `MinePOS` bila kosong. Nilai ini di-share sebagai prop `cafe` lewat
 `HandleInertiaRequests` dan dipakai oleh:
 
-- `resources/js/Layouts/CashierLayout.jsx`
-- `resources/js/Pages/Cashier/About.jsx`
-- `resources/js/Pages/Customer/About.jsx`
-- `resources/js/Pages/Receipt/Show.jsx`
+- `resources/js/Layouts/CashierLayout.tsx`
+- `resources/js/Pages/Cashier/About.tsx`
+- `resources/js/Pages/Customer/About.tsx`
+- `resources/js/Pages/Receipt/Show.tsx`
 
 Halaman lain tidak dirombak pada wave ini.
 
@@ -65,5 +66,5 @@ Setiap perubahan identitas memanggil `Cache::forget('cafe_profile')`; tidak ada
 ## Test
 
 ```bash
-vendor/bin/phpunit -c phpunit.sqlite.xml tests/Feature/Cafe
+vendor/bin/phpunit tests/Feature/Cafe
 ```

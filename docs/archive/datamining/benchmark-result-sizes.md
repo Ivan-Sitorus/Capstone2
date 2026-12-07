@@ -1,3 +1,9 @@
+<!-- ARCHIVE: Dokumen historis. Tidak berlaku untuk arsitektur SQLite/Turso current. -->
+
+> **STATUS: ARSIP HISTORIS (2026-12-07).** Dokumen ini tidak berlaku untuk
+> arsitektur current. Pengganti: `docs/README.md`. Lihat `docs/archive/README.md`.
+> Perintah, angka, dan klaim di sini tidak boleh dipakai sebagai hasil live.
+
 # Ukuran Hasil Data Mining (Cache Blob) — Pengukuran Nyata
 
 > **Status: TERUKUR.** Semua angka pada §5–§6 diukur langsung dari tabel `cache` PostgreSQL
