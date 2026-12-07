@@ -21,8 +21,15 @@ use Illuminate\Support\Str;
 |
 | Vercel tidak memakai session database. Cookie session harus kecil dan
 | APP_KEY tidak boleh berubah antar-deploy, karena payload cookie dienkripsi
-| dengan kunci tersebut. Android memakai database session agar sesi tetap
-| hidup setelah aplikasi ditutup; SESSION_EXPIRE_ON_CLOSE=false.
+| dengan kunci tersebut. Rotasi APP_KEY adalah tindakan insiden dan membuat
+| semua cookie session lama tidak dapat didekripsi; jangan mempertahankan
+| APP_PREVIOUS_KEYS selama rotasi insiden. Android memakai database session
+| agar sesi tetap hidup setelah aplikasi ditutup;
+| SESSION_EXPIRE_ON_CLOSE=false.
+|
+| Trusted proxy tidak dibaca di file ini. `bootstrap/app.php` hanya
+| memercayai IP/CIDR eksplisit dari TRUSTED_PROXIES dan tidak memakai
+| wildcard; lihat docs/security/secrets.md untuk aturan operasionalnya.
 |
 */
 
