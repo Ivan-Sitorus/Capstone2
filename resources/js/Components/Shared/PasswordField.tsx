@@ -1,9 +1,8 @@
-import type { ChangeEventHandler } from 'react';
+import type { ChangeEventHandler, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { Button } from '@/Components/ui/button';
-import { Input } from '@/Components/ui/input';
-import { cn } from '@/lib/utils';
+import { IconButton, Input } from '@/Components/ui/ds';
+import { cx } from '@/Components/ui/ds/utils';
 
 /**
  * Password field with an accessible show/hide control.
@@ -22,6 +21,7 @@ export interface PasswordFieldProps {
     placeholder?: string;
     autoComplete?: string;
     disabled?: boolean;
+    error?: ReactNode;
     showLabel?: string;
     hideLabel?: string;
     className?: string;
@@ -37,6 +37,7 @@ export default function PasswordField({
     placeholder,
     autoComplete = 'current-password',
     disabled = false,
+    error,
     showLabel = 'Show password',
     hideLabel = 'Hide password',
     className,
@@ -44,15 +45,16 @@ export default function PasswordField({
 }: PasswordFieldProps) {
     const generatedId = useId();
     const inputId = id ?? `password-${generatedId}`;
+    const errorId = error ? `${inputId}-error` : undefined;
     const [visible, setVisible] = useState(false);
 
     return (
-        <div className={cn('flex flex-col gap-1.5', className)}>
-            <label htmlFor={inputId} className="text-sm font-medium text-foreground">
+        <div className={cx('ds-field', className)}>
+            <label htmlFor={inputId} className="ds-label">
                 {label}
             </label>
 
-            <div className="relative">
+            <div style={{ position: 'relative' }}>
                 <Input
                     id={inputId}
                     name={name}
@@ -62,31 +64,31 @@ export default function PasswordField({
                     placeholder={placeholder}
                     autoComplete={autoComplete}
                     disabled={disabled}
-                    className={cn(
-                        'h-11 w-full rounded-lg border border-input bg-background px-3.5 pr-12 text-sm text-foreground outline-none transition-colors focus:border-primary/50 focus:ring-2 focus:ring-primary/20',
-                        inputClassName,
-                    )}
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={errorId}
+                    className={inputClassName}
+                    style={{ paddingRight: 'calc(var(--space-10) + var(--space-2))' }}
                 />
 
-                <Button
-                    type="button"
+                <IconButton
+                    label={visible ? hideLabel : showLabel}
                     variant="ghost"
-                    size="icon"
                     disabled={disabled}
-                    aria-label={visible ? hideLabel : showLabel}
                     aria-pressed={visible}
                     aria-controls={inputId}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => setVisible((current) => !current)}
-                    className="absolute inset-y-0 right-0 size-11 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-primary/20"
+                    style={{ position: 'absolute', top: 0, right: 0 }}
                 >
-                    {visible ? (
-                        <EyeOff className="size-5" aria-hidden="true" />
-                    ) : (
-                        <Eye className="size-5" aria-hidden="true" />
-                    )}
-                </Button>
+                    {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                </IconButton>
             </div>
+
+            {error && (
+                <p className="ds-error" id={errorId}>
+                    {error}
+                </p>
+            )}
         </div>
     );
 }
