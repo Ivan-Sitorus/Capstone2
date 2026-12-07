@@ -1,0 +1,10 @@
+PHPUnit 13.4.6 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.12
+Configuration: C:\dev\apps\Capstone2\phpunit.xml
+
+.......................                                           23 / 23 (100%)
+
+Time: 00:11.127, Memory: 96.00 MB
+
+OK (23 tests, 132 assertions)

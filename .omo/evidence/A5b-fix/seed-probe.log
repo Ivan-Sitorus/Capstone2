@@ -1,0 +1,12 @@
+PHPUnit 13.4.6 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.12
+Configuration: C:\dev\apps\Capstone2\phpunit.memory.xml
+
+
+SEEDED_ORDERS=15
+.                                                                   1 / 1 (100%)
+
+Time: 00:04.093, Memory: 86.00 MB
+
+OK (1 test, 1 assertion)

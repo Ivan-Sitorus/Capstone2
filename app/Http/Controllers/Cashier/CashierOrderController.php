@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Services\OrderProcessingService;
 use App\Services\Orders\OrderTransitionException;
 use App\Services\ReceivableService;
+use App\Services\WhatsAppReceiptService;
 use App\Support\Feature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;

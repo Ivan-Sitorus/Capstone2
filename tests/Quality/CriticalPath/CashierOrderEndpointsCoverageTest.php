@@ -136,20 +136,31 @@ final class CashierOrderEndpointsCoverageTest extends TestCase
         app(WhatsAppReceiptService::class)->buildWaMeLink($order, '123');
     }
 
-    /**
-     * A5b found that the HTTP route cannot resolve its dependency:
-     * CashierOrderController::whatsappLink type-hints WhatsAppReceiptService
-     * without importing App\Services\WhatsAppReceiptService, so Laravel looks
-     * for App\Http\Controllers\Cashier\WhatsAppReceiptService and returns 500.
-     * app/ is outside the A5b allowlist; this waiver keeps the defect visible
-     * instead of hiding it behind a green assertion.
-     *
-     * issue: A5b-whatsapp-import
-     * expires: 2027-01-31
-     */
-    public function test_whatsapp_link_route_dependency_waiver(): void
+    public function test_whatsapp_link_route_returns_a_link_for_an_authorized_cashier(): void
     {
-        $this->markTestSkipped('issue: A5b-whatsapp-import, expires: 2027-01-31 - missing use import in CashierOrderController; app/ is outside the A5b allowlist.');
+        Setting::set('receipt_whatsapp_template', 'Struk pesanan: (link)');
+
+        $order = Order::factory()->completed()->create(['payment_method' => 'cash']);
+
+        $response = $this->actingAs($this->cashier(), 'web')
+            ->postJson(route('kasir.order.whatsapp-link', $order), ['phone' => '0812-3456-7890']);
+
+        $response->assertOk()->assertJsonStructure(['wa_link']);
+
+        self::assertSame(
+            'https://wa.me/6281234567890?text='.urlencode('Struk pesanan: '.$order->receipt_url),
+            $response->json('wa_link'),
+        );
+    }
+
+    public function test_whatsapp_link_route_rejects_an_invalid_phone(): void
+    {
+        $order = Order::factory()->completed()->create(['payment_method' => 'cash']);
+
+        $this->actingAs($this->cashier(), 'web')
+            ->postJson(route('kasir.order.whatsapp-link', $order), ['phone' => '123'])
+            ->assertStatus(422)
+            ->assertExactJson(['message' => 'Invalid phone number: 123']);
     }
 
     public function test_whatsapp_link_route_is_hidden_when_the_feature_flag_is_off(): void
