@@ -2,16 +2,16 @@
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Support\ChartPalette;
+use App\Filament\Support\DataminingChartSpec;
 use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
-use App\Models\DataminingRun;
+use App\Filament\Widgets\Concerns\RendersDataminingChart;
 use App\Support\DataminingPayload;
-use Filament\Support\RawJs;
 use Filament\Widgets\BarChartWidget;
 
 class PredictionBahanBakuChartWidget extends BarChartWidget
 {
     use PollsActiveDataminingRun;
+    use RendersDataminingChart;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -19,51 +19,25 @@ class PredictionBahanBakuChartWidget extends BarChartWidget
 
     public function getHeading(): string
     {
-        return 'Total Prediksi Penggunaan Bahan Baku (2 hari ke depan)';
+        $horizon = DataminingPayload::summary($this->dataminingRun())[DataminingPayload::HORIZON_KEY] ?? null;
+
+        return is_int($horizon)
+            ? "Total Prediksi Penggunaan Bahan Baku ({$horizon} hari ke depan)"
+            : 'Total Prediksi Penggunaan Bahan Baku';
     }
 
-    protected function getData(): array
+    protected function dataminingChartKey(): string
     {
-        $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('prediction-bahan-baku');
-        $summary = $run?->payload['summary_table'] ?? [];
-
-        return [
-            'datasets' => [
-                [
-                    'label' => 'Total Prediksi (satuan)',
-                    'data' => array_column($summary, 'total_forecast'),
-                    'backgroundColor' => ChartPalette::colors(count($summary)),
-                    'borderRadius' => 6,
-                    'borderWidth' => 0,
-                ],
-            ],
-            'labels' => array_column($summary, 'nama_bahan_baku'),
-        ];
+        return DataminingChartSpec::FORECAST_INGREDIENTS;
     }
 
-    protected function getOptions(): array|RawJs|null
+    protected function dataminingRunType(): ?string
     {
-        $nf = ChartPalette::idNumberFormat();
+        return 'prediction-bahan-baku';
+    }
 
-        return RawJs::make(<<<JS
-            {
-                interaction: { mode: 'index', intersect: false },
-                hover: { mode: 'index', intersect: false },
-                scales: {
-                    y: {
-                        ticks: {
-                            callback: (value) => {$nf}.format(value),
-                        },
-                    },
-                },
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => ctx.dataset.label + ': ' + {$nf}.format(ctx.parsed.y),
-                        },
-                    },
-                },
-            }
-        JS);
+    protected function dataminingDefaultChartType(): string
+    {
+        return 'bar';
     }
 }

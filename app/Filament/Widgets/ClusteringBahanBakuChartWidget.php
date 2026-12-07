@@ -2,16 +2,15 @@
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Support\ChartPalette;
+use App\Filament\Support\DataminingChartSpec;
 use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
-use App\Models\DataminingRun;
-use App\Support\DataminingPayload;
-use Filament\Support\RawJs;
+use App\Filament\Widgets\Concerns\RendersDataminingChart;
 use Filament\Widgets\BarChartWidget;
 
 class ClusteringBahanBakuChartWidget extends BarChartWidget
 {
     use PollsActiveDataminingRun;
+    use RendersDataminingChart;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -19,51 +18,21 @@ class ClusteringBahanBakuChartWidget extends BarChartWidget
 
     public function getHeading(): string
     {
-        return 'Rata-rata Jumlah Penggunaan per Klaster';
+        return 'Ukuran Klaster Bahan Baku';
     }
 
-    protected function getData(): array
+    protected function dataminingChartKey(): string
     {
-        $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('clustering-bahan-baku');
-        $summary = $run?->payload['rata_rata_table'] ?? [];
-
-        return [
-            'datasets' => [
-                [
-                    'label' => 'Rata-rata Jumlah Penggunaan',
-                    'data' => array_column($summary, 'Rata-rata Jumlah Penggunaan'),
-                    'backgroundColor' => ChartPalette::colors(count($summary)),
-                    'borderRadius' => 6,
-                    'borderWidth' => 0,
-                ],
-            ],
-            'labels' => array_map(fn ($c) => 'Klaster '.($c['Klaster'] ?? ''), $summary),
-        ];
+        return DataminingChartSpec::CLUSTER_SIZES;
     }
 
-    protected function getOptions(): array|RawJs|null
+    protected function dataminingRunType(): ?string
     {
-        $nf = ChartPalette::idNumberFormat();
+        return 'clustering-bahan-baku';
+    }
 
-        return RawJs::make(<<<JS
-            {
-                interaction: { mode: 'index', intersect: false },
-                hover: { mode: 'index', intersect: false },
-                scales: {
-                    y: {
-                        ticks: {
-                            callback: (value) => {$nf}.format(value),
-                        },
-                    },
-                },
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => ctx.dataset.label + ': ' + {$nf}.format(ctx.parsed.y),
-                        },
-                    },
-                },
-            }
-        JS);
+    protected function dataminingDefaultChartType(): string
+    {
+        return 'bar';
     }
 }

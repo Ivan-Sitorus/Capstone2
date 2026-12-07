@@ -26,7 +26,7 @@ class AssociationSummaryWidget extends TableWidget
             ->heading('Association Rules (Jika membeli X, maka membeli Y)')
             ->records(function () {
                 $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('association');
-                $rules = $run?->payload['rules'] ?? [];
+                $rules = DataminingPayload::tables($run)['rules'] ?? [];
 
                 return collect($rules)
                     ->map(fn (array $row, int $i): array => ['__key' => $i] + $row)

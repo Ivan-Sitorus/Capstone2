@@ -19,16 +19,12 @@ class PredictionsPerDayWidget extends TableWidget
 
     protected function getTableHeading(): ?string
     {
-        $payload = DataminingPayload::payload($this->runId);
-        $days = (int) ($payload['horizon_days'] ?? 0);
+        $run = DataminingPayload::run($this->runId);
+        $days = DataminingPayload::summary($run)[DataminingPayload::HORIZON_KEY] ?? null;
 
-        if ($days < 1) {
-            $first = $payload['predictions'][0]['forecast'] ?? [];
-
-            $days = is_array($first) ? count($first) : 0;
-        }
-
-        return $days > 0 ? "Prediksi {$days} Hari ke Depan" : 'Prediksi Harian';
+        return is_int($days) && $days > 0
+            ? "Prediksi {$days} Hari ke Depan"
+            : 'Prediksi Harian';
     }
 
     public function table(Table $table): Table
@@ -37,28 +33,11 @@ class PredictionsPerDayWidget extends TableWidget
             ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
                 $run = DataminingPayload::run($this->runId);
-                $predictions = $run?->payload['predictions'] ?? [];
+                $rows = DataminingPayload::tables($run)['prediction_days'] ?? [];
 
-                $rows = [];
-                $key = 0;
-
-                foreach ($predictions as $prediction) {
-                    $name = $prediction['nama_menu'] ?? $prediction['nama_bahan_baku'] ?? $prediction['bahan'] ?? '-';
-
-                    foreach (($prediction['forecast'] ?? []) as $day) {
-                        $rows[] = [
-                            '__key' => $key++,
-                            'nama' => $name,
-                            'tanggal' => $day['tanggal'] ?? '-',
-                            'hari' => $day['hari'] ?? ($day['day_type'] ?? '-'),
-                            'prediksi' => $day['prediksi'] ?? 0,
-                            'batas_bawah' => $day['batas_bawah'] ?? 0,
-                            'batas_atas' => $day['batas_atas'] ?? 0,
-                        ];
-                    }
-                }
-
-                return $rows;
+                return collect($rows)
+                    ->map(fn (array $row, int $i): array => ['__key' => $i] + $row)
+                    ->all();
             })
             ->columns([
                 TextColumn::make('nama')->label('Menu / Bahan Baku')->searchable(),

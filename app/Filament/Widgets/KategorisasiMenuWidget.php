@@ -27,7 +27,7 @@ class KategorisasiMenuWidget extends TableWidget
             ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
                 $run = DataminingPayload::run($this->runId);
-                $rows = $run?->payload['kategorisasi_rows'] ?? [];
+                $rows = DataminingPayload::tables($run)['kategorisasi_rows'] ?? [];
 
                 return collect($rows)
                     ->map(fn (array $row, int $i): array => ['__key' => $i] + $row)

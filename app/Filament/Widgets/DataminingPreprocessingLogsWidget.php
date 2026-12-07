@@ -27,7 +27,7 @@ class DataminingPreprocessingLogsWidget extends TableWidget
             ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
                 $run = DataminingPayload::run($this->runId);
-                $logs = $run?->payload['preprocessing_logs'] ?? [];
+                $logs = DataminingPayload::tables($run)['preprocessing_logs'] ?? [];
 
                 return collect($logs)
                     ->map(fn (array $row, int $i): array => ['__key' => $i] + $row)

@@ -2,16 +2,15 @@
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Support\ChartPalette;
+use App\Filament\Support\DataminingChartSpec;
 use App\Filament\Widgets\Concerns\PollsActiveDataminingRun;
-use App\Models\DataminingRun;
-use App\Support\DataminingPayload;
-use Filament\Support\RawJs;
+use App\Filament\Widgets\Concerns\RendersDataminingChart;
 use Filament\Widgets\BarChartWidget;
 
 class AssociationChartWidget extends BarChartWidget
 {
     use PollsActiveDataminingRun;
+    use RendersDataminingChart;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -19,54 +18,21 @@ class AssociationChartWidget extends BarChartWidget
 
     public function getHeading(): string
     {
-        return 'Lift Association Rules (Top)';
+        return 'Frekuensi Item Association';
     }
 
-    protected function getData(): array
+    protected function dataminingChartKey(): string
     {
-        $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('association');
-        $rules = $run?->payload['rules'] ?? [];
-
-        return [
-            'datasets' => [
-                [
-                    'label' => 'Lift',
-                    'data' => array_column($rules, 'lift'),
-                    'backgroundColor' => ChartPalette::colors(count($rules)),
-                    'borderRadius' => 6,
-                    'borderWidth' => 0,
-                ],
-            ],
-            'labels' => array_map(
-                fn ($r) => ($r['menu_pertama'] ?? '').' → '.($r['menu_kedua'] ?? ''),
-                $rules
-            ),
-        ];
+        return DataminingChartSpec::ASSOCIATION_RULES;
     }
 
-    protected function getOptions(): array|RawJs|null
+    protected function dataminingRunType(): ?string
     {
-        $nf = ChartPalette::idNumberFormat();
+        return 'association';
+    }
 
-        return RawJs::make(<<<JS
-            {
-                interaction: { mode: 'index', intersect: false },
-                hover: { mode: 'index', intersect: false },
-                scales: {
-                    y: {
-                        ticks: {
-                            callback: (value) => {$nf}.format(value),
-                        },
-                    },
-                },
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => ctx.dataset.label + ': ' + {$nf}.format(ctx.parsed.y),
-                        },
-                    },
-                },
-            }
-        JS);
+    protected function dataminingDefaultChartType(): string
+    {
+        return 'bar';
     }
 }

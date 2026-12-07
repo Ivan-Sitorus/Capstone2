@@ -19,33 +19,38 @@ class DataminingRunStatsWidget extends StatsOverviewWidget
     protected function getStats(): array
     {
         $run = DataminingPayload::run($this->runId);
-        $payload = $run?->payload ?? [];
+        $summary = DataminingPayload::summary($run);
 
         $stats = [];
 
-        if (array_key_exists('total_menu', $payload)) {
-            $stats[] = Stat::make('Jumlah Menu', Formatter::number((int) $payload['total_menu']));
+        if (($summary['total_menu'] ?? null) !== null) {
+            $stats[] = Stat::make('Jumlah Menu', Formatter::number((int) $summary['total_menu']));
         }
 
-        if (array_key_exists('total_ingredients', $payload)) {
-            $stats[] = Stat::make('Jumlah Bahan Baku', Formatter::number((int) $payload['total_ingredients']));
+        if (($summary['total_ingredients'] ?? null) !== null) {
+            $stats[] = Stat::make('Jumlah Bahan Baku', Formatter::number((int) $summary['total_ingredients']));
         }
 
-        if (array_key_exists('best_k', $payload)) {
-            $stats[] = Stat::make('K Optimal', Formatter::number((int) $payload['best_k']))
+        if (($summary['best_k'] ?? null) !== null) {
+            $stats[] = Stat::make('K Optimal', Formatter::number((int) $summary['best_k']))
                 ->description('Jumlah klaster terbaik');
         }
 
-        if (array_key_exists('silhouette_score', $payload)) {
-            $stats[] = Stat::make('Silhouette Score', number_format((float) $payload['silhouette_score'], 4, ',', '.'));
+        if (($summary['silhouette_score'] ?? null) !== null) {
+            $stats[] = Stat::make('Silhouette Score', number_format((float) $summary['silhouette_score'], 4, ',', '.'));
         }
 
-        if (array_key_exists('total_rules', $payload)) {
-            $stats[] = Stat::make('Jumlah Rules', Formatter::number((int) $payload['total_rules']));
+        if (($summary['total_rules'] ?? null) !== null) {
+            $stats[] = Stat::make('Jumlah Rules', Formatter::number((int) $summary['total_rules']));
         }
 
-        if (array_key_exists('total_transactions', $payload)) {
-            $stats[] = Stat::make('Jumlah Transaksi', Formatter::number((int) $payload['total_transactions']));
+        if (($summary['total_transactions'] ?? null) !== null) {
+            $stats[] = Stat::make('Jumlah Transaksi', Formatter::number((int) $summary['total_transactions']));
+        }
+
+        if (($summary[DataminingPayload::HORIZON_KEY] ?? null) !== null) {
+            $stats[] = Stat::make('Horizon Prediksi', Formatter::number((int) $summary[DataminingPayload::HORIZON_KEY]).' hari')
+                ->description('Rentang hari yang diprakirakan.');
         }
 
         return $stats;

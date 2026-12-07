@@ -25,7 +25,7 @@ class ClusteringBahanBakuSummaryWidget extends TableWidget
             ->heading('Hasil Clustering Bahan Baku')
             ->records(function () {
                 $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('clustering-bahan-baku');
-                $rows = $run?->payload['table_rows'] ?? [];
+                $rows = DataminingPayload::tables($run)['table_rows'] ?? [];
 
                 return collect($rows)
                     ->map(fn (array $row, int $i): array => ['__key' => $i] + $row)

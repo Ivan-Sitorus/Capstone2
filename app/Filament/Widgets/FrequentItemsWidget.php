@@ -28,7 +28,7 @@ class FrequentItemsWidget extends TableWidget
             ->poll(fn (): ?string => $this->dataminingPollingInterval())
             ->records(function (): array {
                 $run = DataminingPayload::run($this->runId);
-                $rows = $run?->payload['freq_1_itemsets'] ?? [];
+                $rows = DataminingPayload::tables($run)['freq_1_itemsets'] ?? [];
 
                 return collect($rows)
                     ->map(fn (array $row, int $i): array => ['__key' => $i] + $row)

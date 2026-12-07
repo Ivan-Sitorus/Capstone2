@@ -25,7 +25,7 @@ class ClusteringSummaryWidget extends TableWidget
             ->heading('Hasil Clustering Menu')
             ->records(function () {
                 $run = DataminingPayload::run($this->runId) ?? DataminingRun::latestCompleted('clustering');
-                $rows = $run?->payload['table_rows'] ?? [];
+                $rows = DataminingPayload::tables($run)['table_rows'] ?? [];
 
                 return collect($rows)
                     ->map(fn (array $row, int $i): array => ['__key' => $i] + $row)

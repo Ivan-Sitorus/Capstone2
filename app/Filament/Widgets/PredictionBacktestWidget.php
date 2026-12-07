@@ -9,7 +9,7 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /**
- * Ringkasan backtest 7 hari dari payload prediksi T16.
+ * Ringkasan backtest dari row-set `tables.backtest` payload v2.
  *
  * Metrik berasal dari data uji yang tidak dipakai melatih model; ini evaluasi
  * historis, bukan jaminan akurasi prediksi ke depan.
@@ -28,7 +28,8 @@ class PredictionBacktestWidget extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $backtest = DataminingPayload::payload($this->runId)['backtest'] ?? null;
+        $run = DataminingPayload::run($this->runId);
+        $backtest = DataminingPayload::tables($run)['backtest'][0] ?? null;
 
         if (! is_array($backtest)) {
             return [];
@@ -37,15 +38,17 @@ class PredictionBacktestWidget extends StatsOverviewWidget
         $items = (int) ($backtest['items'] ?? 0);
         $evaluated = (int) ($backtest['evaluated'] ?? 0);
         $skipped = (int) ($backtest['skipped'] ?? 0);
-        $horizon = (int) ($backtest['horizon_days'] ?? 7);
+        $horizon = DataminingPayload::summary($run)[DataminingPayload::HORIZON_KEY] ?? null;
 
         $stats = [
             Stat::make(
-                "Backtest {$horizon} Hari",
+                is_int($horizon) ? "Backtest {$horizon} Hari" : 'Backtest',
                 Formatter::number($evaluated).' / '.Formatter::number($items).' item',
             )
                 ->description(
-                    'Dihitung dari '.($horizon).' hari terakhir data uji; bukan jaminan akurasi.'
+                    is_int($horizon)
+                        ? "Dihitung dari {$horizon} hari terakhir data uji; bukan jaminan akurasi."
+                        : 'Dihitung dari data uji historis; bukan jaminan akurasi.'
                 ),
         ];
 
