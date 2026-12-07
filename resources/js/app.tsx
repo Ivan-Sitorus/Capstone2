@@ -1,5 +1,7 @@
 import './bootstrap';
 import { createInertiaApp } from '@inertiajs/react';
+import type { ResolvedComponent } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { route } from 'ziggy-js';
 import { ORANGE } from '@/theme';
@@ -11,24 +13,37 @@ import '../css/system/primitives.css';
 import '../css/system/typography.css';
 import '../css/system/customer.css';
 
+interface PageModule {
+    default: ResolvedComponent;
+}
+
+/** Layout persisten per area; layout milik halaman sendiri tidak ditimpa. */
+type PageLayout = (page: ReactNode) => ReactNode;
+
 // Membuat route() tersedia global (dipakai di komponen)
-window.route = (name, params, absolute) => route(name, params, absolute);
+window.route = route;
 
-const pages = import.meta.glob('./Pages/**/*.jsx');
+const pages = import.meta.glob<PageModule>('./Pages/**/*.tsx');
 
-// Layout persisten per area; layout milik halaman sendiri tidak ditimpa.
 // Area Customer sengaja dilewatkan karena halamannya masih inline CustomerLayout.
-const areaLayouts = {
+const areaLayouts: Record<string, PageLayout> = {
     Cashier: (page) => <CashierLayout fullscreen>{page}</CashierLayout>,
 };
 
 createInertiaApp({
     async resolve(name) {
-        const module = await pages[`./Pages/${name}.jsx`]();
+        const importer = pages[`./Pages/${name}.tsx`];
+
+        if (!importer) {
+            throw new Error(`Halaman Inertia tidak ditemukan: ${name}`);
+        }
+
+        const module = await importer();
         const page = module.default;
 
         if (page.layout === undefined) {
-            const layout = areaLayouts[name.split('/')[0]];
+            const area = name.split('/')[0];
+            const layout = area === undefined ? undefined : areaLayouts[area];
             if (layout) page.layout = layout;
         }
 

@@ -1,5 +1,18 @@
 import { WHITE, ORANGE, GRAY_50, INK_DARK, GRAY_600, GRAY_200 } from '@/theme';
 
+interface ErrorAction {
+    label: string;
+    href: string;
+    primary: boolean;
+}
+
+interface ErrorPageProps {
+    status?: number;
+    title?: string;
+    description?: string;
+    actions?: ErrorAction[];
+}
+
 /**
  * Halaman error web yang datanya berasal dari App\Support\ErrorPage.
  *
@@ -12,7 +25,7 @@ export default function ErrorPage({
     title = 'Terjadi Kesalahan',
     description = 'Terjadi kesalahan yang tidak terduga.',
     actions = [],
-}) {
+}: ErrorPageProps) {
     return (
         <main
             style={{

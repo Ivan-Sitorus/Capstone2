@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/fonts/filament/filament/inter/index.css">
     @routes
     @viteReactRefresh
-    @vite(['resources/js/app.jsx'])
+    @vite(['resources/js/app.tsx'])
     @inertiaHead
 </head>
 <body>@inertia</body>
