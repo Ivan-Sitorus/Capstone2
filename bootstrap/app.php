@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Capability;
+use App\Http\Middleware\AndroidOwnerLogin;
 use App\Http\Middleware\EnsureCustomerOrderOwnership;
 use App\Http\Middleware\EnsureCustomerRequestOrigin;
 use App\Http\Middleware\EnsureFeatureEnabled;
@@ -14,6 +15,7 @@ use App\Http\Middleware\TrackCashierHistory;
 use App\Profiles\ProfileManager;
 use App\Support\ErrorPage;
 use App\Support\Feature;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
@@ -56,10 +58,16 @@ $app = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
+            AndroidOwnerLogin::class,
             HandleInertiaRequests::class,
             TrackCashierHistory::class,
             SecurityHeaders::class,
         ]);
+        // Laravel's middleware priority sorter would otherwise move
+        // Authenticate ahead of the appended Android auto-login middleware.
+        // Keep auto-login after StartSession but before every auth guard.
+        // Authenticate is matched through its AuthenticatesRequests interface.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, AndroidOwnerLogin::class);
         // The customer API endpoints live in routes/api.php, which does not
         // start a session by default. They need the same session (and the
         // cookie decryption that goes with it) as the web routes so order

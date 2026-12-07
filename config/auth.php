@@ -107,6 +107,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Android Device Owner
+    |--------------------------------------------------------------------------
+    |
+    | Android v1 intentionally has no app login/PIN (D8). The
+    | AndroidOwnerLogin middleware logs this owner into the web and admin
+    | guards. Values are read here (not with env() at request time) so they
+    | survive `config:cache`. No password is requested from the user; if the
+    | owner does not exist yet, the middleware creates it with a random
+    | unusable password. AndroidSeeder (P2-06) is the normal creation path.
+    |
+    */
+
+    'android_owner' => [
+        'name' => env('ANDROID_OWNER_NAME', 'Pemilik MinePOS'),
+        'email' => env('ANDROID_OWNER_EMAIL', 'owner@minepos.local'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Password Confirmation Timeout
     |--------------------------------------------------------------------------
     |
