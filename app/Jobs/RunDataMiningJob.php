@@ -5,27 +5,43 @@ namespace App\Jobs;
 use App\Enums\DataminingRunStatus;
 use App\Exceptions\QueryTooLargeException;
 use App\Models\DataminingRun;
+use App\Profiles\Profile;
 use App\Services\DataMiningRunner;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\FailOnTimeout;
+use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Menjalankan pipeline Python untuk satu datamining run dan menyimpan payload.
+ * Menjalankan pipeline Python stateless untuk satu datamining run dan
+ * menyimpan payload v2 data-only.
  *
  * Transaction: no.
- * Side effects: HTTP POST to the Python service, datamining_runs, cache.
+ * Side effects: HTTP POST ke service Python (lewat DataMiningRunner),
+ * datamining_runs, cache payload, failed_jobs saat job gagal permanen.
  * Caller: DataMiningRunner (queue `datamining`).
+ *
+ * Profil deployment menentukan timeout/tries/backoff. Run yang selesai atau
+ * sudah gagal bersifat terminal dan tidak boleh dijalankan ulang oleh job
+ * duplikat; job unik per run mencegah dua pipeline untuk run yang sama.
  */
-class RunDataMiningJob implements ShouldQueue
+#[FailOnTimeout]
+class RunDataMiningJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
+    /**
+     * Batas waktu worker per profil: VPS 900 detik, Vercel <=780 detik.
+     */
     public int $timeout;
 
-    public int $tries = 1;
+    public int $tries;
+
+    public int $backoff;
 
     public string $fingerprint = '-';
 
@@ -39,96 +55,189 @@ class RunDataMiningJob implements ShouldQueue
     ) {
         $this->fingerprint = $fingerprint;
         $this->codeVersion = $codeVersion;
-        $this->timeout = (int) config('datamining.timeout', 900);
-        $this->onQueue((string) config('datamining.queue', 'datamining'));
+
+        $settings = self::profileSettings();
+
+        $this->timeout = max(1, (int) ($settings['timeout'] ?? config('datamining.timeout', 900)));
+        $this->tries = max(1, (int) ($settings['tries'] ?? config('datamining.tries', 1)));
+        $this->backoff = max(0, (int) ($settings['backoff'] ?? config('datamining.backoff', 60)));
+
+        $this->onQueue((string) ($settings['queue'] ?? config('datamining.queue', 'datamining')));
+    }
+
+    /**
+     * Satu job unik per run, bukan per cache key. Dua dispatch untuk run yang
+     * sama tidak boleh menghasilkan dua pipeline Python.
+     */
+    public function uniqueId(): string
+    {
+        return 'datamining-run:'.$this->runId;
+    }
+
+    public function uniqueFor(): int
+    {
+        return max(60, (int) config('datamining.unique_for', 3600));
     }
 
     public function handle(): void
     {
         $run = DataminingRun::find($this->runId);
 
-        if (! $run || $run->status === DataminingRunStatus::Completed->value) {
+        if (! $run instanceof DataminingRun) {
             return;
         }
 
-        $parameters = $run->parameters ?? [];
+        // Terminal: job duplikat atau retry setelah run selesai/gagal tidak
+        // boleh memanggil pipeline lagi.
+        if (in_array($run->status, [
+            DataminingRunStatus::Completed->value,
+            DataminingRunStatus::Failed->value,
+        ], true)) {
+            return;
+        }
 
-        // Flag/mode/batas bisa berubah setelah job masuk antrean; validasi
-        // ulang agar run tidak memanggil pipeline saat fitur dimatikan atau
-        // server sedang dalam mode degradasi.
-        try {
-            app(DataMiningRunner::class)->assertAllowed(
-                $run->type,
-                $parameters['date_from'] ?? null,
-                $parameters['date_to'] ?? null,
+        if (! self::jobEnabled()) {
+            $this->markFailed(
+                $run,
+                'Job data mining tidak dijalankan pada profil '
+                .ucfirst(Profile::fromConfig()->value)
+                .'; gunakan VPS untuk mining live atau snapshot read-only.',
             );
-        } catch (QueryTooLargeException $e) {
-            $this->markFailed($run, $e->getMessage());
 
             return;
         }
 
+        // Lapisan kedua selain ShouldBeUnique: bila dua worker sempat
+        // memegang payload job yang sama, hanya satu yang menjalankan pipeline.
+        $lock = Cache::lock('datamining-run:'.$this->runId, max(60, $this->timeout + 120));
+
+        if (! $lock->get()) {
+            return;
+        }
+
         try {
-            $response = Http::timeout((int) config('datamining.timeout', 900))
-                ->acceptJson()
-                ->withHeaders(DataMiningRunner::authHeaders())
-                ->post(config('datamining.url').'/run', [
-                    'run_id' => $run->id,
-                    'type' => $run->type,
-                    'date_from' => $parameters['date_from'] ?? null,
-                    'date_to' => $parameters['date_to'] ?? null,
-                    'menu_ids' => array_values((array) ($parameters['menu_ids'] ?? [])),
-                    'ingredient_ids' => array_values((array) ($parameters['ingredient_ids'] ?? [])),
-                    'horizon_days' => (int) ($parameters['horizon_days'] ?? 2),
-                    'fingerprint' => $this->fingerprint,
-                    'code_version' => $this->codeVersion,
-                ]);
+            $parameters = $run->parameters ?? [];
 
-            $run->refresh();
-
-            // Python commits datamining_runs sebelum merespons; beri jeda
-            // singkat agar pembacaan tidak menangkap status lama.
-            for ($attempt = 0; $attempt < 3 && $run->status === DataminingRunStatus::Running->value; $attempt++) {
-                usleep(200_000);
-                $run->refresh();
-            }
-
-            if ($run->status === DataminingRunStatus::Completed->value && is_array($run->payload)) {
-                // Python adalah sumber kebenaran format key (termasuk selection
-                // dan horizon); pakai header bila tersedia agar put dan lookup
-                // Laravel tidak menyimpang dari kontrak T16.
-                $adoptedKey = trim((string) $response->header('X-Datamining-Cache-Key'));
-
-                Cache::put(
-                    $adoptedKey !== '' ? $adoptedKey : $this->cacheKey,
-                    $run->payload,
-                    now()->addSeconds((int) config('datamining.cache_ttl', 3600)),
+            // Flag/mode/batas bisa berubah setelah job masuk antrean; validasi
+            // ulang agar run tidak memanggil pipeline saat fitur dimatikan atau
+            // server sedang dalam mode degradasi.
+            try {
+                app(DataMiningRunner::class)->assertAllowed(
+                    $run->type,
+                    $parameters['date_from'] ?? null,
+                    $parameters['date_to'] ?? null,
                 );
+            } catch (QueryTooLargeException $e) {
+                $this->markFailed($run, $e->getMessage());
 
                 return;
             }
 
-            if ($run->status === DataminingRunStatus::Running->value) {
-                $this->markFailed($run, $response->successful()
-                    ? 'Pipeline selesai tanpa payload.'
-                    : 'Pipeline gagal (HTTP '.$response->status().').');
-            }
-        } catch (Throwable $e) {
-            report($e);
+            try {
+                app(DataMiningRunner::class)->execute(
+                    $run,
+                    $this->cacheKey,
+                    $this->fingerprint,
+                    $this->codeVersion,
+                );
+            } catch (QueryTooLargeException $e) {
+                // execute() sudah menandai run failed; ini kegagalan input
+                // yang tidak perlu masuk failed_jobs worker.
+                $run->refresh();
 
-            $run->refresh();
+                if (! $run->isFinished()) {
+                    $this->markFailed($run, $e->getMessage());
+                }
 
-            if ($run->status === DataminingRunStatus::Running->value) {
-                $this->markFailed($run, $e->getMessage());
+                return;
+            } catch (Throwable $e) {
+                report($e);
+
+                $run->refresh();
+
+                if (! $run->isFinished()) {
+                    $this->markFailed($run, $this->failureMessage($e));
+                }
+
+                // Biarkan worker mencatat failed_jobs; run sendiri sudah
+                // membawa pesan error yang bisa ditindaklanjuti pengguna.
+                throw $e;
             }
+        } finally {
+            $lock->release();
         }
+    }
+
+    /**
+     * Dipanggil worker saat job gagal permanen, termasuk timeout yang
+     * mematikan proses sebelum catch di handle() sempat berjalan.
+     */
+    public function failed(?Throwable $e): void
+    {
+        $run = DataminingRun::find($this->runId);
+
+        if (! $run instanceof DataminingRun || $run->isFinished()) {
+            return;
+        }
+
+        $this->markFailed($run, $this->failureMessage($e));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function profileSettings(): array
+    {
+        $profile = Profile::fromConfig();
+        $settings = config('datamining.profiles.'.$profile->value);
+
+        if (! is_array($settings)) {
+            $settings = [
+                'job_enabled' => true,
+                'queue' => config('datamining.queue', 'datamining'),
+                'timeout' => config('datamining.timeout', 900),
+                'tries' => config('datamining.tries', 1),
+                'backoff' => config('datamining.backoff', 60),
+            ];
+        }
+
+        return $settings;
+    }
+
+    private static function jobEnabled(): bool
+    {
+        return (bool) (self::profileSettings()['job_enabled'] ?? true);
     }
 
     private function markFailed(DataminingRun $run, string $message): void
     {
         $run->forceFill([
             'status' => DataminingRunStatus::Failed->value,
-            'error' => mb_substr($message, 0, 2000),
+            'error' => mb_substr(
+                $message !== '' ? $message : 'Job data mining gagal tanpa pesan error.',
+                0,
+                2000,
+            ),
         ])->save();
+    }
+
+    private function failureMessage(?Throwable $e): string
+    {
+        if ($e instanceof TimeoutExceededException) {
+            return "Job data mining melebihi batas waktu {$this->timeout} detik; "
+                .'run ditandai gagal tanpa hasil parsial.';
+        }
+
+        if ($e instanceof MaxAttemptsExceededException) {
+            return "Job data mining gagal setelah batas percobaan ({$this->tries} kali); "
+                .'periksa log worker untuk penyebabnya.';
+        }
+
+        $message = $e?->getMessage();
+        $message = is_string($message) ? trim($message) : '';
+
+        return $message !== ''
+            ? mb_substr($message, 0, 2000)
+            : 'Job data mining gagal tanpa pesan error.';
     }
 }
