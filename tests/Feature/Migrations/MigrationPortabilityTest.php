@@ -23,9 +23,9 @@ class MigrationPortabilityTest extends TestCase
         '2026_10_31_000002_backfill_menu_ingredient_units.php',
     ];
 
-    public function test_active_migrations_are_23_create_only_schema_files(): void
+    public function test_23_create_only_baseline_migrations_are_schema_only(): void
     {
-        $files = $this->migrationFiles();
+        $files = $this->baselineMigrationFiles();
 
         $this->assertCount(23, $files);
 
@@ -51,6 +51,38 @@ class MigrationPortabilityTest extends TestCase
                 $this->assertStringNotContainsString($writePattern, $contents, "{$name} contains {$writePattern}");
             }
         }
+    }
+
+    public function test_additive_migration_is_guarded_schema_only_ddl(): void
+    {
+        $file = database_path('migrations/2026_12_07_000001_add_missing_foreign_key_and_filament_query_indexes.php');
+
+        $this->assertFileExists($file);
+
+        $contents = (string) file_get_contents($file);
+
+        foreach ([
+            'DB::statement',
+            'DB::unprepared',
+            'DB::raw',
+            'DB::table',
+            '->insert(',
+            '->update(',
+            '->delete(',
+            'Storage::',
+            'Cache::',
+            'dropColumn',
+            'renameColumn',
+            'dropForeign',
+            '->change(',
+        ] as $forbiddenPattern) {
+            $this->assertStringNotContainsString($forbiddenPattern, $contents, "Additive migration contains {$forbiddenPattern}");
+        }
+
+        $this->assertStringContainsString('Schema::table(', $contents);
+        $this->assertStringContainsString('Schema::hasIndex(', $contents);
+        $this->assertStringContainsString('$blueprint->index(', $contents);
+        $this->assertStringContainsString('$blueprint->dropIndex(', $contents);
     }
 
     public function test_legacy_data_migrations_are_archived_and_not_active(): void
@@ -158,5 +190,14 @@ class MigrationPortabilityTest extends TestCase
         sort($files);
 
         return $files;
+    }
+
+    /** @return list<string> */
+    private function baselineMigrationFiles(): array
+    {
+        return array_values(array_filter(
+            $this->migrationFiles(),
+            static fn (string $file): bool => str_starts_with(basename($file), '2026_06_28_'),
+        ));
     }
 }
