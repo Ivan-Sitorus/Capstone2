@@ -101,11 +101,15 @@ export default function CustomerCartPanel({
                 })),
             });
 
+            // `order_id` adalah alias route-safe dari backend; `public_id`
+            // menjadi sumber utama bila payload baru menyertakannya.
+            const orderPublicId = response.data.public_id ?? response.data.order_id;
+
             rememberPendingOrder({
-                id: response.data.order_id,
+                public_id: orderPublicId,
                 code: response.data.order_code,
             });
-            router.visit(route('customer.payment.choose', { order: response.data.order_id }));
+            router.visit(route('customer.payment.choose', { order: orderPublicId }));
         } catch (err) {
             setError(resolveCartError(err, { maxItemQuantity }));
         } finally {

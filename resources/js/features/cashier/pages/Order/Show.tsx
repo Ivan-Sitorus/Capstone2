@@ -68,17 +68,17 @@ export default function OrderShow({ order }: CashierOrderShowPageProps) {
     }
 
     function handleAdvance() {
-        void handleAction(route('kasir.order.update-status', { order: order.id }), { status: 'completed' });
+        void handleAction(route('kasir.order.update-status', { order: order.public_id }), { status: 'completed' });
     }
     function handleConfirmCash() {
-        void handleAction(route('kasir.order.confirm-cash', { order: order.id }));
+        void handleAction(route('kasir.order.confirm-cash', { order: order.public_id }));
     }
     function handleAcceptQris() {
-        void handleAction(route('kasir.order.qris.accept', { order: order.id }), {}, 'post');
+        void handleAction(route('kasir.order.qris.accept', { order: order.public_id }), {}, 'post');
         setShowRejectModal(false);
     }
     function handleRejectQris() {
-        void handleAction(route('kasir.order.qris.reject', { order: order.id }), { reason: rejectNote }, 'post');
+        void handleAction(route('kasir.order.qris.reject', { order: order.public_id }), { reason: rejectNote }, 'post');
         setShowRejectModal(false);
         setRejectNote('');
     }

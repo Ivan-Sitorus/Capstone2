@@ -38,7 +38,18 @@ export interface ActionMessageResponse {
 
 /** `PlaceCustomerOrderAction::handle()` — HTTP 201. */
 export interface OrderStoreResponse {
-    order_id: number;
+    /**
+     * Primary key internal untuk key/join React. Jangan dipakai membangun URL;
+     * route pesanan memakai `public_id` sebagai route key.
+     */
+    id?: number;
+    /** Route key publik (`ULID`) untuk halaman pembayaran/status. */
+    public_id?: string;
+    /**
+     * Alias lama yang dipertahankan backend untuk klien checkout. Nilainya
+     * `public_id` (route-safe), bukan primary key numerik.
+     */
+    order_id: string;
     order_code: string;
     total_amount: number;
 }
@@ -143,6 +154,7 @@ export interface ActiveOrderFilters {
  */
 export interface OrderStatusPayload {
     id: number;
+    public_id: string;
     order_code: string;
     status: OrderStatus;
     total_amount: number;

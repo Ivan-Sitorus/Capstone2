@@ -64,12 +64,14 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
         setError('');
         try {
             if (selected === 'cash') {
-                const res = await axios.post<ChooseCashResponse>(route('customer.payment.cash', { order: order.id }));
+                const res = await axios.post<ChooseCashResponse>(
+                    route('customer.payment.cash', { order: order.public_id }),
+                );
                 setCashOrderCode(res.data.order_code ?? '');
                 setShowCashModal(true);
             } else {
-                await axios.post<ChooseQrisResponse>(route('customer.payment.qris-init', { order: order.id }));
-                router.visit(route('customer.payment.qris', { order: order.id }));
+                await axios.post<ChooseQrisResponse>(route('customer.payment.qris-init', { order: order.public_id }));
+                router.visit(route('customer.payment.qris', { order: order.public_id }));
             }
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Terjadi kesalahan. Coba lagi.'));

@@ -50,10 +50,13 @@ const PAY_METHODS: readonly { method: ConfirmPaymentMethod; label: string; Icon:
 
 export interface OrderCardProps {
     order: ActiveOrderRow;
-    onDetail: (orderId: number) => void;
+    /** Route-safe public ID, bukan primary key numerik. */
+    onDetail: (publicId: string) => void;
     onOpenQrisModal: (order: ActiveOrderRow) => void;
-    onMarkDone: (orderId: number, status: OrderStatus) => void;
-    onConfirmPayment: (orderId: number, method: ConfirmPaymentMethod) => void;
+    /** `orderId` numerik hanya untuk state optimistic; URL memakai `publicId`. */
+    onMarkDone: (orderId: number, publicId: string, status: OrderStatus) => void;
+    /** `orderId` numerik hanya untuk state optimistic; URL memakai `publicId`. */
+    onConfirmPayment: (orderId: number, publicId: string, method: ConfirmPaymentMethod) => void;
     onCancel?: (order: ActiveOrderRow) => void;
 }
 
@@ -157,7 +160,7 @@ export default function OrderCard({
                                                 onClick={() => {
                                                     if (!isNext || isBlocked) return;
                                                     setMenuOpen(false);
-                                                    onMarkDone(order.id, status);
+                                                    onMarkDone(order.id, order.public_id, status);
                                                 }}
                                                 className="order-card__menu-item"
                                             >
@@ -244,7 +247,7 @@ export default function OrderCard({
                                             type="button"
                                             onClick={() => {
                                                 setPayPopover(false);
-                                                onConfirmPayment(order.id, method);
+                                                onConfirmPayment(order.id, order.public_id, method);
                                             }}
                                             className="order-card__pay-item"
                                         >
@@ -259,7 +262,7 @@ export default function OrderCard({
 
                     <button
                         type="button"
-                        onClick={() => onDetail(order.id)}
+                        onClick={() => onDetail(order.public_id)}
                         className="order-card__action"
                         data-variant="secondary"
                     >

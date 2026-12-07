@@ -134,6 +134,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
     async function handleConfirmQris() {
         if (processing || !qrisOrder) return;
         const orderId = qrisOrder.id;
+        const publicId = qrisOrder.public_id;
         setProcessing(true);
 
         // Optimistic: tutup modal + langsung tampilkan sebagai diproses
@@ -146,7 +147,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
         setQrisOrder(null);
 
         try {
-            await axios.post(route('kasir.order.qris.accept', { order: orderId }));
+            await axios.post(route('kasir.order.qris.accept', { order: publicId }));
             router.reload({
                 only: ['orders', 'counts'],
                 onFinish: () => pendingStatusRef.current.delete(orderId),
@@ -163,7 +164,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
         if (processing || !qrisOrder) return;
         setProcessing(true);
         try {
-            await axios.post(route('kasir.order.qris.reject', { order: qrisOrder.id }), { reason: rejectNote });
+            await axios.post(route('kasir.order.qris.reject', { order: qrisOrder.public_id }), { reason: rejectNote });
             setQrisOrder(null);
             setRejectNote('');
             router.reload({ only: ['orders', 'counts'] });
@@ -172,7 +173,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
         }
     }
 
-    async function handleMarkDone(orderId: number, targetStatus: OrderStatus) {
+    async function handleMarkDone(orderId: number, publicId: string, targetStatus: OrderStatus) {
         if (processing) return;
         setProcessing(true);
 
@@ -187,7 +188,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
         }
 
         try {
-            await axios.patch(route('kasir.order.update-status', { order: orderId }), { status: targetStatus });
+            await axios.patch(route('kasir.order.update-status', { order: publicId }), { status: targetStatus });
             router.reload({
                 only: ['orders', 'counts'],
                 onFinish: () => {
@@ -207,6 +208,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
     async function handleCancelOrder() {
         if (processing || !cancelTarget) return;
         const orderId = cancelTarget.id;
+        const publicId = cancelTarget.public_id;
         const reason = cancelReason.trim();
         setProcessing(true);
 
@@ -217,7 +219,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
         setCancelReason('');
 
         try {
-            await axios.patch(route('kasir.order.cancel', { order: orderId }), { reason: reason || null });
+            await axios.patch(route('kasir.order.cancel', { order: publicId }), { reason: reason || null });
             router.reload({
                 only: ['orders', 'counts'],
                 onFinish: () => pendingRemoveRef.current.delete(orderId),
@@ -230,11 +232,11 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
         }
     }
 
-    async function handleConfirmPayment(orderId: number, paymentMethod: ConfirmPaymentMethod) {
+    async function handleConfirmPayment(orderId: number, publicId: string, paymentMethod: ConfirmPaymentMethod) {
         if (processing) return;
         setProcessing(true);
         try {
-            await axios.patch(route('kasir.order.confirm-payment', { order: orderId }), {
+            await axios.patch(route('kasir.order.confirm-payment', { order: publicId }), {
                 payment_method: paymentMethod,
             });
             router.reload({ only: ['orders', 'counts'] });
@@ -326,7 +328,9 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
                                 <OrderCard
                                     key={order.id}
                                     order={order}
-                                    onDetail={(id) => router.visit(route('kasir.order.show', { order: id }))}
+                                    onDetail={(publicId) =>
+                                        router.visit(route('kasir.order.show', { order: publicId }))
+                                    }
                                     onOpenQrisModal={(target) => {
                                         setQrisOrder(target);
                                         setRejectNote('');

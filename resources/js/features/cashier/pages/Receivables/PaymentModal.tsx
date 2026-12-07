@@ -48,7 +48,7 @@ export default function PaymentModal({ order, onClose }: PaymentModalProps) {
         }
 
         form.transform((data) => ({ ...data, amount }));
-        form.post(route('kasir.receivables.pay', { order: order.id }), {
+        form.post(route('kasir.receivables.pay', { order: order.public_id }), {
             preserveScroll: true,
             onSuccess: () => onClose(),
         });

@@ -29,7 +29,11 @@ export interface AuthUser {
 export interface Flash {
     success: string | null;
     error: string | null;
-    order_id: number | null;
+    /**
+     * Route-safe order identifier dari flash kasir. Berisi `public_id`
+     * (`getRouteKey()`), bukan primary key numerik; jangan diubah ke number.
+     */
+    order_id: string | null;
     order_total: number | null;
 }
 

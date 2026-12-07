@@ -70,9 +70,13 @@ export default function QrisUpload({
         const formData = new FormData();
         formData.append('proof', file);
         try {
-            await axios.post<QrisProofResponse>(route('customer.payment.qris-proof', { order: order.id }), formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
+            await axios.post<QrisProofResponse>(
+                route('customer.payment.qris-proof', { order: order.public_id }),
+                formData,
+                {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                },
+            );
             setUploaded(true);
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Upload gagal. Coba lagi.'));
@@ -94,7 +98,7 @@ export default function QrisUpload({
                         <IconButton
                             label="Kembali ke pilihan pembayaran"
                             size="sm"
-                            onClick={() => router.visit(route('customer.payment.choose', { order: order.id }))}
+                            onClick={() => router.visit(route('customer.payment.choose', { order: order.public_id }))}
                         >
                             <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
                         </IconButton>
@@ -190,7 +194,7 @@ export default function QrisUpload({
                             <Button
                                 variant="secondary"
                                 block
-                                onClick={() => router.visit(route('customer.order.status', { order: order.id }))}
+                                onClick={() => router.visit(route('customer.order.status', { order: order.public_id }))}
                                 disabled={uploading}
                             >
                                 Lewati unggah bukti

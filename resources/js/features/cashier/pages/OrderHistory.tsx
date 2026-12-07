@@ -199,7 +199,7 @@ function OrderRow({ order }: { order: OrderHistoryRow }) {
                 <OrderStatusText status={order.status} />
             </td>
             <td>
-                <Link href={route('kasir.order.show', { order: order.id })} className="cashier-link">
+                <Link href={route('kasir.order.show', { order: order.public_id })} className="cashier-link">
                     Detail
                 </Link>
             </td>

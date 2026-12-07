@@ -124,7 +124,7 @@ export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
                             <Button
                                 size="lg"
                                 block
-                                onClick={() => router.visit(route('customer.payment.qris', { order: order.id }))}
+                                onClick={() => router.visit(route('customer.payment.qris', { order: order.public_id }))}
                             >
                                 Upload Ulang Bukti
                             </Button>

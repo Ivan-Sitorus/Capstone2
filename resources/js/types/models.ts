@@ -116,6 +116,7 @@ export interface OrderItem {
     quantity: number;
     unit_price: number;
     subtotal: number;
+    /** Foreign key numerik internal (`orders.id`), bukan route param. */
     order_id?: number;
     menu_id?: number;
     item_position?: number;
@@ -139,6 +140,7 @@ export interface Payment {
     amount: number;
     payment_method: ReceivablePaymentMethod;
     payment_date: ISODateString;
+    /** Foreign key numerik internal (`orders.id`), bukan route param. */
     order_id?: number;
     cashier_id?: number | null;
     cashier_name?: string | null;
@@ -164,7 +166,10 @@ export interface ReceivableItem {
  * dihitung dari pembayaran yang belum di-void.
  */
 export interface Receivable {
+    /** Primary key internal untuk key/state React; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk aksi pembayaran piutang. */
+    public_id: string;
     order_code: string;
     customer_name: string | null;
     phone: string | null;
@@ -199,7 +204,10 @@ export interface OrderSummary {
  * props. Relasi hanya terisi bila controller memuatnya.
  */
 export interface Order {
+    /** Primary key internal untuk key/join React; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk semua URL pesanan. */
+    public_id: string;
     order_code: string;
     status: OrderStatus;
     order_type: OrderType;

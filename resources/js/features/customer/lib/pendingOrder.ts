@@ -24,8 +24,12 @@ export interface PendingOrder {
 
 /** Bentuk longgar yang diterima dari response order / props halaman. */
 export interface PendingOrderSource {
-    id?: string | number | null;
-    order_id?: string | number | null;
+    /** Primary key internal; hanya fallback bila ID publik tidak tersedia. */
+    id?: number | null;
+    /** Route-safe order identifier (`ULID`). */
+    public_id?: string | null;
+    /** Alias route-safe lama dari response checkout. */
+    order_id?: string | null;
     code?: string | null;
     order_code?: string | null;
 }
@@ -43,7 +47,8 @@ function getSessionStorage(): Storage | null {
 function normalizeOrder(order: unknown): PendingOrder | null {
     if (!isRecord(order)) return null;
 
-    const id = order.id ?? order.order_id ?? null;
+    // Simpan ID route-safe lebih dulu; `id` numerik hanya fallback terakhir.
+    const id = order.public_id ?? order.order_id ?? order.id ?? null;
     const code = order.order_code ?? order.code ?? null;
 
     if (id == null && code == null) return null;
@@ -90,7 +95,8 @@ export function forgetPendingOrder(): void {
 function matchesPending(order: unknown, pending: PendingOrder): boolean {
     if (!isRecord(order)) return false;
 
-    const id = order.id ?? order.order_id ?? null;
+    // Bandingkan dengan ID route-safe yang sama dengan yang disimpan.
+    const id = order.public_id ?? order.order_id ?? order.id ?? null;
     const code = order.order_code ?? order.code ?? null;
 
     return (

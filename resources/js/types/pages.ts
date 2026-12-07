@@ -62,7 +62,10 @@ export interface ActiveOrderItem {
 
 /** Satu baris `CursorPaginator` pada halaman pesanan aktif. */
 export interface ActiveOrderRow {
+    /** Primary key internal untuk key/state React; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk link detail dan aksi kasir. */
+    public_id: string;
     order_code: string;
     status: OrderStatus;
     payment_method: PaymentMethod | null;
@@ -103,7 +106,10 @@ export interface CashierActiveOrdersPageProps extends SharedProps {
 
 /** Satu baris `CashierOrderHistoryController::index()`. */
 export interface OrderHistoryRow {
+    /** Primary key internal untuk key tabel; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk link detail. */
+    public_id: string;
     order_code: string;
     created_at: ISODateString;
     total_amount: number;
@@ -141,7 +147,10 @@ export interface CashierOrderItem {
  * konversi halaman, bukan ditambal di tipe kontrak.
  */
 export interface CashierOrderDetail {
+    /** Primary key internal untuk key/join React; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk aksi status/QRIS/WhatsApp. */
+    public_id: string;
     order_code: string;
     status: OrderStatus;
     total_amount: number;
@@ -201,7 +210,10 @@ export interface CustomerHistoryItem {
 
 /** Satu baris `CustomerOrderController::history()`. */
 export interface CustomerHistoryRow {
+    /** Primary key internal untuk key daftar; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) bila baris dipakai untuk navigasi status. */
+    public_id: string;
     order_code: string;
     status: OrderStatus;
     total_amount: number;
@@ -224,7 +236,10 @@ export interface CustomerHistoryPageProps extends SharedProps {
  * menambahkannya ke kontrak ini.
  */
 export interface CustomerOrderStatusOrder {
+    /** Primary key internal; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk navigasi pembayaran ulang. */
+    public_id: string;
     order_code: string;
     status: OrderStatus;
     total_amount: number;
@@ -237,7 +252,10 @@ export interface CustomerOrderStatusPageProps extends SharedProps {
 }
 
 export interface PaymentChooseOrder {
+    /** Primary key internal; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk aksi pembayaran. */
+    public_id: string;
     order_code: string;
     total_amount: number;
     customer_name: string | null;
@@ -257,7 +275,10 @@ export interface CustomerPaymentChoosePageProps extends SharedProps {
 }
 
 export interface QrisUploadOrder {
+    /** Primary key internal; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk tautan pembayaran/status. */
+    public_id: string;
     order_code: string;
     total_amount: number;
 }
@@ -273,7 +294,10 @@ export interface CustomerQrisUploadPageProps extends SharedProps {
 
 /** `CustomerPaymentController::orderData()`. */
 export interface QrisStatusOrder {
+    /** Primary key internal; bukan route param. */
     id: number;
+    /** Route key publik (`ULID`) untuk upload ulang bukti. */
+    public_id: string;
     order_code: string;
     status: OrderStatus;
     total_amount: number;
@@ -308,7 +332,10 @@ export interface ReceiptOrderItem {
 
 /** `ReceiptController::showByReceiptToken()`. */
 export interface ReceiptOrder {
+    /** Primary key internal; bukan route param (URL struk memakai token). */
     id: number;
+    /** Route key publik (`ULID`) yang disertakan payload struk. */
+    public_id: string;
     receipt_token: string;
     order_code: string;
     status: OrderStatus | null;

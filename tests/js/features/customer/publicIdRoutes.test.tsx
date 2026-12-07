@@ -1,0 +1,224 @@
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const PUBLIC_ID = '01JCUSTOMERPUBLICID0000000';
+
+const inertia = vi.hoisted(() => ({
+    visit: vi.fn(),
+}));
+
+const poll = vi.hoisted(() => ({
+    start: vi.fn(),
+    stop: vi.fn(),
+}));
+
+vi.mock('@inertiajs/react', async () => {
+    type LinkProps = { href: string; children?: ReactNode };
+    const React = await import('react');
+
+    return {
+        Head: () => null,
+        Link: ({ href, children }: LinkProps) => React.createElement('a', { href }, children),
+        router: inertia,
+        usePoll: () => poll,
+    };
+});
+
+vi.mock('@/Layouts/CustomerLayout', async () => {
+    const React = await import('react');
+
+    return {
+        default: ({ children }: { children?: ReactNode }) => React.createElement('div', null, children),
+    };
+});
+
+vi.mock('axios', () => ({
+    default: {
+        post: vi.fn().mockResolvedValue({ data: {} }),
+    },
+}));
+
+const routeMock = vi.hoisted(() =>
+    vi.fn((name: string, params?: Record<string, unknown>) => {
+        const order = params?.order;
+        return order == null ? `/route/${name}` : `/route/${name}/${String(order)}`;
+    }),
+);
+
+import axios from 'axios';
+import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
+import PaymentChoose from '@/features/customer/pages/Payment/Choose';
+import QrisStatus from '@/features/customer/pages/Payment/QrisStatus';
+import QrisUpload from '@/features/customer/pages/Payment/QrisUpload';
+import useCartStore from '@/features/customer/store/cartStore';
+
+function chooseOrder() {
+    return {
+        id: 42,
+        public_id: PUBLIC_ID,
+        order_code: 'ORD-42',
+        total_amount: 25000,
+        customer_name: 'Budi',
+    };
+}
+
+function qrisUploadOrder() {
+    return {
+        id: 42,
+        public_id: PUBLIC_ID,
+        order_code: 'ORD-42',
+        total_amount: 25000,
+    };
+}
+
+function qrisStatusOrder() {
+    return {
+        id: 42,
+        public_id: PUBLIC_ID,
+        order_code: 'ORD-42',
+        status: 'pending' as const,
+        total_amount: 25000,
+        payment_method: 'qris' as const,
+        rejection_note: 'Bukti tidak jelas',
+    };
+}
+
+beforeEach(() => {
+    window.sessionStorage.clear();
+    inertia.visit.mockClear();
+    poll.start.mockClear();
+    poll.stop.mockClear();
+    vi.mocked(axios.post).mockReset();
+    vi.mocked(axios.post).mockResolvedValue({ data: {} });
+    routeMock.mockClear();
+    vi.stubGlobal('route', routeMock);
+    useCartStore.setState({ items: [], tableCode: null, hydrated: false });
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+describe('customer order route params', () => {
+    it('uses public_id for payment choose cash/QRIS actions and QRIS navigation', async () => {
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: { qris_image: '/qris.png', qris_name: 'MinePOS', total_amount: 25000 },
+        });
+
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} />);
+
+        fireEvent.click(screen.getByRole('radio', { name: /QRIS/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-init', { order: PUBLIC_ID });
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-init', { order: 42 });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris', { order: 42 });
+    });
+
+    it('uses public_id for QRIS upload back and skip links', () => {
+        render(
+            <QrisUpload
+                order={qrisUploadOrder()}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage={null}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Lewati unggah bukti' }));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.order.status', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.order.status', { order: 42 });
+        expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`);
+    });
+
+    it('uses public_id for the rejected QRIS status re-upload link', () => {
+        render(<QrisStatus order={qrisStatusOrder()} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Upload Ulang Bukti' }));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
+        expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
+    });
+
+    it('redirects after checkout with the route-safe public_id', async () => {
+        window.sessionStorage.setItem(
+            'minepos_customer',
+            JSON.stringify({ name: 'Budi', phone: '081200000000', tableCode: 'T01' }),
+        );
+        useCartStore.setState({
+            items: [
+                {
+                    menuId: 1,
+                    name: 'Espresso',
+                    price: 18000,
+                    discountedPrice: null,
+                    quantity: 1,
+                    image: null,
+                    availableServings: null,
+                    isAvailable: true,
+                },
+            ],
+            tableCode: 'T01',
+            hydrated: true,
+        });
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: {
+                id: 42,
+                public_id: PUBLIC_ID,
+                order_id: PUBLIC_ID,
+                order_code: 'ORD-42',
+                total_amount: 18000,
+            },
+        });
+
+        render(<CustomerCartPanel maxItemQuantity={10} />);
+        fireEvent.click(screen.getByRole('button', { name: /Lanjut Pembayaran/ }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.choose/${PUBLIC_ID}`));
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.choose', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.choose', { order: 42 });
+    });
+
+    it('falls back to the route-safe order_id alias when public_id is absent', async () => {
+        window.sessionStorage.setItem('minepos_customer', JSON.stringify({ name: 'Budi', phone: '081200000000' }));
+        useCartStore.setState({
+            items: [
+                {
+                    menuId: 1,
+                    name: 'Espresso',
+                    price: 18000,
+                    discountedPrice: null,
+                    quantity: 1,
+                    image: null,
+                    availableServings: null,
+                    isAvailable: true,
+                },
+            ],
+            tableCode: null,
+            hydrated: true,
+        });
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: {
+                order_id: '01JALIASROUTESAFE000000000',
+                order_code: 'ORD-42',
+                total_amount: 18000,
+            },
+        });
+
+        render(<CustomerCartPanel maxItemQuantity={10} />);
+        fireEvent.click(screen.getByRole('button', { name: /Lanjut Pembayaran/ }));
+
+        await waitFor(() =>
+            expect(inertia.visit).toHaveBeenCalledWith('/route/customer.payment.choose/01JALIASROUTESAFE000000000'),
+        );
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.choose', {
+            order: '01JALIASROUTESAFE000000000',
+        });
+    });
+});

@@ -41,7 +41,7 @@ export default function WhatsAppShareModal({ isOpen, onClose, order, onSkip }: W
         setError('');
         try {
             const { data } = await axios.post<WhatsAppLinkResponse>(
-                route('kasir.order.whatsapp-link', { order: order.id }),
+                route('kasir.order.whatsapp-link', { order: order.public_id }),
                 { phone },
             );
             window.open(data.wa_link, '_blank');
