@@ -4,11 +4,28 @@ namespace App\Providers\Filament;
 
 use App\Filament\Auth\RequestPasswordReset;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
+use App\Filament\Pages\AboutSettingsPage;
+use App\Filament\Pages\CafeProfileSettingsPage;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\DataminingSnapshotPage;
+use App\Filament\Resources\CashierHistoryResource;
+use App\Filament\Resources\CategoryResource;
+use App\Filament\Resources\MenuResource;
+use App\Filament\Resources\OrderResource;
+use App\Filament\Resources\ReceivableResource;
+use App\Filament\Resources\StockAdjustmentResource;
+use App\Filament\Resources\StockResource;
+use App\Filament\Widgets\DashboardStatsWidget;
+use App\Filament\Widgets\PemakaianBahanBakuWidget;
+use App\Filament\Widgets\PenjualanChartWidget;
+use App\Filament\Widgets\TopBahanBakuWidget;
+use App\Filament\Widgets\TopMenuWidget;
 use App\Http\Controllers\Admin\ExportDownloadController;
 use App\Http\Controllers\Auth\FilamentLogoutController;
+use App\Http\Middleware\AndroidOwnerLogin;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\SecurityHeaders;
+use App\Profiles\ProfileManager;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -28,6 +45,43 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Registry Android eksplisit (plan §8.4). Auto-discovery tidak dipakai di
+     * profil ini supaya komponen yang dipotong tidak pernah terdaftar.
+     *
+     * @var list<class-string>
+     */
+    private const ANDROID_RESOURCES = [
+        CategoryResource::class,
+        MenuResource::class,
+        StockResource::class,
+        StockAdjustmentResource::class,
+        ReceivableResource::class,
+        OrderResource::class,
+        CashierHistoryResource::class,
+    ];
+
+    /**
+     * @var list<class-string>
+     */
+    private const ANDROID_PAGES = [
+        Dashboard::class,
+        CafeProfileSettingsPage::class,
+        AboutSettingsPage::class,
+        DataminingSnapshotPage::class,
+    ];
+
+    /**
+     * @var list<class-string>
+     */
+    private const ANDROID_WIDGETS = [
+        DashboardStatsWidget::class,
+        PenjualanChartWidget::class,
+        PemakaianBahanBakuWidget::class,
+        TopMenuWidget::class,
+        TopBahanBakuWidget::class,
+    ];
+
     public function register(): void
     {
         $this->app->bind(
@@ -40,7 +94,7 @@ class AdminPanelProvider extends PanelProvider
 
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        $panel = $panel
             ->id('admin')
             ->default()
             ->path('admin')
@@ -65,13 +119,6 @@ class AdminPanelProvider extends PanelProvider
                 'Analitik',
                 'Pengaturan',
             ])
-            ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
-            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
-            ->pages([
-                Dashboard::class,
-            ])
-            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->font(
                 'Inter Variable',
                 asset('fonts/filament/filament/inter/index.css'),
@@ -83,9 +130,6 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->collapsedSidebarWidth('4rem')
             ->sidebarWidth('17rem')
-            ->widgets([
-                AccountWidget::class,
-            ])
             ->routes(function () {
                 Route::post('/admin/logout', FilamentLogoutController::class)
                     ->name('filament.admin.auth.logout');
@@ -99,6 +143,7 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
+                AndroidOwnerLogin::class,
                 AuthenticateSession::class,
                 ShareErrorsFromSession::class,
                 ValidateCsrfToken::class,
@@ -110,6 +155,41 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
                 EnsurePasswordChanged::class,
+            ]);
+
+        if (app(ProfileManager::class)->isAndroid()) {
+            return $this->androidComponents($panel);
+        }
+
+        return $this->serverComponents($panel);
+    }
+
+    /**
+     * Android memakai whitelist eksplisit tanpa discover* (plan §8.4).
+     */
+    private function androidComponents(Panel $panel): Panel
+    {
+        return $panel
+            ->resources(self::ANDROID_RESOURCES)
+            ->pages(self::ANDROID_PAGES)
+            ->widgets(self::ANDROID_WIDGETS);
+    }
+
+    /**
+     * VPS/Vercel mempertahankan auto-discovery penuh.
+     */
+    private function serverComponents(Panel $panel): Panel
+    {
+        return $panel
+            ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
+            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
+            ->pages([
+                Dashboard::class,
+            ])
+            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
+            ->widgets([
+                AccountWidget::class,
             ]);
     }
 }

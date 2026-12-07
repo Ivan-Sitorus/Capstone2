@@ -2,11 +2,13 @@
 
 namespace App\Filament\Resources\MenuResource\Forms;
 
+use App\Enums\Capability;
 use App\Enums\MenuStatus;
 use App\Enums\Unit;
 use App\Filament\Forms\Components\NumericInput;
 use App\Models\Ingredient;
 use App\Models\MenuIngredient;
+use App\Profiles\ProfileManager;
 use App\Services\MenuImageService;
 use App\Support\Formatter;
 use Filament\Actions\Action;
@@ -53,6 +55,7 @@ class MenuForm
                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                 ->maxSize(5120)
                 ->nullable()
+                ->visible(fn (): bool => app(ProfileManager::class)->can(Capability::ImageUpload))
                 ->saveUploadedFileUsing(function ($file) {
                     return app(MenuImageService::class)->convertAndStore($file);
                 }),

@@ -12,7 +12,6 @@ use App\Filament\Forms\Components\NumericInput;
 use App\Filament\Resources\StockResource;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
-use App\Models\StockAdjustment;
 use App\Models\StockMovement;
 use App\Services\StockReconciliationService;
 use App\Support\Formatter;
@@ -214,8 +213,7 @@ class ManageBatches extends Page implements HasTable
                             $adjType = $diff > 0 ? AdjustmentType::Increase->value : AdjustmentType::Decrease->value;
                             $note = "Batch {$batchCode}: qty {$oldQty} → {$newQty} {$unit}";
 
-                            StockAdjustment::create([
-                                'code' => StockReconciliationService::generateAdjustmentCode(),
+                            StockReconciliationService::createAdjustment([
                                 'ingredient_id' => $record->ingredient_id,
                                 'adjustment_type' => $adjType,
                                 'quantity' => abs($diff),
@@ -268,8 +266,7 @@ class ManageBatches extends Page implements HasTable
                                 $batchCode = $record->batch_code ?? '#'.$record->id;
                                 $note = "Hapus batch {$batchCode}: sisa {$record->quantity} {$unit}";
 
-                                StockAdjustment::create([
-                                    'code' => StockReconciliationService::generateAdjustmentCode(),
+                                StockReconciliationService::createAdjustment([
                                     'ingredient_id' => $record->ingredient_id,
                                     'adjustment_type' => AdjustmentType::Decrease->value,
                                     'quantity' => (float) $record->quantity,

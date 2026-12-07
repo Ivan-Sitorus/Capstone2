@@ -2,8 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\Capability;
 use App\Filament\Support\CafeProfilePreview;
 use App\Models\Setting;
+use App\Profiles\ProfileManager;
 use App\Services\CafeProfileService;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -42,17 +44,24 @@ class CafeProfileSettingsPage extends Page implements HasForms
 
     public function content(Schema $schema): Schema
     {
-        $preview = new CafeProfilePreview(
-            logoUrl: fn (): ?string => $this->previewUrl($this->data['logo_path'] ?? null),
-            heroUrl: fn (): ?string => $this->previewUrl($this->data['hero_path'] ?? null),
-            name: fn (): string => ((string) ($this->data['name'] ?? '')) ?: CafeProfileService::DEFAULT_NAME,
-        );
+        $showImages = self::canUploadImages();
+
+        $components = [
+            EmbeddedSchema::make('form'),
+        ];
+
+        if ($showImages) {
+            $preview = new CafeProfilePreview(
+                logoUrl: fn (): ?string => $this->previewUrl($this->data['logo_path'] ?? null),
+                heroUrl: fn (): ?string => $this->previewUrl($this->data['hero_path'] ?? null),
+                name: fn (): string => ((string) ($this->data['name'] ?? '')) ?: CafeProfileService::DEFAULT_NAME,
+            );
+
+            $components[] = Grid::make(1)->schema($preview->components());
+        }
 
         return $schema->components([
-            Grid::make(['default' => 1, 'xl' => 2])->schema([
-                EmbeddedSchema::make('form'),
-                Grid::make(1)->schema($preview->components()),
-            ])->columnSpanFull(),
+            Grid::make(['default' => 1, 'xl' => $showImages ? 2 : 1])->schema($components)->columnSpanFull(),
         ]);
     }
 
@@ -82,6 +91,7 @@ class CafeProfileSettingsPage extends Page implements HasForms
                     ->maxSize(2048)
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                     ->helperText('Maksimal 2 MB. Disimpan sebagai WebP dan otomatis di-crop 1:1.')
+                    ->visible(fn (): bool => self::canUploadImages())
                     ->saveUploadedFileUsing(fn ($file) => app(CafeProfileService::class)->storeImage($file, 'logo'))
                     ->hintAction(
                         Action::make('reset_logo')
@@ -105,6 +115,7 @@ class CafeProfileSettingsPage extends Page implements HasForms
                     ->maxSize(2048)
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                     ->helperText('Maksimal 2 MB. Disimpan sebagai WebP dan otomatis di-crop 16:9.')
+                    ->visible(fn (): bool => self::canUploadImages())
                     ->saveUploadedFileUsing(fn ($file) => app(CafeProfileService::class)->storeImage($file, 'hero'))
                     ->hintAction(
                         Action::make('reset_hero')
@@ -148,18 +159,31 @@ class CafeProfileSettingsPage extends Page implements HasForms
         $state = $this->form->getState();
         $service = app(CafeProfileService::class);
 
-        $service->saveIdentity([
+        $data = [
             'name' => $state['name'] ?? '',
             'address' => $state['address'] ?? '',
             'phone' => $state['phone'] ?? '',
             'instagram' => $state['instagram'] ?? '',
             'whatsapp' => $state['whatsapp'] ?? '',
             'email' => $state['email'] ?? '',
-            'logo_path' => $this->firstPath($state['logo_path'] ?? null),
-            'hero_path' => $this->firstPath($state['hero_path'] ?? null),        ], [
+        ];
+
+        $reset = [
+            'logo' => false,
+            'hero' => false,
+        ];
+
+        if (self::canUploadImages()) {
+            $data['logo_path'] = $this->firstPath($state['logo_path'] ?? null);
+            $data['hero_path'] = $this->firstPath($state['hero_path'] ?? null);
+
+            $reset = [
                 'logo' => (bool) ($state['reset_logo'] ?? false),
                 'hero' => (bool) ($state['reset_hero'] ?? false),
-            ]);
+            ];
+        }
+
+        $service->saveIdentity($data, $reset);
 
         $this->form->fill($this->currentState());
 
@@ -182,6 +206,15 @@ class CafeProfileSettingsPage extends Page implements HasForms
                 ->icon(Heroicon::OutlinedCheck)
                 ->action(fn () => $this->save()),
         ];
+    }
+
+    /**
+     * Upload gambar hanya tersedia bila capability profil mengizinkannya.
+     * Android text-only: field dan pratinjau logo/hero tidak dirender.
+     */
+    private static function canUploadImages(): bool
+    {
+        return app(ProfileManager::class)->can(Capability::ImageUpload);
     }
 
     /**
