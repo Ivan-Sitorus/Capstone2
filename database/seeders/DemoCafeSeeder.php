@@ -8,7 +8,6 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class DemoCafeSeeder extends Seeder
@@ -411,6 +410,9 @@ class DemoCafeSeeder extends Seeder
 
     private array $menuIngredientsByName = [];
 
+    /** @var list<int> */
+    private array $tableIds = [];
+
     private array $batchCache = [];
 
     private array $batchPos = [];
@@ -515,7 +517,19 @@ class DemoCafeSeeder extends Seeder
     {
         $this->cashierIds = User::where('role', 'cashier')->orderBy('id')->pluck('id')->all();
         if (empty($this->cashierIds)) {
-            $this->cashierIds = [User::factory()->create(['role' => 'cashier'])->id];
+            // DemoCafeSeeder can be run on its own. Use a deterministic
+            // fallback account instead of a factory with a random email.
+            $fallback = User::firstOrCreate(
+                ['email' => 'kasir@minepos.com'],
+                [
+                    'name' => 'Ahmad Kasir',
+                    'role' => 'cashier',
+                    'status' => 'active',
+                    'password' => Str::password(32),
+                    'must_change_password' => false,
+                ],
+            );
+            $this->cashierIds = [$fallback->id];
         }
         $this->adminId = (int) (User::where('role', 'admin')->orderBy('id')->value('id') ?? $this->cashierIds[0]);
     }
@@ -528,31 +542,15 @@ class DemoCafeSeeder extends Seeder
             throw new \RuntimeException('Refusing to truncate tables outside local/testing.');
         }
 
-        $driver = DB::getDriverName();
-
-        match ($driver) {
-            'pgsql' => DB::statement('SET session_replication_role = replica'),
-            'mysql', 'mariadb' => DB::statement('SET FOREIGN_KEY_CHECKS=0'),
-            'sqlite' => Schema::disableForeignKeyConstraints(),
-            default => null,
-        };
-
-        try {
-            foreach ([
-                'stock_movements', 'stock_adjustments', 'order_payments', 'batch_payments',
-                'order_items', 'orders', 'menu_ingredients', 'menus',
-                'ingredient_batches', 'ingredients', 'menu_categories', 'cafe_tables',
-                'cashier_histories',
-            ] as $table) {
-                DB::table($table)->truncate();
-            }
-        } finally {
-            match ($driver) {
-                'pgsql' => DB::statement('SET session_replication_role = DEFAULT'),
-                'mysql', 'mariadb' => DB::statement('SET FOREIGN_KEY_CHECKS=1'),
-                'sqlite' => Schema::enableForeignKeyConstraints(),
-                default => null,
-            };
+        // Delete children before parents so foreign keys can stay enabled.
+        // This avoids relying on driver-specific foreign-key toggles.
+        foreach ([
+            'stock_movements', 'stock_adjustments', 'order_payments', 'batch_payments',
+            'order_items', 'orders', 'menu_ingredients', 'menus',
+            'ingredient_batches', 'ingredients', 'menu_categories', 'cafe_tables',
+            'cashier_histories',
+        ] as $table) {
+            DB::table($table)->delete();
         }
     }
 
@@ -634,10 +632,16 @@ class DemoCafeSeeder extends Seeder
 
     private function seedCafeTables(): void
     {
+        $this->tableIds = [];
+
         for ($n = 1; $n <= 10; $n++) {
-            CafeTable::create([
+            $table = CafeTable::create([
                 'table_number' => $n,
+                // Deterministic demo short code; the model generator would
+                // otherwise use random_int() and make the seed irreproducible.
+                'short_code' => sprintf('MEJA%04d', $n),
             ]);
+            $this->tableIds[] = $table->id;
         }
     }
 
@@ -721,6 +725,29 @@ class DemoCafeSeeder extends Seeder
         $this->batchSeqs[$dateKey] = $sequence;
 
         return sprintf('BAT-%s-%03d', $dateKey, $sequence);
+    }
+
+    /**
+     * UUID v4 yang dibangkitkan dari RNG seed yang tetap. `Str::uuid()` memakai
+     * random_bytes sehingga data seed tidak reproducible; token struk demo
+     * tidak membutuhkan entropi kriptografis.
+     */
+    private function nextReceiptToken(): string
+    {
+        $bytes = '';
+        for ($i = 0; $i < 16; $i++) {
+            $bytes .= chr($this->rng->int(0, 255));
+        }
+
+        $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
+        $hex = bin2hex($bytes);
+
+        return substr($hex, 0, 8).'-'
+            .substr($hex, 8, 4).'-'
+            .substr($hex, 12, 4).'-'
+            .substr($hex, 16, 4).'-'
+            .substr($hex, 20, 12);
     }
 
     private function seedCashierShifts(): void
@@ -842,7 +869,7 @@ class DemoCafeSeeder extends Seeder
                 'time' => $time->copy(),
                 'row' => [
                     'order_code' => null,
-                    'table_id' => $this->rng->int(1, 100) <= 70 ? $this->rng->int(1, 10) : null,
+                    'table_id' => $this->rng->int(1, 100) <= 70 ? $this->rng->pick($this->tableIds) : null,
                     'cashier_id' => $shift['cashier_id'],
                     'customer_name' => $this->rng->int(1, 100) <= 65 ? fake('id_ID')->name() : null,
                     'phone' => null,
@@ -850,7 +877,7 @@ class DemoCafeSeeder extends Seeder
                     'order_type' => $this->rng->pick(['qr', 'qr', 'qr', 'cashier', 'cashier']),
                     'total_amount' => $total,
                     'payment_method' => $paymentMethod,
-                    'receipt_token' => (string) Str::uuid(),
+                    'receipt_token' => $this->nextReceiptToken(),
                     'processed_by' => $status !== 'pending' ? $shift['cashier_id'] : null,
                     'processed_at' => $processedAt?->toDateTimeString(),
                     'completed_at' => $completedAt?->toDateTimeString(),

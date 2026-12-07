@@ -1,0 +1,265 @@
+<?php
+
+namespace Tests\Feature\Seeding;
+
+use App\Models\User;
+use Database\Seeders\AndroidSeeder;
+use Database\Seeders\DemoCafeSeeder;
+use Database\Seeders\ProductionSeeder;
+use Database\Seeders\UserSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+/**
+ * P2-06: demo seeders must refuse production and production accounts must
+ * never fall back to a known password.
+ */
+class SeederSafetyTest extends TestCase
+{
+    use InteractsWithTemporarySeedDatabase;
+
+    protected function tearDown(): void
+    {
+        $this->clearSeederEnvironment();
+
+        $this->cleanupTemporarySeedDatabase();
+
+        parent::tearDown();
+    }
+
+    public function test_demo_seeders_refuse_to_run_outside_local_and_testing(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+
+        $previousEnvironment = app()->environment();
+
+        try {
+            $this->app->detectEnvironment(fn () => 'production');
+
+            $this->assertSeederFails(
+                fn () => $this->artisan('db:seed', ['--class' => DemoCafeSeeder::class, '--force' => true]),
+                'only allowed in the local/testing',
+            );
+            $this->assertSeederFails(
+                fn () => $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true]),
+                'refuses to run outside local/testing',
+            );
+            $this->assertSeederFails(
+                fn () => $this->artisan('db:seed', ['--force' => true]),
+                'DatabaseSeeder is demo-only',
+            );
+        } finally {
+            $this->app->detectEnvironment(fn () => $previousEnvironment);
+        }
+
+        $this->assertSame(0, DB::table('users')->count());
+        $this->assertSame(0, DB::table('app_settings')->count());
+        $this->assertSame(0, DB::table('menus')->count());
+    }
+
+    public function test_production_seeder_requires_a_secret_and_is_idempotent(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+
+        $password = 'Prod-Owner-Pass-2026!';
+
+        $this->setSeederEnvironment([
+            'MINE_OWNER_NAME' => 'Owner Example',
+            'MINE_OWNER_EMAIL' => 'owner@example.com',
+            'MINE_OWNER_PASSWORD' => $password,
+        ]);
+
+        try {
+            $this->artisan('db:seed', ['--class' => ProductionSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            $owner = User::where('email', 'owner@example.com')->firstOrFail();
+            $this->assertSame('Owner Example', $owner->name);
+            $this->assertSame('admin', $owner->role->value);
+            $this->assertFalse($owner->must_change_password);
+            $this->assertTrue(Hash::check($password, $owner->password));
+            $this->assertFalse(
+                Hash::check('password', $owner->password),
+                'ProductionSeeder tidak boleh memakai password default.',
+            );
+
+            $this->assertSame('MinePOS', $this->setting('receipt_title'));
+            $this->assertSame('MinePOS', $this->setting('qris_name'));
+            $this->assertSame(0, DB::table('menus')->count(), 'Produksi tidak boleh mendapat data demo.');
+            $this->assertSame(0, DB::table('orders')->count());
+            $this->assertSame(0, DB::table('ingredient_batches')->count());
+
+            $hashBefore = (string) $owner->getRawOriginal('password');
+
+            $this->artisan('db:seed', ['--class' => ProductionSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            $this->assertSame(1, DB::table('users')->count());
+            $this->assertSame(7, DB::table('app_settings')->count());
+            $this->assertSame(
+                $hashBefore,
+                (string) DB::table('users')->where('email', 'owner@example.com')->value('password'),
+                'Password owner yang sama tidak boleh menghasilkan hash baru.',
+            );
+        } finally {
+            $this->clearSeederEnvironment();
+        }
+    }
+
+    public function test_production_seeder_refuses_to_create_a_default_password(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+
+        $this->clearSeederEnvironment();
+
+        $this->assertSeederFails(
+            fn () => $this->artisan('db:seed', ['--class' => ProductionSeeder::class, '--force' => true]),
+            'ProductionSeeder requires MINE_OWNER_PASSWORD',
+        );
+
+        $this->assertSame(0, DB::table('users')->count());
+        $this->assertSame(0, DB::table('app_settings')->count());
+    }
+
+    public function test_android_seeder_creates_one_auto_login_owner_without_demo_data(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+
+        $this->setSeederEnvironment([
+            'ANDROID_OWNER_NAME' => 'Tablet Owner',
+            'ANDROID_OWNER_EMAIL' => 'tablet@example.com',
+        ]);
+
+        try {
+            $this->artisan('db:seed', ['--class' => AndroidSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            $owner = User::where('email', 'tablet@example.com')->firstOrFail();
+            $this->assertSame('Tablet Owner', $owner->name);
+            $this->assertSame('admin', $owner->role->value);
+            $this->assertFalse($owner->must_change_password);
+            $this->assertFalse(
+                Hash::check('password', $owner->password),
+                'AndroidSeeder tidak boleh memakai password default.',
+            );
+
+            $this->assertSame('MinePOS', $this->setting('receipt_title'));
+            $this->assertSame(0, DB::table('menus')->count());
+            $this->assertSame(0, DB::table('orders')->count());
+            $this->assertSame(0, DB::table('ingredients')->count());
+            $this->assertSame(0, DB::table('ingredient_batches')->count());
+
+            $hashBefore = (string) $owner->getRawOriginal('password');
+
+            $this->artisan('db:seed', ['--class' => AndroidSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            $this->assertSame(1, DB::table('users')->count());
+            $this->assertSame(7, DB::table('app_settings')->count());
+            $this->assertSame(
+                $hashBefore,
+                (string) DB::table('users')->where('email', 'tablet@example.com')->value('password'),
+            );
+        } finally {
+            $this->clearSeederEnvironment();
+        }
+    }
+
+    public function test_user_seeder_generates_a_non_default_password_and_is_idempotent(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+        $this->clearSeederEnvironment();
+
+        $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
+            ->assertExitCode(0);
+
+        $admin = User::where('email', 'admin@minepos.com')->firstOrFail();
+        $this->assertFalse(Hash::check('password', $admin->password));
+
+        $hashBefore = (string) $admin->getRawOriginal('password');
+
+        $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
+            ->assertExitCode(0);
+
+        $this->assertSame(4, User::count());
+        $this->assertSame(
+            $hashBefore,
+            (string) DB::table('users')->where('email', 'admin@minepos.com')->value('password'),
+            'UserSeeder yang dijalankan ulang tidak boleh mengganti password tanpa permintaan.',
+        );
+    }
+
+    public function test_seeders_do_not_embed_default_passwords_or_foreign_key_toggles(): void
+    {
+        $files = glob(database_path('seeders/*.php')) ?: [];
+        $this->assertNotEmpty($files);
+
+        foreach ($files as $file) {
+            $source = (string) file_get_contents($file);
+
+            foreach ([
+                "Hash::make('password')",
+                'Hash::make("password")',
+                "'password' => 'password'",
+                '"password" => "password"',
+            ] as $needle) {
+                $this->assertStringNotContainsString($needle, $source, basename($file));
+            }
+        }
+
+        $demo = (string) file_get_contents(database_path('seeders/DemoCafeSeeder.php'));
+        $this->assertStringNotContainsString('BCH-', $demo);
+        $this->assertStringNotContainsString('disableForeignKeyConstraints', $demo);
+    }
+
+    private function setting(string $key): ?string
+    {
+        $value = DB::table('app_settings')->where('key', $key)->value('value');
+
+        return $value === null ? null : (string) $value;
+    }
+
+    private function assertSeederFails(callable $callback, string $expectedMessage): void
+    {
+        try {
+            $callback();
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString($expectedMessage, $exception->getMessage());
+
+            return;
+        }
+
+        $this->fail('Seeder seharusnya menolak dijalankan pada kondisi ini.');
+    }
+
+    /**
+     * @param  array<string, string>  $values
+     */
+    private function setSeederEnvironment(array $values): void
+    {
+        foreach ($values as $key => $value) {
+            $_SERVER[$key] = $value;
+            $_ENV[$key] = $value;
+            putenv($key.'='.$value);
+        }
+    }
+
+    private function clearSeederEnvironment(): void
+    {
+        foreach ([
+            'MINE_OWNER_NAME', 'MINE_OWNER_EMAIL', 'MINE_OWNER_PASSWORD',
+            'OWNER_NAME', 'OWNER_EMAIL', 'OWNER_PASSWORD', 'ADMIN_PASSWORD',
+            'ANDROID_OWNER_NAME', 'ANDROID_OWNER_EMAIL', 'ANDROID_OWNER_PASSWORD',
+            'DEMO_PASSWORD',
+        ] as $key) {
+            unset($_SERVER[$key], $_ENV[$key]);
+            putenv($key);
+        }
+    }
+}

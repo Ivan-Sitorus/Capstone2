@@ -1,0 +1,162 @@
+<?php
+
+namespace Tests\Feature\Seeding;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+/**
+ * P2-06: `migrate:fresh --seed` must produce a safe, reproducible demo dataset
+ * whose batch codes, MinePOS settings, menu units, and users are correct.
+ */
+class SeedCorrectnessTest extends TestCase
+{
+    use InteractsWithTemporarySeedDatabase;
+
+    private const DEMO_PASSWORD = 'SeedTest-Demo-Pass-2026!';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        putenv('DEMO_PASSWORD='.self::DEMO_PASSWORD);
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('DEMO_PASSWORD');
+        unset($_SERVER['DEMO_PASSWORD'], $_ENV['DEMO_PASSWORD']);
+
+        $this->cleanupTemporarySeedDatabase();
+
+        parent::tearDown();
+    }
+
+    public function test_migrate_fresh_seed_produces_correct_minepos_demo_data(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh(['--seed' => true]);
+
+        $batchCodes = DB::table('ingredient_batches')->pluck('batch_code');
+        $this->assertGreaterThan(0, $batchCodes->count(), 'Seed harus membuat ingredient batch.');
+
+        foreach ($batchCodes as $code) {
+            $this->assertMatchesRegularExpression(
+                '/^BAT-\d{6}-\d{3}$/',
+                (string) $code,
+                'Kode batch seed harus berformat BAT-DDMMYY-NNN.',
+            );
+        }
+
+        $this->assertSame(
+            0,
+            DB::table('ingredient_batches')->where('batch_code', 'like', 'BCH-%')->count(),
+            'Seed tidak boleh lagi menghasilkan prefiks BCH-.',
+        );
+
+        $this->assertSame('MinePOS', $this->setting('receipt_title'));
+        $this->assertSame('MinePOS', $this->setting('qris_name'));
+        $this->assertSame('qris/qris-minepos.png', $this->setting('qris_image'));
+        $this->assertSame('MinePOS', $this->setting('cafe_name'));
+        $this->assertStringContainsString('MinePOS', (string) $this->setting('receipt_whatsapp_template'));
+
+        foreach (DB::table('app_settings')->pluck('value') as $value) {
+            $this->assertStringNotContainsStringIgnoringCase(
+                'posmine',
+                (string) $value,
+                'Setting seed tidak boleh memuat branding lama POSMine.',
+            );
+        }
+
+        $this->assertGreaterThan(0, DB::table('menu_ingredients')->count(), 'Seed harus membuat resep menu.');
+        $this->assertSame(
+            0,
+            DB::table('menu_ingredients')->whereNull('unit')->orWhere('unit', '')->count(),
+            'Semua menu_ingredients.unit harus terisi.',
+        );
+
+        $unitMismatches = DB::table('menu_ingredients as mi')
+            ->join('ingredients as i', 'i.id', '=', 'mi.ingredient_id')
+            ->whereColumn('mi.unit', '!=', 'i.unit')
+            ->count();
+
+        $this->assertSame(0, $unitMismatches, 'Satuan resep harus sama dengan satuan penyimpanan bahan.');
+
+        $this->assertSame(4, User::count(), 'Seed demo harus membuat tepat empat user.');
+        $this->assertSame(1, User::where('role', 'admin')->count());
+        $this->assertSame(3, User::where('role', 'cashier')->count());
+
+        $admin = User::where('email', 'admin@minepos.com')->firstOrFail();
+        $this->assertSame('Admin MinePOS', $admin->name);
+        $this->assertTrue(Hash::check(self::DEMO_PASSWORD, $admin->password));
+        $this->assertFalse(
+            Hash::check('password', $admin->password),
+            'Seed demo tidak boleh memakai password default "password".',
+        );
+    }
+
+    public function test_database_seeder_is_idempotent_and_reproducible(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh(['--seed' => true]);
+
+        $countsBefore = $this->businessCounts();
+        $batchCodesBefore = DB::table('ingredient_batches')->orderBy('id')->pluck('batch_code')->all();
+        $receiptTokensBefore = DB::table('orders')->orderBy('id')->pluck('receipt_token')->all();
+        $shortCodesBefore = DB::table('cafe_tables')->orderBy('id')->pluck('short_code')->all();
+
+        $this->artisan('db:seed', ['--force' => true])->assertExitCode(0);
+
+        $this->assertSame($countsBefore, $this->businessCounts(), 'Seed kedua tidak boleh menambah/mengurangi baris.');
+        $this->assertSame(
+            $batchCodesBefore,
+            DB::table('ingredient_batches')->orderBy('id')->pluck('batch_code')->all(),
+            'Kode batch harus reproducible.',
+        );
+        $this->assertSame(
+            $receiptTokensBefore,
+            DB::table('orders')->orderBy('id')->pluck('receipt_token')->all(),
+            'Receipt token seed harus reproducible.',
+        );
+        $this->assertSame(
+            $shortCodesBefore,
+            DB::table('cafe_tables')->orderBy('id')->pluck('short_code')->all(),
+            'Short code meja seed harus reproducible.',
+        );
+
+        $this->assertSame(4, DB::table('users')->count());
+        $this->assertSame(4, DB::table('users')->distinct()->count('email'));
+        $this->assertSame(
+            DB::table('app_settings')->count(),
+            DB::table('app_settings')->distinct()->count('key'),
+        );
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function businessCounts(): array
+    {
+        $counts = [];
+
+        foreach ([
+            'users', 'app_settings', 'menu_categories', 'menus', 'menu_ingredients',
+            'ingredients', 'ingredient_batches', 'cafe_tables', 'orders', 'order_items',
+            'stock_movements', 'cashier_histories', 'batch_payments', 'order_payments',
+            'stock_adjustments',
+        ] as $table) {
+            $counts[$table] = DB::table($table)->count();
+        }
+
+        return $counts;
+    }
+
+    private function setting(string $key): ?string
+    {
+        $value = DB::table('app_settings')->where('key', $key)->value('value');
+
+        return $value === null ? null : (string) $value;
+    }
+}
