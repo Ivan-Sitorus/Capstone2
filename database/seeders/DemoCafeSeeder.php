@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\CafeTable;
 use App\Models\Menu;
 use App\Models\User;
+use App\Support\PublicId;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -558,7 +559,12 @@ class DemoCafeSeeder extends Seeder
     {
         $rows = [];
         foreach (self::CATEGORIES as $name) {
-            $rows[] = ['name' => $name, 'created_at' => now(), 'updated_at' => now()];
+            $rows[] = [
+                'name' => $name,
+                'public_id' => PublicId::generate(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
         }
         DB::table('menu_categories')->insert($rows);
 
@@ -578,6 +584,7 @@ class DemoCafeSeeder extends Seeder
                 'unit' => $unit,
                 'low_stock_threshold' => $threshold,
                 'batch_mode' => $mode,
+                'public_id' => PublicId::generate(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
@@ -669,6 +676,7 @@ class DemoCafeSeeder extends Seeder
                 'total_cost' => (int) round($qty * $unitCost),
                 'payment_status' => 'unpaid',
                 'batch_code' => $this->nextBatchCode($receivedAt),
+                'public_id' => PublicId::generate(),
             ];
         }
         DB::table('ingredient_batches')->insert($rows);
@@ -702,6 +710,7 @@ class DemoCafeSeeder extends Seeder
                 'quantity_change' => round((float) $b->quantity, 3),
                 'quantity_after' => round((float) $b->quantity, 3),
                 'reference' => $b->batch_code,
+                'public_id' => PublicId::generate(),
                 'created_at' => $b->received_at,
                 'updated_at' => $b->received_at,
             ];
@@ -780,6 +789,7 @@ class DemoCafeSeeder extends Seeder
                     'ended_at' => $endedAt->toDateTimeString(),
                     'last_activity_at' => $endedAt->toDateTimeString(),
                     'is_active' => false,
+                    'public_id' => PublicId::generate(),
                     'created_at' => $startedAt->toDateTimeString(),
                     'updated_at' => $endedAt->toDateTimeString(),
                 ];
@@ -882,6 +892,7 @@ class DemoCafeSeeder extends Seeder
                     'processed_at' => $processedAt?->toDateTimeString(),
                     'completed_at' => $completedAt?->toDateTimeString(),
                     'cancelled_at' => $cancelledAt?->toDateTimeString(),
+                    'public_id' => PublicId::generate(),
                     'created_at' => $time->toDateTimeString(),
                     'updated_at' => ($completedAt ?? $cancelledAt ?? $processedAt ?? $time)->toDateTimeString(),
                 ],
@@ -946,6 +957,7 @@ class DemoCafeSeeder extends Seeder
                     'unit_price' => $item['unit_price'],
                     'cost_price' => $item['cost_price'],
                     'subtotal' => $item['subtotal'],
+                    'public_id' => PublicId::generate(),
                     'created_at' => $order['created_at'],
                     'updated_at' => $order['created_at'],
                 ];
@@ -1015,6 +1027,7 @@ class DemoCafeSeeder extends Seeder
                 'quantity_change' => -round($take, 3),
                 'quantity_after' => round($this->batchCache[$ingId][$index]['quantity'], 3),
                 'reference' => $code,
+                'public_id' => PublicId::generate(),
                 'created_at' => $meta['time']->toDateTimeString(),
                 'updated_at' => $meta['time']->toDateTimeString(),
             ];
@@ -1046,6 +1059,7 @@ class DemoCafeSeeder extends Seeder
                 'quantity_change' => -round($take, 3),
                 'quantity_after' => round($before - $take, 3),
                 'reference' => $code,
+                'public_id' => PublicId::generate(),
                 'created_at' => $meta['time']->toDateTimeString(),
                 'updated_at' => $meta['time']->toDateTimeString(),
             ];
@@ -1082,6 +1096,7 @@ class DemoCafeSeeder extends Seeder
             'total_cost' => $totalCost,
             'payment_status' => 'unpaid',
             'batch_code' => $batchCode,
+            'public_id' => PublicId::generate(),
         ]);
 
         $this->batchCache[$ingId][] = [
@@ -1106,6 +1121,7 @@ class DemoCafeSeeder extends Seeder
             'quantity_change' => round($qty, 3),
             'quantity_after' => round($qty, 3),
             'reference' => $batchCode,
+            'public_id' => PublicId::generate(),
             'created_at' => $receivedAt->toDateTimeString(),
             'updated_at' => $receivedAt->toDateTimeString(),
         ];
@@ -1159,6 +1175,7 @@ class DemoCafeSeeder extends Seeder
             'reported_by' => $this->adminId,
             'adjusted_at' => $time->toDateTimeString(),
             'code' => sprintf('ADJ-%s-%d', $date->format('dmy'), ++$this->adjustmentSeq),
+            'public_id' => PublicId::generate(),
             'created_at' => $time->toDateTimeString(),
             'updated_at' => $time->toDateTimeString(),
         ]);
@@ -1193,6 +1210,7 @@ class DemoCafeSeeder extends Seeder
             'total_cost' => 0,
             'payment_status' => 'paid',
             'batch_code' => $batchCode,
+            'public_id' => PublicId::generate(),
         ]);
 
         $this->batchCache[$ingId][] = [
@@ -1217,6 +1235,7 @@ class DemoCafeSeeder extends Seeder
             'quantity_change' => round($qty, 3),
             'quantity_after' => round($qty, 3),
             'reference' => $batchCode,
+            'public_id' => PublicId::generate(),
             'created_at' => $time->toDateTimeString(),
             'updated_at' => $time->toDateTimeString(),
         ];
@@ -1253,6 +1272,7 @@ class DemoCafeSeeder extends Seeder
                 'quantity_change' => -round($take, 3),
                 'quantity_after' => round($batch['quantity'], 3),
                 'reference' => null,
+                'public_id' => PublicId::generate(),
                 'created_at' => $time->toDateTimeString(),
                 'updated_at' => $time->toDateTimeString(),
             ];
@@ -1368,6 +1388,7 @@ class DemoCafeSeeder extends Seeder
             'amount' => $amount,
             'payment_date' => $paidAt->toDateTimeString(),
             'payment_method' => $this->rng->pick(['cash', 'transfer', 'qris']),
+            'public_id' => PublicId::generate(),
             'created_at' => $paidAt->toDateTimeString(),
             'updated_at' => $paidAt->toDateTimeString(),
         ];
@@ -1391,6 +1412,7 @@ class DemoCafeSeeder extends Seeder
             'amount' => $amount,
             'payment_date' => $paidAt->toDateTimeString(),
             'payment_method' => $this->rng->pick(['cash', 'qris']),
+            'public_id' => PublicId::generate(),
             'created_at' => $paidAt->toDateTimeString(),
             'updated_at' => $paidAt->toDateTimeString(),
         ]];
