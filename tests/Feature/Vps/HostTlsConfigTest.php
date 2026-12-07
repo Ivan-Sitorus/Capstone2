@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Vps;
 
-use Tests\TestCase;
+use PHPUnit\Framework\TestCase;
 
 /**
  * Static contract for the host-level TLS reverse proxy (P5-04).
@@ -15,7 +15,7 @@ class HostTlsConfigTest extends TestCase
 {
     private function caddyfile(): string
     {
-        $path = base_path('docker/host/Caddyfile');
+        $path = $this->projectPath('docker/host/Caddyfile');
 
         $this->assertFileExists($path);
 
@@ -24,11 +24,16 @@ class HostTlsConfigTest extends TestCase
 
     private function compose(): string
     {
-        $path = base_path('docker-compose.vps.yml');
+        $path = $this->projectPath('docker-compose.vps.yml');
 
         $this->assertFileExists($path);
 
         return (string) file_get_contents($path);
+    }
+
+    private function projectPath(string $relative): string
+    {
+        return dirname(__DIR__, 3).DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
     }
 
     public function test_host_caddyfile_terminates_tls_and_proxies_to_loopback_app_port(): void
@@ -53,7 +58,7 @@ class HostTlsConfigTest extends TestCase
             '/^http:\/\/\{\$MINEPOS_DOMAIN:pos\.example\.com\}\s*\{/m',
             $caddy,
         );
-        $this->assertStringContainsString('redir https://{host}{uri} permanent', $caddy);
+        $this->assertStringContainsString('redir https://{host}{uri} 308', $caddy);
     }
 
     public function test_host_caddyfile_sends_hsts_and_security_headers(): void
@@ -81,7 +86,7 @@ class HostTlsConfigTest extends TestCase
 
     public function test_root_caddyfile_remains_the_vercel_app_config_not_host_tls(): void
     {
-        $root = (string) file_get_contents(base_path('Caddyfile'));
+        $root = (string) file_get_contents($this->projectPath('Caddyfile'));
 
         $this->assertStringContainsString('php_server', $root);
         $this->assertStringNotContainsString('reverse_proxy', $root);
@@ -123,7 +128,7 @@ class HostTlsConfigTest extends TestCase
         $this->assertStringContainsString("subnet: '172.28.0.0/24'", $networks);
         $this->assertStringContainsString("gateway: '172.28.0.1'", $networks);
         $this->assertStringContainsString('172.28.0.1', $this->topLevelBlock('x-vps-app-env'));
-        $this->assertFileExists(base_path('docker/host/README.md'));
+        $this->assertFileExists($this->projectPath('docker/host/README.md'));
     }
 
     public function test_compose_exposes_optional_host_proxy_profile(): void
@@ -149,7 +154,7 @@ class HostTlsConfigTest extends TestCase
 
     public function test_host_readme_documents_manual_tls_and_validation_steps(): void
     {
-        $readme = (string) file_get_contents(base_path('docker/host/README.md'));
+        $readme = (string) file_get_contents($this->projectPath('docker/host/README.md'));
 
         $this->assertStringContainsString('caddy validate', $readme);
         $this->assertStringContainsString('curl', $readme);

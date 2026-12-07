@@ -36,7 +36,7 @@
 # Without this block Caddy's automatic HTTPS would still redirect, but keeping
 # the listener explicit prevents an accidental plaintext vhost.
 http://{$MINEPOS_DOMAIN:pos.example.com} {
-	redir https://{host}{uri} permanent
+	redir https://{host}{uri} 308
 }
 
 # HTTPS listener. The certificate is managed by Caddy; do not mount it into
