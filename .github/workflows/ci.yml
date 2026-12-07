@@ -137,6 +137,17 @@ jobs:
           app/Support app/Services app/Profiles app/Console
           --no-progress --level=0 --memory-limit=1G
 
+  docs:
+    name: Documentation guard
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # tools/check-docs.sh only uses Node built-ins; ubuntu-latest has Node.
+      - name: Check active documentation
+        run: bash tools/check-docs.sh
+
   node:
     name: Node lint and build
     if: github.event_name != 'schedule'
