@@ -81,6 +81,7 @@ Isi `.env` di root repo. Jangan commit nilai rahasia.
 | `MINEPOS_APP_PORT` | `8080` | tidak |
 | `MINEPOS_DOMAIN` | `pos.example.com` | tidak |
 | `MINEPOS_BACKUP_PATH` | `/srv/minepos/backups` | tidak |
+| `BACKUP_DIR` | `/backups` (path di container scheduler; dipakai `backup:verify`) | tidak |
 | `MINE_OWNER_EMAIL` / `MINE_OWNER_PASSWORD` | akun owner pertama | ya |
 | `LOG_CHANNEL` / `LOG_LEVEL` | `stderr` / `warning` | tidak |
 
@@ -169,6 +170,8 @@ docker compose -f docker-compose.vps.yml ps
 
 `/up` hanya membuktikan PHP melayani request. `db:doctor` dan
 `migrate:status` membuktikan file SQLite dapat dibaca dan PRAGMA sesuai.
+Runbook operator untuk health, log, alert, backup age, WAL/disk, queue, dan
+insiden ada di [`docs/operations/runbook.md`](../operations/runbook.md).
 
 Smoke manual minimum:
 
@@ -228,6 +231,13 @@ docker compose -f docker-compose.vps.yml exec -u www-data scheduler \
 Simpan minimal satu salinan terenkripsi di luar host (NAS/S3/B2 dengan akun
 terpisah). Backup di disk yang sama dengan database bukan backup.
 
+`backup:verify` hanya memeriksa backup plaintext. Backup `.age/.gpg` harus
+didekripsi ke salinan sementara atau diverifikasi lewat drill restore ke target
+uji; jangan mengarahkan `--dir` ke direktori yang hanya berisi ciphertext.
+Jadwal Laravel `backup:verify` 03:00 memakai env `BACKUP_DIR`, jadi isi
+`BACKUP_DIR=/backups` di `.env`; jika tidak, command mencari `storage/backups`
+di container. Detail: [`docs/backup-restore.md`](../backup-restore.md).
+
 Restore penuh (maintenance window; semua writer berhenti):
 
 ```bash
@@ -241,6 +251,8 @@ SQLITE_OWNER_UID=82 \
     ./scripts/restore-sqlite.sh /srv/minepos/backups/<file>.sqlite --force
 
 docker compose -f docker-compose.vps.yml up -d
+# Jika profile mining tadi dihentikan, aktifkan lagi:
+# docker compose -f docker-compose.vps.yml --profile mining up -d
 docker compose -f docker-compose.vps.yml exec -u www-data app \
     php artisan migrate --force
 curl -fsS http://127.0.0.1:8080/up
@@ -323,13 +335,27 @@ UPS wajib untuk mencegah korupsi saat listrik putus. Konfigurasikan NUT/apcupsd
 untuk menjalankan shutdown stack dengan rapi, lalu uji di lab. WAL tahan crash,
 tetapi power cut tanpa shutdown tetap memperpanjang recovery.
 
+Baseline monitoring P5-07 ada di [`docker/monitoring/README.md`](../../docker/monitoring/README.md)
+(Prometheus, blackbox `/up`, node_exporter, collector read-only) dan
+[`docker/monitoring/alerts.yml`](../../docker/monitoring/alerts.yml). Baseline
+ini **statis dan belum dijalankan** di VPS live. Peta alert + aksi pertama,
+on-call, dan insiden ada di [`docs/operations/runbook.md`](../operations/runbook.md).
+
 Pantau:
 
-- `GET /up` (eksternal) dan status container.
+- `GET /up` (eksternal) dan status/healthcheck container.
 - `php artisan db:doctor` (SQLite).
-- Kedalaman queue dan failed jobs: `php artisan queue:monitor default:100,exports:10,datamining:10`.
-- Umur backup (`backup:verify --max-age=26`) dan disk > 80%.
+- Alert `MineposSqliteWalLarge/Critical`, `MineposSqliteErrors`, dan
+  `MineposDiskSpaceLow/Critical`.
+- Kedalaman queue per queue:
+  `php artisan queue:monitor default --max=100`,
+  `php artisan queue:monitor exports --max=10`,
+  `php artisan queue:monitor datamining --max=10`; plus `failed_jobs`.
+- Umur backup (`backup:verify --dir=/backups --max-age=26`) dan disk.
 - Sertifikat TLS < 14 hari.
+
+Alert delivery (Alertmanager/chat/email) belum dikonfigurasi di repo; tanpa
+receiver, alert hanya terlihat di UI Prometheus. Itu gap go-live, bukan PASS.
 
 ## 10. Batasan dan status
 
@@ -339,14 +365,16 @@ Pantau:
   archiving belum dipasang.
 - **SQLite tidak terenkripsi.** Enkripsi volume/host dan backup; jangan
   mengklaim database terenkripsi.
-- **Belum live.** Tidak ada klaim TLS, UPS, restore, atau suite penuh yang
-  dijalankan dari P9-01.
+- **Belum live.** Tidak ada klaim TLS, UPS, restore, monitoring live, atau
+  suite penuh yang dijalankan dari P9-01/P9-05.
 
 | Gate | Status | Bukti/blocker |
 |---|---|---|
 | Compose `docker-compose.vps.yml` | Tersedia, belum divalidasi P9-01 | butuh Docker/Compose |
 | `scripts/deploy-vps.sh` / `scripts/rollback-vps.sh` | Tersedia (P5-08) | uji di host nyata belum |
 | `scripts/backup-sqlite.sh` + `backup:verify` | Tersedia (P5-06/P5-09) | drill live belum |
+| Monitoring P5-07 | Tersedia config statis | Prometheus/collector belum dijalankan |
+| Alert delivery | **BELUM** | Tidak ada Alertmanager/receiver |
 | TLS host | **UNVERIFIED LIVE** | butuh domain/DNS |
 | Restore drill | **UNVERIFIED LIVE** | butuh host + backup nyata |
 | Deploy produksi | **UNVERIFIED LIVE** | belum ada host |

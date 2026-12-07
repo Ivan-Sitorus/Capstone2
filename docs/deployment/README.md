@@ -45,7 +45,11 @@ php artisan db:doctor
 ```
 
 Gate lengkap ada di [`docs/testing.md`](../testing.md). Backup/restore ada di
-[`docs/backup-restore.md`](../backup-restore.md).
+[`docs/backup-restore.md`](../backup-restore.md). Observability, alert, on-call,
+dan insiden operasional ada di
+[`docs/operations/runbook.md`](../operations/runbook.md) dan
+[`docs/operations/README.md`](../operations/README.md); keduanya **draft** dan
+**UNVERIFIED LIVE**.
 
 ## Catatan env Vercel
 

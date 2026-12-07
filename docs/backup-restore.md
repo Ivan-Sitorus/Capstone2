@@ -2,7 +2,8 @@
 
 Dokumen ini adalah acuan backup/restore untuk tiga profil. Git hanya
 mengembalikan kode, bukan data. Backup database dan file storage adalah yang
-melindungi data kafe.
+melindungi data kafe. Untuk alert umur backup, health, disk/WAL, dan insiden,
+lihat [`operations/runbook.md`](operations/runbook.md).
 
 ## RPO dan RTO
 
@@ -75,6 +76,36 @@ docker compose -f docker-compose.vps.yml exec -u www-data scheduler \
 checksum tidak cocok, `integrity_check` bukan `ok`, ada pelanggaran FK, atau
 row count berbeda dari manifest.
 
+#### Backup terenkripsi
+
+`backup:verify` dan `restore-sqlite.sh` tidak dapat menjalankan
+`integrity_check` pada ciphertext. Jika `AGE_RECIPIENT` atau `GPG_RECIPIENT`
+dipakai, verifikasi **bukan** dengan `backup:verify --dir` ke direktori
+`.age/.gpg`; command akan menolak dan tampak seperti backup rusak. Gunakan
+`restore-sqlite.sh` ke target uji: script mendekripsi, memeriksa
+`plaintext_sha256` dari manifest, menjalankan integritas/FK/row count, lalu
+menulis target uji.
+
+```bash
+# Target uji harus throwaway dan tidak boleh database produksi.
+RESTORE_DECRYPT=auto \
+AGE_IDENTITY_FILE=/offline/age.key \
+    ./scripts/restore-sqlite.sh \
+    /srv/minepos/backups/sqlite-database-<ts>.sqlite.age \
+    /tmp/minepos-restore-check.sqlite --force
+
+# Setelah drill, hapus salinan plaintext target uji.
+rm -f /tmp/minepos-restore-check.sqlite
+```
+
+Karena itu, untuk jadwal harian yang memakai `backup:verify`, simpan backup
+lokal sebagai plaintext di disk host yang terenkripsi, lalu enkripsi salinan
+offsite. Jika backup lokal langsung ditulis sebagai `.age/.gpg`, jadwal
+`backup:verify` 03:00 tidak bisa memverifikasi artefak terbaru; arahkan
+`BACKUP_DIR` ke direktori plaintext atau tambahkan wrapper decrypt-verify
+sebelum mengandalkan alert umur backup. Prasyarat `BACKUP_DIR=/backups` untuk
+scheduler dijelaskan di [`deployment/vps.md`](deployment/vps.md#3-environment).
+
 Enkripsi sebelum keluar host:
 
 ```bash
@@ -85,10 +116,12 @@ sha256sum sqlite-database-<ts>.sqlite.age > sqlite-database-<ts>.sqlite.age.sha2
 ```
 
 Script juga menerima `AGE_RECIPIENT` atau `GPG_RECIPIENT` untuk langsung
-menulis artefak terenkripsi. Salin artefak, `.sha256`, dan manifest ke
-NAS/S3/B2 dengan akun terpisah.
+menulis artefak terenkripsi. Jika opsi itu dipakai, jangan arahkan
+`backup:verify` ke direktori artefak `.age/.gpg`; lihat §Backup terenkripsi.
+Salin artefak, `.sha256`, dan manifest ke NAS/S3/B2 dengan akun terpisah.
 
-Jadwal yang disarankan:
+Jadwal yang disarankan (backup lokal plaintext di disk host terenkripsi,
+verifikasi plaintext, lalu enkripsi salinan offsite):
 
 ```cron
 # 02:00 setiap hari
@@ -98,12 +131,23 @@ Jadwal yang disarankan:
   BACKUP_DIR=/srv/minepos/backups ./scripts/backup-sqlite.sh \
   >> storage/logs/backup.log 2>&1
 
-# 02:30 verifikasi backup terbaru
+# 02:30 verifikasi backup plaintext terbaru
 30 2 * * * cd /opt/minepos && \
   docker compose -f docker-compose.vps.yml exec -u www-data scheduler \
   php artisan backup:verify --dir=/backups --max-age=26 \
   >> storage/logs/backup-verify.log 2>&1
+
+# 02:45 enkripsi salinan offsite (contoh; key disimpan offline)
+45 2 * * * cd /opt/minepos && \
+  age -r <age-public-key> \
+    -o /srv/minepos/backups/<file>.sqlite.age \
+    /srv/minepos/backups/<file>.sqlite \
+  >> storage/logs/backup.log 2>&1
 ```
+
+`backup:verify` 03:00 yang dijadwalkan Laravel memakai env `BACKUP_DIR`; isi
+`BACKUP_DIR=/backups` di `.env` scheduler. Tanpa itu command mencari
+`storage/backups` di container dan gagal.
 
 ### Restore
 
@@ -122,6 +166,8 @@ SQLITE_OWNER_UID=82 \
     ./scripts/restore-sqlite.sh /srv/minepos/backups/<file>.sqlite --force
 
 docker compose -f docker-compose.vps.yml up -d
+# Jika profile mining tadi dihentikan, aktifkan lagi:
+# docker compose -f docker-compose.vps.yml --profile mining up -d
 docker compose -f docker-compose.vps.yml exec -u www-data app \
     php artisan migrate --force
 curl -fsS http://127.0.0.1:8080/up

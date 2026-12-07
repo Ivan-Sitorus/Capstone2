@@ -2,7 +2,8 @@
 
 Dokumen ini dipakai saat kuota database, durasi request, queue, atau resource
 host mendekati batas. Prinsip: **Prevent → Detect → Degrade → Recover**.
-Perintah dijalankan dari root repo.
+Perintah dijalankan dari root repo. Alert, health, backup age, dan insiden
+operasional ada di [`operations/runbook.md`](operations/runbook.md).
 
 Batas query ada di `config/limits.php`; mode degradasi dibaca
 `App\Support\LimitGuard`. `LIMIT_MODE` eksplisit selalu menang atas persentase.
@@ -69,7 +70,9 @@ Gejala: `database is locked`, request menggantung, disk penuh, queue backlog.
 docker compose -f docker-compose.vps.yml ps
 docker compose -f docker-compose.vps.yml logs --tail=200 app worker scheduler
 docker compose -f docker-compose.vps.yml exec -u www-data app php artisan db:doctor
-docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor default:100,exports:10,datamining:10
+docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor default --max=100
+docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor exports --max=10
+docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor datamining --max=10
 df -h
 ```
 
@@ -77,18 +80,24 @@ df -h
   atau file DB di NFS/SMB. Pastikan hanya satu `app` dan satu file SQLite.
 - Jangan menambah replika `app`; SQLite satu writer.
 - Disk > 80%: hapus export kedaluwarsa (`exports:cleanup`), prune run mining
-  (`datamining:prune`), dan arsipkan backup lama. Jangan hapus database.
+  (`datamining:prune`), prune data operasional (`ops:prune`), prune bukti QRIS
+  (`qris:prune`), dan arsipkan backup lama. Jangan hapus database.
 - Queue macet: pastikan `worker`, `mining-worker`, dan `scheduler` berjalan;
   cek `failed_jobs`; restart worker dengan `php artisan queue:restart`.
 - Worker export timeout 1800 detik; `DB_QUEUE_RETRY_AFTER=1900` harus lebih
   besar agar job tidak diambil ulang saat masih berjalan.
+
+Alert terkait: `MineposDiskSpaceLow/Critical`, `MineposSqliteWalLarge/Critical`,
+`MineposSqliteBusySpike`, `MineposSqliteErrors`,
+`MineposQueueBacklogHigh/Critical`. Aksi per alert ada di
+[`operations/runbook.md#alert-dan-aksi`](operations/runbook.md#alert-dan-aksi).
 
 ## 4. Vercel: Turso, daemon, dan durasi
 
 Status Vercel masih **BLOCKED**; runbook ini target setelah gate.
 
 - Kuota Turso (storage/reads/writes) dipantau; isi `LIMIT_RU_PERCENT` dari
-  dashboard. Alert 70/85/95%.
+  dashboard. Target alert 70/85/95% setelah instance ada; belum live.
 - Turso lambat/timeout: kurangi concurrency, persempit rentang tanggal,
   pastikan query memakai index, dan jangan retry agresif.
 - Durasi function: pekerjaan > 5 detik masuk queue; export/mining berat butuh
@@ -116,7 +125,9 @@ Status Vercel masih **BLOCKED**; runbook ini target setelah gate.
 ## 6. Queue backlog
 
 ```bash
-php artisan queue:monitor default:100,exports:10,datamining:10
+php artisan queue:monitor default --max=100
+php artisan queue:monitor exports --max=10
+php artisan queue:monitor datamining --max=10
 php artisan tinker --execute="echo DB::table('jobs')->count();"
 php artisan tinker --execute="echo DB::table('failed_jobs')->count();"
 ```
@@ -124,10 +135,16 @@ php artisan tinker --execute="echo DB::table('failed_jobs')->count();"
 1. Pastikan worker yang benar-benar berjalan (VPS container; Vercel daemon;
    Android tidak ada).
 2. Queue `datamining` tetap concurrency 1 agar model tidak paralel.
-3. Job gagal: periksa `failed_jobs`, perbaiki penyebab, lalu
-   `php artisan queue:retry all`. Jangan retry massal saat `MAINTENANCE`.
-4. Job tidak relevan boleh di-flush setelah bukti disimpan.
+3. Job gagal: periksa `failed_jobs`, simpan exception, perbaiki penyebab, lalu
+   retry satu per satu (`queue:retry <id>`). `queue:retry all` hanya setelah
+   penyebab pasti dan tidak saat `MAINTENANCE`.
+4. Job tidak relevan boleh di-flush setelah bukti disimpan; jangan
+   `queue:flush` sebagai respons pertama.
 5. Jangan `migrate:fresh` atau menghapus tabel `jobs` untuk “membersihkan”.
+
+Ambang alert: backlog > 100 (warning), > 500 (critical); failed jobs > 0
+(warning), > 10 (critical). Detail:
+[`operations/runbook.md#queue-dan-failed-jobs`](operations/runbook.md#queue-dan-failed-jobs).
 
 ## 7. Recovery
 
@@ -164,5 +181,7 @@ Test terkait: `tests/Feature/GuardIntegrationTest.php`,
 
 - Angka 70/90/100 adalah default awal, bukan hasil benchmark final.
 - `LIMIT_RU_PERCENT` hanya berguna bila monitoring benar-benar mengisinya.
+- Baseline monitoring P5-07 baru berupa konfigurasi statis; Prometheus,
+  collector, dan alert delivery belum dijalankan di VPS live.
 - Vercel/Turso belum live; semua langkah Vercel adalah target.
 - Jangan mengklaim mode degradasi sudah diuji di produksi.

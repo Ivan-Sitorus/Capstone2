@@ -39,6 +39,8 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-07 | Threat model 3 profil + PII/retensi; bukan audit live |
 | [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-07 | Sign-off D8; **Android BLOCKED**, belum ditandatangani |
 | [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-07 | Runbook insiden; drill belum |
+| [`operations/README.md`](operations/README.md) | DevOps + Tech Writer | draft | 2026-12-07 | Indeks operasi/on-call; **UNVERIFIED LIVE** |
+| [`operations/runbook.md`](operations/runbook.md) | DevOps + Tech Writer | draft | 2026-12-07 | Health/log/alert/backup/WAL/disk/queue/insiden; statis |
 | [`comment-style.md`](comment-style.md) | Backend Lead | needs-review | 2026-12-07 (inventory) | Contoh lama; konsolidasi menyusul |
 | [`design-system.md`](design-system.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
 | [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
@@ -98,10 +100,14 @@ sebagai prosedur aktif. Lihat [`archive/README.md`](archive/README.md).
 6. Jangan mengedit plan yang disetujui dari task dokumentasi.
 7. Perintah di dokumen harus dapat dijalankan atau ditandai prasyaratnya.
 
-## Verifikasi P9-01
+## Verifikasi dokumentasi
 
 - Inventaris dokumen aktif dan arsip: lengkap di atas.
 - Pencarian klaim driver/profil lama pada dokumen aktif: lihat
-  `.omo/evidence/P9-01/summary.md`.
-- `tools/check-docs.sh` belum tersedia (P9-05); pemeriksaan link/path dilakukan
-  manual dan dicatat di evidence.
+  `.omo/evidence/P9-01/active-driver-grep.txt`.
+- Runbook operasi/observability P9-05 ada di
+  [`operations/README.md`](operations/README.md) dan
+  [`operations/runbook.md`](operations/runbook.md); statusnya draft dan bukan
+  klaim live.
+- `tools/check-docs.sh` belum tersedia; pemeriksaan link/path dilakukan manual
+  dan dicatat di `.omo/evidence/` (P9-01 dan P9-05).
