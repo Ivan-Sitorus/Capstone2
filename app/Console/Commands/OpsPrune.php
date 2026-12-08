@@ -48,6 +48,10 @@ class OpsPrune extends Command
      * Allowlist keras tabel yang boleh dipangkas. Command menolak tabel lain
      * agar kesalahan konfigurasi tidak pernah menyentuh data bisnis.
      *
+     * `cache_locks` adalah bagian dari subsistem cache (§3.3) dan hanya
+     * dihapus setelah `expiration` lewat. `job_batches` sengaja tidak masuk
+     * allowlist karena P1-15/§3.3 hanya menyebut `jobs`.
+     *
      * @var list<string>
      */
     public const OPERATIONAL_TABLES = [
@@ -235,7 +239,12 @@ class OpsPrune extends Command
                 break;
             }
 
-            $removed = DB::table($table)->whereIn($key, $keys)->delete();
+            // Ulangi predicate retensi saat DELETE: baris yang berubah
+            // menjadi masih-valid di antara SELECT dan DELETE (mis. heartbeat
+            // session) tidak boleh ikut terhapus.
+            $delete = DB::table($table);
+            $constraint($delete);
+            $removed = $delete->whereIn($key, $keys)->delete();
             $deleted += $removed;
 
             // Jangan pernah berputar tanpa progres bila baris berubah di

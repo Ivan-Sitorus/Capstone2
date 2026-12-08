@@ -20,18 +20,41 @@ class OpsPruneTest extends TestCase
 {
     private const CONNECTION = 'ops_prune_temp';
 
-    /** @var list<string> */
+    /**
+     * Tabel bisnis/finansial yang tidak boleh disentuh oleh `ops:prune`.
+     * Satu baris diisi di setiap tabel dan jumlahnya dibandingkan sebelum
+     * dan sesudah pruning.
+     *
+     * @var list<string>
+     */
     private const BUSINESS_TABLES = [
         'users',
         'menu_categories',
+        'cafe_tables',
         'menus',
         'ingredients',
         'ingredient_batches',
+        'menu_ingredients',
         'orders',
         'order_items',
         'order_payments',
+        'batch_payments',
         'stock_adjustments',
         'stock_movements',
+        'stock_reservations',
+        'datamining_runs',
+        'report_exports',
+        'app_settings',
+    ];
+
+    /**
+     * Tabel operasional yang tidak ada di allowlist P1-15 (plan §3.3 tidak
+     * memasukkan `job_batches`), sehingga juga harus tetap utuh.
+     *
+     * @var list<string>
+     */
+    private const UNPRUNED_OPERATIONAL_TABLES = [
+        'job_batches',
     ];
 
     private string $databasePath;
@@ -113,6 +136,38 @@ class OpsPruneTest extends TestCase
         $this->assertOperationalTableCounts(2);
     }
 
+    public function test_dry_run_reports_the_same_counts_that_the_real_run_deletes(): void
+    {
+        $this->seedOperationalRows(oldCount: 2, freshCount: 1);
+
+        $dryRun = $this->artisan('ops:prune', ['--dry-run' => true]);
+
+        $this->expectCounts($dryRun, 2);
+        $dryRun
+            ->expectsOutputToContain('Akan dihapus: 22 baris.')
+            ->assertExitCode(0)
+            ->run();
+
+        $this->assertOperationalTableCounts(3);
+
+        $realRun = $this->artisan('ops:prune');
+
+        $this->expectCounts($realRun, 2);
+        $realRun
+            ->expectsOutputToContain('Dihapus: 22 baris.')
+            ->assertExitCode(0)
+            ->run();
+
+        $this->assertOperationalTableCounts(1);
+    }
+
+    public function test_command_is_registered(): void
+    {
+        $this->artisan('list', ['--raw' => true])
+            ->expectsOutputToContain('ops:prune')
+            ->assertExitCode(0);
+    }
+
     public function test_prunes_expired_operational_rows_and_keeps_business_tables_intact(): void
     {
         $business = $this->seedBusinessRows();
@@ -142,6 +197,17 @@ class OpsPruneTest extends TestCase
         $this->assertDatabaseHas('order_items', ['id' => $business['order_item_id']]);
         $this->assertDatabaseHas('order_payments', ['id' => $business['order_payment_id']]);
         $this->assertDatabaseHas('stock_movements', ['id' => $business['stock_movement_id']]);
+        $this->assertDatabaseHas('datamining_runs', ['id' => $business['datamining_run_id']]);
+        $this->assertDatabaseHas('report_exports', ['id' => $business['report_export_id']]);
+
+        // `audit_events` dan `cashier_histories` punya retensi eksplisit;
+        // hanya baris lama yang dipangkas, baris baru harus tetap ada.
+        $this->assertDatabaseHas('audit_events', ['event' => 'ops.prune.fresh']);
+        $this->assertDatabaseHas('cashier_histories', ['session_id' => 'cashier-session-fresh-0']);
+
+        // `job_batches` tidak ada di allowlist P1-15 dan tidak boleh ikut
+        // dipangkas bersama `jobs`.
+        $this->assertDatabaseHas('job_batches', ['id' => 'p115-batch']);
     }
 
     public function test_batch_processing_deletes_every_candidate(): void
@@ -267,6 +333,10 @@ class OpsPruneTest extends TestCase
         $counts = [];
 
         foreach (self::BUSINESS_TABLES as $table) {
+            $counts[$table] = DB::table($table)->count();
+        }
+
+        foreach (self::UNPRUNED_OPERATIONAL_TABLES as $table) {
             $counts[$table] = DB::table($table)->count();
         }
 
@@ -437,13 +507,22 @@ class OpsPruneTest extends TestCase
      *     receipt_token: string,
      *     order_item_id: int,
      *     order_payment_id: int,
-     *     stock_movement_id: int
+     *     stock_movement_id: int,
+     *     datamining_run_id: int,
+     *     report_export_id: int
      * }
      */
     private function seedBusinessRows(): array
     {
         $now = Carbon::now();
         $userId = $this->createUser('business-owner@example.test');
+
+        $cafeTableId = DB::table('cafe_tables')->insertGetId([
+            'table_number' => 1,
+            'short_code' => 'T01',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
 
         $categoryId = DB::table('menu_categories')->insertGetId([
             'name' => 'Kopi',
@@ -482,12 +561,29 @@ class OpsPruneTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        DB::table('menu_ingredients')->insert([
+            'menu_id' => $menuId,
+            'ingredient_id' => $ingredientId,
+            'quantity_used' => 18,
+            'unit' => 'gram',
+        ]);
+
+        DB::table('batch_payments')->insert([
+            'ingredient_batch_id' => $ingredientBatchId,
+            'amount' => 100000,
+            'payment_date' => $now,
+            'payment_method' => 'cash',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
         $orderCode = 'ORD-20261207-0001';
         $receiptToken = (string) Str::uuid();
 
         $orderId = DB::table('orders')->insertGetId([
             'customer_name' => 'Budi',
             'order_code' => $orderCode,
+            'table_id' => $cafeTableId,
             'cashier_id' => $userId,
             'status' => 'completed',
             'order_type' => 'cashier',
@@ -548,6 +644,59 @@ class OpsPruneTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        DB::table('stock_reservations')->insert([
+            'order_id' => $orderId,
+            'menu_id' => $menuId,
+            'quantity' => 2,
+            'status' => 'consumed',
+            'expires_at' => $now,
+            'consumed_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $dataminingRunId = DB::table('datamining_runs')->insertGetId([
+            'type' => 'association',
+            'status' => 'completed',
+            'parameters' => '{}',
+            'payload' => '{}',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $reportExportId = DB::table('report_exports')->insertGetId([
+            'user_id' => $userId,
+            'report_type' => 'sales',
+            'date_from' => '2026-12-01',
+            'date_to' => '2026-12-07',
+            'status' => 'completed',
+            'rows' => 1,
+            'disk' => 'exports',
+            'path' => 'exports/p115.xlsx',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('app_settings')->insert([
+            'key' => 'p115.setting',
+            'value' => 'on',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('job_batches')->insert([
+            'id' => 'p115-batch',
+            'name' => 'P1-15 batch',
+            'total_jobs' => 1,
+            'pending_jobs' => 0,
+            'failed_jobs' => 0,
+            'failed_job_ids' => '[]',
+            'options' => '{}',
+            'cancelled_at' => null,
+            'created_at' => $now->getTimestamp(),
+            'finished_at' => $now->getTimestamp(),
+        ]);
+
         return [
             'order_id' => $orderId,
             'order_code' => $orderCode,
@@ -555,6 +704,8 @@ class OpsPruneTest extends TestCase
             'order_item_id' => $orderItemId,
             'order_payment_id' => $orderPaymentId,
             'stock_movement_id' => $stockMovementId,
+            'datamining_run_id' => $dataminingRunId,
+            'report_export_id' => $reportExportId,
         ];
     }
 
