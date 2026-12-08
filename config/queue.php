@@ -1,5 +1,51 @@
 <?php
 
+/*
+ | Default queue per profil deployment (plan Appendix A / D5).
+ |
+ | QUEUE_CONNECTION tetap menjadi knob utama. Default profil:
+ | - vps    : `database` (worker + scheduler selalu hidup).
+ | - vercel : `database`; deployment Vercel wajib menyetel
+ |            DB_QUEUE_CONNECTION=libsql (P6-02) agar jobs masuk Turso.
+ | - android: `sync`, karena tablet offline tidak punya worker daemon;
+ |            job database hanya akan menumpuk tanpa konsumen.
+ | - testing: `sync` agar suite tidak membutuhkan worker.
+ |
+ | Pembacaan config terjadi saat config dimuat (bukan saat request), tanpa
+ | closure, sehingga aman untuk `config:cache`.
+ */
+
+$environment = env('APP_ENV', 'production');
+$profile = env('APP_PROFILE');
+$profileIsExplicit = is_string($profile) && $profile !== '';
+
+if (! $profileIsExplicit && in_array($environment, ['local', 'testing'], true)) {
+    $profile = 'vps';
+}
+
+$profileDefaults = [
+    'vps' => ['connection' => 'database'],
+    'vercel' => ['connection' => 'database'],
+    'android' => ['connection' => 'sync'],
+    'testing' => ['connection' => 'sync'],
+];
+
+$defaults = $profileDefaults['vps'];
+
+if ($environment === 'testing' && ! $profileIsExplicit) {
+    $defaults = $profileDefaults['testing'];
+} elseif (is_string($profile) && isset($profileDefaults[$profile])) {
+    $defaults = $profileDefaults[$profile];
+}
+
+$queueConnection = env('QUEUE_CONNECTION', $defaults['connection']);
+
+// Android adalah runtime satu tablet tanpa worker. Job database tidak akan
+// pernah dikonsumsi, jadi profil ini selalu memakai driver sync.
+if ($profile === 'android') {
+    $queueConnection = 'sync';
+}
+
 return [
 
     /*
@@ -13,10 +59,7 @@ return [
     |
     */
 
-    // SQLite/database by default on VPS, Android, and Vercel. Vercel keeps
-    // the database queue and overrides DB_QUEUE_CONNECTION=libsql via env;
-    // no profile logic belongs in this file.
-    'default' => env('QUEUE_CONNECTION', 'database'),
+    'default' => $queueConnection,
 
     /*
     |--------------------------------------------------------------------------
@@ -40,8 +83,10 @@ return [
 
         'database' => [
             'driver' => 'database',
-            // Explicit SQLite default. Vercel overrides this with
-            // DB_QUEUE_CONNECTION=libsql via env.
+            // SQLite default for local/VPS/Android. Vercel sets
+            // DB_QUEUE_CONNECTION=libsql via `.env.vercel.example`; keeping
+            // the fallback DB-agnostic lets test runs boot a vercel profile
+            // against SQLite without a Turso connection.
             'connection' => env('DB_QUEUE_CONNECTION', 'sqlite'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),

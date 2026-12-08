@@ -2,6 +2,54 @@
 
 use Illuminate\Support\Str;
 
+/*
+ | Default cache per profil deployment (plan Appendix A).
+ |
+ | CACHE_STORE tetap menjadi knob utama: nilai env dipakai apa adanya,
+ | kecuali kombinasi yang tidak didukung profil (lihat guard Vercel di
+ | bawah). Blok ini hanya memilih default saat env kosong:
+ | - vercel : `array` per-request; cache `database` ditolak karena filesystem
+ |            container ephemeral dan tidak ada cache database lintas request.
+ | - android: `database` lokal supaya cache tetap jalan offline.
+ | - vps    : `database`, sama seperti perilaku sebelumnya.
+ | - testing: `array` supaya suite tidak menyentuh cache database.
+ |
+ | Semua pembacaan terjadi saat config dimuat (bukan saat request), tanpa
+ | closure, sehingga aman untuk `config:cache`.
+ */
+
+$environment = env('APP_ENV', 'production');
+$profile = env('APP_PROFILE');
+$profileIsExplicit = is_string($profile) && $profile !== '';
+
+if (! $profileIsExplicit && in_array($environment, ['local', 'testing'], true)) {
+    $profile = 'vps';
+}
+
+$profileDefaults = [
+    'vps' => ['store' => 'database'],
+    'vercel' => ['store' => 'array'],
+    'android' => ['store' => 'database'],
+    'testing' => ['store' => 'array'],
+];
+
+$defaults = $profileDefaults['vps'];
+
+if ($environment === 'testing' && ! $profileIsExplicit) {
+    $defaults = $profileDefaults['testing'];
+} elseif (is_string($profile) && isset($profileDefaults[$profile])) {
+    $defaults = $profileDefaults[$profile];
+}
+
+$cacheStore = env('CACHE_STORE', $defaults['store']);
+
+// Vercel tidak memakai cache database: array cache hidup per request dan
+// hilang saat cold start, tetapi tetap lebih aman daripada menulis ke file
+// SQLite ephemeral. Nilai env yang salah tidak boleh memaksa profil ini.
+if ($profile === 'vercel' && $cacheStore === 'database') {
+    $cacheStore = 'array';
+}
+
 return [
 
     /*
@@ -15,9 +63,7 @@ return [
     |
     */
 
-    // Default SQLite/database. Profile-specific overrides stay in env, not
-    // here: Vercel uses CACHE_STORE=array; VPS/Android use database.
-    'default' => env('CACHE_STORE', 'database'),
+    'default' => $cacheStore,
 
     /*
     |--------------------------------------------------------------------------
@@ -43,8 +89,9 @@ return [
 
         'database' => [
             'driver' => 'database',
-            // Explicit SQLite default. Vercel overrides this with
-            // DB_CACHE_CONNECTION=libsql (or CACHE_STORE=array).
+            // SQLite default for local/VPS/Android. Vercel overrides this
+            // with DB_CACHE_CONNECTION=libsql when a database-backed store is
+            // requested; the profile default store itself is `array`.
             'connection' => env('DB_CACHE_CONNECTION', 'sqlite'),
             'table' => env('DB_CACHE_TABLE', 'cache'),
             // Follow the cache connection unless explicitly overridden.
