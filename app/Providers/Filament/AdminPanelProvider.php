@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Enums\Capability;
 use App\Filament\Auth\RequestPasswordReset;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Pages\AboutSettingsPage;
@@ -39,6 +40,7 @@ use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -94,13 +96,13 @@ class AdminPanelProvider extends PanelProvider
 
     public function panel(Panel $panel): Panel
     {
+        $profiles = app(ProfileManager::class);
+
         $panel = $panel
             ->id('admin')
             ->default()
             ->path('admin')
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->login()
-            ->passwordReset(requestAction: RequestPasswordReset::class)
             ->authGuard('admin')
             ->colors([
                 'primary' => Color::Indigo,
@@ -134,9 +136,17 @@ class AdminPanelProvider extends PanelProvider
                 Route::post('/admin/logout', FilamentLogoutController::class)
                     ->name('filament.admin.auth.logout');
             })
-            ->authenticatedRoutes(function () {
+            ->authenticatedRoutes(function () use ($profiles) {
+                // Capability `exports` false berarti permukaan ekspor tidak
+                // boleh ada sama sekali, bukan hanya ditolak 403. Middleware
+                // capability tetap dipasang sebagai lapisan kedua bila suatu
+                // saat route ini didaftarkan ulang oleh kode lain.
+                if (! $profiles->can(Capability::Exports)) {
+                    return;
+                }
+
                 Route::get('/exports/{reportExport}/download', ExportDownloadController::class)
-                    ->middleware('signed')
+                    ->middleware(['signed', 'profile.capability:exports'])
                     ->name('exports.download');
             })
             ->middleware([
@@ -157,11 +167,52 @@ class AdminPanelProvider extends PanelProvider
                 EnsurePasswordChanged::class,
             ]);
 
-        if (app(ProfileManager::class)->isAndroid()) {
+        // Login/reset interaktif adalah capability `auth`. Android memakai
+        // auto-login owner; route guest Filament tidak boleh ada karena pada
+        // kondisi auto-login gagal halaman login tampil dan bisa dipakai.
+        if ($profiles->can(Capability::Auth)) {
+            $panel = $panel
+                ->login()
+                ->passwordReset(requestAction: RequestPasswordReset::class);
+        }
+
+        if ($profiles->isAndroid()) {
             return $this->androidComponents($panel);
         }
 
         return $this->serverComponents($panel);
+    }
+
+    /**
+     * Filament actions mendaftarkan route unduhan ekspor secara global tanpa
+     * memeriksa capability. Pada profil dengan `exports` false route itu harus
+     * absen (kontrak cut: route hilang/404, bukan 403), jadi koleksi route
+     * dibangun ulang tanpa route tersebut. Profil dengan `exports` true tidak
+     * disentuh sama sekali.
+     */
+    public function boot(): void
+    {
+        if (app(ProfileManager::class)->can(Capability::Exports)) {
+            return;
+        }
+
+        $router = $this->app->make('router');
+        $routes = new RouteCollection;
+        $removed = false;
+
+        foreach ($router->getRoutes()->getRoutes() as $route) {
+            if ($route->getName() === 'filament.exports.download') {
+                $removed = true;
+
+                continue;
+            }
+
+            $routes->add($route);
+        }
+
+        if ($removed) {
+            $router->setRoutes($routes);
+        }
     }
 
     /**
