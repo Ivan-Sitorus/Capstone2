@@ -77,6 +77,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`adr/0010-vps-single-writer.md`](adr/0010-vps-single-writer.md) | Tech Lead + DB Engineer | current | 2026-12-08 | ADR accepted: VPS single-writer |
 | [`adr/0011-vercel-daemons-turso-blocked.md`](adr/0011-vercel-daemons-turso-blocked.md) | Tech Lead + DevOps | current | 2026-12-08 | ADR accepted; deployment Vercel **BLOCKED** |
 | [`adr/0012-retention.md`](adr/0012-retention.md) | Product + Security | current | 2026-12-08 | ADR accepted: retensi dan pruning; PII Q11 pending |
+| [`adr/0013-turso-driver-php-patches.md`](adr/0013-turso-driver-php-patches.md) | Tech Lead + DB Engineer | current | 2026-12-08 | ADR accepted: patch driver Turso di lapisan PHP; validasi berjalan; Vercel tetap **BLOCKED** |
 
 ## Dokumen fitur
 
