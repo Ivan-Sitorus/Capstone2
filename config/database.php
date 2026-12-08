@@ -43,18 +43,20 @@ return [
         ],
 
         /*
-        | libSQL/Turso slot for the `vercel` profile. The concrete driver
-        | package is selected by the P1-10/G1 spike (candidate B:
-        | tursodatabase/turso-driver-laravel). `authToken` is the key used by
-        | that driver; the TURSO_* env names remain provisional until the
-        | spike verifies them against the pinned driver version.
-        | [PERLU VERIFIKASI: DB Engineer, P1-10/G1]
+        | libSQL/Turso slot for the `vercel` profile. Driver:
+        | minepos/libsql-laravel 0.2.0 (vendored, see ADR 0013). It reads
+        | `database` as the local path, `url` as the remote endpoint, and
+        | `password` as the Turso auth token (LibsqlDatabase::createConfig()
+        | maps `password` to `authToken`; `authToken` in the config array is
+        | not read). No database + no url falls back to :memory:; a database
+        | path alone opens an embedded file; url alone is remote; both open a
+        | remote replica. A pure remote connection must leave `database` null.
         */
         'libsql' => [
             'driver' => 'libsql',
+            'database' => env('DB_LIBSQL_DATABASE'),
             'url' => env('TURSO_DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
-            'authToken' => env('TURSO_AUTH_TOKEN'),
+            'password' => env('TURSO_AUTH_TOKEN'),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
         ],

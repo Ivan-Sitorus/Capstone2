@@ -1,0 +1,26 @@
+Do not kill every PHP process when ext-ffi is absent.
+
+turso/libsql registers src/functions.php in Composer's autoload "files", so it
+runs on every request/CLI command. Its top-level
+`if (!extension_loaded('ffi')) { die('FFI extension is not loaded'); }` kills
+the whole application with exit status 0 whenever ext-ffi is not enabled — even
+for DB_CONNECTION=sqlite, which never uses libSQL. Every phpunit/artisan run
+then "passes" without doing anything. Return from the include instead: a
+sqlite-only run boots normally, and using the libSQL driver without ext-ffi
+fails at the point of use.
+
+Upstream package: turso/libsql v0.2.5.
+--- a/src/functions.php
++++ b/src/functions.php
+@@ -8,8 +8,10 @@
+ use FFI\CData;
+ 
+ if (!extension_loaded('ffi')) {
+-    die('FFI extension is not loaded');
++    // This file is autoloaded on every PHP process; do not kill sqlite-only
++    // runs. libSQL use without ext-ffi fails when getFFI() is first called.
++    return;
+ }
+ 
+ /** @internal */
+ function getFFI(): ?FFI

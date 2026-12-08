@@ -1,0 +1,36 @@
+Keep non-libsql connections on Laravel's default connection factory.
+
+minepos/libsql-laravel 0.2.0 rebinds the global `db.factory` to
+LibsqlConnectionFactory and its createConnection()/createConnector() only
+implement the libsql branch. With that binding in place every connection
+(including the default sqlite profile, cache/queue sqlite connections and
+db:doctor's temp connections) is built as LibsqlConnection with a null PDO
+resolver, requires ext-ffi, and reports driver "libsql" even when
+DB_CONNECTION=sqlite. Delegate all other drivers to the parent factory; the
+`libsql` driver still goes through the package branch.
+
+Upstream package: minepos/libsql-laravel 0.2.0 (vendored from
+Ben52/libsql-laravel b787301). Remove this patch after fixing
+packages/libsql-laravel/src/Database/LibsqlConnectionFactory.php directly.
+--- a/src/Database/LibsqlConnectionFactory.php
++++ b/src/Database/LibsqlConnectionFactory.php
+@@ -16,6 +16,10 @@
+ 
+     protected function createConnection($driver, $connection, $database, $prefix = '', array $config = [])
+     {
++        if ($driver !== 'libsql') {
++            return parent::createConnection($driver, $connection, $database, $prefix, $config);
++        }
++
+         $config['url'] = $this->resolveUrl($config);
+         $config['driver'] = 'libsql';
+ 
+@@ -53,4 +57,8 @@
+     public function createConnector(array $config)
+     {
++        if (($config['driver'] ?? null) !== 'libsql') {
++            return parent::createConnector($config);
++        }
++
+         //
+     }
