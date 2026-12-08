@@ -1,0 +1,35 @@
+{
+    "name": "minepos/libsql-laravel",
+    "description": "Vendored libSQL driver for Laravel, based on Ben52/libsql-laravel with local patches",
+    "type": "library",
+    "license": "MIT",
+    "version": "0.2.0",
+    "authors": [
+        {
+            "name": "Levy A.",
+            "email": "levyddsa@gmail.com"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Libsql\\Laravel\\": "src/",
+            "Libsql\\Laravel\\Tests\\": "tests/"
+        },
+        "files": [
+            "src/helpers.php"
+        ]
+    },
+    "require": {
+        "php": ">=8.3",
+        "turso/libsql": "^0.2.5",
+        "illuminate/database": "^11.0 || ^12.0 || ^13.0",
+        "spatie/laravel-package-tools": "^1.16"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Libsql\\Laravel\\LibsqlServiceProvider"
+            ]
+        }
+    }
+}

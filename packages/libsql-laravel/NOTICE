@@ -1,0 +1,77 @@
+minepos/libsql-laravel
+======================
+
+This package is a vendored copy of the libSQL Laravel adapter, distributed under
+the MIT license in LICENSE (original copyright notice preserved).
+
+Provenance
+----------
+
+- Fork:     https://github.com/Ben52/libsql-laravel
+- Fork pin: b787301aa639ab9319c428f4efcaf722f5b0be63
+            (git describe: v0.2.0-13-gb787301, 13 commits ahead of v0.2.0)
+- Upstream: https://github.com/tursodatabase/libsql-laravel
+- Upstream base: v0.2.0 (MIT, Copyright (c) 2025 Turso (libSQL))
+
+The vendored `src/` tree is the fork working tree at the pin above with the
+local adapter patches listed below already applied. It is not generated at
+install time; the files in this directory are the source of truth.
+
+Local patches
+-------------
+
+Applied in this tree (02-04):
+
+02. UTF-8 text predicate (patched in `src/Database/LibsqlStatement.php`)
+
+    `parameterCasting()` classified strings with `ctype_print()`, which is
+    ASCII-only, so `café`, `日本語` and emoji were bound as BLOB. The local
+    version classifies by bytes: valid UTF-8 without NUL is TEXT, everything
+    else (NUL-containing or invalid UTF-8) is BLOB. NUL-containing strings
+    must be BLOB because `libsql_text()` truncates at the first NUL.
+
+03. No implicit JSON decode (patched in `src/helpers.php`)
+
+    `decode()` called `json_decode()` on every non-blob column value, so
+    JSON-shaped TEXT such as `{"a":1}`, `[1,2]`, `true` and `"x"` reached the
+    caller as PHP arrays/scalars instead of the stored string. The local
+    version returns TEXT verbatim. Eloquent `json`/`array` casts still work
+    because they decode the string themselves.
+
+04. Raw SQL transactions (patched in `src/Database/LibsqlDatabase.php` and
+    `src/Database/LibsqlConnection.php`)
+
+    The native `libsql_connection_transaction()` C API takes no behaviour
+    argument and always starts a DEFERRED transaction; a concurrent writer can
+    therefore BEGIN and INSERT before the first transaction writes. The local
+    version removes the native `Libsql\Transaction` handle and runs
+    `BEGIN IMMEDIATE`, `COMMIT` and `ROLLBACK` as raw SQL on the base
+    connection, so the write lock is taken at BEGIN.
+
+Vendor patch kept outside this tree:
+
+01. CharBox zero-length fix (applies to `turso/libsql`)
+
+    `turso/libsql` v0.2.5 `src/CharBox.php` used `if ($str)`, which is falsy for
+    `''` and leaves an uninitialised pointer with length 0. The text path then
+    segfaults and the blob path underflows `len - 1` to `SIZE_MAX` and aborts
+    inside Rust (`capacity overflow`). The local patch changes it to
+    `if ($str !== null)` so zero-length buffers are allocated safely.
+
+    This is a vendor patch, not adapter code, so it cannot live in `src/`.
+    It is kept as `patches/turso-libsql-charbox-empty.patch` at the repository
+    root and is applied to `turso/libsql` through cweagans/composer-patches.
+    The fork's original composer.json pointed this patch at a mutable
+    `raw.githubusercontent.com/.../main/...` URL; the local file replaces it,
+    and this package intentionally does not ship an `extra.patches` entry.
+
+Why the package is renamed
+--------------------------
+
+The composer name is `minepos/libsql-laravel` so the application can add this
+directory as a path repository without swapping a `turso/libsql-laravel`
+package that may already be installed from Packagist. The PHP namespace
+(`Libsql\Laravel`) and autoload map are unchanged from the fork.
+
+Tests are not vendored. The `Libsql\Laravel\Tests\` PSR-4 entry is kept
+unchanged because the task of this package is to ship the runtime source only.
