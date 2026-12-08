@@ -108,9 +108,6 @@
     },
     "composer-exit-on-patch-failure": true,
     "patches": {
-      "minepos/libsql-laravel": {
-        "Keep non-libsql connections on Laravel's connection factory": "tools/turso/patches/minepos-libsql-laravel-connection-factory.patch"
-      },
       "turso/libsql": {
         "Fix empty/zero string binding in CharBox": "patches/turso-libsql-charbox-empty.patch",
         "Do not die on autoload when ext-ffi is absent": "tools/turso/patches/turso-libsql-ffi-autoload-guard.patch"

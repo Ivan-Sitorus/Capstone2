@@ -16,6 +16,14 @@ class LibsqlConnectionFactory extends ConnectionFactory
 
     protected function createConnection($driver, $connection, $database, $prefix = '', array $config = [])
     {
+        // The service provider binds this class as the global "db.factory", so
+        // it sees every connection (sqlite, mysql, ...), not just libSQL. Only
+        // the libsql driver may use the package branch; every other driver must
+        // be built exactly like Laravel's default ConnectionFactory builds it.
+        if ($driver !== 'libsql') {
+            return parent::createConnection($driver, $connection, $database, $prefix, $config);
+        }
+
         $config['url'] = $this->resolveUrl($config);
         $config['driver'] = 'libsql';
 
@@ -52,6 +60,13 @@ class LibsqlConnectionFactory extends ConnectionFactory
 
     public function createConnector(array $config)
     {
-        //
+        // createConnection() is not the only entry point: the PDO resolver
+        // built by parent::createConnection() calls this method lazily, so
+        // non-libsql drivers must keep Laravel's default connector.
+        if (($config['driver'] ?? null) !== 'libsql') {
+            return parent::createConnector($config);
+        }
+
+        return new LibsqlConnector();
     }
 }

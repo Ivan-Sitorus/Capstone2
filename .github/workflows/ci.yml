@@ -55,6 +55,12 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # turso/libsql's functions.php is autoloaded by every PHP process. If the
+      # FFI autoload patch is missing it kills the process with exit 0 before
+      # any test runs; fail before any artisan/phpunit step can look green.
+      - name: Guard turso/libsql install
+        run: bash tools/turso/check-install.sh
+
       - name: Prepare application
         run: |
           cp .env.example .env
@@ -63,18 +69,30 @@ jobs:
           touch database/testing.sqlite
 
       - name: Run PHPUnit (file-backed SQLite, WAL)
-        run: >-
-          php vendor/bin/phpunit
-          --configuration=phpunit.xml
-          --log-junit=.omo/evidence/testing/ci/phpunit-sqlite-${{ matrix.php }}.xml
+        run: |
+          php vendor/bin/phpunit \
+            --configuration=phpunit.xml \
+            --log-junit=.omo/evidence/testing/ci/phpunit-sqlite-${{ matrix.php }}.xml
+          tests=$(grep -c '<testcase' .omo/evidence/testing/ci/phpunit-sqlite-${{ matrix.php }}.xml || true)
+          echo "phpunit-sqlite report: $tests testcase(s)"
+          if [ "$tests" -eq 0 ]; then
+            echo "::error::phpunit-sqlite report contains 0 tests; refusing a green run"
+            exit 1
+          fi
 
       # The quick in-memory subset runs on the platform-target PHP 8.4 leg only.
       - name: Run PHPUnit (memory subset)
         if: matrix.php == '8.4'
-        run: >-
-          php vendor/bin/phpunit
-          --configuration=phpunit.memory.xml
-          --log-junit=.omo/evidence/testing/ci/phpunit-memory.xml
+        run: |
+          php vendor/bin/phpunit \
+            --configuration=phpunit.memory.xml \
+            --log-junit=.omo/evidence/testing/ci/phpunit-memory.xml
+          tests=$(grep -c '<testcase' .omo/evidence/testing/ci/phpunit-memory.xml || true)
+          echo "phpunit-memory report: $tests testcase(s)"
+          if [ "$tests" -eq 0 ]; then
+            echo "::error::phpunit-memory report contains 0 tests; refusing a green run"
+            exit 1
+          fi
 
       # composer test:sqlite and P1-11 baseline commands still target the legacy
       # filename; prove it stays parseable without running the suite twice.
@@ -122,6 +140,11 @@ jobs:
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      # Fails before key:generate/phpunit if the turso/libsql autoload die()
+      # guard patch is missing (unpatched, those processes exit 0 without work).
+      - name: Guard turso/libsql install
+        run: bash tools/turso/check-install.sh
 
       - name: Prepare application
         run: |
@@ -188,6 +211,12 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # Pint/PHPStan load vendor/autoload.php, which includes turso/libsql's
+      # functions.php. Without the patch those binaries can exit 0 without
+      # analysing anything.
+      - name: Guard turso/libsql install
+        run: bash tools/turso/check-install.sh
+
       - name: Validate Composer manifest and lock
         run: composer validate --no-check-publish --no-interaction
 
@@ -252,6 +281,10 @@ jobs:
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      # The Playwright web server boots artisan; catch the early exit first.
+      - name: Guard turso/libsql install
+        run: bash tools/turso/check-install.sh
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -434,6 +467,11 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # The contract steps run artisan/phpunit; a missing ffi autoload patch
+      # would kill the process with exit 0 before any test runs.
+      - name: Guard turso/libsql install
+        run: bash tools/turso/check-install.sh
+
       # Never commit Turso credentials: they come from repository secrets only.
       # The job stays green-but-BLOCKED until both secrets and the P1-14 driver
       # are present; it never reports PASS without running the contract.
@@ -490,6 +528,12 @@ jobs:
           php vendor/bin/phpunit \
             --configuration=phpunit.turso.xml \
             --log-junit=.omo/evidence/testing/ci/phpunit-turso.xml
+          tests=$(grep -c '<testcase' .omo/evidence/testing/ci/phpunit-turso.xml || true)
+          echo "phpunit-turso report: $tests testcase(s)"
+          if [ "$tests" -eq 0 ]; then
+            echo "::error::phpunit-turso report contains 0 tests; refusing a green run"
+            exit 1
+          fi
 
       - name: Upload Turso report
         if: always() && steps.turso.outputs.enabled == 'true'
