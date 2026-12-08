@@ -53,6 +53,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 
 | Dokumen | Owner | Status | last_verified | Catatan |
 |---|---|---|---|---|
+| [`architecture/admin-lite.md`](architecture/admin-lite.md) | Filament Engineer + Product | draft | 2026-12-08 | Kontrak fallback admin-lite; ambang 3 GB proposal menunggu sign-off |
 | [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-08 | 3 profil, 13 capability, gate route, status/gap |
 | [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-08 | Layering Controller→FormRequest→Action→Service→Model, ownership, gap |
 | [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-08 | React/Inertia/TS strict, CSS token, Vitest/Playwright, gap |
