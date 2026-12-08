@@ -63,7 +63,7 @@ RESULT = {
 class ApiSecurityTest(unittest.TestCase):
     def setUp(self):
         if TestClient is None:
-            self.skipTest("httpx belum terpasang; pip install httpx untuk tes API.")
+            self.skipTest("issue: datamining-api-httpx; expires: 2027-03-31; httpx belum terpasang; pip install httpx untuk mengaktifkan tes API.")
 
         self._previous_key = os.environ.get("DATAMINING_API_KEY")
         self._previous_origins = os.environ.get("DATAMINING_ALLOWED_ORIGINS")

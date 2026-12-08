@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Stock;
 
+use App\Enums\ReservationStatus;
 use App\Exceptions\InsufficientStockException;
 use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\Menu;
 use App\Models\MenuIngredient;
+use App\Models\Order;
 use App\Services\InventoryService;
 use App\Services\Stock\MenuStockService;
 use App\Services\Stock\StockReservationService;
@@ -71,10 +73,24 @@ class RecipeUnitConversionTest extends TestCase
         $this->makeBatch($ingredient, 0.5);
 
         $reservations = app(StockReservationService::class);
+        $order = Order::factory()->create();
 
-        // When 55 servings are reserved, the availability check passes.
-        $reservations->ensureAvailable([$menu->id => 55]);
-        $this->assertTrue(true);
+        // When 55 servings are reserved, the availability check passes and the
+        // hold is written in servings, not in recipe grams or storage kg.
+        $rows = $reservations->reserveForOrder($order, [$menu->id => 55]);
+
+        // Then the row holds 55 servings and consumes the converted availability.
+        $this->assertSame(1, $rows);
+        $this->assertDatabaseHas('stock_reservations', [
+            'order_id' => $order->id,
+            'menu_id' => $menu->id,
+            'quantity' => 55,
+            'status' => ReservationStatus::Active->value,
+        ]);
+        $this->assertSame(
+            [$menu->id => 0],
+            app(MenuStockService::class)->availableServingsForMenus([$menu->id]),
+        );
     }
 
     public function test_reservation_rejects_more_than_converted_availability(): void

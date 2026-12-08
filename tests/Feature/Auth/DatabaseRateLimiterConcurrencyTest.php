@@ -76,8 +76,10 @@ class DatabaseRateLimiterConcurrencyTest extends TestCase
 
     public function test_concurrent_increments_from_separate_processes_are_atomic(): void
     {
+        // The multi-process harness needs PHP's proc_open function.
+        // issue: P11-06; expires: 2027-03-31.
         if (! function_exists('proc_open')) {
-            $this->markTestSkipped('proc_open is required for the multi-process rate limiter race.');
+            $this->markTestSkipped('proc_open is disabled; enable it in php.ini (remove proc_open from disable_functions) to run the multi-process rate limiter race.');
         }
 
         $key = 'race@example.test|192.0.2.55';

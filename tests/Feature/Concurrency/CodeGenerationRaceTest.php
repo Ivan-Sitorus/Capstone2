@@ -39,8 +39,10 @@ class CodeGenerationRaceTest extends TestCase
     {
         parent::setUp();
 
+        // Opt-in harness: the default suite keeps its runtime budget; the race
+        // job runs it with RUN_RACE_TESTS=1. issue: P11-06; expires: 2027-03-31.
         if (! $this->raceTestsEnabled()) {
-            $this->markTestSkipped('Set RUN_RACE_TESTS=1 to run the multi-process code generation race harness.');
+            $this->markTestSkipped('Set RUN_RACE_TESTS=1 (RACE_WORKERS optionally overrides the 20-process default) to run the multi-process code generation race harness.');
         }
 
         $this->tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'minepos-code-race-'.bin2hex(random_bytes(8));

@@ -114,7 +114,7 @@ def _walk_strings(value):
 class ApiStatelessTest(unittest.TestCase):
     def setUp(self):
         if TestClient is None:
-            self.skipTest("httpx belum terpasang; pip install httpx untuk tes API.")
+            self.skipTest("issue: datamining-api-httpx; expires: 2027-03-31; httpx belum terpasang; pip install httpx untuk mengaktifkan tes API.")
         from minepos_mining import api as mining_api
 
         self._previous_key = os.environ.get("DATAMINING_API_KEY")
