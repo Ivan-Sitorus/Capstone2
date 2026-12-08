@@ -14,6 +14,7 @@
     "inertiajs/inertia-laravel": "^3.0",
     "intervention/image-laravel": "^4.1",
     "laravel/framework": "^13.0",
+    "league/flysystem-aws-s3-v3": "^3.35",
     "nativephp/mobile": "4.9.0",
     "nativephp/mobile-ui": "^0.11",
     "openspout/openspout": "^4.32",
