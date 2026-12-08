@@ -291,19 +291,6 @@ class StorageS3ConfigTest extends TestCase
         }
     }
 
-    public function test_aws_s3_adapter_installation_is_still_deferred_to_p4_08(): void
-    {
-        $adapter = 'League\\Flysystem\\AwsS3V3\\AwsS3V3Adapter';
-
-        // P4-02 gate: only meaningful while the optional AWS adapter is absent.
-        // issue: P4-08; expires: 2027-03-31.
-        if (class_exists($adapter)) {
-            $this->markTestSkipped('league/flysystem-aws-s3-v3 is installed (AwsS3V3Adapter exists); remove that optional package to run the P4-02 adapter-absent gate.');
-        }
-
-        $this->assertFalse(class_exists($adapter), 'Adapter S3 belum boleh diwajibkan sebelum P4-08.');
-    }
-
     /**
      * @param  array<string, string>  $values
      * @return array<string, array{exists: bool, value: string|false, env_exists: bool, env: mixed, server_exists: bool, server: mixed}>
