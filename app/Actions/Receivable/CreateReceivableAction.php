@@ -14,6 +14,7 @@ use App\Services\InventoryService;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\AggregateStockValidator;
 use App\Support\Database\SqliteRetry;
+use App\Support\PublicId;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -95,7 +96,15 @@ final class CreateReceivableAction
                 ]);
             }
 
-            OrderItem::insert($lines['rows']);
+            // Bulk insert melewati event `creating` milik HasPublicId, jadi
+            // `public_id` harus dibuat per baris sebelum insert.
+            OrderItem::insert(array_map(
+                static fn (array $row): array => [
+                    ...$row,
+                    PublicId::COLUMN => PublicId::generate(),
+                ],
+                $lines['rows'],
+            ));
             $order->update(['total_amount' => $lines['total']]);
 
             $paidAmount = (int) ($data['paid_amount'] ?? 0);

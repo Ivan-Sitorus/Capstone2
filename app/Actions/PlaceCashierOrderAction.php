@@ -12,6 +12,7 @@ use App\Models\OrderItem;
 use App\Services\InventoryService;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\AggregateStockValidator;
+use App\Support\PublicId;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -65,7 +66,15 @@ class PlaceCashierOrderAction
             // dalam transaksi ini mencegah dua kasir menjual stok yang sama.
             $this->aggregateStock->assertSufficient($lines['quantities']);
 
-            OrderItem::insert($lines['rows']);
+            // Bulk insert melewati event `creating` milik HasPublicId, jadi
+            // `public_id` harus dibuat per baris sebelum insert.
+            OrderItem::insert(array_map(
+                static fn (array $row): array => [
+                    ...$row,
+                    PublicId::COLUMN => PublicId::generate(),
+                ],
+                $lines['rows'],
+            ));
 
             $order->update(['total_amount' => $lines['total']]);
             $orderModel = $order;

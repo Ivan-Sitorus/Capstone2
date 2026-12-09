@@ -12,6 +12,7 @@ use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\AggregateStockValidator;
 use App\Services\Stock\StockReservationService;
 use App\Support\CustomerSession;
+use App\Support\PublicId;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -119,7 +120,15 @@ class PlaceCustomerOrderAction
                 throw ValidationException::withMessages(['items' => 'Stok habis']);
             }
 
-            OrderItem::insert($lines['rows']);
+            // Bulk insert melewati event `creating` milik HasPublicId, jadi
+            // `public_id` harus dibuat per baris sebelum insert.
+            OrderItem::insert(array_map(
+                static fn (array $row): array => [
+                    ...$row,
+                    PublicId::COLUMN => PublicId::generate(),
+                ],
+                $lines['rows'],
+            ));
 
             // QR order belum dibayar: tahan stok 30 menit tanpa memotong batch.
             // Bila stok tidak cukup, batalkan seluruh transaksi (order ikut batal)

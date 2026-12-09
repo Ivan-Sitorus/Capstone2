@@ -211,7 +211,7 @@ class LibsqlConnection extends Connection
 
     protected function getDefaultQueryGrammar()
     {
-        return new LibsqlQueryGrammar($this);
+        return new LibSQLQueryGrammar($this);
     }
 
     public function useDefaultQueryGrammar()
@@ -231,7 +231,7 @@ class LibsqlConnection extends Connection
         );
     }
 
-    public function getSchemaState(?Filesystem $files = null, ?callable $processFactory = null): LibsqlSchemaState
+    public function getSchemaState(?Filesystem $files = null, ?callable $processFactory = null): LibSQLSchemaState
     {
         return new LibSQLSchemaState($this, $files, $processFactory);
     }
