@@ -1,35 +1,38 @@
 # Deployment Vercel (`vercel`)
 
-Status: **SMOKE DEPLOYED WITH TURSO/LIBSQL (2026-12-09, P6-08) — belum
+Status: **SMOKE DEPLOYED WITH TURSO/LIBSQL (2026-12-09, P6-10) — belum
 production-ready.** Container FrankenPHP berjalan sebagai Vercel Service,
 migrasi dan seed produksi dijalankan sekali dari workstation, `/kasir/login`
 merender UI asli, login owner ke Filament `/admin` dan login kasir berhasil
 dengan **`TRUSTED_PROXIES` kosong**, dan satu order dibuat lewat UI kasir
 dengan `order_items.public_id` terisi. Data tersimpan di Turso Cloud dan
-diverifikasi setelah cold start. Worker, scheduler, dan layanan mining belum
-ada; gate di §7 masih terbuka.
+diverifikasi setelah cold start. Ekspor laporan kini tersedia di Vercel:
+XLSX dihasilkan sinkron dan dialirkan langsung ke browser, tanpa worker dan
+tanpa S3. Worker, scheduler, dan layanan mining belum ada; gate di §7 masih
+terbuka.
 
 | Item | Nilai terukur |
 |---|---|
-| Deployment final | `dpl_doti2D9mML9uiKHFK1mzhPzDnKUX` (READY, production; P6-08) |
+| Deployment final | `dpl_5vHebiGVQCjZhTiqpcZS6dEFxxjR` (READY, production; P6-10) |
 | URL publik | https://capstone2-p604-smoke.vercel.app |
 | Project Vercel | `capstone2-p604-smoke` (team `niohasts-projects`) |
 | Runtime | Container, 2048 MB, timeout 300 s |
-| Build final | 116,8 s (inspect duration; P6-08, `--classmap-authoritative`) |
-| Percobaan deploy | 125 s (autoload gagal), 105 s (fix autoload), 60 s (P6-07), 116,8 s (P6-08) |
+| Build final | 92,5 s (inspect duration; P6-10) |
+| Percobaan deploy | 125 s (autoload gagal), 105 s (fix autoload), 60 s (P6-07), 116,8 s (P6-08), 206,0 s (P6-10, signature absolut -> 403), 103 s wall (P6-10 final) |
 | Region container | `sin1`, terbukti `X-Vercel-Id: sin1::sin1::...` |
 | `/kasir/login` | 200, HTML 31.072 B, TTFB hangat ~1,0 s (P6-08) |
 | Cold start (scale-to-zero) | P6-07: TTFB **5,10 s**; P6-08: TTFB **5,38 s** / total 5,38 s; instance stop 12:01:34Z, boot baru 12:02:38Z |
-| Login owner | `admin@minepos.com` -> Filament `/admin` dashboard (P6-08) |
+| Login owner | `admin@minepos.com` -> Filament `/admin` dashboard (P6-08, P6-10) |
 | Login kasir | berhasil dengan user cashier (sesi cookie) |
 | Mutasi uji | order `ORD-091226-0002` / `01M9DAK7FJEWX8AYST5R24EH06` (P6-08) |
 | `order_items.public_id` | terisi (`01M9DAK7GNTCWQ1TCE62RX1QWE`), 0 NULL (P6-08) |
+| Ekspor streaming | `penjualan_2026-12-01_2026-12-09.xlsx`, 7.952 B, HTTP 200 `attachment`, **2,64 s**, audit `rows=4`, `path=null` (P6-10) |
 | Data | Turso/libSQL remote; bertahan setelah cold start |
 | Upload repo | ~11,9 MB setelah `.vercelignore` (batas 100 MB) |
 
-Bukti mentah ada di `.omo/evidence/P6-08/` (terbaru) dan `.omo/evidence/P6-07/`.
-Pengukuran P6-04/P6-05 tetap disimpan di `.omo/evidence/P6-04/` dan
-`.omo/evidence/P6-05/`.
+Bukti mentah ada di `.omo/evidence/P6-10/` (terbaru), `.omo/evidence/P6-08/`,
+dan `.omo/evidence/P6-07/`. Pengukuran P6-04/P6-05 tetap disimpan di
+`.omo/evidence/P6-04/` dan `.omo/evidence/P6-05/`.
 
 ## 1. Batas unggah 100 MB
 
@@ -186,6 +189,15 @@ pelanggaran CSP, tidak ada peringatan mixed content, dan Livewire memanggil
 `https://.../livewire-.../update`. Login owner ke `/admin` dan login kasir juga
 berhasil. Jadi URL https **tidak** lagi bergantung pada proxy.
 
+Konsekuensi untuk URL bertanda tangan: karena container melihat request sebagai
+`http` (TLS berakhir di edge Vercel), signature absolut yang dibuat dari URL
+`https` akan ditolak middleware `signed` sebelum controller berjalan. Route
+unduhan ekspor karena itu memakai **`signed:relative`**, dan
+`ReportExportService` membuat URL relatif (`absolute: false`); yang
+ditandatangani adalah path, query, dan expiry, bukan skema/host. P6-10
+memverifikasi unduhan XLSX HTTP 200 di deployment ini. Jangan mengganti kembali
+ke signature absolut tanpa memasang trusted proxy/CIDR ingress yang terukur.
+
 Trade-off yang eksplisit: dengan `TRUSTED_PROXIES` kosong, `$request->ip()`
 adalah peer langsung (ingress Vercel), bukan IP klien asli dari
 `X-Forwarded-For`. Request tanpa login yang di-throttle per IP (mis. login
@@ -268,7 +280,8 @@ produksi.
 | Region `sin1` | **LULUS** | `X-Vercel-Id: sin1::sin1::...` |
 | URL https tanpa trusted proxy | **LULUS (P6-08)** | `TRUSTED_PROXIES` dihapus dari project; aset/Livewire https, tanpa CSP |
 | IP klien untuk rate limit per klien | **BELUM** | Tanpa CIDR ingress, `$request->ip()` adalah peer langsung |
-| Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` |
+| Ekspor streaming (Vercel) | **LULUS (P6-10)** | sales XLSX HTTP 200 `attachment`, 7.952 B, 2,64 s; audit `completed` `rows=4` `path=null`; tanpa worker/S3 |
+| Worker/scheduler | **BELUM** | `vercel.json` hanya service `web`; ekspor tidak lagi bergantung pada worker |
 | Storage S3/R2 | **BELUM** | Filesystem container ephemeral; upload hilang saat restart |
 | Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
 | Upload < 100 MB | **LULUS** | Deploy P6-08 berhasil; `.vercelignore` ~11,9 MB |
@@ -279,12 +292,12 @@ produksi.
 - **Tidak ada queue worker daemon.** `QUEUE_CONNECTION=database` tetapi tidak
   ada worker; job menumpuk di tabel `jobs` dan tidak pernah diproses.
   Notifikasi dan job mining yang mengandalkan queue tidak akan jalan. Ekspor
-  laporan **tidak lagi** memakai queue: route unduhan menghasilkan XLSX secara
-  sinkron dengan query berchunk (`config/exports.php`, batas 100.000 baris dan
-  3 ekspor/menit/pengguna), mengalirkannya langsung ke respons, dan hanya
-  menyimpan baris audit `report_exports` tanpa berkas. Capability `exports`
-  pada profil `vercel` tetap `false` di repository ini; promosinya ke `true`
-  adalah langkah deployment terpisah setelah smoke test.
+  laporan **tidak memakai queue**: route unduhan menghasilkan XLSX secara
+  sinkron dengan query berchunk (`config/exports.php`, batas **100.000 baris**
+  per ekspor dan **3 ekspor/menit/pengguna**), mengalirkannya langsung ke
+  respons, dan hanya menyimpan baris audit `report_exports` tanpa berkas
+  (`disk=sync`, `path=null`). Capability `exports` profil `vercel` sekarang
+  `true`; `android` tetap `false` dan route unduhannya tetap dipotong (P6-10).
 - **Scheduler tidak berjalan.** Tidak ada cron di `vercel.json` dan tidak ada
   `schedule:run`. Vercel Cron pada plan Hobby hanya boleh sekali per hari, jadi
   jadwal menit/jam Laravel tidak bisa diandalkan.
@@ -392,4 +405,76 @@ tetap terbaca dari instance baru setelah cold start. Artefak:
 
 Dokumen ini **tidak** mengklaim production readiness. Yang terbukti: container
 FrankenPHP + Turso, login owner/kasir, satu order lewat UI dengan `public_id`
-item terisi, dan persistensi setelah cold start pada proyek smoke.
+item terisi, persistensi setelah cold start, dan ekspor XLSX streaming di
+Vercel pada proyek smoke.
+
+## 9. Verifikasi P6-10 (ekspor streaming di Vercel)
+
+Deployment `dpl_5vHebiGVQCjZhTiqpcZS6dEFxxjR` (READY, production), build
+**92,5 s** (inspect `timeToReady`), region `sin1`
+(`X-Vercel-Id: sin1::sin1::...`).
+
+### 9.1 Capability dan route
+
+- `config/profiles.php`: `vps.exports = true`, **`vercel.exports = true`**,
+  `android.exports = false`; 13 key tetap eksplisit untuk ketiga profil.
+- `profile:check --profile=vercel` konsisten setelah matriks harapan command
+  disinkronkan (218 test, 5.856 assertion hijau).
+- `APP_PROFILE=vercel php artisan route:list --json`: **102 route**, termasuk
+  `filament.admin.exports.download` (`/admin/exports/{reportExport}/download`,
+  middleware `signed:relative` + `profile.capability:exports`).
+- `APP_PROFILE=android php artisan route:list --json`: **59 route**, **0**
+  route/URI ekspor. Cut Android tidak berubah.
+
+### 9.2 Unduhan nyata di browser
+
+Chromium headless login sebagai owner, membuka `/admin/ekspor-laporan`, lalu
+menekan `Download Excel` pada laporan penjualan dengan rentang default
+`2026-12-01` s/d `2026-12-09`:
+
+| Bukti | Nilai |
+|---|---|
+| HTTP | **200** |
+| `Content-Disposition` | `attachment; filename=penjualan_2026-12-01_2026-12-09.xlsx` |
+| `Content-Type` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
+| `Cache-Control` | `must-revalidate, no-cache, no-store, private` |
+| `X-Accel-Buffering` | `no` |
+| Ukuran berkas | **7.952 B** |
+| Signature XLSX | byte awal `50 4b 03 04` (`PK`) |
+| Waktu klik -> event download | **2.629 ms** |
+| Waktu klik -> berkas selesai | **2.639 ms** |
+| Error console/page | 0 |
+
+Batas platform 300 s tidak pernah mendekat: ekspor selesai ~2,6 s (≈0,9% dari
+timeout). Pada uji lokal 50.000 baris, ekspor sinkron 9,4 s dan peak delta
+memori mendekati 0 MB di run final (run lain 16,0 s / 2,0 MB); tetap jauh dari
+300 s.
+
+### 9.3 Audit Turso dan ketiadaan berkas
+
+Baris `report_exports` untuk unduhan di atas (dibaca lewat driver `libsql`):
+
+- `public_id`: `01M9DFWBVPT03WNQH13V5V42M1`
+- `status`: **completed**
+- `rows`: **4**
+- `disk`: `sync`
+- `path`: **null**
+- `finished_at`: `2026-12-09T13:28:57Z`
+
+Tidak ada berkas ekspor di container: respons dialirkan (`X-Accel-Buffering:
+no`, tanpa `Content-Length`), audit menyimpan `path=null`/`disk=sync`, dan test
+`test_export_does_not_create_any_file_under_storage_app` membandingkan snapshot
+`storage/app` sebelum/sesudah unduhan (harus identik).
+
+### 9.4 Perbaikan signature `https` -> `http`
+
+Percobaan pertama pada deployment `dpl_FJ5NVivzs3EtVBrUYRQryDUXjXyU` menghasilkan
+**403** sebelum controller: URL dibuat `https` oleh profil, tetapi container
+tanpa trusted proxy melihat request sebagai `http`, sehingga signature absolut
+(skema+host) tidak cocok. Perbaikannya: route memakai `signed:relative` dan
+`ReportExportService` membuat URL relatif (`absolute: false`). Signature tetap
+menutup path, query, dan expiry; controller tetap memeriksa kepemilikan baris.
+Setelah redeploy, unduhan 200 seperti tabel di atas.
+
+Artefak: `export-sales.json`, `export-sales.xlsx`, `report-exports.json`,
+`routes-vercel.json`, `routes-android.json`, `deploy-2.log`, `inspect-2.json`.
