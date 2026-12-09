@@ -1,273 +1,361 @@
-# Risk acceptance Android no-login (D8)
+# Risk acceptance Android no-login (D8) — paket sign-off
 
-Status: **BELUM DITANDATANGANI — acceptance on-device masih pending.**
-Owner: Security + Tech Lead. Last verified: 2026-12-08.
+Status: **BELUM DITANDATANGANI.** Tidak ada satu pun risiko di dokumen ini yang
+berstatus accepted sampai pemilik menandatangani checklist §13. Agen P7-09 hanya
+menyiapkan dokumen; agen tidak berwenang menandatangani atau menerima risiko.
 
-Dokumen ini adalah lembar **risk acceptance operasional** untuk keputusan D8:
-Android v1 tidak memakai login/PIN aplikasi dan mengandalkan lock OS/DPC.
-Dokumen ini bukan kontrol keamanan, bukan bukti bahwa Android aman, dan tidak
-boleh dipakai untuk menyebut Android “secure”.
+| Kontrol dokumen | Nilai |
+|---|---|
+| ID dokumen | `SEC-ANDROID-D8-RA` |
+| Versi | **2.0** |
+| Tanggal disiapkan | 2026-12-09 |
+| Disiapkan oleh | Lane P7-09 (Security + Tech Lead); isi ditulis agen, bukan tanda tangan |
+| Pihak yang harus menandatangani | Pemilik produk/operator; Security/Tech Lead; Technical/Android |
+| Cakupan | Satu tablet operasional `com.minepos.pos`, Android 13+ (API 33+), arm64-v8a |
+| Status | **DRAFT — BELUM DITANDATANGANI; 0 risiko diterima** |
+| Masa berlaku setelah tanda tangan | 6 bulan (lihat §11) |
 
-Build Android sudah berjalan: toolchain Android sudah ter-provision,
-`nativephp/mobile` 4.9.0 + `nativephp/mobile-ui` 0.11.0 terpasang, dan APK
-debug sudah dibangun, diverifikasi secara statis, serta di-install di perangkat
-uji Samsung SM-T225. Laravel boot di PHP 8.4.28 embedded (ICU) dan 31 tabel
-termigrasi. Yang belum selesai adalah **acceptance on-device**: seed data dan
-start URL sedang diperbaiki di P7-03, dan performance gate, cut-list, release
-signing, serta sign-off no-login masih pending. Dokumen ini **tidak**
-menyatakan risiko diterima; keputusan itu milik P7-09. Lihat
-[`../deployment/android.md`](../deployment/android.md) dan
-[`threat-model.md`](threat-model.md).
+> **Pernyataan inti.** Aplikasi Android **tidak diklaim secure**. Tidak ada
+> login, PIN, atau biometric aplikasi. Mitigasi yang diandalkan adalah
+> **kontrol fisik perangkat** ditambah **lock OS dan DPC/kiosk**; DPC/kiosk
+> **belum dikonfigurasi** pada perangkat uji (lihat §6). Siapa pun yang memegang
+> tablet dalam keadaan unlocked memiliki akses owner penuh.
+
+Dokumen ini adalah lembar **risk acceptance operasional** untuk keputusan D8,
+bukan kontrol keamanan, bukan audit, dan bukan bukti bahwa Android aman. Dokumen
+ini tidak boleh dipakai untuk menyebut Android “secure”, “terenkripsi”, atau
+“aman untuk data pelanggan”. Lihat juga
+[`../deployment/android.md`](../deployment/android.md),
+[`threat-model.md`](threat-model.md),
+[`incident-response.md`](incident-response.md), dan
+[`../adr/0007-android-13-no-login-risk.md`](../adr/0007-android-13-no-login-risk.md).
 
 ## 1. Keputusan yang diminta
 
-Pemilik produk/operator dan teknis menerima bahwa pada Android v1:
+Pemilik produk/operator dan teknis diminta menerima bahwa pada Android v1:
 
-1. Tidak ada login, PIN, atau biometric aplikasi.
+1. Tidak ada login, PIN, atau biometric aplikasi; sesi owner dibuat otomatis.
 2. Siapa pun yang memegang tablet **dalam keadaan unlocked** memiliki akses
    penuh sebagai owner, termasuk panel admin yang di-whitelist.
-3. `logout` bukan security boundary. Route `/logout` di Android hanya
+3. **Logout bukan security boundary.** Route `/logout` di Android hanya
    mengarahkan kembali ke dashboard tanpa menghapus sesi; request berikutnya
    akan auto-login owner lagi.
-4. Kontrol keamanan yang diuji adalah **lock OS/DPC**, bukan lock internal
-   aplikasi. “Auto-lock aplikasi” bukan mitigasi karena auto-login langsung
-   membukanya kembali.
-5. SQLite lokal **tidak terenkripsi** dan `APP_KEY` Android bersifat
+4. Kontrol keamanan yang diuji adalah **lock OS dan DPC/kiosk**, bukan lock
+   internal aplikasi. “Auto-lock aplikasi” bukan mitigasi karena auto-login
+   langsung membukanya kembali.
+5. SQLite lokal **tidak terenkripsi at rest** dan `APP_KEY` Android bersifat
    lokal/non-secret yang dapat diekstrak dari APK. FBE hanya melindungi saat
    perangkat terkunci; FBE bukan enkripsi aplikasi.
-6. Risiko ini diterima hanya untuk satu tablet operasional dengan akses fisik
-   terbatas, bukan untuk perangkat publik/multi-user.
+6. Risiko ini hanya untuk **satu tablet operasional** dengan akses fisik
+   terbatas, bukan untuk perangkat publik, multi-user, atau multi-tablet.
+7. Aplikasi **tidak diklaim secure** dan tidak ada jaminan bahwa data lokal
+   aman bila perangkat hilang atau jatuh ke pihak lain.
 
-Jika salah satu kondisi tidak dapat dipenuhi, Android **tidak boleh dirilis**.
+Jika salah satu kondisi di §6 tidak dapat dipenuhi — terutama lock OS dan
+DPC/kiosk — Android **tidak boleh dirilis** dan tidak boleh dipakai untuk data
+pelanggan nyata.
 
-## 2. Ruang lingkup dan status saat ini
+## 2. Fakta terukur (2026-12-08 s.d. 2026-12-09)
 
-| Item | Status |
+Angka berikut berasal dari pengukuran perangkat, bukan estimasi. Jangan
+menurunkan ambang, mengganti perangkat, atau membulatkan ke arah “aman”.
+
+| Fakta | Nilai terukur |
 |---|---|
-| Profil | `android`, satu tablet operasional, Android 13+ (API 33+), arm64-v8a |
-| Perangkat uji | Samsung **SM-T225** (Galaxy Tab A7 Lite), **Android 14 (SDK 34)**, security patch **2025-05-01**, RAM **2,82 GB**, storage bebas **7 GB**, **arm64-v8a** |
-| NativePHP | 4.9.0 + `mobile-ui` 0.11.0 terpasang; PHP 8.4.28 embedded + ICU |
-| Preflight P7-01 | **PASS manifest-level** — registry/manifest OK; artefak terpasang dan hash-verified di P7-02 |
-| APK | **debug APK** built + verifikasi statis + terpasang di SM-T225; cold start 4,2 s; 31 tabel termigrasi; release signing **BELUM** |
-| Acceptance on-device | **PENDING** — seed/start URL (P7-03), performance gate, cut-list, release signing |
-| Uji lock/DPC/FBE/backup | **BELUM** |
-| Sign-off | **BELUM ADA** |
-| Gate | G-SEC-01/G7 belum lulus |
+| Perangkat | Samsung **SM-T225** (Galaxy Tab A7 Lite), **Android 14 / SDK 34**, arm64-v8a, layar **1340×800** |
+| Security patch | **2025-05-01** — perangkat tidak menerima patch Android terbaru |
+| RAM / storage bebas | **2,82 GB** / **7 GB** |
+| Aplikasi | `com.minepos.pos` **1.0.0**, **versionCode 2**; jalur upgrade diuji ke **versionCode 3** |
+| SDK / ABI | **minSdk 33**, **targetSdk 36**, **arm64-v8a only** |
+| APK release v2 | **222.102.962 byte**, SHA-256 `b5e6448bde8385b7113f84405798d9d79ba54f48b3b3876adedaaecc1466bfc7` |
+| Tanda tangan APK | APK Signature Scheme **v3** terverifikasi (`apksigner`); sertifikat `CN=MinePOS` |
+| 16 KB alignment | `zipalign -P 16` sukses pada artefak yang **ter-install**; semua ELF `LOAD` segment `p_align=0x4000` |
+| Keystore | **development keystore** di `C:\dev\toolchains\android\keystore\`; password tercatat di evidence. **Bukan** kunci produksi |
+| Kinerja | Cold start median **562 ms**, first content **±2,0 s**, PSS **191 MB** setelah dashboard / **237 MB** setelah tabel admin terberat, **0 ANR dalam 10 launch** |
+| Backup | Export backup dienkripsi **libsodium secretstream**; kunci harus berada **di luar perangkat** |
+| Kiosk/DPC | **Tidak ada** OS-level kiosk/DPC lock yang dikonfigurasi |
+| Cut list terverifikasi | Customer/API, mining run, user management, QR table, export downloads, receipt settings, admin login, dan password-reset → **404** |
 
-Fakta perangkat terukur (2026-12-08) menajamkan risiko, bukan menerimanya:
+Catatan artefak: SHA-256 `b5e6…` adalah APK **v2** (222.102.962 byte) yang juga
+terpasang sebelum upgrade. Artefak **v3** yang terpasang terakhir berukuran
+222.189.175 byte, SHA-256
+`4ec4de0983901214628132a7d7bea3d193ccead7acc7fae3613982ae12503019`;
+`zipalign -P 16` dan pemeriksaan ELF dijalankan pada file yang di-pull dari
+perangkat.
 
-- Security patch **2025-05-01** — perangkat tidak menerima patch Android
-  terbaru; jangan menganggap OS sudah ter-harden.
-- RAM **2,82 GB** di bawah target 4 GB di §5. Hasil performance gate harus
-  dilaporkan apa adanya; jangan menurunkan ambang atau mengganti perangkat
-  supaya “lulus”.
-- Storage bebas **7 GB** membatasi backup lokal (satu salinan DB + retensi).
-- APK yang terpasang adalah **debug**; uji lock/DPC/FBE/backup dan APK rilis
-  bertanda tangan belum ada.
+Bukti mentah: `.omo/evidence/P7-02/`, `.omo/evidence/P7-04c/`,
+`.omo/evidence/P7-05/`, `.omo/evidence/P7-07/`, `.omo/evidence/P7-08/`.
+Bukti ini tidak di-commit; dokumen ini merangkum angka yang dapat dilacak ke
+direktori tersebut.
 
-Kode yang relevan:
+## 3. Batas eksposur: yang tidak tersedia di perangkat
 
-- `app/Http/Middleware/AndroidOwnerLogin.php` — auto-login owner ke guard
-  `web` dan `admin`, audit `device.auto_login`, skip eksplisit untuk `api/*`,
-  health, dan cron.
-- `app/Providers/Filament/AdminPanelProvider.php` — panel Android memakai
-  whitelist eksplisit (`androidComponents`), `AndroidOwnerLogin`,
-  `AuthenticateSession`, dan `EnsurePasswordChanged`; tanpa auto-discovery.
-- `config/profiles.php` — Android mematikan `customer_web`, `customer_api`,
-  `receipt`, `qris_proof`, `image_upload`, `queue`, `scheduler`, dan `auth`.
-- `config/session.php` — Android memakai session database, lifetime 720 menit,
-  `encrypt=true`, `secure=false`.
-- `routes/web.php` — route login/reset/recovery tidak didaftarkan di Android;
-  `/logout` adalah route aman yang tidak menghapus sesi.
+Build Android yang diukur memotong permukaan berikut dan memverifikasinya di
+perangkat (HTTP probe, P7-04c):
 
-Bukti P3-04c menunjukkan fallback auth Android route-safe: `/kasir/login` 404,
-`/logout` 302 ke dashboard tanpa mengubah session ID, dan
-`/kasir/auth-unavailable` 503 tanpa form. Ini **bukan** pengganti login; ini
-hanya mencegah error 500 saat auto-login gagal.
+- customer web `/pelanggan/*` dan customer API `/api/pesanan*` → **404**;
+- mining run / data mining → **404**;
+- user management → **404**;
+- QR table → **404**;
+- export downloads → **404**;
+- receipt settings → **404**;
+- admin login dan password-reset → **404**.
 
-## 3. Eksposur bila tablet terbuka
+Cut list **mengurangi permukaan serangan**, tetapi **tidak melindungi data
+lokal**. Attacker yang memegang tablet unlocked tetap dapat membaca dan
+mengubah data bisnis lewat UI aplikasi. Kebocoran route yang sudah dipotong
+harus dianggap bug dan menghentikan rilis.
 
-- Membuat, membatalkan, atau memproses pesanan sebagai kasir default;
-  `cashier_id` tidak membuktikan identitas.
-- Melihat riwayat, piutang, nama/telepon pelanggan, dan ringkasan penjualan.
-- Memakai panel admin owner yang di-whitelist (stok, piutang, sebagian
-  resource read-only).
-- Menyalin file SQLite lewat ADB/root/backup bila lock perangkat ditembus.
-- Mengubah data bisnis tanpa jejak identitas selain “owner perangkat”; audit
-  `device.auto_login` mencatat perangkat, bukan orang.
+Berdasarkan desain profil Android, bundle tidak memuat kredensial server
+(Turso, S3/R2, mail, `CRON_SECRET`, `DATAMINING_API_KEY`) dan `APP_KEY` Android
+berbeda dari key server. Ini adalah **prasyarat yang harus diverifikasi ulang
+pada build produksi** (checklist S-10), bukan klaim yang sudah terbukti untuk
+semua build.
 
-Tidak termasuk eksposur Android v1: route pelanggan `/pelanggan/*`, customer
-API `/api/pesanan*`, struk publik, upload QRIS/gambar, export, dan menjalankan
-data mining. Route tersebut tidak didaftarkan atau dimatikan capability;
-kebocoran route harus dianggap bug dan menghentikan rilis.
+## 4. Apa yang bisa dilakukan attacker dengan device unlocked
 
-## 4. Risiko yang diajukan untuk diterima
+Ditulis apa adanya, tanpa eufemisme. Attacker yang memegang tablet unlocked
+dapat:
 
-Tabel ini adalah kandidat risiko yang diminta untuk diterima pada sign-off
-P7-09, bukan status “accepted”. Selama kolom tanda tangan di §9.3 kosong,
-risiko belum diterima.
+1. Membuka aplikasi dan bertindak sebagai owner karena auto-login; tidak ada
+   prompt identitas.
+2. Membuat, membatalkan, atau memproses pesanan sebagai kasir default.
+   `cashier_id` tidak membuktikan identitas siapa pun.
+3. Melihat riwayat order, piutang, nama/telepon pelanggan, ringkasan
+   penjualan, stok, dan data menu.
+4. Memakai panel admin yang di-whitelist: menu, stok, penyesuaian stok,
+   piutang, order (read-only), riwayat kasir (read-only), profil kafe
+   (text-only), dan snapshot mining (read-only).
+5. Mengubah data bisnis tanpa jejak identitas orang; audit `device.auto_login`
+   mencatat perangkat, bukan individu.
+6. Mengubah setelan Android: mematikan lock screen, mengaktifkan developer
+   options/USB debugging, memasang aplikasi lain, mengganti jaringan, atau
+   menghapus data aplikasi (yang menghapus database lokal tanpa backup).
+7. Menyalin file database **jika** ia mendapatkan akses filesystem: root/custom
+   ROM, build debuggable, atau backup yang tidak semestinya. Pada build release
+   non-debuggable, `run-as` dan `adb backup` menolak paket (P7-08).
+8. Tetap memegang seluruh data lokal yang ada di tablet; tidak ada remote
+   revoke dari sisi server untuk akses perangkat.
 
-| ID | Risiko | Dampak | Kontrol kompensasi | Kondisi penerimaan | Residual |
-|---|---|---|---|---|---|
-| AR-01 | Tanpa login/PIN aplikasi | Siapa pun yang memegang tablet unlocked = owner | Lock OS kuat, timeout ≤5 menit, kiosk/DPC, pengawasan fisik | Perangkat hanya untuk operasional, akses fisik terbatas | Akses penuh saat unlocked |
-| AR-02 | Auto-login owner ke panel admin | Ubah stok/piutang, lihat PII | Whitelist resource, `AuthenticateSession`, audit auto-login, lock OS | Panel Android hanya resource yang disetujui; tidak ada user management | Admin lokal penuh |
-| AR-03 | SQLite plaintext | Baca data bila file didapat | FBE, sandbox app, USB debug off, `allowBackup=false`, backup terenkripsi | Tidak ada klaim enkripsi SQLite; tidak ada SQLCipher v1 | File DB dapat dibaca dengan akses filesystem |
-| AR-04 | `APP_KEY` Android dapat diekstrak dari APK | Dekripsi session/cookie lokal; bukan akses server | Key lokal/non-secret; jangan pakai key server; preferensi generate per-install | Tidak ada secret server di APK; key tidak sama dengan VPS/Vercel | Key dapat diekstrak |
-| AR-05 | Logout bukan security boundary | Sesi terbuka lagi otomatis | Lock OS/DPC; tidak mengandalkan logout | UI menjelaskan logout bukan pengaman | Sesi tetap aktif |
-| AR-06 | Backup lokal berisi PII | Kebocoran bila backup dicuri | Backup manual terenkripsi, key offline, checksum, restore drill | Backup belum keluar perangkat sebelum dienkripsi | Backup tidak terenkripsi = tidak boleh |
-| AR-07 | Tidak ada remote wipe bawaan | Data tetap ada bila hilang | MDM/DPC remote wipe; enkripsi perangkat | MDM terpasang dan diuji sebelum rilis | Tanpa MDM, perangkat hilang = data dianggap bocor |
+Yang **tidak** bisa dilakukan berdasarkan build terukur: membuka route
+pelanggan/API, menjalankan mining, mengelola user, membuka QR table, mengunduh
+export, membuka receipt settings, atau memakai admin login/password-reset
+(semuanya 404). Attacker juga tidak otomatis mendapat kredensial server karena
+Android tidak memakai token server. Ini membatasi dampak ke perangkat, tetapi
+**tidak** menghilangkan kebocoran data pelanggan di perangkat.
 
-**Residual risk utama:** tablet unlocked = akses kasir/admin penuh. Tidak ada
-kontrol aplikasi yang mengurangi ini; hanya lock OS/DPC dan pengawasan fisik.
+## 5. Daftar risiko bernomor
 
-## 5. Persyaratan lock perangkat dan kiosk
+Semua status di kolom terakhir adalah **PENDING** — belum ada yang diterima.
+Residual risk adalah sisa risiko setelah mitigasi saat ini, bukan pernyataan
+bahwa risiko dapat diterima.
 
-Semua item wajib lulus sebelum sign-off. `[PERLU VERIFIKASI]` sampai ada bukti
-uji di perangkat; APK debug sudah terpasang, tetapi uji belum dijalankan.
+| ID | Risiko | Dampak | Kemungkinan | Mitigasi saat ini | Residual risk | Status |
+|---|---|---|---|---|---|---|
+| **R-01** | Tidak ada login/PIN/biometric aplikasi; auto-login owner | Siapa pun yang memegang tablet unlocked = owner penuh (kasir + admin whitelist) | **Tinggi** (by design) | Lock OS (PIN/biometric, timeout ≤5 menit, lock saat boot), DPC/kiosk, pengawasan fisik. **Belum dikonfigurasi/diuji** | Akses penuh selama unlocked; tidak ada kontrol aplikasi yang mengurangi | **PENDING** (S-01, S-06) |
+| **R-02** | Auto-login owner membuka panel admin | Ubah stok/piutang/menu; lihat PII pelanggan dan riwayat penjualan | **Tinggi** | Whitelist resource (tanpa user management/export/mining), `AuthenticateSession`, audit `device.auto_login` | Admin lokal penuh pada resource whitelist; audit mencatat perangkat, bukan orang | **PENDING** (S-01) |
+| **R-03** | Logout bukan security boundary | Sesi owner pulih otomatis; UI logout memberi rasa aman palsu | **Tinggi** | Dokumentasi eksplisit; jangan mengandalkan logout; gunakan lock OS | Siapa pun yang mendapat perangkat setelah “logout” tetap owner | **PENDING** (S-02) |
+| **R-04** | SQLite tidak terenkripsi at rest | Seluruh DB (order, PII, piutang, stok) terbaca bila file diperoleh | **Sedang** | FBE saat locked; sandbox app; rilis non-debuggable; `run-as`/`adb backup` ditolak pada build release; backup export terenkripsi | Dengan root/custom ROM/akses filesystem, DB terbaca penuh. FBE bukan enkripsi aplikasi | **PENDING** (S-03) |
+| **R-05** | `APP_KEY` Android lokal/non-secret dan dapat diekstrak | Dekripsi session/cookie lokal; bukan akses server. Jika disamakan dengan key server, dampak meluas | **Sedang** | Key Android berbeda dari key server; tidak ada secret server di APK (verifikasi build produksi); generate per install bila feasible | Key dapat diekstrak; session lokal dapat didekripsi | **PENDING** (S-04) |
+| **R-06** | Build debuggable membuka data lewat `run-as`/ADB | Siapa pun dengan ADB dapat membaca DB dan app storage | **Rendah** (hanya jika build salah didistribusikan) | Artefak distribusi wajib release non-debuggable; P7-08 membuktikan `run-as` dan `adb backup` menolak build release | Jika build debuggable terpasang tanpa sengaja, seluruh data terbuka; kontrol ada di proses rilis | **PENDING** (S-10) |
+| **R-07** | Backup export berisi PII; kustodi kunci backup | Kunci bocor = backup dapat didekripsi. Kunci hilang = restore tidak mungkin | **Sedang** | libsodium secretstream (AEAD); key 32 byte di luar perangkat; `--key-file` menolak key di app storage/export dir; checksum; wrong key/tamper gagal; import hanya VPS CLI | Kustodi key adalah kontrol operasional, bukan teknis; backup yang keluar perangkat = data pelanggan | **PENDING** (S-08) |
+| **R-08** | Perangkat hilang/dicuri; remote wipe belum terverifikasi | Data lokal dianggap bocor; jika unlocked, akses penuh | **Sedang** | Find My Device/FRP dan DPC remote wipe (**belum dikonfigurasi/diuji**); FBE saat locked | Tanpa remote wipe, kehilangan = kebocoran data; tidak ada pencabutan akses server-side | **PENDING** (S-09) |
+| **R-09** | Tidak ada kiosk/DPC; user dapat keluar dari aplikasi | Home/back/recents, aplikasi lain, setelan perangkat, atau hapus data | **Tinggi** (saat ini) | Lock task/DPC (**belum dikonfigurasi**) + lock OS | Selama belum dikonfigurasi, tablet adalah perangkat Android biasa dengan aplikasi terbuka | **PENDING** (S-06) |
+| **R-10** | Security patch perangkat 2025-05-01; OS tidak terbaru | Kerentanan Android yang sudah diketahui belum ditambal | **Sedang** | Perangkat hanya untuk aplikasi ini; akses fisik terbatas; update OS bila tersedia | Tidak ada jaminan patch; risiko platform tetap | **PENDING** (S-07) |
+| **R-11** | Signing produksi dan kebijakan `versionCode` belum ditetapkan; masih development keystore | APK dapat di-impersonate; kehilangan keystore memutus update path; distribusi tidak dapat diaudit | **Sedang** | Prosedur signing di [`../deployment/android.md`](../deployment/android.md) §17; dev key hanya untuk tablet uji; `versionCode` monoton | Sampai keystore produksi + secret manager + policy ditetapkan, artefak tidak boleh didistribusikan | **PENDING** (S-10) |
+| **R-12** | Regresi cut list (route yang dipotong aktif kembali) | Customer/API publik, user management, export, mining, receipt settings terbuka di perangkat | **Rendah** | Verifikasi perangkat P7-04c: semua route cut → 404; test route cut dan probe rilis | Build berikutnya dapat regresi; wajib diuji ulang setiap rilis | **PENDING** (S-12) |
 
-| Persyaratan | Target | Cara verifikasi |
-|---|---|---|
-| Android | 13+ (API 33+), arm64, RAM 4 GB | `adb shell getprop ro.build.version.sdk` ≥33 |
-| Lock screen | PIN/biometric kuat; timeout ≤5 menit; lock saat boot | Uji manual + kebijakan MDM |
-| FBE | aktif | `adb shell getprop ro.crypto.state` = `encrypted`; `ro.crypto.type` = `file` |
-| Kiosk/DPC | lock task/DPC, hanya MinePOS; home/back/recents diblokir; idle kembali ke lock OS | Uji tombol + idle; `adb shell dumpsys device_policy` untuk device owner/DPC |
-| USB/debug | USB debugging off, developer options off, unknown sources off | `adb shell settings get global adb_enabled` = 0; `development_settings_enabled` = 0 |
-| Backup | `allowBackup=false`; `adb backup` gagal | Cek manifest/APK + uji `adb backup` |
-| Root | tidak ada root/custom ROM | Pemeriksaan perangkat/MDM |
-| Screen privacy | privacy screen/visibility terbatas di area kasir | Checklist shift |
-| Fisik | tidak ditinggal tanpa pengawasan; tersimpan saat tutup | Checklist shift |
-| MDM/remote wipe | terdaftar, locate/erase berfungsi | Uji perangkat (bukan produksi) |
-| APK | release build, signature valid, versi/hash dicatat | `apksigner verify --print-certs`; hash SHA-256 |
-| Route cut | `/pelanggan/*` dan `/api/pesanan*` 404/tidak ada | HTTP probe di APK/perangkat |
-| Admin whitelist | hanya resource/page yang disetujui | Review panel + uji akses |
+**Ringkasan:** **12 risiko** (R-01 s.d. R-12), **0 diterima**, **12 pending**.
+Residual risk utama tidak berubah: tablet unlocked = akses kasir/admin penuh;
+tidak ada kontrol aplikasi yang mengurangi ini, hanya lock OS/DPC dan
+pengawasan fisik.
 
-Catatan: `adb backup` sudah deprecated di Android 12+ dan dapat berbeda antar
-vendor. Jika command tidak tersedia, verifikasi `allowBackup=false` dari
-manifest APK dan uji ekstraksi dengan tool vendor/MDM. Jangan menganggap
-ketiadaan command sebagai bukti aman.
+## 6. Status kontrol perangkat (prasyarat)
 
-Catatan perangkat uji: SM-T225 yang diukur adalah Android 14 (SDK 34),
-arm64-v8a, RAM 2,82 GB — di bawah target 4 GB. Target tidak diturunkan; hasil
-gate dilaporkan apa adanya dan keputusan device ada di P7-09.
+Tabel ini sengaja tidak memberikan status “lulus” tanpa bukti. Semua item wajib
+diverifikasi sebelum tablet dipakai untuk data nyata.
 
-## 6. `APP_KEY` Android
+| Kontrol | Target | Status 2026-12-09 | Cara verifikasi |
+|---|---|---|---|
+| Lock screen | PIN/password/biometric kuat; auto-lock ≤5 menit; lock saat boot | **BELUM DIVERIFIKASI** (tidak tercatat di evidence P7-05/P7-08) | Uji manual; kebijakan MDM |
+| Find My Device / FRP | Aktif; remote locate/lock/erase; FRP aktif setelah factory reset | **BELUM DIVERIFIKASI** | Uji pada perangkat non-produksi |
+| DPC / kiosk | Device owner/lock task; hanya `com.minepos.pos`; home/back/recents diblokir; idle kembali ke lock OS | **BELUM DIKONFIGURASI** | `adb shell dumpsys device_policy`; uji tombol + idle |
+| USB/ADB | USB debugging dan developer options off setelah provisioning | **ADB AKTIF SELAMA PENGUKURAN**; status akhir tidak dicatat; wajib dimatikan dan diverifikasi | `adb shell settings get global adb_enabled` = 0; `development_settings_enabled` = 0 |
+| FBE | `ro.crypto.state=encrypted`, `ro.crypto.type=file` | **BELUM DIUKUR** di evidence | `adb shell getprop ro.crypto.state` |
+| Root/custom ROM | Tidak ada | **BELUM DIVERIFIKASI** | Pemeriksaan perangkat/MDM |
+| `allowBackup` | Manifest final sesuai keputusan security; `adb backup` gagal | **BELUM DIAUDIT**; `adb backup` menolak paket release (P7-08), tetapi flag paket masih memuat `ALLOW_BACKUP` | Review manifest/APK final + uji `adb backup` |
+| Remote wipe | Terdaftar dan diuji | **BELUM** | Uji perangkat (bukan produksi) |
+| Pengawasan fisik | Tablet tidak ditinggal tanpa pengawasan; disimpan saat tutup | **BELUM ADA BUKTI** | Checklist shift |
+| Panel admin whitelist | Hanya resource/page yang disetujui | **TERVERIFIKASI P7-04c/P7-05** (cut list 404; panel whitelist) | Review panel + uji akses |
+| Route cut | Customer/API/mining/user/QR/export/receipt/login → 404 | **TERVERIFIKASI P7-04c** | Probe HTTP di APK/perangkat |
 
-- `APP_KEY` Android adalah **lokal/non-secret**, bukan server secret.
-- Nilainya dapat diekstrak dari APK atau app storage pada perangkat
-  root/debug. Ini diterima bersama D8.
-- Preferensi: generate per-install dan simpan di app storage/Keystore; jika
-  tidak feasible, key di-bake saat build dan dicatat sebagai accepted risk.
-- Jangan memakai `APP_KEY` VPS/Vercel yang sama. Jangan menaruh token Turso,
-  kredensial S3/R2, mail, `CRON_SECRET`, atau `DATAMINING_API_KEY` di APK.
-- Sebelum rilis, buktikan:
-  1. key Android berbeda dari key server;
-  2. tidak ada secret server di APK;
-  3. metode generate (per-install vs baked) tercatat di sign-off;
-  4. rotasi/regenerate tidak memerlukan server.
-- Jika `APP_KEY` Android bocor, dampaknya lokal (session/cookie lokal), bukan
-  akses database server. Tetap perlakukan sebagai insiden perangkat dan
-  lakukan rebuild/reinstall bersih.
+Catatan ADB: pengukuran P7-05/P7-08 memakai ADB wireless. Sebelum serah terima,
+developer options dan USB debugging **wajib dimatikan** dan statusnya dicatat
+di checklist. Jangan menganggap ketiadaan command sebagai bukti aman.
 
-## 7. SQLite tidak terenkripsi
+Catatan FBE: Android 14 umumnya memakai FBE, tetapi dokumen ini **tidak**
+mengklaim FBE aktif sampai `ro.crypto.state` diverifikasi di perangkat.
+
+## 7. Database tidak terenkripsi at rest
 
 - v1 **tidak** memakai SQLCipher. `database.sqlite` adalah file SQLite
-  plaintext; header file `SQLite format 3` dapat dibaca tanpa kunci.
-- FBE hanya melindungi saat perangkat terkunci dan **tidak** melindungi saat
-  perangkat unlocked/root. FBE bukan enkripsi aplikasi.
-- Backup harus dienkripsi terpisah sebelum keluar perangkat (age/gpg atau
-  platform-equivalent), dengan key di luar perangkat.
-- Bukti P9-04: `PRAGMA cipher_version` kosong dan header file SQLite plaintext
-  pada sampel repo; lihat `.omo/evidence/P9-04/sqlite-plaintext-pragma.txt`.
+  plaintext; header `SQLite format 3` dapat dibaca tanpa kunci.
+- FBE hanya melindungi saat perangkat terkunci. Saat unlocked, root, atau
+  build debuggable, file DB dapat dibaca. FBE **bukan** enkripsi aplikasi.
+- Jika tablet hilang dalam keadaan unlocked, atau attacker mendapatkan akses
+  filesystem, **seluruh isi database dianggap bocor**: order, nama/telepon
+  pelanggan, piutang, stok, dan riwayat kasir.
+- Backup harus dienkripsi terpisah sebelum keluar perangkat; kunci backup tidak
+  boleh berada di perangkat (lihat §10).
 - Jangan menulis “SQLite terenkripsi” di materi rilis, UI, atau dokumen lain.
+  Jika SQLCipher ditambahkan di masa depan, dokumen ini harus direvisi dan
+  diuji ulang.
 
-## 8. Lost device dan insiden
+## 8. `APP_KEY` Android
 
-Ringkasan; prosedur lengkap di [`incident-response.md`](incident-response.md).
+- `APP_KEY` Android adalah **lokal/non-secret**, bukan server secret. Nilainya
+  dapat diekstrak dari APK atau app storage pada perangkat root/debug.
+- Dampak kebocoran bersifat lokal: session/cookie lokal dapat didekripsi; ini
+  bukan akses ke database server.
+- `APP_KEY` Android **wajib berbeda** dari key VPS/Vercel. Jangan menaruh token
+  Turso, kredensial S3/R2, mail, `CRON_SECRET`, atau `DATAMINING_API_KEY` di
+  APK.
+- Sebelum rilis, buktikan: key Android berbeda dari key server; tidak ada secret
+  server di APK; metode generate (per-install vs baked) tercatat; rotasi tidak
+  memerlukan server.
+- Jika `APP_KEY` Android bocor, perlakukan sebagai insiden perangkat dan
+  lakukan rebuild/reinstall bersih.
 
-1. Segera gunakan MDM untuk locate/lock/erase; jika tidak ada MDM, anggap
-   perangkat dan data di dalamnya bocor.
-2. Jika perangkat hilang dalam keadaan unlocked, anggap akses kasir/admin
-   penuh; jangan menunggu konfirmasi.
-3. Catat waktu, asset ID, versi APK, metode lock, status MDM, dan tindakan.
-4. Jika backup terenkripsi berada di perangkat atau key backup pernah ada di
-   perangkat, anggap backup tersebut bocor; buat key baru dan enkripsi ulang
-   backup yang disimpan.
-5. Ganti perangkat; restore hanya dari backup terenkripsi yang terverifikasi;
-   jalankan smoke dan review sign-off.
-6. Jika owner email sama dengan akun server, periksa `audit_events` dan reset
-   kredensial server yang relevan. Android sendiri tidak punya token server.
-7. Jangan hapus bukti sebelum incident ticket selesai.
+## 9. Logout bukan security boundary
 
-## 9. Checklist sign-off
+> **`/logout` di Android bukan security boundary.** Route ini hanya
+> mengarahkan kembali ke dashboard tanpa menghapus sesi; request berikutnya
+> akan auto-login owner lagi. Jangan pernah mengandalkan logout untuk mengakhiri
+> shift, memindahkan perangkat, atau membatasi akses kasir.
 
-### 9.1 Prasyarat teknis
+Kontrol yang benar adalah **lock OS** (dan DPC/kiosk bila tersedia), bukan
+logout aplikasi, bukan auto-lock aplikasi, dan bukan penutupan tab WebView.
+Dokumentasi UI tidak boleh menyiratkan bahwa logout mengamankan perangkat.
 
-- [ ] APK release build tersedia; versi, hash SHA-256, dan signature dicatat.
-  (Saat ini baru APK debug; release signing pending.)
-- [ ] Perangkat Android 13+ (API 33+) terdaftar dengan asset ID.
-  (SM-T225 tersedia; asset ID belum dicatat.)
-- [ ] Lock OS aktif, timeout ≤5 menit, PIN/biometric kuat.
-- [ ] Kiosk/DPC/lock task diuji: home/back/recents diblokir, idle kembali ke lock.
-- [ ] FBE aktif (`ro.crypto.state=encrypted`).
-- [ ] USB debugging/developer options/unknown sources off.
-- [ ] `allowBackup=false`; uji backup gagal.
-- [ ] Tidak ada root/custom ROM.
-- [ ] MDM remote wipe diuji.
-- [ ] Panel admin whitelist direview; tidak ada user management/export/mining.
-- [ ] Route pelanggan dan customer API tidak tersedia di APK final.
-- [ ] `device.auto_login` tercatat di `audit_events`/log.
-- [ ] `APP_KEY` Android berbeda dari key server; tidak ada secret server di APK.
-- [ ] SQLite plaintext dan FBE limitation dipahami; tidak ada klaim enkripsi.
-- [ ] Backup terenkripsi + restore drill berhasil.
-- [ ] Lost-device drill/tabletop dilakukan.
+## 10. Backup dan perangkat hilang
 
-### 9.2 Pernyataan pemahaman
+Ringkasan; prosedur operasional lengkap ada di
+[`../deployment/android.md`](../deployment/android.md) §15–§16 dan playbook
+insiden di [`incident-response.md`](incident-response.md).
 
-- [ ] Saya memahami tidak ada login/PIN aplikasi.
-- [ ] Saya memahami tablet unlocked = akses kasir/admin penuh.
-- [ ] Saya memahami logout bukan security boundary.
-- [ ] Saya memahami SQLite tidak terenkripsi dan `APP_KEY` dapat diekstrak.
-- [ ] Saya memahami Android tidak boleh disebut “secure”.
-- [ ] Saya memahami risiko ini berlaku hanya untuk satu tablet dengan akses
-      fisik terbatas.
-- [ ] Saya memahami sign-off kedaluwarsa dan harus direview ulang.
+### 10.1 Backup
 
-### 9.3 Tanda tangan
+- Export backup Android hanya lewat CLI dan dienkripsi **libsodium
+  secretstream** (AEAD). Bundle berisi `manifest.json.enc` dan
+  `data/*.jsonl.enc`; tidak ada plaintext dan tidak ada file gambar/chart.
+- Kunci backup 32 byte **wajib berada di luar perangkat** (password manager,
+  HSM, atau media offline). Kunci tidak boleh ada di APK, app storage,
+  direktori export, repo, atau log.
+- Kunci hilang = backup tidak dapat direstore. Kunci pernah ada di perangkat =
+  backup tersebut dianggap bocor.
+- Import hanya di VPS CLI; Android tidak punya UI import.
+- `--no-encrypt` hanya untuk debugging lokal dan tidak boleh dipakai untuk
+  backup nyata.
 
-| Peran | Nama | Keputusan | Tanggal | Tanda tangan |
-|---|---|---|---|---|
-| Product/Operator |  | Terima / Tolak |  |  |
-| Security/Tech Lead |  | Terima / Tolak |  |  |
-| Technical/Android |  | Terima / Tolak |  |  |
+### 10.2 Jika perangkat hilang
 
-Sign-off sah hanya jika ketiga peran menandatangani, tanggal diisi, dan
-lampiran bukti (APK/hash, device, uji lock, backup) tersedia. Dokumen ini
-**tidak** memberi persetujuan otomatis jika salah satu baris kosong.
+1. Klasifikasikan SEV1 bila tablet mungkin unlocked atau berisi PII.
+2. Remote lock/erase lewat Find My Device/FRP atau DPC. Jika belum ada remote
+   wipe, **anggap data bocor**; tidak ada pencabutan akses server-side.
+3. Catat waktu, asset ID, versi/hash APK, status lock, status MDM, dan tindakan.
+4. Rotasi kunci backup; enkripsi ulang backup yang disimpan; hentikan pemakaian
+   kunci lama.
+5. Restore hanya dari backup terenkripsi yang terverifikasi (checksum,
+   `PRAGMA integrity_check`, `PRAGMA foreign_key_check`).
+6. Ganti perangkat dan **re-issue terminal identity**: instalasi bersih membuat
+   `android.device_id` baru; tetapkan terminal code hanya setelah verifikasi
+   tidak ada writer lain, dan catat perubahan.
+7. Review `audit_events`/DB untuk perubahan setelah hilang; jika akun owner
+   Android sama dengan akun server, periksa dan reset kredensial server.
+8. Jangan menghapus bukti atau melepas perangkat dari MDM sebelum log diekspor.
 
-## 10. Masa berlaku, review, dan pencabutan
+## 11. Masa berlaku, review, dan pencabutan
 
-- Masa berlaku: **6 bulan** dari tanggal sign-off (`Berlaku sampai: ____`).
+- Masa berlaku: **6 bulan** dari tanggal tanda tangan (`Berlaku sampai: ____`).
 - Review wajib lebih awal jika terjadi:
-  - APK dibangun ulang atau versi Android berubah;
-  - metode kiosk/MDM berubah;
-  - perangkat hilang/dicuri atau insiden keamanan;
+  - APK dibangun ulang, versi Android berubah, atau signing key berubah;
+  - metode kiosk/MDM berubah atau DPC dipasang/dilepas;
+  - perangkat hilang/dicuri atau ada insiden keamanan;
   - ada tablet kedua/multi-user;
-  - route pelanggan/API diaktifkan di Android;
+  - route pelanggan/API diaktifkan kembali di Android;
   - PIN/login/biometric atau SQLCipher ditambahkan;
   - perubahan arsitektur/auth yang memengaruhi D8.
 - Sign-off yang kedaluwarsa berarti Android ditahan sampai review baru.
-- Pencabutan: Product/Operator atau Security dapat mencabut kapan saja dengan
-  catatan tertulis; rilis Android ditahan sampai risiko diterima ulang.
-- Dokumen ini tidak mengubah plan. Keputusan D8 tetap berlaku sebagai
-  exception sementara, bukan default permanen.
+- Pencabutan: Pemilik produk/operator atau Security dapat mencabut kapan saja
+  dengan catatan tertulis; rilis Android ditahan sampai risiko diterima ulang.
+- Dokumen ini tidak mengubah plan. Keputusan D8 tetap exception sementara,
+  bukan default permanen.
 
-## 11. Status saat ini
+## 12. Status saat ini
 
-| Item | Status |
+| Item | Status 2026-12-09 |
 |---|---|
-| Keputusan arsitektur D8 | Tercatat |
-| Sign-off operasional | **BELUM ADA** |
-| APK/perangkat | **APK debug terpasang di SM-T225; release signing BELUM** |
-| Acceptance on-device | **PENDING** — seed/start URL (P7-03), performance gate, cut-list |
-| Uji lock/DPC/FBE/backup | **BELUM** |
-| Review berikutnya | Setelah P7-03/P7-09 atau paling lambat 6 bulan setelah sign-off |
+| Dokumen sign-off | **Siap ditandatangani; BELUM DITANDATANGANI** |
+| Risiko diterima | **0 dari 12** — semua PENDING |
+| Perangkat/APK | Release APK v2 terpasang di SM-T225; upgrade v2→v3 dan 10 launch diuji |
+| Performance gate | Terukur: cold start median 562 ms, first content ±2,0 s, PSS 191/237 MB, 0 ANR |
+| Kiosk/DPC | **BELUM dikonfigurasi** |
+| Lock OS / Find My Device / FRP | **BELUM diverifikasi** |
+| Production signing | **BELUM** — development keystore |
+| Backup terenkripsi | Implementasi libsodium tersedia; uji restore perangkat belum tercatat |
+| Review berikutnya | Setelah tanda tangan, atau lebih awal bila ada pemicu §11 |
+
+## 13. Sign-off block
+
+**Cara mengisi:** Pemilik menandatangani **setiap item** yang ia terima, menulis
+tanggal, dan menulis versi dokumen yang ditandatangani. Kosongkan item yang
+tidak diterima. Dokumen ini tidak sah jika ada item tanpa tanda tangan atau jika
+salah satu pihak menolak. Agen tidak mengisi kolom apa pun di sini.
+
+### 13.1 Identitas penandatangan
+
+| Field | Isi |
+|---|---|
+| Nama pemilik | ______________________________ |
+| Peran | ______________________________ |
+| Nama organisasi | ______________________________ |
+| Tanggal tanda tangan | ______________________________ |
+| Versi dokumen | 2.0 |
+
+### 13.2 Checklist per item (tanda tangan pemilik)
+
+| ID | Item yang harus diterima secara eksplisit | Tanda tangan pemilik | Tanggal | Versi |
+|---|---|---|---|---|
+| **S-01** | Saya memahami tidak ada login/PIN/biometric aplikasi, dan tablet unlocked = akses owner penuh (kasir + admin whitelist). |  |  | 2.0 |
+| **S-02** | Saya memahami **logout bukan security boundary**; auto-login memulihkan sesi owner dan logout tidak mengakhiri akses. |  |  | 2.0 |
+| **S-03** | Saya memahami **SQLite tidak terenkripsi at rest**; jika tablet hilang atau file DB diperoleh, seluruh data bisnis dan PII dianggap bocor. |  |  | 2.0 |
+| **S-04** | Saya memahami `APP_KEY` Android lokal/non-secret dan dapat diekstrak; ini bukan key server dan tidak boleh disamakan dengan key server. |  |  | 2.0 |
+| **S-05** | Saya memahami aplikasi **tidak diklaim secure**; mitigasi utama adalah kontrol fisik perangkat ditambah lock OS/DPC, bukan aplikasi. |  |  | 2.0 |
+| **S-06** | Saya memahami **kiosk/DPC belum dikonfigurasi** dan menerima bahwa lock OS + kiosk/DPC wajib diaktifkan sebelum tablet dipakai untuk data nyata; tanpa itu Android tidak boleh dirilis. |  |  | 2.0 |
+| **S-07** | Saya memahami perangkat memakai security patch **2025-05-01** dan tidak ada jaminan patch Android terbaru di perangkat ini. |  |  | 2.0 |
+| **S-08** | Saya memahami backup dienkripsi libsodium dan **kunci backup harus disimpan di luar perangkat**; kunci hilang = backup tidak dapat direstore, kunci bocor = backup dianggap bocor. |  |  | 2.0 |
+| **S-09** | Saya memahami prosedur perangkat hilang: remote wipe, rotasi kunci, restore dari backup terenkripsi, dan re-issue terminal identity; tanpa remote wipe data dianggap bocor. |  |  | 2.0 |
+| **S-10** | Saya memahami produksi **belum memakai keystore produksi/secret manager/kebijakan `versionCode`**; distribusi di luar tablet uji dilarang sampai prosedur signing §17 dijalankan. |  |  | 2.0 |
+| **S-11** | Saya menerima cakupan hanya **satu tablet operasional** dengan akses fisik terbatas; bukan perangkat publik/multi-user/multi-tablet. |  |  | 2.0 |
+| **S-12** | Saya memahami cut list (customer/API, mining run, user management, QR table, export, receipt settings, admin login/password-reset) terverifikasi **404**; jika route itu muncul kembali, rilis harus dihentikan. |  |  | 2.0 |
+| **S-13** | Saya memahami sign-off berlaku **6 bulan**, dapat dicabut, dan harus direview ulang bila ada pemicu di §11. |  |  | 2.0 |
+
+### 13.3 Tanda tangan peran
+
+| Peran | Nama | Keputusan (isi: Terima / Tolak) | Tanggal | Tanda tangan | Versi |
+|---|---|---|---|---|---|
+| Pemilik produk/operator |  |  |  |  | 2.0 |
+| Security/Tech Lead |  |  |  |  | 2.0 |
+| Technical/Android |  |  |  |  | 2.0 |
+
+### 13.4 Pernyataan penutup
+
+Dokumen ini **tidak** memberi persetujuan otomatis. Risiko hanya diterima jika:
+
+1. semua item S-01 s.d. S-13 yang disetujui telah ditandatangani pemilik;
+2. kolom tanggal dan versi terisi;
+3. tanda tangan peran di §13.3 lengkap;
+4. bukti APK/hash, perangkat, uji lock/DPC, dan backup tersedia.
+
+Jika salah satu kosong atau ditolak, status tetap **BELUM DITANDATANGANI** dan
+Android tetap ditahan.

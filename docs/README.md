@@ -27,7 +27,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-08 | Indeks 3 profil; status Android/Vercel diselaraskan dengan bukti 2026-12-08 |
 | [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-07 | Runbook VPS; **UNVERIFIED LIVE** |
 | [`deployment/vercel.md`](deployment/vercel.md) | DevOps | blocked | 2026-12-08 | Tidak ada runtime PHP resmi; semua driver Turso gagal; single-writer vs serverless |
-| [`deployment/android.md`](deployment/android.md) | Android + Security | draft | 2026-12-08 | Toolchain siap; APK debug terverifikasi statis; verifikasi device pending |
+| [`deployment/android.md`](deployment/android.md) | Android + Security | draft | 2026-12-09 | Release APK terpasang (v2→v3 upgrade diuji) di SM-T225; performance PASS parsial; signing produksi + kiosk/DPC pending |
 | [`deployment/datamining-api-security.md`](deployment/datamining-api-security.md) | Security | current | 2026-12-07 | Kontrak FastAPI stateless |
 | [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-07 | SQLite/libSQL, PRAGMA, dialect |
 | [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-07 | B-clean 23 create-only + additive |
@@ -38,7 +38,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
 | [`security/secrets.md`](security/secrets.md) | Security + Tech Lead | current | 2026-12-07 | Matriks secret, rotasi, least privilege; bukan rotasi live |
 | [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-07 | Threat model 3 profil + PII/retensi; bukan audit live |
-| [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-08 | Sign-off D8; APK debug terpasang di SM-T225; acceptance on-device pending; belum ditandatangani |
+| [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-09 | Paket sign-off D8: 12 risiko pending, 0 diterima; belum ditandatangani |
 | [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-07 | Runbook insiden; drill belum |
 | [`security/advisories.md`](security/advisories.md) | Security + Backend Lead | current | 2026-12-08 | Audit `b19b08d`: 0 advisory; Filament 5.12.5 dari re-resolve P7-00 (insidental) |
 | [`operations/README.md`](operations/README.md) | DevOps + Tech Writer | draft | 2026-12-07 | Indeks operasi/on-call; **UNVERIFIED LIVE** |
