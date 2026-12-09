@@ -27,6 +27,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-08 | Indeks 3 profil; status Android/Vercel diselaraskan dengan bukti 2026-12-08 |
 | [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-07 | Runbook VPS; **UNVERIFIED LIVE** |
 | [`deployment/vercel.md`](deployment/vercel.md) | DevOps | blocked | 2026-12-08 | Tidak ada runtime PHP resmi; semua driver Turso gagal; single-writer vs serverless |
+| [`deployment/turso.md`](deployment/turso.md) | DevOps | draft | 2026-12-09 | Runbook operasi Turso: provisioning, rotasi, migrasi rilis, PITR, kuota, insiden; **UNVERIFIED TURSO CLOUD** |
 | [`deployment/android.md`](deployment/android.md) | Android + Security | draft | 2026-12-09 | Release APK terpasang (v2→v3 upgrade diuji) di SM-T225; performance PASS parsial; signing produksi + kiosk/DPC pending |
 | [`deployment/datamining-api-security.md`](deployment/datamining-api-security.md) | Security | current | 2026-12-07 | Kontrak FastAPI stateless |
 | [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-07 | SQLite/libSQL, PRAGMA, dialect |

@@ -67,6 +67,8 @@ Entrypoint `docker/vercel-entrypoint.sh` menentukan koneksi dari environment:
 
 `TURSO_AUTH_TOKEN` dibaca oleh koneksi `libsql` sebagai password. Jangan
 menaruh token di image atau repo; isi sebagai secret project Vercel.
+Runbook operasi Turso (provisioning, rotasi token, migrasi rilis, PITR, kuota,
+dan insiden) ada di [`turso.md`](turso.md).
 
 ### Migrasi: satu langkah rilis, bukan container start
 
