@@ -97,7 +97,9 @@ class ProfileRouteGateTest extends TestCase
 
     /**
      * Semantik multiple capability adalah ALL required (AND), bukan any.
-     * vps mengaktifkan customer_web + exports; vercel hanya customer_web.
+     * vps mengaktifkan customer_web + exports; matriks vercel di test ini
+     * dipersempit agar exports false, sehingga satu capability yang mati
+     * menutup route meski capability lainnya aktif.
      */
     public function test_multiple_capabilities_require_all_of_them_regardless_of_order(): void
     {
@@ -110,6 +112,7 @@ class ProfileRouteGateTest extends TestCase
             ->assertOk()
             ->assertSee('multi-reversed');
 
+        config(['profiles.profiles.vercel.capabilities.exports' => false]);
         $this->useProfile('vercel');
 
         $this->get('/__profile-gate/multi')

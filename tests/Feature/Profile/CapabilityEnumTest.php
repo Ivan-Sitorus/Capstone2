@@ -77,6 +77,19 @@ class CapabilityEnumTest extends TestCase
         }
     }
 
+    public function test_exports_capability_matrix_is_vps_vercel_enabled_and_android_cut(): void
+    {
+        $this->assertSame([
+            'vps' => true,
+            'vercel' => true,
+            'android' => false,
+        ], [
+            'vps' => $this->managerFor(Profile::Vps)->can(Capability::Exports),
+            'vercel' => $this->managerFor(Profile::Vercel)->can(Capability::Exports),
+            'android' => $this->managerFor(Profile::Android)->can(Capability::Exports),
+        ]);
+    }
+
     public function test_enum_and_string_lookups_return_the_same_value_for_every_profile(): void
     {
         foreach (Profile::cases() as $profile) {

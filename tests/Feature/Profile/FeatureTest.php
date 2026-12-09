@@ -104,12 +104,12 @@ class FeatureTest extends TestCase
             config(["features.{$flag}" => true]);
         }
 
-        // Vercel memotong exports dan datamining_run secara default (P0-03).
-        foreach (['customer_web', 'customer_api', 'qris_proof', 'receipt_whatsapp'] as $flag) {
+        // Vercel only cuts datamining_run now; exports stream synchronously.
+        foreach (['customer_web', 'customer_api', 'qris_proof', 'receipt_whatsapp', 'exports'] as $flag) {
             $this->assertTrue(Feature::enabled($flag), "Flag [{$flag}] harus true di Vercel.");
         }
 
-        foreach (['datamining', 'exports'] as $flag) {
+        foreach (['datamining'] as $flag) {
             $this->assertFalse(Feature::enabled($flag), "Flag [{$flag}] harus false di Vercel.");
         }
 
@@ -119,7 +119,7 @@ class FeatureTest extends TestCase
             'qris_proof' => true,
             'receipt_whatsapp' => true,
             'datamining' => false,
-            'exports' => false,
+            'exports' => true,
         ], Feature::all());
     }
 

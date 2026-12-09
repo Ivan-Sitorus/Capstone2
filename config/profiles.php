@@ -65,7 +65,7 @@ return [
                 'receipt' => true,
                 'qris_proof' => true,
                 'image_upload' => true,
-                'exports' => false,
+                'exports' => true,
                 'datamining_run' => false,
                 'datamining_snapshot' => true,
                 'filament' => true,
