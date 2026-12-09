@@ -20,6 +20,25 @@ class LibsqlDatabase
 
     private int $mode = \PDO::FETCH_ASSOC;
 
+    /**
+     * Server messages that mean the adapter's local transaction flag and the
+     * server's actual transaction state have diverged.
+     *
+     * These are the observable outcomes of a Hrana stream lost after a
+     * transient WAN error (`stream not found`), an externally ended
+     * transaction (`no transaction is active`), and a server that still has a
+     * transaction the local flag does not reflect. They are matched by
+     * message because the FFI driver (turso/libsql 0.2.5) does not expose a
+     * structured SQLite/Hrana error code to PHP.
+     *
+     * @var list<string>
+     */
+    private const TRANSACTION_STATE_MISMATCH_PATTERNS = [
+        'cannot start a transaction within a transaction',
+        'stream not found',
+        'no transaction is active',
+    ];
+
     public function __construct(array $config)
     {
         $config = $this->createConfig($config);
@@ -139,21 +158,60 @@ class LibsqlDatabase
 
     public function beginTransaction(): bool
     {
-        if ($this->inTransaction()) {
-            throw new \PDOException('Already in a transaction');
-        }
-
         // Do not use libsql_connection_transaction(): the C API takes no
         // behaviour argument and the Rust implementation always starts a
         // DEFERRED transaction. DEFERRED does not take the write lock until the
         // first write, so a concurrent writer can slip in between BEGIN and the
         // first statement. BEGIN IMMEDIATE takes the write lock at BEGIN and
         // fails immediately when another connection already holds it.
-        $this->db->executeBatch('BEGIN IMMEDIATE');
+        try {
+            $this->db->executeBatch('BEGIN IMMEDIATE');
+        } catch (\Libsql\LibsqlException $e) {
+            if (!$this->isTransactionStateMismatch($e)) {
+                throw $e;
+            }
+
+            // The server rejected BEGIN because its state disagrees with the
+            // adapter. This is the recovery path for a stale local flag (the
+            // old failure mode) and for a Hrana stream that was lost after a
+            // transient WAN error: the local state cannot be trusted, so reset
+            // it and retry BEGIN exactly once. If the retry also fails, that
+            // failure surfaces to the caller.
+            $this->in_transaction = false;
+
+            try {
+                $this->db->executeBatch('BEGIN IMMEDIATE');
+            } catch (\Libsql\LibsqlException $retry) {
+                $this->in_transaction = false;
+
+                throw $retry;
+            }
+        }
 
         $this->in_transaction = true;
 
         return true;
+    }
+
+    /**
+     * Does this exception indicate that the local and server transaction
+     * states disagree?
+     *
+     * The vendored FFI driver turns every server error into a
+     * LibsqlException with only a message; there is no structured code to
+     * inspect, so the message catalog above is the only available signal.
+     */
+    private function isTransactionStateMismatch(\Throwable $e): bool
+    {
+        $message = strtolower($e->getMessage());
+
+        foreach (self::TRANSACTION_STATE_MISMATCH_PATTERNS as $pattern) {
+            if (str_contains($message, $pattern)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function prepare(string $sql): LibsqlStatement
@@ -244,14 +302,15 @@ class LibsqlDatabase
 
         try {
             $this->db->executeBatch('COMMIT');
-        } catch (\Libsql\LibsqlException $e) {
-            // If SQLite already ended the transaction (for example an
-            // ON CONFLICT ROLLBACK statement), keep the adapter flag in sync.
-            // The error is still surfaced: a failed COMMIT means the caller's
-            // writes may be gone, so pretending it succeeded would be worse.
-            if (str_contains(strtolower($e->getMessage()), 'no transaction is active')) {
-                $this->in_transaction = false;
-            }
+        } catch (\Throwable $e) {
+            // The server may have committed, rolled back, or lost the stream;
+            // the local flag is not authoritative after a failed server call.
+            // Clearing it lets the next beginTransaction() start cleanly
+            // instead of failing fast with "Already in a transaction". The
+            // original exception and its code still reach the caller: a failed
+            // COMMIT means the caller's writes may be gone, so pretending it
+            // succeeded would be worse.
+            $this->in_transaction = false;
 
             throw $e;
         }
@@ -269,17 +328,15 @@ class LibsqlDatabase
 
         try {
             $this->db->executeBatch('ROLLBACK');
-        } catch (\Libsql\LibsqlException $e) {
-            // SQLite may already have rolled the transaction back on its own
-            // (ON CONFLICT ROLLBACK, some fatal statement errors). That is the
-            // state ROLLBACK asks for, so clear the flag and report success;
-            // otherwise a subsequent transaction would be rejected with
-            // "Already in a transaction" even though no transaction exists.
-            // Any other ROLLBACK failure leaves the state uncertain, so let it
-            // propagate.
-            if (!str_contains(strtolower($e->getMessage()), 'no transaction is active')) {
-                throw $e;
-            }
+        } catch (\Throwable $e) {
+            // Same rule as commit(): the flag must never stay set after a
+            // failed ROLLBACK. If SQLite already ended the transaction
+            // (ON CONFLICT ROLLBACK, an idle server-side rollback, or a lost
+            // Hrana stream), the desired end state is reached, but the
+            // transport failure is still real and must surface to the caller.
+            $this->in_transaction = false;
+
+            throw $e;
         }
 
         $this->in_transaction = false;
