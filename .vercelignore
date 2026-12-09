@@ -69,8 +69,15 @@ vitest.setup.*
 /FILAMENT_V4_UPGRADE_PREP.md
 /sudo-commands.md
 
+# Python mining service: the container image only reads requirements.txt and
+# src/, so never upload the local 442 MB virtualenv, caches, or test fixtures.
+# The service itself must stay in the upload for Dockerfile.mining.
+/datamining/.venv
+/datamining/.pytest_cache
+/datamining/**/__pycache__
+/datamining/fixtures
+
 # Local scratch directories and large untracked artefacts
-/datamining
 /graphify-out
 /render2
 /tugas-erp-iot*

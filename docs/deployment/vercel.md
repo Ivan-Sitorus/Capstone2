@@ -1,6 +1,6 @@
 # Deployment Vercel (`vercel`)
 
-Status: **SMOKE DEPLOYED WITH TURSO/LIBSQL (2026-12-09, P6-10) — belum
+Status: **MINING SERVICE LIVE (2026-12-09, P6-12) — smoke deployment, belum
 production-ready.** Container FrankenPHP berjalan sebagai Vercel Service,
 migrasi dan seed produksi dijalankan sekali dari workstation, `/kasir/login`
 merender UI asli, login owner ke Filament `/admin` dan login kasir berhasil
@@ -8,17 +8,21 @@ dengan **`TRUSTED_PROXIES` kosong**, dan satu order dibuat lewat UI kasir
 dengan `order_items.public_id` terisi. Data tersimpan di Turso Cloud dan
 diverifikasi setelah cold start. Ekspor laporan kini tersedia di Vercel:
 XLSX dihasilkan sinkron dan dialirkan langsung ke browser, tanpa worker dan
-tanpa S3. Worker, scheduler, dan layanan mining belum ada; gate di §7 masih
-terbuka.
+tanpa S3. Layanan mining Python sekarang berjalan sebagai container service
+kedua (`/mining`, health 200, Prophet 3,9 s); worker dan scheduler tetap belum
+ada dan fitur mining web masih dimatikan, jadi gate di §7 masih terbuka.
 
 | Item | Nilai terukur |
 |---|---|
-| Deployment final | `dpl_5vHebiGVQCjZhTiqpcZS6dEFxxjR` (READY, production; P6-10) |
+| Deployment final | `dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF` (READY, production; P6-12) |
 | URL publik | https://capstone2-p604-smoke.vercel.app |
+| Layanan mining | https://capstone2-p604-smoke.vercel.app/mining — `/mining/health` 200, JSON data-only |
 | Project Vercel | `capstone2-p604-smoke` (team `niohasts-projects`) |
-| Runtime | Container, 2048 MB, timeout 300 s |
-| Build final | 92,5 s (inspect duration; P6-10) |
+| Runtime | Container, 2048 MB, timeout 300 s; region `sin1` |
+| Build final | 57,25 s (inspect `timeToReady`; P6-12, warm cache) |
+| Build P6-10 | 92,5 s (inspect duration) |
 | Percobaan deploy | 125 s (autoload gagal), 105 s (fix autoload), 60 s (P6-07), 116,8 s (P6-08), 206,0 s (P6-10, signature absolut -> 403), 103 s wall (P6-10 final) |
+| Percobaan deploy P6-12 | 130,97 s (mining cold), 90,85 s (perbaikan path `/mining`), 57,25 s (environment final) |
 | Region container | `sin1`, terbukti `X-Vercel-Id: sin1::sin1::...` |
 | `/kasir/login` | 200, HTML 31.072 B, TTFB hangat ~1,0 s (P6-08) |
 | Cold start (scale-to-zero) | P6-07: TTFB **5,10 s**; P6-08: TTFB **5,38 s** / total 5,38 s; instance stop 12:01:34Z, boot baru 12:02:38Z |
@@ -244,6 +248,8 @@ container ini, nilai yang wajib ada:
 | `QUEUE_CONNECTION` | `database` | tidak |
 | `TRUSTED_PROXIES` | tidak diset/kosong (URL https dipaksa profil; jangan wildcard) | tidak |
 | `LOG_CHANNEL` | `stderr` (log container ke Vercel) | tidak |
+| `DATAMINING_URL` | **jangan diset manual**; binding service `mining` menginjeksinya ke service `web` | tidak |
+| `DATAMINING_API_KEY` | shared secret `X-API-Key` untuk `POST /mining/run`; wajib ada di project env | ya |
 
 `MINEPOS_BACKUP_KEY` tidak diperlukan oleh container web Vercel: kunci itu
 dipakai oleh ekspor backup offline di profil Android, bukan oleh request web.
@@ -281,7 +287,9 @@ produksi.
 | URL https tanpa trusted proxy | **LULUS (P6-08)** | `TRUSTED_PROXIES` dihapus dari project; aset/Livewire https, tanpa CSP |
 | IP klien untuk rate limit per klien | **BELUM** | Tanpa CIDR ingress, `$request->ip()` adalah peer langsung |
 | Ekspor streaming (Vercel) | **LULUS (P6-10)** | sales XLSX HTTP 200 `attachment`, 7.952 B, 2,64 s; audit `completed` `rows=4` `path=null`; tanpa worker/S3 |
-| Worker/scheduler | **BELUM** | `vercel.json` hanya service `web`; ekspor tidak lagi bergantung pada worker |
+| Layanan mining (container) | **LULUS (P6-12)** | `/mining/health` 200; association 1,16–1,74 s; Prophet 3,89 s; image 155.586.941 B; region `sin1` |
+| Web → mining via `DATAMINING_URL` | **BELUM** | Binding terpasang di service `web` dan tercatat di metadata deployment, tetapi `vercel.datamining_run=false` + tidak ada worker, jadi tidak ada caller runtime yang diuji |
+| Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` dan `mining`; ekspor tidak bergantung pada worker, mining web juga belum memanggil service |
 | Storage S3/R2 | **BELUM** | Filesystem container ephemeral; upload hilang saat restart |
 | Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
 | Upload < 100 MB | **LULUS** | Deploy P6-08 berhasil; `.vercelignore` ~11,9 MB |
@@ -301,9 +309,11 @@ produksi.
 - **Scheduler tidak berjalan.** Tidak ada cron di `vercel.json` dan tidak ada
   `schedule:run`. Vercel Cron pada plan Hobby hanya boleh sekali per hari, jadi
   jadwal menit/jam Laravel tidak bisa diandalkan.
-- **Layanan mining tidak dideploy.** Service Python di `datamining/` tidak ada
-  di image container; fitur mining hanya tersedia sebagai UI/flag, bukan proses
-  yang berjalan.
+- **Layanan mining sudah live, fitur web masih dimatikan.** Container `mining`
+  (`Dockerfile.mining`, Python 3.15) hidup di `sin1` dan health/pipeline-nya
+  terverifikasi. Namun capability `vercel.datamining_run` tetap `false`, tidak
+  ada queue worker, dan `DATAMINING_URL` hanya terpasang sebagai binding di
+  service `web`; alur Filament → queue → Python belum dijalankan di Vercel.
 - **`TRANSACTION_TIMEOUT` pada transaksi panjang.** Turso/sqld memaksa rollback
   transaksi tulis yang berjalan lebih dari ~5 detik saat ada writer lain
   menunggu (`TRANSACTION_TIMEOUT`, HTTP 500). Aplikasi tidak punya retry
@@ -478,3 +488,105 @@ Setelah redeploy, unduhan 200 seperti tabel di atas.
 
 Artefak: `export-sales.json`, `export-sales.xlsx`, `report-exports.json`,
 `routes-vercel.json`, `routes-android.json`, `deploy-2.log`, `inspect-2.json`.
+
+## 10. Layanan mining Python (P6-12)
+
+Status: **LIVE sebagai container service `mining`, tetapi belum dipanggil oleh
+web.** Image mining pertama kali dibangun di `dpl_8v5bhpoMACrQxcjMqKPUtZazsZjG`
+(health masih 404 karena transform path), jalur `/mining` bekerja di
+`dpl_8mjj4ZdTgLdsoqorivNX2SvDbZWN`, dan deployment final dengan environment
+lengkap adalah `dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF` (READY, production, `sin1`).
+Tidak ada worker/scheduler dan `vercel.datamining_run` masih `false`, jadi UI
+mining web belum mengirim job ke service ini.
+
+### 10.1 Image
+
+`Dockerfile.mining` adalah image runtime-only:
+
+- base `python:3.15.1-slim` (pyproject menuntut Python >= 3.15; lock memakai
+  wheel cp315);
+- `pip install --no-deps -r datamining/requirements.txt` — **wajib** memakai
+  `--no-deps`: `prophet==1.5.0` dan `mlxtend==0.25.0` masih mendeklarasikan
+  `matplotlib` di metadata wheel, sedangkan matplotlib sengaja dihapus dari
+  lock. Tanpa `--no-deps`, pip gagal di mode hash-checking karena
+  `matplotlib>=3.10.8` tidak dipin. Seluruh dependency transitif runtime sudah
+  ada di requirements.txt;
+- semua distribusi punya wheel cp315 manylinux; tidak ada compiler, build
+  toolchain, atau unduhan CmdStan. CmdStan 2.37.0 dan model Prophet sudah
+  pre-baked di dalam wheel prophet;
+- hanya `datamining/requirements.txt` dan `datamining/src` yang masuk image;
+- user non-root `appuser` (UID 10001), `HOME=/tmp`, tanpa secret di image;
+- `uvicorn minepos_mining.api:app --host 0.0.0.0 --port ${PORT:-80}`, satu
+  proses (tanpa worker) agar RSS tetap rendah.
+
+Ukuran output container mining menurut `vercel inspect`: **155.586.941 byte**
+(±148 MiB). Runtime memory 2048 MB, timeout 300 s, region `sin1`.
+
+### 10.2 Routing dan binding
+
+`vercel.json` sekarang mendefinisikan dua service:
+
+- `web` — `Dockerfile.vercel`, tetap menerima seluruh situs lewat rewrite
+  catch-all `/(.*)`;
+- `mining` — `Dockerfile.mining`, menerima prefix `/mining/*`; service-scoped
+  rewrite `{"source":"/mining/:path(.*)?","destination":"/:path"}` membuang
+  prefix sehingga FastAPI melihat `/health` dan `/run` seperti biasa.
+
+`web` mendeklarasikan binding:
+
+```json
+{
+  "type": "service",
+  "service": "mining",
+  "format": "url",
+  "env": "DATAMINING_URL"
+}
+```
+
+Binding ini tercatat di metadata deployment Vercel
+(`services[web].bindings`). **Belum ada bukti runtime** bahwa `web` benar-benar
+memanggil `DATAMINING_URL`: capability `vercel.datamining_run=false` membuat
+`Feature::enabled('datamining')` selalu false, dan tidak ada worker yang
+memproses queue. Jangan mengisi `DATAMINING_URL` manual; binding yang
+menginjeksinya.
+
+Endpoint mining:
+
+| Endpoint | Auth | Hasil |
+|---|---|---|
+| `GET /mining/health` | publik | 200 `{"status":"ok","service":"MinePOS Data Mining API"}` |
+| `POST /mining/run` | `X-API-Key` atau `Authorization: Bearer`, dari `DATAMINING_API_KEY` | payload v2 data-only |
+
+`POST /run` fail-closed tanpa `DATAMINING_API_KEY`; secret itu sekarang ada di
+project env Vercel dan dipakai bersama oleh `web` (Laravel) dan `mining`.
+Membuka prefix `/mining` publik adalah keputusan operasional untuk health dan
+verifikasi pipeline; `/run` tetap terlindungi shared secret.
+
+### 10.3 Verifikasi P6-12
+
+| Uji | Hasil |
+|---|---|
+| `GET /mining/health` dingin | 200, **5,59 s** (container boot) |
+| `GET /mining/health` hangat | 200, **0,80 s** |
+| `POST /mining/run` association (6 baris, 3 order) | 200, **1,16 s**; 1,74 s pada deployment final |
+| `POST /mining/run` prediction Prophet (20 baris, 10 hari, horizon 7) | 200, **3,89 s**; model `Prophet` |
+| Payload | schema v2; `summary`/`tables`/`charts`; **tanpa** base64, data URI, PNG/JPG, atau matplotlib |
+| `/kasir/login` | 200, 0,92–1,30 s |
+| Region | `X-Vercel-Id: sin1::sin1::...` |
+
+Build time (`vercel inspect`):
+
+| Deploy | Web | Mining | Total `timeToReady` |
+|---|---:|---:|---:|
+| Pertama, cold build (`dpl_8v5bhpoMACrQxcjMqKPUtZazsZjG`) | ±48 s | **47,3 s** (pip install 32,4 s) | **130,97 s** |
+| Final, warm cache (`dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF`) | 27,8 s | **2,5 s** (layer cache) | **57,25 s** |
+
+Catatan kegagalan yang ditemui: percobaan pertama memakai service-level
+`routes` + `request.path` transform; transform tidak diterapkan pada container
+sehingga `/mining/health` sampai ke Uvicorn sebagai `/mining/health` dan
+FastAPI membalas 404. Perbaikannya adalah service-scoped `rewrites` di atas,
+yang terbukti bekerja pada deploy berikutnya.
+
+Artefak mentah: `.omo/evidence/P6-12/` (`summary.md`, `deploy-*.log`,
+`inspect*.json`, `health.txt`, `pipeline-*.json`, `final-*.json`,
+`build-logs*.txt`).

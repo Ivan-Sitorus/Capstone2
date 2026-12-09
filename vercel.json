@@ -4,11 +4,31 @@
     "web": {
       "root": ".",
       "runtime": "container",
-      "entrypoint": "Dockerfile.vercel"
+      "entrypoint": "Dockerfile.vercel",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "mining",
+          "format": "url",
+          "env": "DATAMINING_URL"
+        }
+      ]
+    },
+    "mining": {
+      "root": ".",
+      "runtime": "container",
+      "entrypoint": "Dockerfile.mining",
+      "rewrites": [
+        {
+          "source": "/mining/:path(.*)?",
+          "destination": "/:path"
+        }
+      ]
     }
   },
   "regions": ["sin1"],
   "rewrites": [
+    { "source": "/mining/(.*)", "destination": { "service": "mining" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }

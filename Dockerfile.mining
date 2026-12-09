@@ -1,0 +1,44 @@
+# MinePOS data-mining service (FastAPI) — Vercel container service.
+#
+# Runtime-only image. Python 3.15 is required by datamining/pyproject.toml
+# (>=3.15) and by the cp315 wheels in the hashed lock.
+FROM python:3.15.1-slim
+
+WORKDIR /app
+
+# Keep the interpreter from writing bytecode into the image and stream logs.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/datamining/src \
+    PORT=80
+
+# --no-deps is mandatory: prophet 1.5.0 and mlxtend 0.25.0 still *declare*
+# matplotlib in their wheel metadata, but matplotlib is intentionally absent
+# from requirements.txt (the service only emits data-only chart specs).
+# A normal install therefore fails in pip's hash-checking mode. Every runtime
+# transitive dependency is already pinned in requirements.txt, so installing
+# without dependency resolution is the intended, reproducible path.
+#
+# All required distributions have cp315 manylinux wheels; no compiler,
+# CmdStan download, or build toolchain is needed (CmdStan 2.37.0 is bundled
+# inside the prophet wheel).
+COPY datamining/requirements.txt ./datamining/requirements.txt
+RUN pip install --no-deps -r datamining/requirements.txt
+
+# src layout: uvicorn imports minepos_mining.api:app via PYTHONPATH above.
+COPY datamining/src ./datamining/src
+
+# Stateless compute: no database, no credentials, no writable app state.
+RUN useradd --create-home --uid 10001 appuser \
+    && chown -R appuser:appuser /app
+
+ENV HOME=/tmp
+
+USER appuser
+
+# Vercel routes to port 80 by default and can override it with PORT. The shell
+# form is required so $PORT is expanded at container start.
+EXPOSE 80
+
+CMD ["sh", "-c", "exec uvicorn minepos_mining.api:app --host 0.0.0.0 --port ${PORT:-80}"]
