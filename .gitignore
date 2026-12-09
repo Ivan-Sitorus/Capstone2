@@ -39,3 +39,4 @@ Thumbs.db
 /supervisord.pid
 .vercel
 graphify-out/
+/\.env\.local
