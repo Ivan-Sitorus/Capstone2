@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Profiles\Profile;
+use App\Support\BackupCipher;
+use App\Support\BackupCipherWriter;
 use App\Support\Manifest;
 use App\Support\PublicId;
 use App\Support\TerminalIdentity;
@@ -11,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use JsonException;
 use RuntimeException;
+use Symfony\Component\Console\Input\InputOption;
 use Throwable;
 
 /**
@@ -21,6 +24,11 @@ use Throwable;
  * publik. Tidak ada file gambar/chart yang ditulis; chart data mining tetap
  * berupa chart spec JSON di payload v2 `datamining_runs`.
  *
+ * Sejak P7-07 bundle dienkripsi secara default dengan libsodium secretstream
+ * (ext-sodium, tanpa binary age/gpg). Plaintext JSONL hanya ditulis bila
+ * `--no-encrypt` diberikan eksplisit untuk debugging lokal. Kunci berasal
+ * dari env `MINEPOS_BACKUP_KEY` atau `--key-file`, tidak pernah ikut bundle.
+ *
  * Export berjalan dalam satu transaksi baca agar snapshot antar tabel
  * konsisten. Manifest ditulis terakhir dan secara atomik, sehingga direktori
  * tanpa manifest tidak pernah dianggap export yang valid.
@@ -30,9 +38,24 @@ class OfflineExport extends Command
     private const CHUNK_SIZE = 500;
 
     protected $signature = 'offline:export
-        {--output= : Direktori tujuan manifest.json dan data/*.jsonl}';
+        {--output= : Direktori tujuan manifest dan data/*.jsonl}
+        {--key-file= : File kunci 32 byte (hex/base64/raw) di luar direktori export}';
 
-    protected $description = 'Export data bisnis ke manifest + JSONL berversi (tanpa file gambar/chart)';
+    protected $description = 'Export data bisnis terenkripsi (libsodium secretstream) tanpa file gambar/chart';
+
+    /**
+     * Negatable option: default aktif, `--no-encrypt` untuk debugging lokal.
+     */
+    protected function configureDefaults(): void
+    {
+        $this->getDefinition()->addOption(new InputOption(
+            'encrypt',
+            null,
+            InputOption::VALUE_NEGATABLE,
+            'Enkripsi bundle dengan libsodium secretstream (default aktif; --no-encrypt hanya untuk debugging lokal)',
+            true,
+        ));
+    }
 
     public function handle(): int
     {
@@ -44,8 +67,19 @@ class OfflineExport extends Command
             return self::FAILURE;
         }
 
+        $encrypt = (bool) $this->option('encrypt');
+        $keyFile = $this->option('key-file');
+        $keyFile = is_string($keyFile) && trim($keyFile) !== '' ? trim($keyFile) : null;
+
+        if (! $encrypt) {
+            $this->warn(
+                'PERINGATAN: Enkripsi DIMATIKAN (--no-encrypt). Bundle ditulis TANPA enkripsi '
+                .'dan berisi data bisnis; hanya untuk debugging lokal, jangan dipindahkan keluar perangkat.'
+            );
+        }
+
         try {
-            $result = $this->export(trim($output));
+            $result = $this->export(trim($output), $encrypt, $keyFile);
         } catch (Throwable $exception) {
             $this->error('offline:export gagal: '.$exception->getMessage());
 
@@ -70,15 +104,20 @@ class OfflineExport extends Command
             $result['total_rows'],
             $result['directory'],
         ));
-        $this->line('manifest='.$result['directory'].DIRECTORY_SEPARATOR.Manifest::MANIFEST_FILE);
+
+        $manifestFile = $result['encrypted'] ? BackupCipher::ENCRYPTED_MANIFEST_FILE : Manifest::MANIFEST_FILE;
+        $this->line('manifest='.$result['directory'].DIRECTORY_SEPARATOR.$manifestFile);
+        $this->line($result['encrypted']
+            ? 'encryption=secretstream-xchacha20poly1305'
+            : 'encryption=disabled (--no-encrypt)');
 
         return self::SUCCESS;
     }
 
     /**
-     * @return array{directory: string, tables: list<array{name: string, file: string, rows: int, sha256: string, bytes: int}>, total_rows: int}
+     * @return array{directory: string, tables: list<array{name: string, file: string, rows: int, sha256: string, bytes: int}>, total_rows: int, encrypted: bool}
      */
-    private function export(string $output): array
+    private function export(string $output, bool $encrypt, ?string $keyFile): array
     {
         $directory = $this->prepareOutputDirectory($output);
         $dataDirectory = $directory.DIRECTORY_SEPARATOR.Manifest::DATA_DIRECTORY;
@@ -87,7 +126,9 @@ class OfflineExport extends Command
             throw new RuntimeException("Direktori data tidak dapat dibuat: {$dataDirectory}");
         }
 
-        return DB::transaction(function () use ($directory): array {
+        $key = $encrypt ? BackupCipher::resolveKey($keyFile, $directory) : null;
+
+        return DB::transaction(function () use ($directory, $key): array {
             // Pastikan semua baris pada 14 tabel bisnis punya public_id;
             // tanpa itu identitas import tidak dapat dipertahankan.
             foreach (Manifest::TABLES as $table) {
@@ -111,7 +152,7 @@ class OfflineExport extends Command
             $entries = [];
 
             foreach (Manifest::TABLES as $table) {
-                $entries[] = $this->exportTable($directory, $table, $indexes);
+                $entries[] = $this->exportTable($directory, $table, $indexes, $key);
             }
 
             $profile = Profile::fromConfig();
@@ -135,12 +176,22 @@ class OfflineExport extends Command
             );
 
             Manifest::validate($manifest);
-            Manifest::write($directory, $manifest);
+
+            if ($key === null) {
+                Manifest::write($directory, $manifest);
+            } else {
+                BackupCipher::writeEncryptedFile(
+                    $directory.DIRECTORY_SEPARATOR.BackupCipher::ENCRYPTED_MANIFEST_FILE,
+                    Manifest::encode($manifest, true)."\n",
+                    $key,
+                );
+            }
 
             return [
                 'directory' => $directory,
                 'tables' => $entries,
                 'total_rows' => (int) $manifest['total_rows'],
+                'encrypted' => $key !== null,
             ];
         });
     }
@@ -149,12 +200,39 @@ class OfflineExport extends Command
      * @param  array<string, array<int|string, mixed>>  $indexes
      * @return array{name: string, file: string, rows: int, sha256: string, bytes: int}
      */
-    private function exportTable(string $directory, string $table, array $indexes): array
+    private function exportTable(string $directory, string $table, array $indexes, ?string $key): array
     {
         $types = $this->columnTypes($table);
         $count = (int) DB::table($table)->count();
         $relative = Manifest::tableFile($table);
         $path = $directory.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+
+        if ($key !== null) {
+            $writer = new BackupCipherWriter($path.BackupCipher::ENCRYPTED_SUFFIX, $key);
+
+            try {
+                DB::table($table)->orderBy('id')->chunkById(self::CHUNK_SIZE, function ($rows) use ($table, $types, $indexes, $writer): void {
+                    foreach ($rows as $row) {
+                        $writer->write($this->recordLine($table, $row, $types, $indexes)."\n");
+                    }
+                });
+
+                $sealed = $writer->close();
+            } catch (Throwable $exception) {
+                $writer->abort();
+
+                throw $exception;
+            }
+
+            return [
+                'name' => $table,
+                'file' => $relative,
+                'rows' => $count,
+                'sha256' => $sealed['sha256'],
+                'bytes' => $sealed['bytes'],
+            ];
+        }
+
         $temporary = $path.'.tmp';
         $handle = fopen($temporary, 'wb');
 

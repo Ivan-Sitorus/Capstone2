@@ -26,7 +26,7 @@ abstract class OfflineTestCase extends TestCase
 
     protected string $secondExportDirectory;
 
-    private string $temporaryRoot;
+    protected string $temporaryRoot;
 
     private string $previousDatabase;
 
@@ -53,7 +53,12 @@ abstract class OfflineTestCase extends TestCase
 
         DB::table('app_settings')->update(['schema_version' => Manifest::DEFAULT_SCHEMA_VERSION]);
 
-        $this->artisan('offline:export', ['--output' => $this->exportDirectory])->assertExitCode(0);
+        // P2-08 memakai bundle plaintext agar test format lama tetap menjadi
+        // regression test backward compatibility P7-07.
+        $this->artisan('offline:export', [
+            '--output' => $this->exportDirectory,
+            '--no-encrypt' => true,
+        ])->assertExitCode(0);
     }
 
     protected function tearDown(): void
@@ -77,6 +82,11 @@ abstract class OfflineTestCase extends TestCase
 
         config()->set('database.connections.sqlite.database', $path);
         DB::purge('sqlite');
+    }
+
+    protected function temporaryPath(string $name): string
+    {
+        return $this->temporaryRoot.DIRECTORY_SEPARATOR.$name;
     }
 
     protected function migrateTargetDatabase(): void
@@ -107,7 +117,10 @@ abstract class OfflineTestCase extends TestCase
      */
     protected function exportFromTarget(string $directory): array
     {
-        $this->artisan('offline:export', ['--output' => $directory])->assertExitCode(0);
+        $this->artisan('offline:export', [
+            '--output' => $directory,
+            '--no-encrypt' => true,
+        ])->assertExitCode(0);
 
         return $this->readManifest($directory);
     }

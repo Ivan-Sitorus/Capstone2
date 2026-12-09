@@ -2,12 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Support\BackupCipher;
 use App\Support\Manifest;
 use App\Support\PublicId;
+use FilesystemIterator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use RuntimeException;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -18,6 +23,11 @@ use Throwable;
  * diam-diam mencampur dua dataset. Semua penulisan berada dalam satu
  * transaksi: kegagalan apa pun (checksum, JSONL, referensi, constraint)
  * membatalkan seluruh import.
+ *
+ * Sejak P7-07 bundle terenkripsi (manifest.json.enc + data/*.jsonl.enc)
+ * dideteksi otomatis dan didekripsi dengan libsodium secretstream ke direktori
+ * sementara sebelum validasi/import. Bundle plaintext lama tetap diterima
+ * dengan peringatan. Import berjalan di VPS CLI; Android tidak punya UI import.
  *
  * Identitas memakai `public_id` (atau `cafe_tables.table_number` /
  * `app_settings.key` untuk tabel tanpa public_id). Auto-increment id target
@@ -32,11 +42,12 @@ class OfflineImport extends Command
     private array $resolvedReferences = [];
 
     protected $signature = 'offline:import
-        {directory : Direktori hasil offline:export}
+        {directory : Direktori hasil offline:export (plaintext atau terenkripsi)}
         {--dry-run : Validasi schema, checksum, dan JSONL tanpa menulis}
-        {--mode=restore : Mode import; v1 hanya mendukung restore}';
+        {--mode=restore : Mode import; v1 hanya mendukung restore}
+        {--key-file= : File kunci 32 byte (hex/base64/raw) untuk bundle terenkripsi}';
 
-    protected $description = 'Import manifest + JSONL ke database kosong secara transaksional dan idempoten';
+    protected $description = 'Import manifest + JSONL terenkripsi/plaintext ke database kosong secara transaksional dan idempoten';
 
     public function handle(): int
     {
@@ -51,6 +62,8 @@ class OfflineImport extends Command
         $directory = rtrim(trim($directory), '/\\');
         $mode = $this->option('mode');
         $dryRun = (bool) $this->option('dry-run');
+        $keyFile = $this->option('key-file');
+        $keyFile = is_string($keyFile) && trim($keyFile) !== '' ? trim($keyFile) : null;
 
         if ($mode !== 'restore') {
             $this->error(sprintf(
@@ -61,14 +74,34 @@ class OfflineImport extends Command
             return self::FAILURE;
         }
 
+        $staging = null;
+
         try {
-            $manifest = Manifest::read($directory);
+            if (BackupCipher::isEncryptedDirectory($directory)) {
+                $key = BackupCipher::resolveKey($keyFile, $directory);
+                $staging = $this->decryptBundle($directory, $key);
+                $sourceDirectory = $staging;
+                $this->line('Bundle terenkripsi terdeteksi: secretstream-xchacha20poly1305.');
+            } else {
+                $this->warn(
+                    'PERINGATAN: Bundle TIDAK terenkripsi. Import tetap dilanjutkan untuk kompatibilitas; '
+                    .'untuk backup baru gunakan enkripsi default (tanpa --no-encrypt).'
+                );
+
+                if ($keyFile !== null) {
+                    $this->warn('Bundle plaintext: --key-file diabaikan.');
+                }
+
+                $sourceDirectory = $directory;
+            }
+
+            $manifest = Manifest::read($sourceDirectory);
             Manifest::validate($manifest);
             $this->assertSchemaVersion($manifest);
             $this->assertTablesExist();
 
             // Parse dan verifikasi seluruh file sebelum satu baris pun ditulis.
-            $inspection = Manifest::inspect($directory, $manifest);
+            $inspection = Manifest::inspect($sourceDirectory, $manifest);
 
             if ($dryRun) {
                 $this->assertRestoreTarget($inspection['identities']);
@@ -77,10 +110,10 @@ class OfflineImport extends Command
                 return self::SUCCESS;
             }
 
-            $stats = DB::transaction(function () use ($directory, $manifest, $inspection): array {
+            $stats = DB::transaction(function () use ($sourceDirectory, $manifest, $inspection): array {
                 $this->assertRestoreTarget($inspection['identities']);
 
-                return $this->importTables($directory, $manifest);
+                return $this->importTables($sourceDirectory, $manifest);
             });
 
             $this->reportImported($manifest, $stats);
@@ -90,7 +123,140 @@ class OfflineImport extends Command
             $this->error('offline:import gagal: '.$exception->getMessage());
 
             return self::FAILURE;
+        } finally {
+            if ($staging !== null) {
+                $this->deleteDirectory($staging);
+            }
         }
+    }
+
+    /**
+     * Dekripsi manifest + seluruh file data ke direktori sementara 0700.
+     * Semua autentikasi AEAD selesai sebelum import dimulai, sehingga kunci
+     * salah atau ciphertext yang diubah tidak pernah menulis sebagian baris.
+     */
+    private function decryptBundle(string $directory, #[SensitiveParameter] string $key): string
+    {
+        $temporary = sys_get_temp_dir().DIRECTORY_SEPARATOR.'minepos-restore-'.bin2hex(random_bytes(8));
+
+        if (! mkdir($temporary, 0700, true) && ! is_dir($temporary)) {
+            throw new RuntimeException("Direktori restore sementara tidak dapat dibuat: {$temporary}");
+        }
+
+        try {
+            $manifestPath = $directory.DIRECTORY_SEPARATOR.BackupCipher::ENCRYPTED_MANIFEST_FILE;
+
+            if (! is_file($manifestPath)) {
+                throw new RuntimeException("Manifest terenkripsi tidak ditemukan: {$manifestPath}");
+            }
+
+            $this->writePrivateFile(
+                $temporary.DIRECTORY_SEPARATOR.Manifest::MANIFEST_FILE,
+                BackupCipher::readEncryptedFile($manifestPath, $key),
+            );
+
+            $manifest = Manifest::read($temporary);
+            Manifest::validate($manifest);
+            $this->assertEncryptedLayout($directory, $manifest);
+
+            $dataDirectory = $temporary.DIRECTORY_SEPARATOR.Manifest::DATA_DIRECTORY;
+
+            if (! is_dir($dataDirectory) && ! mkdir($dataDirectory, 0700, true) && ! is_dir($dataDirectory)) {
+                throw new RuntimeException("Direktori data restore tidak dapat dibuat: {$dataDirectory}");
+            }
+
+            foreach ($manifest['tables'] as $entry) {
+                $source = $this->dataPath($directory, $entry['file']).BackupCipher::ENCRYPTED_SUFFIX;
+                $destination = $this->dataPath($temporary, $entry['file']);
+                BackupCipher::decryptFile($source, $destination, $key);
+                @chmod($destination, 0600);
+            }
+
+            return $temporary;
+        } catch (Throwable $exception) {
+            $this->deleteDirectory($temporary);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Bundle terenkripsi hanya boleh memuat manifest.json.enc dan file
+     * data/<tabel>.jsonl.enc; file lain (mis. gambar chart) ditolak.
+     *
+     * @param  array<string, mixed>  $manifest
+     */
+    private function assertEncryptedLayout(string $directory, array $manifest): void
+    {
+        $allowed = [BackupCipher::ENCRYPTED_MANIFEST_FILE => true];
+
+        foreach ($manifest['tables'] as $entry) {
+            $allowed[$entry['file'].BackupCipher::ENCRYPTED_SUFFIX] = true;
+        }
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+        );
+        $prefix = rtrim($directory, '/\\').DIRECTORY_SEPARATOR;
+
+        foreach ($iterator as $file) {
+            if (! $file->isFile()) {
+                continue;
+            }
+
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($prefix)));
+
+            if (! isset($allowed[$relative])) {
+                throw new RuntimeException("File tidak terdaftar di bundle terenkripsi: {$relative}");
+            }
+        }
+
+        foreach (array_keys($allowed) as $relative) {
+            if (! is_file($directory.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative))) {
+                throw new RuntimeException("File bundle terenkripsi hilang: {$relative}");
+            }
+        }
+    }
+
+    private function writePrivateFile(string $path, string $contents): void
+    {
+        $temporary = $path.'.tmp-'.bin2hex(random_bytes(4));
+
+        if (file_put_contents($temporary, $contents) === false) {
+            @unlink($temporary);
+
+            throw new RuntimeException("File restore sementara tidak dapat ditulis: {$temporary}");
+        }
+
+        @chmod($temporary, 0600);
+
+        if (! rename($temporary, $path)) {
+            @unlink($temporary);
+
+            throw new RuntimeException("File restore sementara tidak dapat dipindahkan ke: {$path}");
+        }
+    }
+
+    private function deleteDirectory(string $directory): void
+    {
+        if (! is_dir($directory)) {
+            return;
+        }
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        foreach ($iterator as $item) {
+            if ($item->isDir()) {
+                @rmdir($item->getPathname());
+            } else {
+                @unlink($item->getPathname());
+            }
+        }
+
+        @rmdir($directory);
     }
 
     /**
