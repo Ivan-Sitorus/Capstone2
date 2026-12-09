@@ -39,9 +39,18 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3, sodium
           tools: composer:v2
           coverage: none
+
+      # P7-07 backup encryption tests mark themselves skipped when ext-sodium
+      # is absent. Fail loudly instead of letting a green run hide the gap.
+      - name: Guard sodium extension
+        run: |
+          if ! php -m | grep -qxi 'sodium'; then
+            echo "::error::ext-sodium is missing; P7-07 encryption tests would silently skip."
+            exit 1
+          fi
 
       - name: Cache Composer packages
         uses: actions/cache@v4
@@ -125,9 +134,18 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3, sodium
           tools: composer:v2
           coverage: pcov
+
+      # P7-07 backup encryption tests mark themselves skipped when ext-sodium
+      # is absent. Fail loudly instead of letting a green run hide the gap.
+      - name: Guard sodium extension
+        run: |
+          if ! php -m | grep -qxi 'sodium'; then
+            echo "::error::ext-sodium is missing; P7-07 encryption tests would silently skip."
+            exit 1
+          fi
 
       - name: Cache Composer packages
         uses: actions/cache@v4
@@ -195,9 +213,18 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3, sodium
           tools: composer:v2
           coverage: none
+
+      # P7-07 backup encryption tests mark themselves skipped when ext-sodium
+      # is absent. Fail loudly instead of letting a green run hide the gap.
+      - name: Guard sodium extension
+        run: |
+          if ! php -m | grep -qxi 'sodium'; then
+            echo "::error::ext-sodium is missing; P7-07 encryption tests would silently skip."
+            exit 1
+          fi
 
       - name: Cache Composer packages
         uses: actions/cache@v4
@@ -275,9 +302,18 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3, sodium
           tools: composer:v2
           coverage: none
+
+      # P7-07 backup encryption tests mark themselves skipped when ext-sodium
+      # is absent. Fail loudly instead of letting a green run hide the gap.
+      - name: Guard sodium extension
+        run: |
+          if ! php -m | grep -qxi 'sodium'; then
+            echo "::error::ext-sodium is missing; P7-07 encryption tests would silently skip."
+            exit 1
+          fi
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
@@ -460,9 +496,18 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
-          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, intl, pdo_sqlite, sqlite3, sodium
           tools: composer:v2
           coverage: none
+
+      # P7-07 backup encryption tests mark themselves skipped when ext-sodium
+      # is absent. Fail loudly instead of letting a green run hide the gap.
+      - name: Guard sodium extension
+        run: |
+          if ! php -m | grep -qxi 'sodium'; then
+            echo "::error::ext-sodium is missing; P7-07 encryption tests would silently skip."
+            exit 1
+          fi
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
