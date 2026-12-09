@@ -23,7 +23,11 @@ use Throwable;
  * Transaction: no.
  * Side effects: HTTP POST ke service Python (lewat DataMiningRunner),
  * datamining_runs, cache payload, failed_jobs saat job gagal permanen.
- * Caller: DataMiningRunner (queue `datamining`).
+ *
+ * Sejak P6-13, run baru dieksekusi sinkron oleh DataMiningRunner dan tidak
+ * lagi di-dispatch ke queue. Job ini dipertahankan hanya untuk menguras job
+ * `datamining` yang sudah masuk antrean sebelum deploy P6-13 (misalnya di
+ * VPS); jangan menambah caller dispatch baru.
  *
  * Profil deployment menentukan timeout/tries/backoff. Run yang selesai atau
  * sudah gagal bersifat terminal dan tidak boleh dijalankan ulang oleh job

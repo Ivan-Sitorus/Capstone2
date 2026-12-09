@@ -104,23 +104,12 @@ class FeatureTest extends TestCase
             config(["features.{$flag}" => true]);
         }
 
-        // Vercel only cuts datamining_run now; exports stream synchronously.
-        foreach (['customer_web', 'customer_api', 'qris_proof', 'receipt_whatsapp', 'exports'] as $flag) {
+        // Vercel runs datamining synchronously over HTTP and streams exports.
+        foreach (self::FLAGS as $flag) {
             $this->assertTrue(Feature::enabled($flag), "Flag [{$flag}] harus true di Vercel.");
         }
 
-        foreach (['datamining'] as $flag) {
-            $this->assertFalse(Feature::enabled($flag), "Flag [{$flag}] harus false di Vercel.");
-        }
-
-        $this->assertSame([
-            'customer_web' => true,
-            'customer_api' => true,
-            'qris_proof' => true,
-            'receipt_whatsapp' => true,
-            'datamining' => false,
-            'exports' => true,
-        ], Feature::all());
+        $this->assertSame(array_fill_keys(self::FLAGS, true), Feature::all());
     }
 
     public function test_kill_switch_false_wins_over_enabled_capability(): void

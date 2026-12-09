@@ -64,7 +64,7 @@ class ProfileMatrixTest extends TestCase
                 'qris_proof' => true,
                 'image_upload' => true,
                 'exports' => true,
-                'datamining_run' => false,
+                'datamining_run' => true,
                 'datamining_snapshot' => true,
                 'filament' => true,
                 'queue' => true,

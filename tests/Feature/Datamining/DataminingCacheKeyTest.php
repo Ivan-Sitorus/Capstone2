@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Datamining;
 
-use App\Jobs\RunDataMiningJob;
 use App\Profiles\Profile;
 use App\Services\DataMiningFingerprint;
 use App\Services\DataMiningRunner;
@@ -13,14 +12,16 @@ use Illuminate\Cache\ArrayStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\Feature\Datamining\Fixtures\DataminingPayloadFixtures;
+use Tests\Feature\Datamining\Fixtures\SeedsDataminingOrders;
 use Tests\TestCase;
 
 class DataminingCacheKeyTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsDataminingOrders;
 
     protected function setUp(): void
     {
@@ -273,7 +274,7 @@ class DataminingCacheKeyTest extends TestCase
 
     public function test_two_different_selections_do_not_share_a_cached_payload(): void
     {
-        Queue::fake();
+        $this->seedDataminingOrders();
 
         $runner = app(DataMiningRunner::class);
         $firstSelection = DataminingSelection::fromInput([1], null, 7);
@@ -282,14 +283,18 @@ class DataminingCacheKeyTest extends TestCase
 
         $firstRun = $runner->dispatch('prediction', '2026-01-01', '2026-01-31', $firstSelection);
         $this->assertSame('completed', $firstRun->status);
-        Queue::assertNothingPushed();
 
-        $secondSelection = DataminingSelection::fromInput([2], null, 7);
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => DataminingPayloadFixtures::menuPrediction(),
+        ]));
+
+        $secondSelection = DataminingSelection::none();
         $secondRun = $runner->dispatch('prediction', '2026-01-01', '2026-01-31', $secondSelection);
 
-        $this->assertSame('running', $secondRun->status);
-        $this->assertNull($secondRun->payload);
-        Queue::assertPushed(RunDataMiningJob::class, 1);
+        $this->assertSame('completed', $secondRun->status);
+        $this->assertNotNull($secondRun->payload);
+        Http::assertSentCount(1);
         $this->assertNotSame(
             $firstKey,
             $runner->cacheKey('prediction', '2026-01-01', '2026-01-31', $secondSelection),

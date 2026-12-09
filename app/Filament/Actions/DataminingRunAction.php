@@ -2,6 +2,7 @@
 
 namespace App\Filament\Actions;
 
+use App\Enums\DataminingRunStatus;
 use App\Exceptions\QueryTooLargeException;
 use App\Models\Ingredient;
 use App\Models\Menu;
@@ -12,7 +13,9 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Membangun action "Buat ..." yang sama untuk semua halaman data mining.
@@ -74,6 +77,24 @@ final class DataminingRunAction
             ->icon('heroicon-o-sparkles')
             ->color('primary')
             ->modalHeading($label)
+            ->modalDescription(
+                'Pipeline dijalankan saat ini juga. Biasanya selesai dalam 2–4 detik; '
+                .'jangan tutup halaman sampai hasil muncul.',
+            )
+            ->modalContentFooter(fn (): HtmlString => new HtmlString(
+                '<div wire:loading.delay class="mt-3 flex items-center gap-2 rounded-lg '
+                .'bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700 '
+                .'dark:bg-primary-500/10 dark:text-primary-300">'
+                .\Filament\Support\generate_loading_indicator_html()->toHtml()
+                .'<span>Data mining sedang berjalan… hasil biasanya muncul dalam 2–4 detik.</span>'
+                .'</div>',
+            ))
+            ->modalSubmitAction(fn (Action $action): Action => $action
+                ->label('Jalankan')
+                ->extraAttributes([
+                    'wire:loading.attr' => 'disabled',
+                    'wire:loading.class' => 'opacity-70',
+                ]))
             ->form($fields)
             ->action(function (array $data) use ($type, $selection, $withHorizon): void {
                 try {
@@ -83,12 +104,22 @@ final class DataminingRunAction
                         $withHorizon ? ($data['horizon_days'] ?? null) : null,
                     );
 
-                    app(DataMiningRunner::class)->dispatch(
+                    $run = app(DataMiningRunner::class)->dispatch(
                         $type,
                         $data['date_from'],
                         $data['date_to'],
                         $choice,
                     );
+
+                    if ($run->status === DataminingRunStatus::Failed->value) {
+                        Notification::make()
+                            ->title('Data mining gagal')
+                            ->body($run->error ?: 'Pipeline data mining gagal tanpa pesan error.')
+                            ->danger()
+                            ->send();
+
+                        throw new Halt;
+                    }
                 } catch (QueryTooLargeException|InvalidArgumentException $e) {
                     // Batas rentang/mode/flag/pilihan ditolak sebelum run
                     // diproses; tampilkan pesan dan jangan kirim notifikasi sukses.
@@ -99,9 +130,20 @@ final class DataminingRunAction
                         ->send();
 
                     throw new Halt;
+                } catch (RuntimeException $e) {
+                    // Jaring pengaman: kegagalan runtime apa pun (termasuk
+                    // service tidak terjangkau) tampil sebagai notifikasi,
+                    // bukan halaman 500.
+                    Notification::make()
+                        ->title('Data mining gagal')
+                        ->body($e->getMessage())
+                        ->danger()
+                        ->send();
+
+                    throw new Halt;
                 }
             })
-            ->successNotificationTitle('Data mining dijalankan — hasil akan muncul otomatis.');
+            ->successNotificationTitle('Data mining selesai — hasil sudah diperbarui.');
     }
 
     private static function selectionField(string $selection): Select

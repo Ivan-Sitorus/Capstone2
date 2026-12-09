@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\DataminingRunStatus;
 use App\Exceptions\QueryTooLargeException;
-use App\Jobs\RunDataMiningJob;
 use App\Models\DataminingRun;
 use App\Services\Datamining\DatasetQuery;
 use App\Services\Datamining\MiningClient;
@@ -20,16 +19,16 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Orkestrator pembuatan run data mining: validasi batas, cache, dispatch job,
- * dan kontrak HTTP stateless ke service Python.
+ * Orkestrator pembuatan run data mining: validasi batas, cache, panggilan
+ * HTTP sinkron ke service Python, dan pencatatan hasil.
  *
  * Query dataset dipisah ke DatasetQuery, kontrak HTTP ke MiningClient, dan
  * pencatatan status ke RunRecorder. Kelas ini menjaga urutan orkestrasi dan
- * public API yang dipakai Filament/job.
+ * public API yang dipakai Filament.
  *
- * Transaction: no (create run + cache + queue / HTTP execute).
- * Side effects: datamining_runs, cache data mining, queued RunDataMiningJob.
- * Caller: Filament DataminingRunAction; RunDataMiningJob.
+ * Transaction: no (create run + cache + HTTP execute).
+ * Side effects: datamining_runs, cache data mining, HTTP POST /run.
+ * Caller: Filament DataminingRunAction; legacy RunDataMiningJob (drain only).
  *
  * P4-05 contract: Python is stateless compute. Laravel reads and bounds the
  * dataset, sends it inside the request body, and persists the returned payload
@@ -81,6 +80,16 @@ class DataMiningRunner
         return MiningClient::authHeaders();
     }
 
+    /**
+     * Menjalankan satu pipeline data mining secara sinkron pada request yang
+     * sama. Tidak ada job atau queue: pengguna menunggu hasil HTTP (biasanya
+     * 2-4 detik) dan UI menampilkan status "sedang berjalan" selama itu.
+     *
+     * Kegagalan pipeline sudah dicatat oleh `execute()` sebagai run `failed`
+     * beserta pesan yang bisa ditampilkan; method ini mengembalikan run
+     * tersebut alih-alih melempar exception agar tidak menjadi halaman 500.
+     * Error validasi (flag/mode/rentang) tetap dilempar sebelum run dibuat.
+     */
     public function dispatch(
         string $type,
         ?string $dateFrom = null,
@@ -91,43 +100,69 @@ class DataMiningRunner
 
         $this->assertAllowed($type, $dateFrom, $dateTo);
 
-        $run = $this->recorder->start($type, $dateFrom, $dateTo, $selection);
+        // PHP web production default max_execution_time=30 detik; run sinkron
+        // boleh menunggu HTTP sampai 60 detik. Beri headroom untuk baca
+        // dataset + koneksi + pipeline tanpa mengubah php.ini deployment.
+        // Limit lama dipulihkan agar proses CLI/PHPUnit yang menjalankan test
+        // lain tidak ikut berubah menjadi 90 detik.
+        $previousTimeLimit = ini_get('max_execution_time');
+        @set_time_limit(MiningClient::PIPELINE_TIMEOUT_SECONDS + 30);
 
-        // Fingerprint dihitung sekali dan dipakai ulang oleh job, sehingga key
-        // cache lokal dan key yang dikembalikan Python selalu identik.
-        $cacheKey = $this->cacheKeyObject($type, $dateFrom, $dateTo, $selection);
+        try {
+            $run = $this->recorder->start($type, $dateFrom, $dateTo, $selection);
 
-        $cached = Cache::get($cacheKey->toString());
+            // Fingerprint dihitung sekali dan dipakai ulang oleh pipeline,
+            // sehingga key cache lokal dan key yang dikembalikan Python
+            // selalu identik.
+            $cacheKey = $this->cacheKeyObject($type, $dateFrom, $dateTo, $selection);
 
-        if (is_array($cached)) {
-            // Cache lama bisa berisi payload v1. Hanya payload v2 yang
-            // diadopsi; bentuk lain dibuang tanpa fallback dan run tetap
-            // dikirim ke pipeline.
-            $canonical = DataminingPayload::parse($cached, $type);
+            $cached = Cache::get($cacheKey->toString());
 
-            if ($canonical !== null) {
-                return $this->recorder->adoptCached($run, $canonical);
+            if (is_array($cached)) {
+                // Cache lama bisa berisi payload v1. Hanya payload v2 yang
+                // diadopsi; bentuk lain dibuang tanpa fallback dan run tetap
+                // dikirim ke pipeline.
+                $canonical = DataminingPayload::parse($cached, $type);
+
+                if ($canonical !== null) {
+                    return $this->recorder->adoptCached($run, $canonical);
+                }
+
+                Cache::forget($cacheKey->toString());
             }
 
-            Cache::forget($cacheKey->toString());
+            try {
+                return $this->execute(
+                    $run,
+                    $cacheKey->toString(),
+                    $cacheKey->fingerprint,
+                    $cacheKey->codeVersion,
+                );
+            } catch (QueryTooLargeException $exception) {
+                // Validasi input yang baru terdeteksi saat membaca dataset
+                // tetap dilempar agar Filament menampilkan pesan "tidak dapat
+                // dijalankan"; run sudah ditandai failed oleh execute().
+                throw $exception;
+            } catch (RuntimeException) {
+                // execute() menandai run failed dengan pesan yang sudah
+                // diterjemahkan MiningClient (timeout/koneksi/HTTP).
+                // Kembalikan run terbaru; lapisan Filament yang menampilkan
+                // notifikasi.
+                return $run->refresh();
+            }
+        } finally {
+            if ($previousTimeLimit !== false) {
+                @set_time_limit(max(0, (int) $previousTimeLimit));
+            }
         }
-
-        RunDataMiningJob::dispatch(
-            $run->id,
-            $cacheKey->toString(),
-            $cacheKey->fingerprint,
-            $cacheKey->codeVersion,
-        );
-
-        return $run;
     }
 
     /**
-     * Kontrak job: baca dataset bounded, panggil Python, simpan payload v2.
+     * Kontrak eksekusi: baca dataset bounded, panggil Python, simpan payload v2.
      *
-     * Method ini tidak dipanggil dari `dispatch()` karena eksekusi tetap
-     * berjalan di queue `datamining`; RunDataMiningJob memanggil `execute()`
-     * dengan id run dan cache key yang sudah dimilikinya.
+     * Dipanggil langsung oleh `dispatch()` pada request pengguna. Legacy
+     * RunDataMiningJob juga memanggil method ini untuk menguras job yang
+     * sudah masuk antrean sebelum P6-13; tidak ada dispatch baru ke queue.
      *
      * @throws RuntimeException saat timeout, koneksi gagal, HTTP gagal, atau
      *                          respons bukan payload v2 yang valid.

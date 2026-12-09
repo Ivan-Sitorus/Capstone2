@@ -20,6 +20,37 @@ use Throwable;
 final class MiningClient
 {
     /**
+     * Batas waktu membuka koneksi ke service mining, dalam detik.
+     *
+     * Binding service Vercel berada di region yang sama dengan `web`
+     * (`sin1`) dan health hangat terukur 0,80 s. Lima detik memberi ruang
+     * untuk DNS/TLS dan cold start jaringan tanpa membuat permintaan
+     * menggantung lama saat host benar-benar tidak dapat dijangkau.
+     */
+    public const CONNECT_TIMEOUT_SECONDS = 5;
+
+    /**
+     * Batas waktu total satu pipeline, dalam detik.
+     *
+     * Pengukuran P6-12: association 1,74 s dan Prophet 3,89 s. Enam puluh
+     * detik adalah ~15x pipeline tercepat yang terukur dan tetap memberi
+     * ruang untuk cold start container (health dingin 5,59 s) serta dataset
+     * yang lebih besar, tanpa menahan request pengguna selama 780-900 detik
+     * seperti konfigurasi queue lama.
+     */
+    public const PIPELINE_TIMEOUT_SECONDS = 60;
+
+    /**
+     * Satu percobaan awal + paling banyak satu retry saat koneksi gagal.
+     */
+    private const CONNECTION_ATTEMPTS = 2;
+
+    /**
+     * Jeda singkat sebelum retry agar tidak menjadi retry storm.
+     */
+    private const RETRY_DELAY_MICROSECONDS = 250_000;
+
+    /**
      * Header autentikasi service Python. Kosong bila secret belum diisi;
      * service Python akan menolak permintaan tanpa header tersebut.
      *
@@ -71,10 +102,7 @@ final class MiningClient
      */
     public function send(array $body): array
     {
-        $response = Http::timeout($this->pipelineTimeout())
-            ->acceptJson()
-            ->withHeaders(self::authHeaders())
-            ->post(rtrim((string) config('datamining.url'), '/').'/run', $body);
+        $response = $this->postRun($body);
 
         if ($response->failed()) {
             throw new RuntimeException($this->httpFailureMessage($response));
@@ -98,6 +126,62 @@ final class MiningClient
             'payload' => $data['payload'] ?? null,
             'cache_key' => trim((string) $response->header('X-Datamining-Cache-Key')),
         ];
+    }
+
+    /**
+     * Kirim `POST /run` dengan kebijakan timeout/retry eksplisit.
+     *
+     * Retry hanya berlaku untuk kegagalan koneksi non-timeout (misalnya
+     * koneksi ditolak atau DNS gagal), paling banyak satu kali. Timeout tidak
+     * di-retry supaya satu request pengguna tidak menunggu 2 x 60 detik, dan
+     * respons 4xx/5xx tidak pernah di-retry karena bukan kegagalan koneksi.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    private function postRun(array $body): Response
+    {
+        $url = $this->runUrl();
+        $attempt = 0;
+
+        while (true) {
+            $attempt++;
+
+            try {
+                return Http::connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
+                    ->timeout($this->pipelineTimeout())
+                    ->acceptJson()
+                    ->withHeaders(self::authHeaders())
+                    ->post($url, $body);
+            } catch (ConnectionException $exception) {
+                if ($attempt >= self::CONNECTION_ATTEMPTS || $this->isTimeout($exception)) {
+                    throw $exception;
+                }
+
+                usleep(self::RETRY_DELAY_MICROSECONDS);
+            }
+        }
+    }
+
+    private function runUrl(): string
+    {
+        $base = trim((string) config('datamining.url', ''));
+
+        if ($base === '') {
+            throw new RuntimeException(
+                'DATAMINING_URL belum dikonfigurasi; service data mining tidak dapat dihubungi.',
+            );
+        }
+
+        return rtrim($base, '/').'/run';
+    }
+
+    private function isTimeout(ConnectionException $exception): bool
+    {
+        $message = strtolower($exception->getMessage());
+
+        return str_contains($message, 'timed out')
+            || str_contains($message, 'timeout')
+            || str_contains($message, 'curl error 28');
     }
 
     public function exceptionMessage(Throwable $exception): string
@@ -124,7 +208,13 @@ final class MiningClient
 
     private function pipelineTimeout(): int
     {
-        return max(1, (int) config('datamining.timeout', 900));
+        $configured = (int) config('datamining.timeout', self::PIPELINE_TIMEOUT_SECONDS);
+
+        if ($configured <= 0) {
+            $configured = self::PIPELINE_TIMEOUT_SECONDS;
+        }
+
+        return min(self::PIPELINE_TIMEOUT_SECONDS, $configured);
     }
 
     private function httpFailureMessage(Response $response): string
