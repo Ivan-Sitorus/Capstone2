@@ -1,0 +1,294 @@
+
+Running 7 tests using 1 worker
+
+  ✘  1 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @360 (2.5s)
+  ✘  2 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @768 (2.3s)
+  ✘  3 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @1024 (2.5s)
+  ✘  4 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @360px (1.8s)
+  ✘  5 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @768px (1.7s)
+  ✘  6 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1024px (1.8s)
+  ✘  7 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1440px (1.7s)
+
+
+  1) [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @360 ───
+
+    Error: admin-login @360px threw runtime errors
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "isLoading is not defined",
+    + ]
+
+      77 |     `${name} @${width}px has horizontal overflow (${issues.overflowPx}px)`,
+      78 |   ).toBeLessThanOrEqual(1);
+    > 79 |   expect(issues.pageErrors, `${name} @${width}px threw runtime errors`).toEqual([]);
+         |                                                                         ^
+      80 | }
+      81 |
+      82 | async function runAxe(page: Page, name: string, width: number): Promise<string[]> {
+        at capture (C:\dev\apps\Capstone2\tests\playwright\qa-evidence.spec.ts:79:73)
+        at C:\dev\apps\Capstone2\tests\playwright\qa-evidence.spec.ts:166:7
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-360-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-360-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-360-chromium\error-context.md
+
+  2) [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @768 ───
+
+    Error: admin-login @768px threw runtime errors
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "isLoading is not defined",
+    + ]
+
+      77 |     `${name} @${width}px has horizontal overflow (${issues.overflowPx}px)`,
+      78 |   ).toBeLessThanOrEqual(1);
+    > 79 |   expect(issues.pageErrors, `${name} @${width}px threw runtime errors`).toEqual([]);
+         |                                                                         ^
+      80 | }
+      81 |
+      82 | async function runAxe(page: Page, name: string, width: number): Promise<string[]> {
+        at capture (C:\dev\apps\Capstone2\tests\playwright\qa-evidence.spec.ts:79:73)
+        at C:\dev\apps\Capstone2\tests\playwright\qa-evidence.spec.ts:166:7
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-768-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-768-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-768-chromium\error-context.md
+
+  3) [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @1024 ──
+
+    Error: admin-login @1024px threw runtime errors
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "isLoading is not defined",
+    + ]
+
+      77 |     `${name} @${width}px has horizontal overflow (${issues.overflowPx}px)`,
+      78 |   ).toBeLessThanOrEqual(1);
+    > 79 |   expect(issues.pageErrors, `${name} @${width}px threw runtime errors`).toEqual([]);
+         |                                                                         ^
+      80 | }
+      81 |
+      82 | async function runAxe(page: Page, name: string, width: number): Promise<string[]> {
+        at capture (C:\dev\apps\Capstone2\tests\playwright\qa-evidence.spec.ts:79:73)
+        at C:\dev\apps\Capstone2\tests\playwright\qa-evidence.spec.ts:166:7
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-1024-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-1024-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\qa-evidence-admin-evidence-admin-login-1024-chromium\error-context.md
+
+  4) [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @360px 
+
+    Error: console errors: admin-login @360px
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 13
+
+    - Array []
+    + Array [
+    +   "ReferenceError: isLoading is not defined
+    +     at [Alpine] isProcessing || isLoading || isDisabled (eval at <anonymous> (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:749), <anonymous>:3:48)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:1165
+    +     at Ip (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:21321)
+    +     at Cl.fn (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43190)
+    +     at Cl.run (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:21131)
+    +     at Gh (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:23275)
+    +     at Object.effect (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:49247)
+    +     at Ft (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16228)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16387
+    +     at Ju (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43184)",
+    + ]
+
+      467 |                 expect(violations, `static accessibility smoke: ${scenario.name} @${width}px`).toEqual([]);
+      468 |
+    > 469 |                 expect(consoleErrors, `console errors: ${scenario.name} @${width}px`).toEqual([]);
+          |                                                                                       ^
+      470 |
+      471 |                 const snapshotName = `${scenario.name}-${width}.png`;
+      472 |                 const actual = await page.screenshot({
+        at C:\dev\apps\Capstone2\tests\playwright\visual.spec.ts:469:87
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-360px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-360px-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-360px-chromium\error-context.md
+
+  5) [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @768px 
+
+    Error: console errors: admin-login @768px
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 13
+
+    - Array []
+    + Array [
+    +   "ReferenceError: isLoading is not defined
+    +     at [Alpine] isProcessing || isLoading || isDisabled (eval at <anonymous> (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:749), <anonymous>:3:48)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:1165
+    +     at Ip (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:21321)
+    +     at Cl.fn (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43190)
+    +     at Cl.run (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:21131)
+    +     at Gh (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:23275)
+    +     at Object.effect (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:49247)
+    +     at Ft (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16228)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16387
+    +     at Ju (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43184)",
+    + ]
+
+      467 |                 expect(violations, `static accessibility smoke: ${scenario.name} @${width}px`).toEqual([]);
+      468 |
+    > 469 |                 expect(consoleErrors, `console errors: ${scenario.name} @${width}px`).toEqual([]);
+          |                                                                                       ^
+      470 |
+      471 |                 const snapshotName = `${scenario.name}-${width}.png`;
+      472 |                 const actual = await page.screenshot({
+        at C:\dev\apps\Capstone2\tests\playwright\visual.spec.ts:469:87
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-768px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-768px-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-768px-chromium\error-context.md
+
+  6) [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1024px 
+
+    Error: console errors: admin-login @1024px
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 13
+
+    - Array []
+    + Array [
+    +   "ReferenceError: isLoading is not defined
+    +     at [Alpine] isProcessing || isLoading || isDisabled (eval at <anonymous> (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:749), <anonymous>:3:48)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:1165
+    +     at Ip (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:21321)
+    +     at Cl.fn (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43190)
+    +     at Cl.run (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:21131)
+    +     at Gh (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:23275)
+    +     at Object.effect (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:49247)
+    +     at Ft (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16228)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16387
+    +     at Ju (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43184)",
+    + ]
+
+      467 |                 expect(violations, `static accessibility smoke: ${scenario.name} @${width}px`).toEqual([]);
+      468 |
+    > 469 |                 expect(consoleErrors, `console errors: ${scenario.name} @${width}px`).toEqual([]);
+          |                                                                                       ^
+      470 |
+      471 |                 const snapshotName = `${scenario.name}-${width}.png`;
+      472 |                 const actual = await page.screenshot({
+        at C:\dev\apps\Capstone2\tests\playwright\visual.spec.ts:469:87
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-1024px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-1024px-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-1024px-chromium\error-context.md
+
+  7) [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1440px 
+
+    Error: console errors: admin-login @1440px
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 13
+
+    - Array []
+    + Array [
+    +   "ReferenceError: isLoading is not defined
+    +     at [Alpine] isProcessing || isLoading || isDisabled (eval at <anonymous> (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:749), <anonymous>:3:48)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:1165
+    +     at Ip (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:21321)
+    +     at Cl.fn (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43190)
+    +     at Cl.run (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:21131)
+    +     at Gh (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:23275)
+    +     at Object.effect (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:49247)
+    +     at Ft (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16228)
+    +     at http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:1:16387
+    +     at Ju (http://127.0.0.1:8000/vendor/livewire/livewire.min.js?id=a964a3c8:5:43184)",
+    + ]
+
+      467 |                 expect(violations, `static accessibility smoke: ${scenario.name} @${width}px`).toEqual([]);
+      468 |
+    > 469 |                 expect(consoleErrors, `console errors: ${scenario.name} @${width}px`).toEqual([]);
+          |                                                                                       ^
+      470 |
+      471 |                 const snapshotName = `${scenario.name}-${width}.png`;
+      472 |                 const actual = await page.screenshot({
+        at C:\dev\apps\Capstone2\tests\playwright\visual.spec.ts:469:87
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-1440px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-1440px-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\visual-P8-12-visual-regression-admin-login-1440px-chromium\error-context.md
+
+  7 failed
+    [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @360 ────
+    [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @768 ────
+    [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @1024 ───
+    [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @360px 
+    [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @768px 
+    [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1024px 
+    [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1440px 

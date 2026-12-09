@@ -1,0 +1,8 @@
+
+Running 3 tests using 1 worker
+
+  ✓  1 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @360 (2.5s)
+  ✓  2 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @768 (2.2s)
+  ✓  3 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @1024 (2.1s)
+
+  3 passed (18.2s)
