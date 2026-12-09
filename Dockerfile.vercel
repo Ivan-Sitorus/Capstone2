@@ -51,18 +51,16 @@ COPY . .
 # .dockerignore mengecualikan storage/framework/*, padahal artisan
 # package:discover (post-autoload-dump) butuh cache path yang valid.
 #
-# Jangan pakai --classmap-authoritative: paket minepos/libsql-laravel
-# mendeklarasikan `LibSQLQueryGrammar`/`LibSQLSchemaState` tetapi memintanya
-# dengan kapitalisasi berbeda (`Libsql...`). Classmap bersifat case-sensitive,
-# jadi di filesystem Linux (container) kelas itu tidak ketemu; fallback PSR-4
-# dari autoloader optimized tetap menemukannya karena nama file memakai
-# kapitalisasi yang diminta.
+# a31c002 memperbaiki kapitalisasi paket: file dan kelas kini bernama
+# `LibSQLQueryGrammar`/`LibSQLSchemaState`, sama dengan yang diminta
+# `LibsqlConnection`. Karena itu classmap authoritative aman dipakai lagi
+# (tanpa fallback PSR-4 yang menyembunyikan mismatch berikutnya).
 RUN mkdir -p \
         storage/framework/cache/data \
         storage/framework/sessions \
         storage/framework/views \
         bootstrap/cache \
-    && composer dump-autoload --no-dev --optimize
+    && composer dump-autoload --no-dev --classmap-authoritative
 
 # ── Frontend build (Vite + React) ──────────────────────────────────────
 FROM node:24.22.1-alpine3.24 AS frontend

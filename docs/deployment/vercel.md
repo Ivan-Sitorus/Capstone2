@@ -1,31 +1,35 @@
 # Deployment Vercel (`vercel`)
 
-Status: **SMOKE DEPLOYED WITH TURSO/LIBSQL (2026-12-09) — belum
+Status: **SMOKE DEPLOYED WITH TURSO/LIBSQL (2026-12-09, P6-08) — belum
 production-ready.** Container FrankenPHP berjalan sebagai Vercel Service,
 migrasi dan seed produksi dijalankan sekali dari workstation, `/kasir/login`
-merender UI asli, dan satu order dibuat lewat UI kasir. Data tersimpan di Turso
-Cloud dan diverifikasi setelah cold start. P6-07b memaksa URL https untuk
-profil `vercel` tanpa wildcard proxy. Worker, scheduler, dan layanan mining
-belum ada; gate di §7 masih terbuka.
+merender UI asli, login owner ke Filament `/admin` dan login kasir berhasil
+dengan **`TRUSTED_PROXIES` kosong**, dan satu order dibuat lewat UI kasir
+dengan `order_items.public_id` terisi. Data tersimpan di Turso Cloud dan
+diverifikasi setelah cold start. Worker, scheduler, dan layanan mining belum
+ada; gate di §7 masih terbuka.
 
 | Item | Nilai terukur |
 |---|---|
-| Deployment final | `dpl_VzA4nXTaqTNiSdnJh7guWsq2PVTu` (READY, production) |
+| Deployment final | `dpl_doti2D9mML9uiKHFK1mzhPzDnKUX` (READY, production; P6-08) |
 | URL publik | https://capstone2-p604-smoke.vercel.app |
 | Project Vercel | `capstone2-p604-smoke` (team `niohasts-projects`) |
 | Runtime | Container, 2048 MB, timeout 300 s |
-| Build final | 73,8 s (inspect duration; deploy CLI 60 s) |
-| Percobaan deploy | 125 s (autoload gagal), 105 s (fix autoload), 60 s (final) |
+| Build final | 116,8 s (inspect duration; P6-08, `--classmap-authoritative`) |
+| Percobaan deploy | 125 s (autoload gagal), 105 s (fix autoload), 60 s (P6-07), 116,8 s (P6-08) |
 | Region container | `sin1`, terbukti `X-Vercel-Id: sin1::sin1::...` |
-| `/kasir/login` | 200, HTML 31.071 B, TTFB hangat ~2,2 s |
-| Cold start (scale-to-zero) | TTFB **5,10 s** / total 5,11 s; instance lama stop 11:05:47Z, boot baru 11:06:22Z |
+| `/kasir/login` | 200, HTML 31.072 B, TTFB hangat ~1,0 s (P6-08) |
+| Cold start (scale-to-zero) | P6-07: TTFB **5,10 s**; P6-08: TTFB **5,38 s** / total 5,38 s; instance stop 12:01:34Z, boot baru 12:02:38Z |
+| Login owner | `admin@minepos.com` -> Filament `/admin` dashboard (P6-08) |
 | Login kasir | berhasil dengan user cashier (sesi cookie) |
-| Mutasi uji | order `ORD-091226-0001` / `01M9D7D4JGH3BQBP0GVYZWDMN7` |
+| Mutasi uji | order `ORD-091226-0002` / `01M9DAK7FJEWX8AYST5R24EH06` (P6-08) |
+| `order_items.public_id` | terisi (`01M9DAK7GNTCWQ1TCE62RX1QWE`), 0 NULL (P6-08) |
 | Data | Turso/libSQL remote; bertahan setelah cold start |
 | Upload repo | ~11,9 MB setelah `.vercelignore` (batas 100 MB) |
 
-Bukti mentah ada di `.omo/evidence/P6-07/`. Pengukuran P6-04/P6-05 tetap
-disimpan di `.omo/evidence/P6-04/` dan `.omo/evidence/P6-05/`.
+Bukti mentah ada di `.omo/evidence/P6-08/` (terbaru) dan `.omo/evidence/P6-07/`.
+Pengukuran P6-04/P6-05 tetap disimpan di `.omo/evidence/P6-04/` dan
+`.omo/evidence/P6-05/`.
 
 ## 1. Batas unggah 100 MB
 
@@ -175,6 +179,13 @@ nilai kosong saja, tanpa pemaksaan skema, membuat `route()`/Livewire menghasilka
 memalsukan `X-Forwarded-For` dan melewati rate limit berbasis IP. P6-07b
 menggantinya dengan pemaksaan skema, bukan dengan mempercayai proxy.
 
+P6-08 menghapus `TRUSTED_PROXIES` dari project Vercel (bukan diisi kosong:
+key-nya tidak ada), mendeploy ulang, lalu memverifikasi di Chromium headless:
+`/kasir/login` memuat 11 aset, semuanya `https://` dan HTTP 200; tidak ada
+pelanggaran CSP, tidak ada peringatan mixed content, dan Livewire memanggil
+`https://.../livewire-.../update`. Login owner ke `/admin` dan login kasir juga
+berhasil. Jadi URL https **tidak** lagi bergantung pada proxy.
+
 Trade-off yang eksplisit: dengan `TRUSTED_PROXIES` kosong, `$request->ip()`
 adalah peer langsung (ingress Vercel), bukan IP klien asli dari
 `X-Forwarded-For`. Request tanpa login yang di-throttle per IP (mis. login
@@ -197,8 +208,9 @@ Yang perlu diketahui tentang Vercel:
 - `bootstrap/app.php` hanya membaca daftar eksplisit dari `TRUSTED_PROXIES`;
   nilai kosong berarti tidak ada proxy yang dipercaya.
 
-Status gate: URL https tidak lagi bergantung pada proxy (**LULUS P6-07b**);
-per-client IP untuk rate limit **BELUM** tersedia tanpa CIDR ingress terukur.
+Status gate: URL https tanpa proxy (**LULUS P6-08**, `TRUSTED_PROXIES` tidak
+diset); per-client IP untuk rate limit **BELUM** tersedia tanpa CIDR ingress
+terukur.
 
 ## 5. Environment container
 
@@ -218,7 +230,7 @@ container ini, nilai yang wajib ada:
 | `SESSION_DRIVER` | `cookie` | tidak |
 | `CACHE_STORE` | `array` | tidak |
 | `QUEUE_CONNECTION` | `database` | tidak |
-| `TRUSTED_PROXIES` | kosong (URL https dipaksa profil; jangan wildcard) | tidak |
+| `TRUSTED_PROXIES` | tidak diset/kosong (URL https dipaksa profil; jangan wildcard) | tidak |
 | `LOG_CHANNEL` | `stderr` (log container ke Vercel) | tidak |
 
 `MINEPOS_BACKUP_KEY` tidak diperlukan oleh container web Vercel: kunci itu
@@ -247,20 +259,22 @@ produksi.
 
 | Gate | Status | Catatan |
 |---|---|---|
-| Container + login render | **LULUS (P6-07)** | 200, UI asli, 11 aset https, tanpa error CSP; owner admin login ke `/admin` juga berhasil |
-| Turso/libSQL live | **LULUS (smoke)** | order dibuat lewat UI; data bertahan cold start |
+| Container + login render | **LULUS (P6-08)** | 200, UI asli, 11 aset https, tanpa pelanggaran CSP/mixed content; owner login ke `/admin` dan kasir login berhasil |
+| Turso/libSQL live | **LULUS (smoke, P6-08)** | order `ORD-091226-0002` dibuat lewat UI; data bertahan cold start |
+| `order_items.public_id` dari order UI | **LULUS (P6-08)** | item `01M9DAK7GNTCWQ1TCE62RX1QWE`, 0 NULL (fix `a31c002`) |
+| Autoload `--classmap-authoritative` | **LULUS (P6-08)** | build READY dan runtime 200 setelah flag diaktifkan kembali |
 | Migrasi Turso sekali per rilis | **LULUS** | 29 migrasi, 34 s, `migrations` = 29 |
 | Seed produksi minimal | **LULUS** | `ProductionSeeder` + `SettingSeeder`; demo seeder tidak jalan |
 | Region `sin1` | **LULUS** | `X-Vercel-Id: sin1::sin1::...` |
-| URL https tanpa trusted proxy | **LULUS (P6-07b)** | Profil `vercel` memaksa https; `TRUSTED_PROXIES` kosong |
+| URL https tanpa trusted proxy | **LULUS (P6-08)** | `TRUSTED_PROXIES` dihapus dari project; aset/Livewire https, tanpa CSP |
 | IP klien untuk rate limit per klien | **BELUM** | Tanpa CIDR ingress, `$request->ip()` adalah peer langsung |
 | Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` |
 | Storage S3/R2 | **BELUM** | Filesystem container ephemeral; upload hilang saat restart |
 | Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
-| Upload < 100 MB | **LULUS** | Deploy berhasil; `.vercelignore` ~11,9 MB |
+| Upload < 100 MB | **LULUS** | Deploy P6-08 berhasil; `.vercelignore` ~11,9 MB |
 | Komersial (Hobby) | **BELUM** | Plan Hobby Vercel non-komersial |
 
-### 7.1 Batasan yang diketahui (P6-07)
+### 7.1 Batasan yang diketahui (P6-08)
 
 - **Tidak ada queue worker daemon.** `QUEUE_CONNECTION=database` tetapi tidak
   ada worker; job menumpuk di tabel `jobs` dan tidak pernah diproses. Export,
@@ -277,8 +291,9 @@ produksi.
   otomatis; jangan panggil HTTP/printing/mining/LLM di dalam transaksi dan
   pendekkan transaksi tulis.
 - **Latensi WAN p99.** Compute di `sin1` tetapi database Turso di region lain;
-  setiap request menyeberang WAN. TTFB hangat `/kasir/login` ~2,2 s dan migrasi
-  29 tabel butuh 34 s. p99 di bawah beban belum diukur dan akan lebih buruk.
+  setiap request menyeberang WAN. TTFB hangat `/kasir/login` ~1,0 s pada P6-08
+  (2,2 s pada P6-07) dan migrasi 29 tabel butuh 34 s. p99 di bawah beban belum
+  diukur dan akan lebih buruk.
 - **Hobby non-komersial.** Proyek ini memakai plan Vercel Hobby yang menurut
   ketentuan Vercel hanya untuk penggunaan non-komersial; deployment komersial
   memerlukan plan berbayar.
@@ -295,18 +310,80 @@ produksi.
 - **FFI/teardown.** Satu run `public_ids:verify` mencetak hasil OK lalu
   `Segmentation fault` saat shutdown FFI (run ulang exit 0). `turso/libsql`
   juga mengeluarkan deprecation PHP 8.5. Ini risiko driver yang belum selesai.
-- **`order_items.public_id` NULL dari bulk insert.** Order kasir memakai
-  `OrderItem::insert()` yang melewati event model, sehingga baris item baru
-  mendapat `public_id` NULL. Terukur di P6-07: 1 baris NULL; diperbaiki dengan
-  `php artisan public_ids:backfill` lalu `public_ids:verify` kembali 0 NULL.
-  Aplikasi tidak diubah; ini bug app-code yang perlu diperbaiki di sumbernya.
-- **Autoload case-sensitive.** `minepos/libsql-laravel` meminta
-  `LibsqlQueryGrammar`/`LibsqlSchemaState` dengan kapitalisasi berbeda dari
-  deklarasi kelas; `--classmap-authoritative` membuat container Linux 500.
-  Deploy sekarang memakai autoloader optimized tanpa authoritative (lihat
-  komentar di `Dockerfile.vercel`). Ini bug paket yang belum diperbaiki di
-  sumbernya.
+### 7.2 Yang sudah diperbaiki (P6-08)
+
+- **`order_items.public_id` NULL dari bulk insert.** `a31c002` menambahkan
+  pembuatan `public_id` pada bulk insert order dan receivable. P6-08 membuat
+  order baru lewat UI kasir lalu membaca Turso: order `ORD-091226-0002`
+  memiliki satu item dengan `public_id` `01M9DAK7GNTCWQ1TCE62RX1QWE` dan
+  `count(public_id IS NULL) = 0`. Backfill pasca-order tidak diperlukan lagi.
+- **Autoload case-sensitive.** `a31c002` mengganti nama file/kelas paket menjadi
+  `LibSQLQueryGrammar`/`LibSQLSchemaState`, sama dengan nama yang diminta
+  `LibsqlConnection`. `Dockerfile.vercel` kembali memakai
+  `composer dump-autoload --no-dev --classmap-authoritative`; build P6-08 READY
+  dan runtime 200, jadi classmap authoritative tidak lagi memecahkan container.
+- **Wildcard `TRUSTED_PROXIES`.** Nilai `0.0.0.0/0,::/0` dihapus dari project
+  Vercel pada P6-08. URL https tetap benar karena profil `vercel` memaksa skema;
+  Playwright membuktikan semua aset dan endpoint Livewire https tanpa CSP.
+
+## 8. Verifikasi P6-08 (deploy tanpa wildcard proxy)
+
+Deployment `dpl_doti2D9mML9uiKHFK1mzhPzDnKUX`, build 116,8 s, region `sin1`
+(`X-Vercel-Id: sin1::sin1::...` pada setiap request yang diukur).
+
+### 8.1 `/kasir/login` di Chromium headless
+
+- HTTP **200**, title `MinePOS`, UI asli (input email/password, tombol `Masuk`).
+- **11 aset** (`/build/assets/*`, font, CSS) semuanya `https://` dan HTTP 200.
+- **0** request `http://`, **0** URL aset `http://`, **0** pelanggaran CSP
+  (listener `securitypolicyviolation` dan console), **0** peringatan mixed
+  content, **0** console error. Hanya ada satu warning preload font yang tidak
+  dipakai dalam beberapa detik; itu bukan CSP/mixed content.
+- Artefak: `render-check-login.json`, `kasir-login.png`.
+
+### 8.2 Login owner dan Livewire
+
+- `GET /admin/login` 200; submit `admin@minepos.com` (password dibaca dari file
+  sementara P6-07, tidak dicetak) -> `/admin`, title
+  `Dashboard - MinePOS - Admin`, dashboard termuat.
+- Livewire mengirim `POST https://capstone2-p604-smoke.vercel.app/livewire-e7d0eef9/update`;
+  tidak ada CSP violation, mixed content, console error, page error, atau failed
+  request. Ada dua warning `Livewire: The published Livewire assets are out of
+  date`; aset tetap termuat dan login berhasil (bukan CSP).
+- Login kasir `kasir.p607@minepos.com` -> `/kasir/pesanan-baru` juga berhasil
+  tanpa error CSP.
+- Artefak: `admin-login.json`, `cashier-login.json`, screenshot terkait.
+
+### 8.3 Mutasi order dan `order_items.public_id`
+
+- Order dibuat lewat UI kasir (menu -> BAYAR -> Cash -> nama pelanggan ->
+  Konfirmasi Pembayaran). `POST /kasir/pesanan-baru` -> **302**,
+  `X-Vercel-Id: sin1::sin1::...`; toast `Pesanan berhasil dibuat dan siap
+  diproses`.
+- Record: `order_code` **`ORD-091226-0002`**, `public_id`
+  **`01M9DAK7FJEWX8AYST5R24EH06`**, total Rp15.000, status `pending`.
+- Query Turso lewat driver `libsql` (bukan mock/sqlite lokal):
+  `order_items.public_id` = **`01M9DAK7GNTCWQ1TCE62RX1QWE`** dan
+  `count(public_id IS NULL) = 0` untuk order tersebut. Backfill tidak dipakai.
+- Artefak: `order-created.json`, `order-record.json`, screenshot.
+
+### 8.4 Cold start dan persistensi
+
+| Event | Timestamp / nilai |
+|---|---|
+| Request terakhir sebelum idle (order POST) | `2026-12-09T11:56:35Z` |
+| `FrankenPHP stopped` (scale-to-zero) | `12:01:21Z` - `12:01:41Z` |
+| Request pertama setelah idle (`GET /kasir/login`) | `12:02:33.425Z` |
+| `FrankenPHP started` (instance baru) | `12:02:38.605Z` |
+| Hasil request dingin | HTTP **200**, 31.072 B, **TTFB 5,3766 s**, total **5,3845 s**, `X-Vercel-Id: sin1::sin1::8qmbm-...` |
+| Order baru setelah cold start | `/kasir/pesanan/01M9DAK7FJEWX8AYST5R24EH06` -> **200**, berisi `ORD-091226-0002` dan `P6-08 Cold Start Recheck` |
+| Query Turso setelah cold start | order ditemukan, item `public_id` tetap terisi, `orders_total = 2` |
+
+**Verdict persistensi: PASS.** Order P6-08 dibuat sebelum instance berhenti dan
+tetap terbaca dari instance baru setelah cold start. Artefak:
+`cold-start-timing.txt`, `cold-verify.json`, `runtime-boot-events.txt`,
+`order-record-after-cold.json`.
 
 Dokumen ini **tidak** mengklaim production readiness. Yang terbukti: container
-FrankenPHP + Turso, login kasir, satu order lewat UI, dan persistensi setelah
-cold start pada proyek smoke.
+FrankenPHP + Turso, login owner/kasir, satu order lewat UI dengan `public_id`
+item terisi, dan persistensi setelah cold start pada proyek smoke.
