@@ -29,7 +29,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HEAVY_MODULES = ("pandas", "numpy", "sklearn", "prophet", "mlxtend", "matplotlib")
+HEAVY_MODULES = ("pandas", "numpy", "sklearn", "prophet", "mlxtend")
 
 _CHILD = r"""
 import importlib

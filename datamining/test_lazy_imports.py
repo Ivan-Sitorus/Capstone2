@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HEAVY_MODULES = ("pandas", "numpy", "sklearn", "prophet", "mlxtend", "matplotlib")
+HEAVY_MODULES = ("pandas", "numpy", "sklearn", "prophet", "mlxtend")
 
 _API_PROBE = """
 import json
@@ -96,8 +96,8 @@ class LazyImportTest(unittest.TestCase):
 
     def test_pipeline_modules_do_not_import_their_heavy_dependency(self):
         cases = {
-            "minepos_mining.pipelines.prediction": ("prophet", "sklearn", "matplotlib"),
-            "minepos_mining.pipelines.prediksibaku": ("prophet", "sklearn", "matplotlib"),
+            "minepos_mining.pipelines.prediction": ("prophet", "sklearn"),
+            "minepos_mining.pipelines.prediksibaku": ("prophet", "sklearn"),
             "minepos_mining.pipelines.association": ("mlxtend",),
             "minepos_mining.pipelines.bahanbaku": ("sklearn", "prophet", "mlxtend"),
             "minepos_mining.pipelines.kmeans_utils": ("sklearn",),

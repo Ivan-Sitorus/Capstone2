@@ -1,0 +1,6 @@
+# Test-only dependencies. Runtime pins live in datamining/requirements.txt;
+# install those first (with --no-deps so the matplotlib omission is honoured).
+#   pip install --no-deps -r datamining/requirements.txt
+#   pip install -r datamining/requirements-dev.txt
+pytest==9.2.0
+httpx==0.29.0
