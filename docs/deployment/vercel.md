@@ -1,171 +1,107 @@
 # Deployment Vercel (`vercel`)
 
-Status: **DRAFT / BLOCKED — belum ada deployment, dan blocker sekarang
-terukur.** Vercel tidak diblokir karena belum dicoba, tetapi karena tidak ada
-runtime PHP resmi, tidak ada driver Turso/libSQL yang lolos integritas
-data/transaksi, dan aplikasi single-writer tidak cocok dengan serverless
-multi-instance. Jangan mengaktifkan profil ini di produksi sampai seluruh gate
-di §9 ditutup.
+Status: **SMOKE DEPLOYED + TURSO WIRING PREPARED (2026-12-09) — belum
+production-ready.** Container FrankenPHP sudah terbukti dibangun dan dijalankan
+sebagai Vercel Service, dan `/kasir/login` merespons **200** serta merender UI
+Inertia di Chromium headless. Deploy P6-04 itu memakai **SQLite di disk
+ephemeral**, sehingga data hilang saat scale-to-zero. P6-05 menyiapkan jalur
+Turso/libSQL dan batas unggah yang benar, tetapi **belum ada deploy yang memakai
+Turso**, belum ada worker/scheduler, dan gate produksi di §7 masih terbuka.
 
-Profil ini memakai database Turso/libSQL remote, object storage S3-compatible,
-dan container web FrankenPHP. Filesystem container bersifat ephemeral: tidak
-ada SQLite file, `storage:link`, atau file bisnis di container.
-
-## 1. Blocker saat ini
-
-**Runtime.** Tidak ada runtime PHP resmi di Vercel (runtime resmi: Node, Bun,
-Python, Rust, Go, Ruby, Wasm, Edge, Container). Runtime komunitas `vercel-php`
-sudah **archived** dan tidak didukung Vercel; opsi resmi satu-satunya adalah
-Container runtime yang masih **Beta**.
-
-**Driver Turso/libSQL.** Semua kandidat gagal pada pengujian yang dapat
-diulang. Angka dan reproduksi ada di `.omo/evidence/P6-02b/` dan
-`.omo/evidence/P6-02c/`.
-
-**Model writer.** Aplikasi dirancang satu writer (SQLite `BEGIN IMMEDIATE`,
-lock stok/order, retry `SQLITE_BUSY`); Vercel menjalankan banyak instance
-serverless tanpa koordinasi writer.
-
-| Blocker | Bukti terukur | Pemilik |
-|---|---|---|
-| Tidak ada runtime PHP resmi | Runtime resmi Vercel tanpa PHP; `vercel-php` **archived**; Container runtime **Beta** | DevOps/P6 |
-| Driver native libSQL merusak data | Spike P6-02b: TEXT berbentuk base64 (`dGVzdDEyMw==`) menjadi 5 byte biner; `BEGIN IMMEDIATE` diabaikan; `DB::statement()` mengembalikan `false` padahal statement sukses | DB Engineer/G1 |
-| Paket resmi tidak mendukung repo ini | `turso/libsql-laravel` membatasi `illuminate/database` ke major 11 atau 12; repo ini Laravel 13, jadi paket tidak dapat dipasang | DB Engineer/G1 |
-| Fork komunitas L13 rusak | `Ben52/libsql-laravel`: crash `0xC0000005` pada string `"0"` dan `""`; teks non-ASCII (`café`, `日本語`, `🚀`) disimpan sebagai BLOB; JSON-shaped TEXT di-auto-decode. Patch CharBox hanya memperbaiki `"0"`/`""`, bukan non-ASCII/JSON | DB Engineer/G1 |
-| HTTP driver belum aman | `mis3085/turso-laravel` v2.0.1 memakai predikat `ctype_print` yang sama: non-ASCII menjadi BLOB; transaksi tersebar di beberapa request HTTP dan semantik `BEGIN IMMEDIATE`-nya belum terbukti | DB Engineer/G1 |
-| Single-writer vs serverless | Desain aplikasi satu writer; Vercel multi-instance tanpa lock koordinasi | Tech Lead/DB |
-| Contract suite Turso belum pernah PASS | `phpunit.turso.xml` tidak dijalankan karena tidak ada driver yang layak diuji | P1-14/P9-05 |
-| Adapter S3/R2 belum terpasang | `config/filesystems.php` sudah memetakan disk logis, tetapi `league/flysystem-aws-s3-v3` belum menjadi dependency | P4-08/P6 |
-| Image Vercel belum SQLite/libSQL-only | `Dockerfile.vercel` masih memasang driver SQL legacy dan default `SESSION_DRIVER=database`/`CACHE_STORE=database` | P6 |
-| `vercel.json` belum punya daemon | Hanya service `web` dan `mining`; tidak ada worker/scheduler | P6 |
-| Template env Vercel masih lama | `.env.vercel.example` masih memuat konfigurasi pra-modernisasi dan tidak boleh dipakai | P6-09 |
-| Tidak ada project/token Vercel | Tidak ada kredensial di repo | DevOps |
-
-Tidak ada workaround yang diizinkan memakai driver di atas. Driver yang gagal
-pada TEXT non-ASCII, JSON, `"0"`/`""`, atau `BEGIN IMMEDIATE` akan merusak data
-POS; itu bukan kompromi yang boleh diambil. Container runtime (Beta) juga belum
-diuji dengan driver mana pun.
-
-`.env.vercel.example` **bukan** dokumen dan tidak diubah oleh P9-01. Koreksi
-template itu adalah pekerjaan P6-09. Sampai selesai, jangan menyalin file
-tersebut ke Vercel.
-
-## 2. Topologi target
-
-```text
-Client → Vercel router/WAF
-   ├── service `web` (container FrankenPHP, Dockerfile.vercel)
-   │     ├── Turso/libSQL remote
-   │     ├── S3/R2: media, private, exports
-   │     ├── cookie session
-   │     ├── array cache per request
-   │     └── tabel jobs + rate_limits di Turso
-   ├── Daemon `worker`    → queue:work default,exports,datamining
-   ├── Daemon `scheduler` → schedule:work
-   ├── Vercel Cron harian (fallback/komplementer)
-   └── service `mining` (FastAPI stateless, binding DATAMINING_URL)
-```
-
-Vercel Daemons adalah **public beta**: production only, tanpa autoscale,
-instance fixed, storage ephemeral, dan tunduk pada kuota plan. Preview dan
-`vercel dev` tidak menjalankan daemon.
-
-## 3. Database dan storage
-
-| Komponen | Target |
+| Item | Nilai terukur |
 |---|---|
-| Database | Turso/libSQL remote, `DB_CONNECTION=libsql` |
-| `TURSO_DATABASE_URL` | `libsql://<database>-<org>.turso.io` |
-| `TURSO_AUTH_TOKEN` | secret, rotasi berkala |
-| Session | `cookie`, terenkripsi, `Secure`, `HttpOnly`, `SameSite=Lax` |
-| Cache | `array` per request |
-| Queue | `database` (tabel `jobs` di Turso) |
-| Rate limit | `rate_limits` di Turso (`RATE_LIMIT_STORE=database`) |
-| Media publik | bucket S3-compatible (AWS S3/Cloudflare R2), CDN opsional |
-| Private (QRIS) | bucket privat + signed URL 5–15 menit |
-| Export | bucket privat + signed URL; worker menulis ke S3 |
-| Disk lokal | **tidak dipakai** untuk data bisnis |
+| Deployment smoke | `dpl_92SwHZywRUSexiUDYw2By7C6G3yy` (READY, production) |
+| URL publik | https://capstone2-p604-smoke.vercel.app |
+| Runtime | Container, 2048 MB, timeout 300 s |
+| Build | 4 m 02 s (pertama sukses), 6 m 44 s (forced rebuild) |
+| Ukuran image | 275.391.275 byte (~275,4 MB) |
+| Region container | `iad1` (default, belum di-pin saat P6-04) |
+| Titik masuk request | `sin1` (`X-Vercel-Id: sin1::iad1::...`) |
+| `/kasir/login` | 200, HTML 31.072 B, median 0,776 s dari Indonesia (n=5) |
+| Cold start idle | 3,518 s total (TTFB 3,406 s), termasuk boot + migrasi SQLite |
+| Data | SQLite per instance, hilang saat scale-to-zero |
+| Upload repo langsung | gagal: `nativephp/` ~1,4 GB melewati batas 100 MB Vercel |
 
-Vercel Blob tidak dipakai.
-Object storage harus S3-compatible (AWS S3 atau Cloudflare R2); adapter
-`league/flysystem-aws-s3-v3` wajib ditambahkan sebelum upload/export aktif.
+Bukti mentah ada di `.omo/evidence/P6-04/`; pengukuran P6-05 ada di
+`.omo/evidence/P6-05/`.
 
-Chart data mining adalah **spec JSON data-only** di `datamining_runs.payload`
-(`payload_schema_version` 2), bukan file gambar. Tidak ada disk `datamining`.
+## 1. Batas unggah 100 MB
 
-## 4. Environment target
+Vercel mengunggah worktree sebelum membangun image, dan `.gitignore` tidak
+menentukan isi unggahan. Deploy P6-04 yang berhasil memakai snapshot sementara
+~18 MB karena `nativephp/` tidak tercakup `.vercelignore`.
 
-| Variable | Nilai target | Rahasia |
-|---|---|---|
-| `APP_ENV` | `production` | tidak |
-| `APP_DEBUG` | `false` | tidak |
-| `APP_PROFILE` | `vercel` | tidak |
-| `APP_KEY` | hasil `php artisan key:generate --show` | ya |
-| `APP_URL` | `https://<project>.vercel.app` | tidak |
-| `DB_CONNECTION` | `libsql` | tidak |
-| `TURSO_DATABASE_URL` | `libsql://...` | ya |
-| `TURSO_AUTH_TOKEN` | token | ya |
-| `SESSION_DRIVER` | `cookie` | tidak |
-| `SESSION_ENCRYPT` | `true` | tidak |
-| `SESSION_SECURE_COOKIE` | `true` | tidak |
-| `CACHE_STORE` | `array` | tidak |
-| `QUEUE_CONNECTION` | `database` | tidak |
-| `DB_QUEUE_RETRY_AFTER` | `1900` | tidak |
-| `RATE_LIMIT_STORE` | `database` | tidak |
-| `FILESYSTEM_DISK` | `s3` | tidak |
-| `EXPORT_DISK` | `s3` | tidak |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | kredensial bucket | ya |
-| `R2_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` | tidak |
-| `R2_MEDIA_BUCKET` / `R2_PRIVATE_BUCKET` / `R2_EXPORTS_BUCKET` | nama bucket | tidak |
-| `R2_USE_PATH_STYLE_ENDPOINT` | `true` untuk R2 | tidak |
-| `DATAMINING_URL` | diinjeksi service binding `web` | tidak |
-| `DATAMINING_API_KEY` | secret shared | ya |
-| `LOG_CHANNEL` / `LOG_LEVEL` | `stderr` / `warning` | tidak |
+`.vercelignore` sekarang mengecualikan artefak lokal yang besar. Ukuran yang
+diukur pada worktree ini (bukan proyeksi):
 
-Jangan set `DATAMINING_URL` manual bila binding service `mining` aktif. Daemon
-worker tidak mewarisi binding milik service `web`; daemon harus diberi binding
-sendiri ke service `mining`.
+| Path | Ukuran lokal | Status |
+|---|---:|---|
+| `nativephp/` | 1.409 MB | diabaikan |
+| `.omo/` | 518 MB | diabaikan |
+| `vendor/` | 346 MB | diabaikan (dipasang di image) |
+| `node_modules/` | 277 MB | diabaikan (dipasang di image) |
+| `tugas-erp-iot*` | ~78 MB | diabaikan |
+| `graphify-out/` | 43,5 MB | diabaikan |
+| `tests/` | 9,6 MB | diabaikan |
+| `storage/logs/` | 4,5 MB | diabaikan |
+| `public/build/` | 1,5 MB | diabaikan (dibangun di stage frontend) |
+| `docs/` | 1,0 MB | diabaikan (tidak dibaca runtime) |
 
-## 5. Capability dan flag
+**Estimasi unggahan setelah `.vercelignore`: 11,88 MB (11,33 MiB), 821 file.**
+Itu jauh di bawah batas 100 MB dan tetap menyertakan semua input yang dibaca
+`Dockerfile.vercel`: `app/`, `bootstrap/`, `config/`, `database/`, `lang/`,
+`packages/`, `patches/`, `public/`, `resources/`, `routes/`, `tools/`,
+`composer.json`, `composer.lock`, `package.json`, `package-lock.json`,
+`vite.config.js`, `Caddyfile`, dan `docker/vercel-entrypoint.sh`.
 
-`config/profiles.php` saat ini menetapkan:
+`docs/` tetap diabaikan karena tidak ada route atau kode runtime yang
+membacanya; dokumentasi hidup di repo, bukan di image.
 
-| Capability | Vercel | Catatan |
-|---|---|---|
-| `customer_web`, `customer_api`, `receipt` | true | permukaan pelanggan aktif |
-| `qris_proof`, `image_upload` | true | tetapi storage harus S3/R2 |
-| `exports` | **false** | tunggu daemon + storage adapter |
-| `datamining_run` | **false** | tunggu gate G6 |
-| `datamining_snapshot` | true | read-only |
-| `filament`, `queue`, `scheduler`, `auth` | true | panel penuh |
-| `admin_lite` | false | tidak dipakai di server |
+## 2. Turso/libSQL
 
-Enam kill switch di `config/features.php`: `customer_web`, `customer_api`,
-`qris_proof`, `receipt_whatsapp`, `datamining`, `exports`. Flag hanya dapat
-mematikan fitur yang diizinkan capability; flag tidak boleh menyalakan
-`exports`/`datamining_run` bila capability-nya false.
+Driver `libsql` sudah ada di `config/database.php`; aplikasi tidak diubah.
+Entrypoint `docker/vercel-entrypoint.sh` menentukan koneksi dari environment:
 
-Jangan mengaktifkan export atau run mining di Vercel sebelum:
-- daemon worker/scheduler tersedia dan diuji di production;
-- adapter S3/R2 terpasang dan upload/download diuji;
-- queue `exports` dan `datamining` benar-benar dikonsumsi.
+- `TURSO_DATABASE_URL` terisi -> `DB_CONNECTION=libsql` (remote Turso);
+- `TURSO_DATABASE_URL` kosong -> `DB_CONNECTION=sqlite` (fallback ephemeral).
 
-## 6. Migrasi dan deploy
+`TURSO_AUTH_TOKEN` dibaca oleh koneksi `libsql` sebagai password. Jangan
+menaruh token di image atau repo; isi sebagai secret project Vercel.
 
-Migrasi dijalankan dari CI/workstation yang dapat menjangkau Turso, bukan dari
-request Vercel:
+### Migrasi: satu langkah rilis, bukan container start
+
+**Pilihan: migrasi dijalankan sekali per rilis dari CI/workstation, bukan dari
+entrypoint container.** Alasannya:
+
+- Turso adalah satu database remote yang dipakai bersama semua instance.
+- Vercel dapat menyalakan beberapa instance container secara bersamaan saat
+  trafik naik atau setelah scale-to-zero.
+- Migrator Laravel tidak memiliki lock lintas-proses. Dua instance yang
+  menjalankan `migrate --force` bersamaan dapat menabrak migrasi yang sama dan
+  membuat container gagal boot.
+- Panduan resmi Vercel untuk Laravel + Docker juga menyarankan migrasi sebagai
+  langkah rilis terpisah dan melarang migrasi saat container start karena
+  alasan yang sama.
+
+Perintah rilis (jalankan dari CI/workstation yang bisa menjangkau Turso, dengan
+PHP 8.5 dan FFI aktif seperti image):
 
 ```bash
 export DB_CONNECTION=libsql
-export TURSO_DATABASE_URL='libsql://...'
-export TURSO_AUTH_TOKEN='...'
+export TURSO_DATABASE_URL='libsql://<database>-<organization>.turso.io'
+export TURSO_AUTH_TOKEN='<token>'
 
 php artisan migrate --force --no-interaction
 php artisan migrate:status
-php artisan db:doctor
 ```
 
-Seed produksi:
+Entrypoint hanya menjalankan `php artisan migrate --force` untuk fallback
+SQLite, karena setiap instance memiliki file SQLite sendiri sehingga tidak ada
+penulis bersama yang balapan. Untuk `libsql`, entrypoint menulis log
+`skipping startup migrations` dan langsung menjalankan FrankenPHP. Dengan
+begitu tidak ada migrasi yang berjalan dua kali pada satu rilis.
+
+Seed produksi tetap langkah rilis terpisah:
 
 ```bash
 read -r -s MINE_OWNER_PASSWORD
@@ -174,85 +110,114 @@ MINE_OWNER_PASSWORD="$MINE_OWNER_PASSWORD" \
 unset MINE_OWNER_PASSWORD
 ```
 
-Deploy target (setelah gate):
+## 3. Region dan latensi
 
-1. `vercel deploy --prod` (atau pipeline setara).
-2. Pastikan config/route/view cache dibangun saat container start.
-3. Smoke: login admin/kasir, order, struk, piutang, upload gambar, QRIS proof,
-   satu export, satu mining (bila diaktifkan).
-4. Catat hasil di evidence; jangan menulis PASS tanpa artefak.
-
-Rollback:
-
-- Promote deployment sebelumnya di Vercel.
-- Restore branch/PITR Turso. Rollback kode tidak mengembalikan data.
-- Migrasi expand-only; jangan `migrate:rollback` di produksi.
-
-## 7. Daemon dan cron
-
-Target `vercel.json` (belum diterapkan; bentuk field diverifikasi P0-06 dan
-tetap `[PERLU VERIFIKASI: DevOps, G6]`):
+Schema `vercel.json` **tidak mendukung `regions` di dalam objek service**
+(objek service hanya menerima `root`, `runtime`, `entrypoint`, `bindings`,
+`functions`, dan kunci routing/build; `additionalProperties` ditolak). Region
+diatur di level proyek melalui `regions`:
 
 ```json
-"daemons": {
-  "worker": {
-    "root": ".",
-    "entrypoint": "Dockerfile.vercel",
-    "instances": {"sin1": 1},
-    "command": ["php", "artisan", "queue:work", "--queue=default,exports,datamining", "--sleep=3", "--tries=1", "--timeout=1800"],
-    "bindings": [
-      {"type": "service", "service": "mining", "env": "DATAMINING_URL"}
-    ],
-    "terminationGracePeriodSeconds": 60
-  },
-  "scheduler": {
-    "root": ".",
-    "entrypoint": "Dockerfile.vercel",
-    "instances": {"sin1": 1},
-    "command": ["php", "artisan", "schedule:work"],
-    "terminationGracePeriodSeconds": 30
-  }
-}
+"regions": ["sin1"]
 ```
 
-Rencana:
+Itu sudah ditambahkan di `vercel.json`. Pada P6-04 container berjalan di
+`iad1` karena tidak ada `regions`. Pengukuran dari Indonesia menunjukkan
+request masuk lewat edge `sin1` tetapi dieksekusi di `iad1`, sehingga ada
+lompatan WAN Indonesia -> Singapura -> US East. Setelah `sin1` dipakai untuk
+compute, jalur itu hilang; efeknya **belum diverifikasi** karena P6-05 tidak
+melakukan deploy.
 
-| Plan | Daemon |
-|---|---|
-| Pro (default) | Dua daemon selalu-on (worker + scheduler) |
-| Hobby (pilot) | Satu daemon 1 GiB dengan Supervisor menjalankan `queue:work` + `schedule:work`, konservatif ≤9 hari |
+Bila `regions` di `vercel.json` tidak dihormati untuk container service,
+setel manual di dashboard: **Project Settings -> Functions -> Function
+Regions -> Singapore (`sin1`)** lalu redeploy. Verifikasi dengan
+`vercel inspect <deployment> --json` atau header `X-Vercel-Id`
+(`sin1::sin1::...`).
 
-Hobby juga dibatasi 420 GB-hours + 5 Active CPU-hours/bulan; daemon berhenti
-saat kuota habis. Jangan mengandalkan Vercel Cron per menit di Hobby (hanya
-sekali/hari); per-minute membutuhkan Pro. Angka plan wajib diverifikasi di
-dashboard Vercel.
+## 4. Proxy dan URL HTTPS
 
-## 8. Batasan yang harus diuji sebelum go-live
+P6-04 membuktikan halaman hanya merender saat Laravel memercayai
+`X-Forwarded-Proto` dari Vercel: tanpa itu HTML tetap 200 tetapi aset
+dihasilkan sebagai `http://` dan CSP memblokirnya. Smoke itu memakai
+`TRUSTED_PROXIES=0.0.0.0/0,::/0`; nilai itu **hanya boleh untuk proyek smoke
+yang dapat dibuang**, bukan produksi.
 
-- Ukuran cookie session: Filament/Livewire dengan cookie session harus diuji
-  untuk login admin, pagination, dan update Livewire.
-- Cold start dan durasi request; pekerjaan > 5 detik masuk queue.
-- Body upload dan batas request Vercel.
-- Koneksi Turso: latensi, reconnect, dan batas koneksi/kuota.
-- WAF/rate limit platform sebagai lapisan tambahan, bukan pengganti
-  `rate_limits` aplikasi.
-- Daemon hanya production; preview tidak membuktikan worker/scheduler.
-- Rollback Turso branch/PITR dan migrasi expand-only.
-- `APP_KEY` rotasi akan menginvalidasi cookie/session.
+Yang perlu diketahui tentang Vercel:
 
-## 9. Status gate
+- Vercel menimpa `X-Forwarded-For` dan `X-Forwarded-Proto` di edge, sehingga
+  klien tidak bisa menyelipkan header palsu lewat ingress normal.
+- Vercel **tidak mempublikasikan CIDR ingress/proxy container** dan tidak
+  menyediakan fixed inbound IP. Static IP Vercel hanya untuk egress.
+- Container hanya dapat dicapai lewat ingress privat Vercel; tidak ada port
+  publik langsung ke container.
 
-| Gate | Status | Blocker |
+Karena itu `TRUSTED_PROXIES` harus diisi dengan **CIDR ingress yang terukur dan
+sempit** (satu `/32` atau range kecil), bukan `0.0.0.0/0`, `::/0`, atau `*`.
+Nilai ini harus diukur pada deploy pertama lalu dipin di project environment;
+jangan menebak dari daftar IP CDN publik. `APP_URL` harus persis URL produksi
+(termasuk skema `https://`, tanpa trailing slash). `bootstrap/app.php` hanya
+membaca daftar eksplisit dari `TRUSTED_PROXIES`; nilai kosong berarti tidak ada
+proxy yang dipercaya.
+
+Sampai CIDR itu diisi, deploy akan berperilaku seperti P6-04 sebelum
+perbaikan: halaman 200 tetapi blank karena aset `http://` diblokir CSP.
+
+## 5. Environment container
+
+`.env.vercel.example` adalah template profil `vercel` (kontrak P6-09). Untuk
+container ini, nilai yang wajib ada:
+
+| Variable | Nilai | Rahasia |
 |---|---|---|
-| Runtime PHP Vercel | **BLOCKED** | tidak ada runtime PHP resmi; `vercel-php` arsip; Container runtime Beta |
-| G1 spike driver libSQL/Turso | **BLOCKED (terukur)** | native ext: base64 TEXT rusak, `BEGIN IMMEDIATE` diabaikan, `DB::statement()` false; paket resmi: butuh `illuminate/database` 11–12; fork L13: crash `"0"`/`""`, non-ASCII BLOB, JSON auto-decode; HTTP: non-ASCII BLOB, transaksi belum terbukti |
-| Turso contract suite | **BLOCKED** | tidak ada driver kandidat yang lolos; `phpunit.turso.xml` belum dijalankan |
-| Model writer | **BLOCKED** | single-writer vs multi-instance serverless |
-| Storage S3/R2 adapter | **BLOCKED** | `league/flysystem-aws-s3-v3` belum ada |
-| `vercel.json` daemon | **BELUM** | schema/kuota belum diverifikasi |
-| P6-02 deploy preview/production | **BLOCKED** | project/token Vercel |
-| `.env.vercel.example` | **STALE** | P6-09 |
-| Deploy live | **TIDAK ADA** | belum ada kredensial |
+| `APP_ENV` | `production` | tidak |
+| `APP_KEY` | hasil `php artisan key:generate --show`, stabil antar-deploy | ya |
+| `APP_URL` | `https://<project>.vercel.app` atau domain produksi | tidak |
+| `APP_PROFILE` | `vercel` | tidak |
+| `DB_CONNECTION` | `libsql` | tidak |
+| `TURSO_DATABASE_URL` | `libsql://...` | ya |
+| `TURSO_AUTH_TOKEN` | token Turso | ya |
+| `SESSION_DRIVER` | `cookie` | tidak |
+| `CACHE_STORE` | `array` | tidak |
+| `QUEUE_CONNECTION` | `database` | tidak |
+| `TRUSTED_PROXIES` | CIDR ingress Vercel yang terukur | tidak |
 
-Dokumen ini tidak mengklaim ada deployment Vercel, instance Turso, bucket
-S3/R2, daemon, atau smoke live.
+`MINEPOS_BACKUP_KEY` tidak diperlukan oleh container web Vercel: kunci itu
+dipakai oleh ekspor backup offline di profil Android, bukan oleh request web.
+R2/S3 dan variabel data mining tetap ada di template untuk target profil penuh,
+tetapi belum diuji dan belum menjadi syarat boot container ini.
+
+## 6. Urutan deploy (setelah kredensial tersedia)
+
+1. Buat/link project Vercel dan pasang environment dari
+   `.env.vercel.example` sebagai secret project (jangan commit nilainya).
+2. Jalankan migrasi Turso sekali dari CI/workstation (§2).
+3. `npx vercel deploy --prod` dari worktree. `.vercelignore` sekarang menjaga
+   unggahan tetap ~11,9 MB.
+4. Ukur dan pin `TRUSTED_PROXIES` dari ingress container, lalu redeploy bila
+   nilainya berubah.
+5. Verifikasi `/kasir/login` merender (bukan hanya 200), login admin/kasir,
+   satu order, satu mutasi, dan cek `X-Vercel-Id` menunjukkan `sin1`.
+6. Catat hasil di `.omo/evidence/`; jangan menulis PASS tanpa artefak.
+
+Rollback: promote deployment sebelumnya di Vercel, lalu restore branch/PITR
+Turso bila perlu. Migrasi harus expand-only; jangan `migrate:rollback` di
+produksi.
+
+## 7. Gate yang masih terbuka
+
+| Gate | Status | Catatan |
+|---|---|---|
+| Container + login render | **LULUS (smoke P6-04)** | SQLite ephemeral, `iad1`, blanket proxy smoke |
+| Turso/libSQL live | **BELUM** | Wiring repo siap; belum ada deploy/credential |
+| Migrasi Turso sekali per rilis | **SIAP (belum dijalankan)** | Langkah rilis §2; entrypoint tidak migrasi `libsql` |
+| Region `sin1` | **SIAP (belum diverifikasi)** | Top-level `regions`; fallback dashboard |
+| `TRUSTED_PROXIES` sempit | **BELUM** | Harus diukur dan dipin; jangan wildcard |
+| Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` |
+| Storage S3/R2 | **BELUM** | `league/flysystem-aws-s3-v3` belum terpasang |
+| Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
+| Upload < 100 MB | **SIAP** | Estimasi 11,88 MB setelah `.vercelignore` |
+
+Dokumen ini tidak mengklaim deployment produksi, instance Turso, bucket
+S3/R2, worker, atau scheduler. Yang terbukti baru container FrankenPHP dan
+halaman login dengan SQLite ephemeral; Turso dan region `sin1` masih menunggu
+deploy ber-kredensial.

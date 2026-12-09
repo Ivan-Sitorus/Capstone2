@@ -1,40 +1,88 @@
-# Ignored by Vercel
-.git
-.github
-.gitattributes
-.gitignore
-.gitkeep
-skripsi
-tests
-test-results
-k6
-datamining
-docker
-docs
-scripts
-.opencode
-.omo
-.vscode
-.projectlatestver
-node_modules
-vendor
-*.png
-*.yml
-*.md
-*.deb
-CLAUDE.md
-FILAMENT_V4_UPGRADE_PREP.md
-sudo-commands.md
-supervisord.log
-components.json
-vitest.config.js
-vitest.setup.js
+# Vercel upload ignore list (gitignore syntax).
+#
+# Vercel uploads the worktree before it builds the container image. Keep this
+# list tight so a normal `vercel deploy` stays well below the 100 MB upload
+# limit while retaining every input Dockerfile.vercel needs.
+#
+# Leading `/` anchors a pattern to the repository root; without it the pattern
+# would also match same-named directories deep inside `public/` or `resources/`.
+# Measured size of the remaining upload is in .omo/evidence/P6-05/summary.md.
+
+# VCS, editor, and local agent state
+/.git
+/.github
+/.gitattributes
+/.gitignore
+/.vercel
+/.vscode
+/.opencode
+/.claude
+/.omo
+/.projectlatestver
+
+# Secrets and local environment files (Vercel injects project variables)
+/.env
+/.env.*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Installed dependencies and native mobile artefacts (rebuilt/not used here)
+/node_modules
+/vendor
+/nativephp
+/nativephp.lock
+
+# Frontend build output (rebuilt in the Docker frontend stage)
+/public/build
+*.map
+
+# Local runtime state (the image creates its own writable directories)
+/bootstrap/cache
+/storage/logs
+/storage/framework
+/storage/backups
+/storage/inertia-devtools
+/storage/app/public
+/storage/app/private
+/supervisord.log
+*.log
+
+# Tests, test output, and local screenshots
+/tests
+/k6
+/test-results
+/.phpunit.result.cache
+/.phpunit.cache
+phpunit*.xml
 playwright.config.ts
-phpunit.xml
-.phpunit.result.cache
-template-skripsi.docx
-contoh-skripsi.md
-Dockerfile
-docker-compose.yml
-.dockerignore
-README.md
+vitest.config.*
+vitest.setup.*
+
+# Documentation and thesis material (not read by the runtime)
+/docs
+*.md
+/skripsi
+/template-skripsi.docx
+/contoh-skripsi.md
+/CLAUDE.md
+/FILAMENT_V4_UPGRADE_PREP.md
+/sudo-commands.md
+
+# Local scratch directories and large untracked artefacts
+/datamining
+/graphify-out
+/render2
+/tugas-erp-iot*
+/x
+/NUL
+
+# Non-runtime deployment files (Dockerfile.vercel and vercel.json stay)
+/Dockerfile
+/docker-compose*
+/.dockerignore
+/scripts
+/components.json
+*.yml
+*.deb
+/README.md

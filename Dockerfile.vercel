@@ -82,44 +82,22 @@ COPY --from=dependencies --chown=www-data:www-data /app /app
 COPY --from=frontend /app/public/build ./public/build
 COPY --chown=www-data:www-data Caddyfile /etc/frankenphp/Caddyfile
 
+COPY --chown=www-data:www-data docker/vercel-entrypoint.sh /usr/local/bin/vercel-entrypoint.sh
+
 RUN mkdir -p \
         storage/framework/cache \
         storage/framework/sessions \
         storage/framework/views \
         bootstrap/cache \
+    && chmod +x /usr/local/bin/vercel-entrypoint.sh \
     && chown -R www-data:www-data storage bootstrap/cache \
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
-    && chown -R www-data:www-data /config/caddy /data/caddy \
-    && printf '%s\n' \
-        '#!/bin/sh' \
-        'set -e' \
-        '' \
-        '# APP_KEY is a deployment secret: never baked into the image.' \
-        'if [ -z "${APP_KEY:-}" ]; then' \
-        '    echo "APP_KEY is required; set it in the Vercel project environment." >&2' \
-        '    exit 1' \
-        'fi' \
-        '' \
-        '# Smoke profile only: SQLite lives on the ephemeral container disk.' \
-        '# For Turso/libSQL the database is remote; disable startup migrations.' \
-        'if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ] && [ "${RUN_MIGRATIONS:-true}" = "true" ]; then' \
-        '    db_path="${DB_DATABASE:-/app/database/database.sqlite}"' \
-        '    case "$db_path" in' \
-        '        /*) ;;' \
-        '        *) db_path="/app/$db_path" ;;' \
-        '    esac' \
-        '    mkdir -p "$(dirname "$db_path")"' \
-        '    touch "$db_path"' \
-        '    php artisan migrate --force --no-interaction' \
-        'fi' \
-        '' \
-        'exec frankenphp run --config /etc/frankenphp/Caddyfile' \
-        > /usr/local/bin/vercel-entrypoint.sh \
-    && chmod +x /usr/local/bin/vercel-entrypoint.sh
+    && chown -R www-data:www-data /config/caddy /data/caddy
 
 # Default runtime values; Vercel project variables override them at runtime.
-# This smoke profile uses SQLite on ephemeral disk. Session state is a cookie
-# and cache is per-request, matching the `vercel` profile contract.
+# The entrypoint resolves DB_CONNECTION: TURSO_DATABASE_URL present => libsql,
+# otherwise the local SQLite fallback below. Session state is a cookie and
+# cache is per-request, matching the `vercel` profile contract.
 ENV PORT=80 \
     APP_ENV=production \
     APP_PROFILE=vercel \
