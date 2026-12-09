@@ -146,7 +146,11 @@ class AdminPanelProvider extends PanelProvider
                 }
 
                 Route::get('/exports/{reportExport}/download', ExportDownloadController::class)
-                    ->middleware(['signed', 'profile.capability:exports'])
+                    // Tanda tangan relatif: Vercel meneruskan request https
+                    // sebagai http ke container karena TRUSTED_PROXIES kosong,
+                    // sehingga validasi absolut (skema+host) selalu gagal.
+                    // Path, query, dan expiry tetap ditandatangani.
+                    ->middleware(['signed:relative', 'profile.capability:exports'])
                     ->name('exports.download');
             })
             ->middleware([

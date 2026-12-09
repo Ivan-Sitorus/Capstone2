@@ -185,6 +185,32 @@ class ExportDownloadTest extends TestCase
         Storage::disk('exports')->assertMissing('penjualan_old.xlsx');
     }
 
+    public function test_download_url_is_relative_so_an_https_to_http_hop_keeps_the_signature_valid(): void
+    {
+        // Profil vercel memaksa URL https, tetapi container tanpa trusted
+        // proxy melihat request sebagai http. URL relatif menandatangani path
+        // dan query saja, sehingga perbedaan skema/host tidak membatalkannya.
+        $admin = $this->admin();
+        $this->ingredient();
+        $export = $this->pendingExport($admin);
+
+        URL::forceScheme('https');
+        $relative = $this->signedUrl($export);
+
+        $this->assertStringStartsWith('/admin/exports/', $relative);
+        $this->assertStringNotContainsString('://', $relative);
+
+        $response = $this->actingAs($admin, 'admin')->get($relative);
+
+        $response->assertOk()->assertDownload('pemakaian-bahan-baku_2026-01-01_2026-01-31.xlsx');
+        $response->streamedContent();
+
+        $export->refresh();
+
+        $this->assertSame(ReportExportStatus::Completed, $export->status);
+        $this->assertNull($export->path);
+    }
+
     private function admin(): User
     {
         return User::factory()->create([
@@ -221,6 +247,7 @@ class ExportDownloadTest extends TestCase
             'filament.admin.exports.download',
             now()->addMinutes(10),
             ['reportExport' => $export->getRouteKey()],
+            absolute: false,
         );
     }
 

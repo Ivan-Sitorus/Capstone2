@@ -77,6 +77,7 @@ class AndroidExportCutTest extends TestCase
             'filament.admin.exports.download',
             now()->addMinutes(10),
             ['reportExport' => $publicId],
+            absolute: false,
         );
 
         $this->assertStringContainsString('signature=', $signedUrl);
@@ -147,6 +148,7 @@ class AndroidExportCutTest extends TestCase
             'filament.admin.exports.download',
             now()->addMinutes(10),
             ['reportExport' => $export->public_id],
+            absolute: false,
         );
 
         $this->actingAs($admin, 'admin')

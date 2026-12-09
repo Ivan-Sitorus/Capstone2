@@ -45,6 +45,11 @@ class ReportExportService
     /**
      * URL unduhan bertanda tangan untuk ekspor yang sudah selesai.
      *
+     * Tanda tangan dibuat relatif (`absolute: false`) karena profil vercel
+     * memaksa URL https tetapi container tanpa trusted proxy melihat request
+     * sebagai http; signature absolut akan ditolak middleware `signed`.
+     * Path, query, dan expiry tetap ditandatangani.
+     *
      * `null` berarti halaman tidak boleh menampilkan tautan unduh: baris lama
      * yang berkasnya sudah kedaluwarsa tidak dapat diunduh lagi. Ekspor
      * sinkron (tanpa path) tetap dapat diunduh dengan membuat ulang laporan.
@@ -73,6 +78,7 @@ class ReportExportService
             // Route ini di-bind oleh `public_id` (HasPublicId); memakai primary
             // key numerik akan menghasilkan URL bertanda tangan yang 404.
             ['reportExport' => $export->getRouteKey()],
+            absolute: false,
         );
     }
 }

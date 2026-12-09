@@ -593,6 +593,7 @@ class ExportStreamingTest extends TestCase
             'filament.admin.exports.download',
             now()->addMinutes(10),
             ['reportExport' => $export->getRouteKey()],
+            absolute: false,
         );
     }
 

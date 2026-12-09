@@ -66,6 +66,7 @@ class ReportExportPublicIdTest extends TestCase
             'filament.admin.exports.download',
             now()->addMinutes(30),
             ['reportExport' => $export->id],
+            absolute: false,
         );
 
         $this->get($numericSignedUrl)->assertNotFound();
