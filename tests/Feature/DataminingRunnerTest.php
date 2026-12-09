@@ -25,18 +25,36 @@ class DataminingRunnerTest extends TestCase
         return DataminingPayloadFixtures::menuPrediction();
     }
 
-    public function test_dispatch_enqueues_background_job_and_keeps_run_running(): void
+    public function test_dispatch_runs_synchronously_over_http_and_completes_run(): void
     {
         Queue::fake();
         Cache::flush();
+        $this->seedDataminingOrders();
+
+        $payload = $this->payload();
+
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => $payload,
+        ]));
 
         $runner = app(DataMiningRunner::class);
         $run = $runner->dispatch('prediction', '2026-01-01', '2026-01-31');
 
-        $this->assertSame('running', $run->status);
-        Queue::assertPushed(RunDataMiningJob::class, function (RunDataMiningJob $job) use ($run): bool {
-            return $job->runId === $run->id
-                && str_starts_with($job->cacheKey, 'datamining:prediction:2026-01-01:2026-01-31:');
+        $this->assertSame('completed', $run->status);
+        $this->assertNull($run->error);
+        $this->assertEquals(DataminingPayload::normalize($payload, 'prediction'), $run->payload);
+
+        Queue::assertNothingPushed();
+        Http::assertSent(function ($request): bool {
+            $body = json_decode($request->body(), true);
+
+            return str_ends_with($request->url(), '/run')
+                && $body['type'] === 'prediction'
+                && $body['date_from'] === '2026-01-01'
+                && $body['date_to'] === '2026-01-31'
+                && $body['dataset']['schema_version'] === DataMiningRunner::DATASET_SCHEMA_VERSION
+                && $body['dataset']['rows'] !== [];
         });
     }
 
@@ -161,12 +179,25 @@ class DataminingRunnerTest extends TestCase
     {
         Queue::fake();
         Cache::flush();
+        $this->seedDataminingOrders();
         config(['features.prophet' => false]);
+
+        $payload = $this->payload();
+
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => $payload,
+        ]));
 
         $run = app(DataMiningRunner::class)->dispatch('prediction', '2026-01-01', '2026-01-31');
 
-        $this->assertSame('running', $run->status);
-        Queue::assertPushed(RunDataMiningJob::class);
+        $this->assertSame('completed', $run->status);
+        $this->assertNull($run->error);
+        $this->assertEquals(DataminingPayload::normalize($payload, 'prediction'), $run->payload);
+
+        Queue::assertNothingPushed();
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/run')
+            && json_decode($request->body(), true)['type'] === 'prediction');
     }
 
     public function test_conserve_mode_rejects_heavy_datamining(): void

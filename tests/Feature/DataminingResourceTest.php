@@ -9,17 +9,21 @@ use App\Filament\Resources\PrediksiMenuResource\Pages\ListPrediksiMenu;
 use App\Filament\Resources\PrediksiMenuResource\Pages\ViewPrediksiMenu;
 use App\Filament\Widgets\PredictionBacktestWidget;
 use App\Filament\Widgets\PredictionsPerDayWidget;
-use App\Jobs\RunDataMiningJob;
 use App\Models\DataminingRun;
 use App\Models\Ingredient;
 use App\Models\Menu;
+use App\Models\MenuIngredient;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\User;
 use App\Support\DataminingPayload;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\Feature\Admin\Datamining\Fixtures\DataminingWidgetFixtures;
+use Tests\Feature\Datamining\Fixtures\DataminingPayloadFixtures;
 use Tests\TestCase;
 
 class DataminingResourceTest extends TestCase
@@ -106,6 +110,65 @@ class DataminingResourceTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
     }
 
+    /**
+     * Dataset minimal untuk menu yang dipilih agar run sinkron punya baris
+     * pesanan pada rentang 2026-01-01..2026-01-31.
+     *
+     * @param  list<int>  $menuIds
+     */
+    private function seedCompletedOrderForMenus(array $menuIds): void
+    {
+        $order = Order::factory()->completed()->create([
+            'created_at' => '2026-01-15 10:00:00',
+            'updated_at' => '2026-01-15 10:00:00',
+        ]);
+
+        foreach ($menuIds as $menuId) {
+            OrderItem::create([
+                'order_id' => $order->id,
+                'menu_id' => $menuId,
+                'quantity' => 2,
+                'unit_price' => 20000,
+                'cost_price' => 8000,
+                'subtotal' => 40000,
+            ]);
+        }
+    }
+
+    /**
+     * Dataset minimal untuk bahan baku yang dipilih: satu menu memakai
+     * bahan-bahan tersebut dan satu pesanan selesai memuat menu itu.
+     *
+     * @param  list<int>  $ingredientIds
+     */
+    private function seedCompletedOrderForIngredients(array $ingredientIds): void
+    {
+        $menu = Menu::factory()->create();
+
+        foreach ($ingredientIds as $ingredientId) {
+            MenuIngredient::create([
+                'menu_id' => $menu->id,
+                'ingredient_id' => $ingredientId,
+                'quantity_used' => 10,
+                'unit' => 'ml',
+            ]);
+        }
+
+        $order = Order::factory()->completed()->create([
+            'created_at' => '2026-01-15 10:00:00',
+            'updated_at' => '2026-01-15 10:00:00',
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order->id,
+            'menu_id' => $menu->id,
+            'quantity' => 2,
+            'unit_price' => 20000,
+            'cost_price' => 8000,
+            'subtotal' => 40000,
+        ]);
+    }
+
     public function test_list_page_renders_run_history(): void
     {
         $this->actingAsAdmin();
@@ -167,9 +230,14 @@ class DataminingResourceTest extends TestCase
     public function test_prediction_action_forwards_menu_selection_and_horizon(): void
     {
         Queue::fake();
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => DataminingPayloadFixtures::menuPrediction(),
+        ]));
         $this->actingAsAdmin();
 
         $menuIds = Menu::factory()->count(3)->create()->pluck('id')->all();
+        $this->seedCompletedOrderForMenus([$menuIds[2], $menuIds[0]]);
 
         Livewire::test(ListPrediksiMenu::class)
             ->callAction('jalankan', data: [
@@ -181,21 +249,33 @@ class DataminingResourceTest extends TestCase
             ->assertHasNoFormErrors();
 
         $run = DataminingRun::query()->where('type', 'prediction')->latest('id')->firstOrFail();
-        $sortedIds = [$menuIds[2], $menuIds[0]];
-        sort($sortedIds);
 
+        $this->assertSame('completed', $run->status);
+        $this->assertNull($run->error);
         $this->assertSame([$menuIds[2], $menuIds[0]], $run->parameters['menu_ids']);
         $this->assertSame(7, $run->parameters['horizon_days']);
+        $this->assertEquals(
+            DataminingPayload::normalize(DataminingPayloadFixtures::menuPrediction(), 'prediction'),
+            $run->payload,
+        );
 
-        Queue::assertPushed(RunDataMiningJob::class, function (RunDataMiningJob $job) use ($sortedIds): bool {
-            return str_contains($job->cacheKey, 'menus='.implode(',', $sortedIds))
-                && str_contains($job->cacheKey, 'days=7');
+        Queue::assertNothingPushed();
+        Http::assertSent(function ($request) use ($menuIds): bool {
+            $body = json_decode($request->body(), true);
+
+            return str_ends_with($request->url(), '/run')
+                && $body['menu_ids'] === [$menuIds[2], $menuIds[0]]
+                && $body['horizon_days'] === 7;
         });
     }
 
     public function test_ingredient_prediction_action_forwards_ingredient_selection(): void
     {
         Queue::fake();
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => DataminingPayloadFixtures::ingredientPrediction(),
+        ]));
         $this->actingAsAdmin();
 
         $ingredientIds = Ingredient::factory()
@@ -203,6 +283,7 @@ class DataminingResourceTest extends TestCase
             ->create(['batch_mode' => 'fefo'])
             ->pluck('id')
             ->all();
+        $this->seedCompletedOrderForIngredients([$ingredientIds[1], $ingredientIds[0]]);
 
         Livewire::test(ListPrediksiBahanBaku::class)
             ->callAction('jalankan', data: [
@@ -218,15 +299,22 @@ class DataminingResourceTest extends TestCase
             ->latest('id')
             ->firstOrFail();
 
-        $sortedIds = [$ingredientIds[1], $ingredientIds[0]];
-        sort($sortedIds);
-
+        $this->assertSame('completed', $run->status);
+        $this->assertNull($run->error);
         $this->assertSame([$ingredientIds[1], $ingredientIds[0]], $run->parameters['ingredient_ids']);
         $this->assertSame(1, $run->parameters['horizon_days']);
+        $this->assertEquals(
+            DataminingPayload::normalize(DataminingPayloadFixtures::ingredientPrediction(), 'prediction-bahan-baku'),
+            $run->payload,
+        );
 
-        Queue::assertPushed(RunDataMiningJob::class, function (RunDataMiningJob $job) use ($sortedIds): bool {
-            return str_contains($job->cacheKey, 'ingredients='.implode(',', $sortedIds))
-                && str_contains($job->cacheKey, 'days=1');
+        Queue::assertNothingPushed();
+        Http::assertSent(function ($request) use ($ingredientIds): bool {
+            $body = json_decode($request->body(), true);
+
+            return str_ends_with($request->url(), '/run')
+                && $body['ingredient_ids'] === [$ingredientIds[1], $ingredientIds[0]]
+                && $body['horizon_days'] === 1;
         });
     }
 

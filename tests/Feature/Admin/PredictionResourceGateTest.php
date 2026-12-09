@@ -57,7 +57,7 @@ class PredictionResourceGateTest extends TestCase
     {
         return [
             'vps allows datamining_run' => ['vps', true],
-            'vercel cuts datamining_run' => ['vercel', false],
+            'vercel allows datamining_run' => ['vercel', true],
             'android cuts datamining_run' => ['android', false],
         ];
     }

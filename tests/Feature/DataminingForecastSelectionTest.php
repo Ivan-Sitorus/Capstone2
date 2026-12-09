@@ -144,6 +144,14 @@ class DataminingForecastSelectionTest extends TestCase
     {
         Queue::fake();
         Cache::flush();
+        $this->seedDataminingOrders();
+
+        $payload = $this->payload();
+
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => $payload,
+        ]));
 
         $runner = $this->runner();
         $run = $runner->dispatch(
@@ -153,15 +161,22 @@ class DataminingForecastSelectionTest extends TestCase
             DataminingSelection::fromInput(['3', '1', '3'], null, '7'),
         );
 
+        $this->assertSame('completed', $run->status);
         $this->assertSame([3, 1], $run->parameters['menu_ids']);
         $this->assertSame([], $run->parameters['ingredient_ids']);
         $this->assertSame(7, $run->parameters['horizon_days']);
+        $this->assertEquals(DataminingPayload::normalize($payload, 'prediction'), $run->payload);
 
-        Queue::assertPushed(RunDataMiningJob::class, function (RunDataMiningJob $job): bool {
-            return str_contains($job->cacheKey, 'menus=1,3')
-                && str_contains($job->cacheKey, 'days=7')
-                && $job->fingerprint === 'fp'
-                && $job->codeVersion === '3a';
+        Queue::assertNothingPushed();
+        Http::assertSent(function ($request): bool {
+            $body = json_decode($request->body(), true);
+
+            return str_ends_with($request->url(), '/run')
+                && $body['menu_ids'] === [3, 1]
+                && $body['ingredient_ids'] === []
+                && $body['horizon_days'] === 7
+                && $body['fingerprint'] === 'fp'
+                && $body['code_version'] === '3a';
         });
     }
 
@@ -169,6 +184,12 @@ class DataminingForecastSelectionTest extends TestCase
     {
         Queue::fake();
         Cache::flush();
+        $this->seedDataminingOrders();
+
+        Http::fake(fn () => Http::response([
+            'status' => 'ok',
+            'payload' => $this->payload('Menu baru'),
+        ]));
 
         $runner = $this->runner();
         $firstChoice = DataminingSelection::fromInput([1, 2], null, 7);
@@ -179,13 +200,20 @@ class DataminingForecastSelectionTest extends TestCase
         $this->assertSame('completed', $firstRun->status);
         $this->assertSame('Menu lama', $firstRun->payload['tables']['predictions'][0]['nama_menu']);
         Queue::assertNothingPushed();
+        Http::assertNothingSent();
 
-        $secondChoice = DataminingSelection::fromInput([3], null, 7);
+        $secondChoice = DataminingSelection::fromInput([1], null, 7);
         $secondRun = $runner->dispatch('prediction', '2026-01-01', '2026-01-31', $secondChoice);
 
-        $this->assertSame('running', $secondRun->status);
-        $this->assertNull($secondRun->payload);
-        Queue::assertPushed(RunDataMiningJob::class, 1);
+        $this->assertSame('completed', $secondRun->status);
+        $this->assertSame('Menu baru', $secondRun->payload['tables']['predictions'][0]['nama_menu']);
+        Queue::assertNothingPushed();
+        Http::assertSent(function ($request): bool {
+            $body = json_decode($request->body(), true);
+
+            return str_ends_with($request->url(), '/run')
+                && $body['menu_ids'] === [1];
+        });
         $this->assertNotSame(
             $firstKey,
             $runner->cacheKey('prediction', '2026-01-01', '2026-01-31', $secondChoice),
