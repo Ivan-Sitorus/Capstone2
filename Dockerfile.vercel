@@ -5,11 +5,20 @@
 # Konteks: CVE-2026-109618/109619 (php2shell) — butuh PHP >= 8.5.12.
 
 # ── Base: FrankenPHP v1.13.3 + PHP 8.5.12 + ekstensi yang dibutuhkan ───
+#
+# Runtime ini SQLite/libSQL-only: tidak ada driver PostgreSQL/MySQL dan tidak
+# ada imagick (pemrosesan gambar memakai GD). FFI wajib ada dan di-enable di
+# web SAPI supaya turso/libsql dapat memuat liblibsql.so.
 FROM dunglas/frankenphp:1.13.3-php8.5.12-bookworm AS base
 
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    && install-php-extensions pdo_pgsql pgsql pdo_mysql pdo_sqlite sqlite3 gd bcmath zip intl exif pcntl imagick \
-    && printf '%s\n' 'memory_limit=256M' > "$PHP_INI_DIR/conf.d/99-pos.ini"
+    && install-php-extensions pdo_sqlite sqlite3 gd bcmath zip intl exif pcntl ffi \
+    && printf '%s\n' 'memory_limit=256M' 'ffi.enable=true' > "$PHP_INI_DIR/conf.d/99-pos.ini"
+
+# Build-time artisan (package:discover, filament:upgrade) membutuhkan profil
+# eksplisit; production tidak boleh jatuh ke default diam-diam.
+ENV APP_ENV=production \
+    APP_PROFILE=vercel
 
 WORKDIR /app
 
@@ -19,8 +28,17 @@ FROM base AS dependencies
 
 COPY --from=composer:2.9.8 /usr/bin/composer /usr/bin/composer
 
+# Path repository `packages/libsql-laravel` dan file patch adalah input
+# `composer install`, jadi harus ada sebelum dependency di-resolve.
 COPY composer.json composer.lock ./
-RUN composer install \
+COPY packages ./packages
+COPY patches ./patches
+COPY tools/turso/patches ./tools/turso/patches
+
+# cweagans/composer-patches menerapkan patch lewat package event (tetap jalan
+# dengan --no-scripts). allow-plugins dan composer-exit-on-patch-failure sudah
+# di-set di composer.json; patch yang gagal akan menggagalkan build.
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install \
     --no-dev \
     --no-interaction \
     --no-progress \
@@ -71,23 +89,52 @@ RUN mkdir -p \
         bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
-    && chown -R www-data:www-data /config/caddy /data/caddy
+    && chown -R www-data:www-data /config/caddy /data/caddy \
+    && printf '%s\n' \
+        '#!/bin/sh' \
+        'set -e' \
+        '' \
+        '# APP_KEY is a deployment secret: never baked into the image.' \
+        'if [ -z "${APP_KEY:-}" ]; then' \
+        '    echo "APP_KEY is required; set it in the Vercel project environment." >&2' \
+        '    exit 1' \
+        'fi' \
+        '' \
+        '# Smoke profile only: SQLite lives on the ephemeral container disk.' \
+        '# For Turso/libSQL the database is remote; disable startup migrations.' \
+        'if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ] && [ "${RUN_MIGRATIONS:-true}" = "true" ]; then' \
+        '    db_path="${DB_DATABASE:-/app/database/database.sqlite}"' \
+        '    case "$db_path" in' \
+        '        /*) ;;' \
+        '        *) db_path="/app/$db_path" ;;' \
+        '    esac' \
+        '    mkdir -p "$(dirname "$db_path")"' \
+        '    touch "$db_path"' \
+        '    php artisan migrate --force --no-interaction' \
+        'fi' \
+        '' \
+        'exec frankenphp run --config /etc/frankenphp/Caddyfile' \
+        > /usr/local/bin/vercel-entrypoint.sh \
+    && chmod +x /usr/local/bin/vercel-entrypoint.sh
 
 # Default runtime values; Vercel project variables override them at runtime.
-# Cache/queue live in the database (TiDB) so the web service and the queue
-# daemon share state. `array`/`sync` are per-instance and would lose queued
-# data-mining jobs on cold start — see docs/deployment/tidb-vercel.md.
+# This smoke profile uses SQLite on ephemeral disk. Session state is a cookie
+# and cache is per-request, matching the `vercel` profile contract.
 ENV PORT=80 \
     APP_ENV=production \
+    APP_PROFILE=vercel \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
-    CACHE_STORE=database \
-    SESSION_DRIVER=database \
+    DB_CONNECTION=sqlite \
+    DB_DATABASE=/app/database/database.sqlite \
+    CACHE_STORE=array \
+    SESSION_DRIVER=cookie \
     QUEUE_CONNECTION=database \
+    RUN_MIGRATIONS=true \
     FILESYSTEM_DISK=local
 
 USER www-data
 
 EXPOSE 80
 
-CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
+ENTRYPOINT ["/usr/local/bin/vercel-entrypoint.sh"]

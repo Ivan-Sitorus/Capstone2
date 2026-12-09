@@ -4,20 +4,7 @@
     "web": {
       "root": ".",
       "runtime": "container",
-      "entrypoint": "Dockerfile.vercel",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "mining",
-          "format": "url",
-          "env": "DATAMINING_URL"
-        }
-      ]
-    },
-    "mining": {
-      "root": "datamining/",
-      "framework": "fastapi",
-      "entrypoint": "api:app"
+      "entrypoint": "Dockerfile.vercel"
     }
   },
   "rewrites": [
