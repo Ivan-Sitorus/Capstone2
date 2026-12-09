@@ -29,6 +29,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -78,6 +79,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->forceHttpsUrlsOnVercel();
+
         Route::bind('orderCode', function (string $value): Order {
             return Order::where('order_code', $value)->firstOrFail();
         });
@@ -115,5 +118,32 @@ class AppServiceProvider extends ServiceProvider
 
         // Filter tabel memakai dropdown kustom yang konsisten dengan select form.
         SelectFilter::configureUsing(fn (SelectFilter $filter): SelectFilter => $filter->native(false));
+    }
+
+    /**
+     * Vercel mengakhiri TLS di edge lalu meneruskan request ke container lewat
+     * HTTP privat. Tanpa mempercayai proxy, Laravel melihat request sebagai
+     * http, sehingga route()/Livewire menghasilkan URL http yang diblokir CSP.
+     *
+     * Skema https dipaksa di sini, bukan dengan mengisi TRUSTED_PROXIES
+     * wildcard: mempercayai semua peer membuat klien dapat memalsukan
+     * X-Forwarded-For dan melewati rate limit berbasis IP. Profil lain tidak
+     * menjalankan blok ini, jadi perilaku local/vps/android tetap sama.
+     */
+    private function forceHttpsUrlsOnVercel(): void
+    {
+        if (! $this->app->make(ProfileManager::class)->isVercel()) {
+            return;
+        }
+
+        URL::forceScheme('https');
+
+        // Root eksplisit membuat URL tidak bergantung pada header Host yang
+        // diteruskan proxy. APP_URL profil vercel wajib URL produksi https.
+        $appUrl = config('app.url');
+
+        if (is_string($appUrl) && $appUrl !== '') {
+            URL::forceRootUrl($appUrl);
+        }
     }
 }

@@ -4,8 +4,9 @@ Status: **SMOKE DEPLOYED WITH TURSO/LIBSQL (2026-12-09) — belum
 production-ready.** Container FrankenPHP berjalan sebagai Vercel Service,
 migrasi dan seed produksi dijalankan sekali dari workstation, `/kasir/login`
 merender UI asli, dan satu order dibuat lewat UI kasir. Data tersimpan di Turso
-Cloud dan diverifikasi setelah cold start. Worker, scheduler, layanan mining,
-dan CIDR proxy produksi belum ada; gate di §7 masih terbuka.
+Cloud dan diverifikasi setelah cold start. P6-07b memaksa URL https untuk
+profil `vercel` tanpa wildcard proxy. Worker, scheduler, dan layanan mining
+belum ada; gate di §7 masih terbuka.
 
 | Item | Nilai terukur |
 |---|---|
@@ -151,20 +152,37 @@ Regions -> Singapore (`sin1`)** lalu redeploy. Verifikasi dengan
 
 ## 4. Proxy dan URL HTTPS
 
-`TRUSTED_PROXIES` kosong **tidak cukup** untuk deployment ini. P6-07 menguji
-nilai kosong: `/kasir/login` tetap 200 dan aset Vite dimuat https karena
-`ASSET_URL`, tetapi URL absolut yang dibuat `route()`/Livewire memakai skema
-request (`http://`). Akibatnya form login kasir mengirim POST ke
-`http://.../kasir/login` dan diblokir CSP `connect-src`, sedangkan panel
-Filament memuat `livewire.min.js` lewat `http://` dan diblokir `script-src`.
-Jadi `APP_URL`/`ASSET_URL` **tidak** menggantikan trusted proxy untuk URL
-absolut.
+Profil `vercel` **memaksa skema https** untuk semua URL yang dibuat aplikasi.
+Di `AppServiceProvider::boot()`, ketika profil aktif `vercel`:
 
-Untuk menyelesaikan verifikasi fungsional di proyek smoke yang dapat dibuang
-ini, `TRUSTED_PROXIES` diisi `0.0.0.0/0,::/0`. Nilai itu **tidak boleh** dipakai
-di produksi. Vercel menimpa `X-Forwarded-For`/`X-Forwarded-Proto` di edge
-sehingga klien tidak bisa memalsukannya lewat ingress normal, tetapi wildcard
-tetap berarti seluruh peer dipercaya.
+```php
+URL::forceScheme('https');
+URL::forceRootUrl(config('app.url'));
+```
+
+Akibatnya `route()`, `asset()`, signed URL, dan endpoint Livewire selalu
+`https://...`, terlepas dari skema request yang diterima container. `APP_URL`
+profil ini wajib URL produksi https tanpa trailing slash; `forceRootUrl`
+membuat host URL tidak bergantung pada header `Host` yang diteruskan proxy.
+Profil `vps`, `android`, `local`, dan `testing` tidak menjalankan blok ini,
+sehingga perilaku lama (skema mengikuti request, atau `APP_URL` untuk console)
+tetap sama.
+
+Karena itu **`TRUSTED_PROXIES` harus kosong** di Vercel. P6-07 mengukur bahwa
+nilai kosong saja, tanpa pemaksaan skema, membuat `route()`/Livewire menghasilkan
+`http://` dan diblokir CSP. Workaround P6-07 adalah `0.0.0.0/0,::/0`; itu
+**tidak boleh** dipakai karena mempercayai semua peer membuat klien dapat
+memalsukan `X-Forwarded-For` dan melewati rate limit berbasis IP. P6-07b
+menggantinya dengan pemaksaan skema, bukan dengan mempercayai proxy.
+
+Trade-off yang eksplisit: dengan `TRUSTED_PROXIES` kosong, `$request->ip()`
+adalah peer langsung (ingress Vercel), bukan IP klien asli dari
+`X-Forwarded-For`. Request tanpa login yang di-throttle per IP (mis. login
+5/menit) memakai bucket IP ingress bersama, sehingga limit dapat berlaku lebih
+ketat/global dan satu klien abusive dapat menghabiskan jatah klien lain. Ini
+diterima karena kebenaran URL tidak lagi bergantung pada header proxy. Bila
+per-client IP benar-benar dibutuhkan, ukurlah CIDR ingress container lalu pin
+satu `/32` atau range kecil; **jangan** membuka wildcard untuk mendapatkannya.
 
 Yang perlu diketahui tentang Vercel:
 
@@ -172,14 +190,15 @@ Yang perlu diketahui tentang Vercel:
   menyediakan fixed inbound IP. Static IP Vercel hanya untuk egress.
 - Container hanya dapat dicapai lewat ingress privat Vercel; tidak ada port
   publik langsung ke container.
-- Produksi: ukur peer ingress lalu pin satu `/32` atau range kecil di
-  `TRUSTED_PROXIES`; jangan menebak dari daftar IP CDN publik.
+- Vercel menimpa `X-Forwarded-For`/`X-Forwarded-Proto` di edge, tetapi itu
+  tidak membuat wildcard aman: wildcard mempercayai semua peer yang dapat
+  menjangkau container.
 - `APP_URL` harus persis URL produksi (https, tanpa trailing slash).
 - `bootstrap/app.php` hanya membaca daftar eksplisit dari `TRUSTED_PROXIES`;
   nilai kosong berarti tidak ada proxy yang dipercaya.
 
-Gate produksi: nilai wildcard smoke ini harus diganti CIDR ingress terukur
-sebelum dipakai komersial. Status: **BELUM**.
+Status gate: URL https tidak lagi bergantung pada proxy (**LULUS P6-07b**);
+per-client IP untuk rate limit **BELUM** tersedia tanpa CIDR ingress terukur.
 
 ## 5. Environment container
 
@@ -199,7 +218,7 @@ container ini, nilai yang wajib ada:
 | `SESSION_DRIVER` | `cookie` | tidak |
 | `CACHE_STORE` | `array` | tidak |
 | `QUEUE_CONNECTION` | `database` | tidak |
-| `TRUSTED_PROXIES` | produksi: CIDR ingress terukur; P6-07 smoke: `0.0.0.0/0,::/0` | tidak |
+| `TRUSTED_PROXIES` | kosong (URL https dipaksa profil; jangan wildcard) | tidak |
 | `LOG_CHANNEL` | `stderr` (log container ke Vercel) | tidak |
 
 `MINEPOS_BACKUP_KEY` tidak diperlukan oleh container web Vercel: kunci itu
@@ -214,8 +233,8 @@ tetapi belum diuji dan belum menjadi syarat boot container ini.
 2. Jalankan migrasi Turso sekali dari CI/workstation (§2).
 3. `npx vercel deploy --prod` dari worktree. `.vercelignore` sekarang menjaga
    unggahan tetap ~11,9 MB.
-4. Ukur dan pin `TRUSTED_PROXIES` dari ingress container, lalu redeploy bila
-   nilainya berubah.
+4. Pastikan `TRUSTED_PROXIES` kosong. URL https sudah dipaksa profil `vercel`;
+   jangan mengisi wildcard untuk mengejar skema URL.
 5. Verifikasi `/kasir/login` merender (bukan hanya 200), login admin/kasir,
    satu order, satu mutasi, dan cek `X-Vercel-Id` menunjukkan `sin1`.
 6. Catat hasil di `.omo/evidence/`; jangan menulis PASS tanpa artefak.
@@ -233,7 +252,8 @@ produksi.
 | Migrasi Turso sekali per rilis | **LULUS** | 29 migrasi, 34 s, `migrations` = 29 |
 | Seed produksi minimal | **LULUS** | `ProductionSeeder` + `SettingSeeder`; demo seeder tidak jalan |
 | Region `sin1` | **LULUS** | `X-Vercel-Id: sin1::sin1::...` |
-| `TRUSTED_PROXIES` sempit | **BELUM** | Smoke memakai wildcard; produksi wajib CIDR terukur |
+| URL https tanpa trusted proxy | **LULUS (P6-07b)** | Profil `vercel` memaksa https; `TRUSTED_PROXIES` kosong |
+| IP klien untuk rate limit per klien | **BELUM** | Tanpa CIDR ingress, `$request->ip()` adalah peer langsung |
 | Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` |
 | Storage S3/R2 | **BELUM** | Filesystem container ephemeral; upload hilang saat restart |
 | Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
@@ -262,8 +282,12 @@ produksi.
 - **Hobby non-komersial.** Proyek ini memakai plan Vercel Hobby yang menurut
   ketentuan Vercel hanya untuk penggunaan non-komersial; deployment komersial
   memerlukan plan berbayar.
-- **`TRUSTED_PROXIES` wildcard (smoke).** `0.0.0.0/0,::/0` hanya untuk proyek
-  smoke yang dapat dibuang. Produksi wajib CIDR ingress terukur dan sempit.
+- **IP klien tidak direkonstruksi.** `TRUSTED_PROXIES` kosong: `$request->ip()`
+  adalah peer langsung (ingress Vercel), sehingga throttle per IP untuk request
+  anonim memakai bucket bersama dan satu klien dapat menghabiskan jatah klien
+  lain. URL https tidak bergantung pada nilai ini karena dipaksa profil.
+  Membuka wildcard demi IP klien akan mengorbankan keamanan rate limit; jangan
+  lakukan tanpa CIDR ingress terukur.
 - **Filesystem ephemeral.** `FILESYSTEM_DISK=local`; gambar/foto yang diunggah
   ke container hilang saat scale-to-zero atau redeploy. Belum ada S3/R2.
 - **Satu region database, tanpa failover.** Turso dipakai sebagai satu database
