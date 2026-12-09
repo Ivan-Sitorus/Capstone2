@@ -38,7 +38,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
 | [`security/secrets.md`](security/secrets.md) | Security + Tech Lead | current | 2026-12-07 | Matriks secret, rotasi, least privilege; bukan rotasi live |
 | [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-07 | Threat model 3 profil + PII/retensi; bukan audit live |
-| [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | draft | 2026-12-09 | Paket sign-off D8: 12 risiko pending, 0 diterima; belum ditandatangani |
+| [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | blocked | 2026-12-09 | accepted-with-conditions — test use only until preconditions met; 12 risiko ACCEPTED (owner, 2026-12-09), berlaku s.d. 2027-06-09; §13.3 unsigned |
 | [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-07 | Runbook insiden; drill belum |
 | [`security/advisories.md`](security/advisories.md) | Security + Backend Lead | current | 2026-12-08 | Audit `b19b08d`: 0 advisory; Filament 5.12.5 dari re-resolve P7-00 (insidental) |
 | [`operations/README.md`](operations/README.md) | DevOps + Tech Writer | draft | 2026-12-07 | Indeks operasi/on-call; **UNVERIFIED LIVE** |

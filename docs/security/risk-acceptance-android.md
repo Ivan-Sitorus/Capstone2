@@ -1,8 +1,14 @@
 # Risk acceptance Android no-login (D8) — paket sign-off
 
-Status: **BELUM DITANDATANGANI.** Tidak ada satu pun risiko di dokumen ini yang
-berstatus accepted sampai pemilik menandatangani checklist §13. Agen P7-09 hanya
-menyiapkan dokumen; agen tidak berwenang menandatangani atau menerima risiko.
+Status: **ACCEPTED WITH CONDITIONS (owner, 2026-12-09).** Pemilik menerima
+risiko Android no-login S-01..S-13 secara **elektronik dan tertulis**
+(“terima risikonya”) dalam percakapan proyek pada 2026-12-09, dengan pemahaman
+kiosk/DPC dan keystore produksi wajib dipasang sebelum pemakaian kafe nyata.
+Ini adalah **penerimaan elektronik yang dicatat tertulis, bukan dokumen kertas
+bertanda tangan**; blok tanda tangan §13.3 tetap **kosong dan tidak
+ditandatangani**, dan tidak ada tanda tangan yang dibuat atau nama yang
+diturunkan dari username. Aplikasi tetap **testing only** sampai prasyarat
+blocking terpenuhi.
 
 | Kontrol dokumen | Nilai |
 |---|---|
@@ -10,10 +16,11 @@ menyiapkan dokumen; agen tidak berwenang menandatangani atau menerima risiko.
 | Versi | **2.0** |
 | Tanggal disiapkan | 2026-12-09 |
 | Disiapkan oleh | Lane P7-09 (Security + Tech Lead); isi ditulis agen, bukan tanda tangan |
-| Pihak yang harus menandatangani | Pemilik produk/operator; Security/Tech Lead; Technical/Android |
+| Pihak yang harus menandatangani (blok kertas §13.3) | Pemilik produk/operator; Security/Tech Lead; Technical/Android — **tetap kosong** |
 | Cakupan | Satu tablet operasional `com.minepos.pos`, Android 13+ (API 33+), arm64-v8a |
-| Status | **DRAFT — BELUM DITANDATANGANI; 0 risiko diterima** |
-| Masa berlaku setelah tanda tangan | 6 bulan (lihat §11) |
+| Status | **ACCEPTED (owner, 2026-12-09) — elektronik/tertulis; §13.3 belum ditandatangani** |
+| Dasar penerimaan | “terima risikonya” — percakapan proyek, 2026-12-09 (lihat *Acceptance record*) |
+| Masa berlaku | 6 bulan dari 2026-12-09 sampai **2027-06-09** (lihat §11) |
 
 > **Pernyataan inti.** Aplikasi Android **tidak diklaim secure**. Tidak ada
 > login, PIN, atau biometric aplikasi. Mitigasi yang diandalkan adalah
@@ -29,6 +36,46 @@ ini tidak boleh dipakai untuk menyebut Android “secure”, “terenkripsi”, 
 [`threat-model.md`](threat-model.md),
 [`incident-response.md`](incident-response.md), dan
 [`../adr/0007-android-13-no-login-risk.md`](../adr/0007-android-13-no-login-risk.md).
+
+## Acceptance record
+
+| Field | Nilai |
+|---|---|
+| Tanggal | **2026-12-09** |
+| Acceptor | **Pemilik (owner)** — produk/operator; nama tidak dicatat dan **tidak diturunkan dari username** |
+| Diterima | **S-01 s.d. S-13** (seluruh 13 item), mencakup risiko **R-01 s.d. R-12** |
+| Kalimat penerimaan | **“terima risikonya”** — pernyataan tertulis pemilik dalam percakapan proyek |
+| Kanal | **Penerimaan tertulis dalam percakapan proyek** (melalui asisten) pada 2026-12-09; bukan tanda tangan kertas |
+| Pemahaman | Kiosk/DPC dan keystore produksi wajib dipasang sebelum pemakaian kafe nyata |
+| Masa berlaku | **2027-06-09** (6 bulan dari 2026-12-09) |
+| Review | Wajib lebih awal bila salah satu pemicu §11 terjadi |
+| Tanda tangan §13.3 | **Tetap kosong/tidak ditandatangani**; tidak ada tanda tangan yang dibuat dan tidak ada nama yang dikarang |
+
+Ini adalah **electronic acceptance recorded in writing** — penerimaan elektronik
+yang dicatat tertulis — bukan dokumen kertas bertanda tangan dan bukan tanda
+tangan digital. Tidak ada nama penandatangan yang dikarang; identitas cukup
+“owner” sesuai pernyataan tertulis pemilik.
+
+## Preconditions before real café use (BLOCKING)
+
+> **BLOCKING — wajib sebelum pemakaian kafe nyata.** Sampai ketiga prasyarat di
+> bawah terpenuhi dan diverifikasi, aplikasi **hanya untuk testing** dan
+> **tidak boleh** dipakai untuk data pelanggan/kafe nyata.
+
+1. **(a) OS screen lock + kiosk/DPC aktif.** PIN/password/biometric kuat,
+   auto-lock ≤5 menit, lock saat boot; device owner/lock task hanya untuk
+   `com.minepos.pos`; home/back/recents diblokir; idle kembali ke lock OS.
+2. **(b) Production keystore + secret manager + kebijakan `versionCode`.** APK
+   produksi ditandatangani keystore produksi (bukan development keystore),
+   kunci disimpan di secret manager, dan kebijakan `versionCode` monoton
+   ditetapkan serta diaudit.
+3. **(c) Prosedur perangkat hilang teruji (remote wipe)** — ATAU acceptance
+   tertulis eksplisit bahwa **perangkat hilang diperlakukan sebagai data
+   breach**. Prosedur mencakup remote lock/erase yang diuji, rotasi kunci
+   backup, dan re-issue terminal identity.
+
+Status prasyarat ini dicatat di §6 dan §12. Penerimaan risiko **tidak**
+menggantikan prasyarat ini.
 
 ## 1. Keputusan yang diminta
 
@@ -146,29 +193,32 @@ Android tidak memakai token server. Ini membatasi dampak ke perangkat, tetapi
 
 ## 5. Daftar risiko bernomor
 
-Semua status di kolom terakhir adalah **PENDING** — belum ada yang diterima.
-Residual risk adalah sisa risiko setelah mitigasi saat ini, bukan pernyataan
-bahwa risiko dapat diterima.
+Semua status di kolom terakhir adalah **ACCEPTED (owner, 2026-12-09)** —
+diterima secara elektronik/tertulis pada 2026-12-09 (lihat *Acceptance record*).
+Residual risk adalah sisa risiko setelah mitigasi saat ini; penerimaan tidak
+menghapus residual risk dan tidak memenuhi prasyarat blocking.
 
 | ID | Risiko | Dampak | Kemungkinan | Mitigasi saat ini | Residual risk | Status |
 |---|---|---|---|---|---|---|
-| **R-01** | Tidak ada login/PIN/biometric aplikasi; auto-login owner | Siapa pun yang memegang tablet unlocked = owner penuh (kasir + admin whitelist) | **Tinggi** (by design) | Lock OS (PIN/biometric, timeout ≤5 menit, lock saat boot), DPC/kiosk, pengawasan fisik. **Belum dikonfigurasi/diuji** | Akses penuh selama unlocked; tidak ada kontrol aplikasi yang mengurangi | **PENDING** (S-01, S-06) |
-| **R-02** | Auto-login owner membuka panel admin | Ubah stok/piutang/menu; lihat PII pelanggan dan riwayat penjualan | **Tinggi** | Whitelist resource (tanpa user management/export/mining), `AuthenticateSession`, audit `device.auto_login` | Admin lokal penuh pada resource whitelist; audit mencatat perangkat, bukan orang | **PENDING** (S-01) |
-| **R-03** | Logout bukan security boundary | Sesi owner pulih otomatis; UI logout memberi rasa aman palsu | **Tinggi** | Dokumentasi eksplisit; jangan mengandalkan logout; gunakan lock OS | Siapa pun yang mendapat perangkat setelah “logout” tetap owner | **PENDING** (S-02) |
-| **R-04** | SQLite tidak terenkripsi at rest | Seluruh DB (order, PII, piutang, stok) terbaca bila file diperoleh | **Sedang** | FBE saat locked; sandbox app; rilis non-debuggable; `run-as`/`adb backup` ditolak pada build release; backup export terenkripsi | Dengan root/custom ROM/akses filesystem, DB terbaca penuh. FBE bukan enkripsi aplikasi | **PENDING** (S-03) |
-| **R-05** | `APP_KEY` Android lokal/non-secret dan dapat diekstrak | Dekripsi session/cookie lokal; bukan akses server. Jika disamakan dengan key server, dampak meluas | **Sedang** | Key Android berbeda dari key server; tidak ada secret server di APK (verifikasi build produksi); generate per install bila feasible | Key dapat diekstrak; session lokal dapat didekripsi | **PENDING** (S-04) |
-| **R-06** | Build debuggable membuka data lewat `run-as`/ADB | Siapa pun dengan ADB dapat membaca DB dan app storage | **Rendah** (hanya jika build salah didistribusikan) | Artefak distribusi wajib release non-debuggable; P7-08 membuktikan `run-as` dan `adb backup` menolak build release | Jika build debuggable terpasang tanpa sengaja, seluruh data terbuka; kontrol ada di proses rilis | **PENDING** (S-10) |
-| **R-07** | Backup export berisi PII; kustodi kunci backup | Kunci bocor = backup dapat didekripsi. Kunci hilang = restore tidak mungkin | **Sedang** | libsodium secretstream (AEAD); key 32 byte di luar perangkat; `--key-file` menolak key di app storage/export dir; checksum; wrong key/tamper gagal; import hanya VPS CLI | Kustodi key adalah kontrol operasional, bukan teknis; backup yang keluar perangkat = data pelanggan | **PENDING** (S-08) |
-| **R-08** | Perangkat hilang/dicuri; remote wipe belum terverifikasi | Data lokal dianggap bocor; jika unlocked, akses penuh | **Sedang** | Find My Device/FRP dan DPC remote wipe (**belum dikonfigurasi/diuji**); FBE saat locked | Tanpa remote wipe, kehilangan = kebocoran data; tidak ada pencabutan akses server-side | **PENDING** (S-09) |
-| **R-09** | Tidak ada kiosk/DPC; user dapat keluar dari aplikasi | Home/back/recents, aplikasi lain, setelan perangkat, atau hapus data | **Tinggi** (saat ini) | Lock task/DPC (**belum dikonfigurasi**) + lock OS | Selama belum dikonfigurasi, tablet adalah perangkat Android biasa dengan aplikasi terbuka | **PENDING** (S-06) |
-| **R-10** | Security patch perangkat 2025-05-01; OS tidak terbaru | Kerentanan Android yang sudah diketahui belum ditambal | **Sedang** | Perangkat hanya untuk aplikasi ini; akses fisik terbatas; update OS bila tersedia | Tidak ada jaminan patch; risiko platform tetap | **PENDING** (S-07) |
-| **R-11** | Signing produksi dan kebijakan `versionCode` belum ditetapkan; masih development keystore | APK dapat di-impersonate; kehilangan keystore memutus update path; distribusi tidak dapat diaudit | **Sedang** | Prosedur signing di [`../deployment/android.md`](../deployment/android.md) §17; dev key hanya untuk tablet uji; `versionCode` monoton | Sampai keystore produksi + secret manager + policy ditetapkan, artefak tidak boleh didistribusikan | **PENDING** (S-10) |
-| **R-12** | Regresi cut list (route yang dipotong aktif kembali) | Customer/API publik, user management, export, mining, receipt settings terbuka di perangkat | **Rendah** | Verifikasi perangkat P7-04c: semua route cut → 404; test route cut dan probe rilis | Build berikutnya dapat regresi; wajib diuji ulang setiap rilis | **PENDING** (S-12) |
+| **R-01** | Tidak ada login/PIN/biometric aplikasi; auto-login owner | Siapa pun yang memegang tablet unlocked = owner penuh (kasir + admin whitelist) | **Tinggi** (by design) | Lock OS (PIN/biometric, timeout ≤5 menit, lock saat boot), DPC/kiosk, pengawasan fisik. **Belum dikonfigurasi/diuji** | Akses penuh selama unlocked; tidak ada kontrol aplikasi yang mengurangi | **ACCEPTED (owner, 2026-12-09)** (S-01, S-06) |
+| **R-02** | Auto-login owner membuka panel admin | Ubah stok/piutang/menu; lihat PII pelanggan dan riwayat penjualan | **Tinggi** | Whitelist resource (tanpa user management/export/mining), `AuthenticateSession`, audit `device.auto_login` | Admin lokal penuh pada resource whitelist; audit mencatat perangkat, bukan orang | **ACCEPTED (owner, 2026-12-09)** (S-01) |
+| **R-03** | Logout bukan security boundary | Sesi owner pulih otomatis; UI logout memberi rasa aman palsu | **Tinggi** | Dokumentasi eksplisit; jangan mengandalkan logout; gunakan lock OS | Siapa pun yang mendapat perangkat setelah “logout” tetap owner | **ACCEPTED (owner, 2026-12-09)** (S-02) |
+| **R-04** | SQLite tidak terenkripsi at rest | Seluruh DB (order, PII, piutang, stok) terbaca bila file diperoleh | **Sedang** | FBE saat locked; sandbox app; rilis non-debuggable; `run-as`/`adb backup` ditolak pada build release; backup export terenkripsi | Dengan root/custom ROM/akses filesystem, DB terbaca penuh. FBE bukan enkripsi aplikasi | **ACCEPTED (owner, 2026-12-09)** (S-03) |
+| **R-05** | `APP_KEY` Android lokal/non-secret dan dapat diekstrak | Dekripsi session/cookie lokal; bukan akses server. Jika disamakan dengan key server, dampak meluas | **Sedang** | Key Android berbeda dari key server; tidak ada secret server di APK (verifikasi build produksi); generate per install bila feasible | Key dapat diekstrak; session lokal dapat didekripsi | **ACCEPTED (owner, 2026-12-09)** (S-04) |
+| **R-06** | Build debuggable membuka data lewat `run-as`/ADB | Siapa pun dengan ADB dapat membaca DB dan app storage | **Rendah** (hanya jika build salah didistribusikan) | Artefak distribusi wajib release non-debuggable; P7-08 membuktikan `run-as` dan `adb backup` menolak build release | Jika build debuggable terpasang tanpa sengaja, seluruh data terbuka; kontrol ada di proses rilis | **ACCEPTED (owner, 2026-12-09)** (S-10) |
+| **R-07** | Backup export berisi PII; kustodi kunci backup | Kunci bocor = backup dapat didekripsi. Kunci hilang = restore tidak mungkin | **Sedang** | libsodium secretstream (AEAD); key 32 byte di luar perangkat; `--key-file` menolak key di app storage/export dir; checksum; wrong key/tamper gagal; import hanya VPS CLI | Kustodi key adalah kontrol operasional, bukan teknis; backup yang keluar perangkat = data pelanggan | **ACCEPTED (owner, 2026-12-09)** (S-08) |
+| **R-08** | Perangkat hilang/dicuri; remote wipe belum terverifikasi | Data lokal dianggap bocor; jika unlocked, akses penuh | **Sedang** | Find My Device/FRP dan DPC remote wipe (**belum dikonfigurasi/diuji**); FBE saat locked | Tanpa remote wipe, kehilangan = kebocoran data; tidak ada pencabutan akses server-side | **ACCEPTED (owner, 2026-12-09)** (S-09) |
+| **R-09** | Tidak ada kiosk/DPC; user dapat keluar dari aplikasi | Home/back/recents, aplikasi lain, setelan perangkat, atau hapus data | **Tinggi** (saat ini) | Lock task/DPC (**belum dikonfigurasi**) + lock OS | Selama belum dikonfigurasi, tablet adalah perangkat Android biasa dengan aplikasi terbuka | **ACCEPTED (owner, 2026-12-09)** (S-06) |
+| **R-10** | Security patch perangkat 2025-05-01; OS tidak terbaru | Kerentanan Android yang sudah diketahui belum ditambal | **Sedang** | Perangkat hanya untuk aplikasi ini; akses fisik terbatas; update OS bila tersedia | Tidak ada jaminan patch; risiko platform tetap | **ACCEPTED (owner, 2026-12-09)** (S-07) |
+| **R-11** | Signing produksi dan kebijakan `versionCode` belum ditetapkan; masih development keystore | APK dapat di-impersonate; kehilangan keystore memutus update path; distribusi tidak dapat diaudit | **Sedang** | Prosedur signing di [`../deployment/android.md`](../deployment/android.md) §17; dev key hanya untuk tablet uji; `versionCode` monoton | Sampai keystore produksi + secret manager + policy ditetapkan, artefak tidak boleh didistribusikan | **ACCEPTED (owner, 2026-12-09)** (S-10) |
+| **R-12** | Regresi cut list (route yang dipotong aktif kembali) | Customer/API publik, user management, export, mining, receipt settings terbuka di perangkat | **Rendah** | Verifikasi perangkat P7-04c: semua route cut → 404; test route cut dan probe rilis | Build berikutnya dapat regresi; wajib diuji ulang setiap rilis | **ACCEPTED (owner, 2026-12-09)** (S-12) |
 
-**Ringkasan:** **12 risiko** (R-01 s.d. R-12), **0 diterima**, **12 pending**.
-Residual risk utama tidak berubah: tablet unlocked = akses kasir/admin penuh;
-tidak ada kontrol aplikasi yang mengurangi ini, hanya lock OS/DPC dan
-pengawasan fisik.
+**Ringkasan:** **12 risiko** (R-01 s.d. R-12), **12 ACCEPTED (owner,
+2026-12-09)**, **0 pending**. Penerimaan berlaku sampai **2027-06-09** dan
+tunduk pada prasyarat blocking *Preconditions before real café use* serta
+pemicu review §11. Residual risk utama tidak berubah: tablet unlocked = akses
+kasir/admin penuh; tidak ada kontrol aplikasi yang mengurangi ini, hanya lock
+OS/DPC dan pengawasan fisik.
 
 ## 6. Status kontrol perangkat (prasyarat)
 
@@ -276,7 +326,8 @@ insiden di [`incident-response.md`](incident-response.md).
 
 ## 11. Masa berlaku, review, dan pencabutan
 
-- Masa berlaku: **6 bulan** dari tanggal tanda tangan (`Berlaku sampai: ____`).
+- Masa berlaku: **6 bulan** dari tanggal penerimaan **2026-12-09** sampai
+  **2027-06-09** (`Berlaku sampai: 2027-06-09`).
 - Review wajib lebih awal jika terjadi:
   - APK dibangun ulang, versi Android berubah, atau signing key berubah;
   - metode kiosk/MDM berubah atau DPC dipasang/dilepas;
@@ -285,7 +336,8 @@ insiden di [`incident-response.md`](incident-response.md).
   - route pelanggan/API diaktifkan kembali di Android;
   - PIN/login/biometric atau SQLCipher ditambahkan;
   - perubahan arsitektur/auth yang memengaruhi D8.
-- Sign-off yang kedaluwarsa berarti Android ditahan sampai review baru.
+- Penerimaan/sign-off yang kedaluwarsa berarti Android ditahan sampai review
+  baru.
 - Pencabutan: Pemilik produk/operator atau Security dapat mencabut kapan saja
   dengan catatan tertulis; rilis Android ditahan sampai risiko diterima ulang.
 - Dokumen ini tidak mengubah plan. Keputusan D8 tetap exception sementara,
@@ -295,22 +347,29 @@ insiden di [`incident-response.md`](incident-response.md).
 
 | Item | Status 2026-12-09 |
 |---|---|
-| Dokumen sign-off | **Siap ditandatangani; BELUM DITANDATANGANI** |
-| Risiko diterima | **0 dari 12** — semua PENDING |
+| Penerimaan risiko | **ACCEPTED (owner, 2026-12-09)** — elektronik/tertulis, “terima risikonya”; berlaku s.d. **2027-06-09** |
+| Blok tanda tangan §13.3 | **KOSONG — tidak ditandatangani**; elektronik bukan dokumen kertas |
+| Risiko diterima | **12 dari 12** — R-01 s.d. R-12 ACCEPTED (owner, 2026-12-09) |
+| Preconditions before real café use | **BELUM terpenuhi — testing only** sampai (a) lock OS + kiosk/DPC, (b) production keystore + secret manager + `versionCode`, (c) remote wipe teruji/acceptance data breach |
 | Perangkat/APK | Release APK v2 terpasang di SM-T225; upgrade v2→v3 dan 10 launch diuji |
 | Performance gate | Terukur: cold start median 562 ms, first content ±2,0 s, PSS 191/237 MB, 0 ANR |
 | Kiosk/DPC | **BELUM dikonfigurasi** |
 | Lock OS / Find My Device / FRP | **BELUM diverifikasi** |
 | Production signing | **BELUM** — development keystore |
 | Backup terenkripsi | Implementasi libsodium tersedia; uji restore perangkat belum tercatat |
-| Review berikutnya | Setelah tanda tangan, atau lebih awal bila ada pemicu §11 |
+| Review berikutnya | **2027-06-09**, atau lebih awal bila ada pemicu §11 |
 
 ## 13. Sign-off block
 
-**Cara mengisi:** Pemilik menandatangani **setiap item** yang ia terima, menulis
-tanggal, dan menulis versi dokumen yang ditandatangani. Kosongkan item yang
-tidak diterima. Dokumen ini tidak sah jika ada item tanpa tanda tangan atau jika
-salah satu pihak menolak. Agen tidak mengisi kolom apa pun di sini.
+**Status blok ini: KOSONG dan TIDAK DITANDATANGANI.** Penerimaan risiko yang
+berlaku adalah *Acceptance record* elektronik di atas (owner, 2026-12-09);
+blok ini adalah template kertas dan **bukan** bukti tanda tangan. Tidak ada
+tanda tangan yang dibuat dan tidak ada nama yang diisi.
+
+**Cara mengisi (hanya jika kelak dipakai sebagai dokumen kertas):** Pemilik
+menandatangani **setiap item** yang ia terima, menulis tanggal, dan menulis
+versi dokumen yang ditandatangani. Kosongkan item yang tidak diterima. Agen
+tidak mengisi kolom apa pun di sini.
 
 ### 13.1 Identitas penandatangan
 
@@ -323,6 +382,9 @@ salah satu pihak menolak. Agen tidak mengisi kolom apa pun di sini.
 | Versi dokumen | 2.0 |
 
 ### 13.2 Checklist per item (tanda tangan pemilik)
+
+Checklist ini **tidak diisi/tidak ditandatangani**; S-01..S-13 diterima melalui
+*Acceptance record* elektronik (owner, 2026-12-09).
 
 | ID | Item yang harus diterima secara eksplisit | Tanda tangan pemilik | Tanggal | Versi |
 |---|---|---|---|---|
@@ -342,6 +404,9 @@ salah satu pihak menolak. Agen tidak mengisi kolom apa pun di sini.
 
 ### 13.3 Tanda tangan peran
 
+**KOSONG — tidak ditandatangani.** Tidak ada tanda tangan fisik/elektronik yang
+dibuat untuk tabel ini; jangan mengisi atau mengarang nama.
+
 | Peran | Nama | Keputusan (isi: Terima / Tolak) | Tanggal | Tanda tangan | Versi |
 |---|---|---|---|---|---|
 | Pemilik produk/operator |  |  |  |  | 2.0 |
@@ -350,12 +415,18 @@ salah satu pihak menolak. Agen tidak mengisi kolom apa pun di sini.
 
 ### 13.4 Pernyataan penutup
 
-Dokumen ini **tidak** memberi persetujuan otomatis. Risiko hanya diterima jika:
+Penerimaan operasional yang berlaku adalah **Acceptance record elektronik**
+(owner, 2026-12-09, “terima risikonya”) dan tunduk pada *Preconditions before
+real café use* serta §11. Blok tanda tangan §13.3 tetap kosong; dokumen ini
+tidak boleh diklaim sebagai dokumen kertas bertanda tangan.
+
+Jika kelak jalur tanda tangan kertas dipakai, risiko hanya diterima jika:
 
 1. semua item S-01 s.d. S-13 yang disetujui telah ditandatangani pemilik;
 2. kolom tanggal dan versi terisi;
 3. tanda tangan peran di §13.3 lengkap;
 4. bukti APK/hash, perangkat, uji lock/DPC, dan backup tersedia.
 
-Jika salah satu kosong atau ditolak, status tetap **BELUM DITANDATANGANI** dan
-Android tetap ditahan.
+Selama blok §13.3 kosong, status tanda tangan kertas tetap **BELUM
+DITANDATANGANI**; namun penerimaan elektronik 2026-12-09 tetap tercatat dan
+aplikasi tetap **testing only** sampai prasyarat blocking terpenuhi.
