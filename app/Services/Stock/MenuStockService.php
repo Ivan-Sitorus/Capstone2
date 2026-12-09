@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Transaction: no (read-only; callers that act on the result must lock the
  * referenced ingredient rows inside their own transaction).
- * Side effects: none (read-only).
+ * Side effects: decorating a catalog may opportunistically release expired
+ * reservations; the availability query itself is read-only.
  * Caller: menu listings, order validation, and stock reservation flows.
  */
 final class MenuStockService
@@ -27,6 +28,7 @@ final class MenuStockService
 
     public function __construct(
         private readonly UnitConversionService $unitConversion = new UnitConversionService,
+        private readonly ExpiredReservationReleaser $expiredReservations = new ExpiredReservationReleaser,
     ) {}
 
     /**
@@ -206,6 +208,10 @@ final class MenuStockService
      */
     public function decorateCategoriesWithAvailability(Collection $categories): Collection
     {
+        // Cashier grid and customer catalog are the request-path reads that
+        // must keep the reservation ledger current when no scheduler runs.
+        $this->expiredReservations->releaseOpportunistically();
+
         $decorated = $categories->map(function ($category) {
             $copy = clone $category;
             $copy->setRelation('menus', $category->menus->map(fn ($menu) => clone $menu));

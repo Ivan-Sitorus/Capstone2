@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\AggregateStockValidator;
+use App\Services\Stock\ExpiredReservationReleaser;
 use App\Services\Stock\StockReservationService;
 use App\Support\CustomerSession;
 use App\Support\PublicId;
@@ -32,10 +33,15 @@ class PlaceCustomerOrderAction
         protected StockReservationService $stockReservations,
         protected OrderLineBuilder $lineBuilder,
         protected AggregateStockValidator $aggregateStock,
+        protected ExpiredReservationReleaser $expiredReservations,
     ) {}
 
     public function handle(Request $request): JsonResponse
     {
+        // No scheduler on Vercel Hobby/Android: clear expired holds before
+        // this order competes for availability. Throttled and idempotent.
+        $this->expiredReservations->releaseOpportunistically();
+
         // Keranjang mobile mengirim `customer_phone`, pemanggil lain memakai
         // `phone`; terima keduanya agar nomor benar-benar tersimpan dan bisa
         // mengikat identitas sesi ke pesanan ini.

@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Transaction: the caller owns the reservation transaction; reserveForOrder()
  * opens its own immediate transaction when called standalone. releaseExpired()
- * is a single atomic UPDATE invoked by the scheduler.
+ * delegates to ExpiredReservationReleaser, the single atomic release unit
+ * shared by the scheduler and the opportunistic request path.
  * Side effects: rows in stock_reservations; availability for the menus.
  * Caller: order actions, order confirmation paths, cancel, scheduler.
  */
@@ -30,6 +31,7 @@ final class StockReservationService
 {
     public function __construct(
         private readonly MenuStockService $menuStock,
+        private readonly ExpiredReservationReleaser $expiredReservations = new ExpiredReservationReleaser,
     ) {}
 
     public static function ttlMinutes(): int
@@ -155,20 +157,13 @@ final class StockReservationService
     /**
      * Release every hold whose TTL elapsed. Availability already ignores
      * expired rows; this keeps the ledger accurate.
+     *
+     * Thin compatibility delegate: all release logic lives in
+     * ExpiredReservationReleaser so the command and request path cannot drift.
      */
-    public function releaseExpired(): int
+    public function releaseExpired(int $limit = 200): int
     {
-        $now = now();
-
-        return StockReservation::query()
-            ->where('status', ReservationStatus::Active->value)
-            ->where('expires_at', '<=', $now)
-            ->update([
-                'status' => ReservationStatus::Released->value,
-                'released_at' => $now,
-                'release_reason' => 'expired',
-                'updated_at' => $now,
-            ]);
+        return $this->expiredReservations->releaseDue($limit);
     }
 
     /**

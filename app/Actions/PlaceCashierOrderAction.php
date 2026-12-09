@@ -12,6 +12,7 @@ use App\Models\OrderItem;
 use App\Services\InventoryService;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\AggregateStockValidator;
+use App\Services\Stock\ExpiredReservationReleaser;
 use App\Support\PublicId;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,10 +30,15 @@ class PlaceCashierOrderAction
         protected InventoryService $inventoryService,
         protected OrderLineBuilder $lineBuilder,
         protected AggregateStockValidator $aggregateStock,
+        protected ExpiredReservationReleaser $expiredReservations,
     ) {}
 
     public function handle(StoreOrderRequest $request): array
     {
+        // No scheduler on Vercel Hobby/Android: clear expired holds before
+        // this sale reads availability. Throttled and idempotent.
+        $this->expiredReservations->releaseOpportunistically();
+
         $orderModel = null;
 
         DB::transaction(function () use ($request, &$orderModel) {
