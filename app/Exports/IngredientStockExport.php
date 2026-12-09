@@ -35,6 +35,15 @@ class IngredientStockExport extends AbstractXlsxExport
         ];
     }
 
+    public function countRows(string $startDate, string $endDate): int
+    {
+        // Snapshot stok: satu baris per bahan baku aktif, terlepas dari
+        // rentang tanggal yang dipilih.
+        return DB::table('ingredients')
+            ->whereNull('deleted_at')
+            ->count();
+    }
+
     protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
         // Laporan ini adalah snapshot stok saat ini; rentang tanggal tidak

@@ -57,9 +57,9 @@ final class ReportExportHistory
     private function progressLabel(ReportExport $export): string
     {
         return match ($export->status) {
-            ReportExportStatus::Pending => 'Menunggu antrean',
-            ReportExportStatus::Processing => 'Sedang diproses',
-            ReportExportStatus::Completed => $export->isDownloadable()
+            ReportExportStatus::Pending => 'Menunggu unduhan',
+            ReportExportStatus::Processing => 'Sedang dialirkan',
+            ReportExportStatus::Completed => ($export->isDownloadable() || $export->isStreamed())
                 ? number_format((int) $export->rows, 0, ',', '.').' baris siap diunduh'
                 : 'Berkas kedaluwarsa',
             ReportExportStatus::Failed => 'Gagal'.($export->error !== null ? ': '.$export->error : ''),

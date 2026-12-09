@@ -22,6 +22,18 @@ class IngredientUsageExport extends AbstractXlsxExport
         ];
     }
 
+    public function countRows(string $startDate, string $endDate): int
+    {
+        [$start, $end] = $this->range($startDate, $endDate);
+
+        return DB::table('stock_movements as sm')
+            ->join('ingredients as i', 'i.id', '=', 'sm.ingredient_id')
+            ->where('sm.created_at', '>=', $start)
+            ->where('sm.created_at', '<', $end)
+            ->where('sm.quantity_change', '<', 0)
+            ->count();
+    }
+
     protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
         [$start, $end] = $this->range($periodStart, $periodEnd);

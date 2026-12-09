@@ -19,7 +19,7 @@ use InvalidArgumentException;
  *
  * Transaction: no (read-only).
  * Side effects: none.
- * Caller: ReportType::Sales via GenerateReportExportJob.
+ * Caller: ReportType::Sales via ExportDownloadController (streaming sinkron).
  */
 class SalesExport extends AbstractXlsxExport
 {
@@ -50,6 +50,30 @@ class SalesExport extends AbstractXlsxExport
     protected function includeEmptySheet(string $sheetTitle): bool
     {
         return true;
+    }
+
+    public function countRows(string $startDate, string $endDate): int
+    {
+        [$start, $end] = $this->range($startDate, $endDate);
+
+        $orders = DB::table('orders')
+            ->where('orders.created_at', '>=', $start)
+            ->where('orders.created_at', '<', $end)
+            ->count();
+
+        $items = DB::table('order_items as oi')
+            ->join('orders as o', 'o.id', '=', 'oi.order_id')
+            ->where('o.created_at', '>=', $start)
+            ->where('o.created_at', '<', $end)
+            ->count();
+
+        $payments = DB::table('order_payments as op')
+            ->join('orders as o', 'o.id', '=', 'op.order_id')
+            ->where('op.payment_date', '>=', $start)
+            ->where('op.payment_date', '<', $end)
+            ->count();
+
+        return $orders + $items + $payments;
     }
 
     /**

@@ -18,6 +18,25 @@ class ProfitExport extends AbstractXlsxExport
         ];
     }
 
+    public function countRows(string $startDate, string $endDate): int
+    {
+        [$start, $end] = $this->range($startDate, $endDate);
+
+        $itemTotals = DB::table('order_items')
+            ->selectRaw('order_id, SUM(unit_price * quantity) AS revenue, SUM(cost_price * quantity) AS cogs, SUM(subtotal) AS subtotal_total')
+            ->groupBy('order_id');
+
+        $days = DB::table('orders')
+            ->joinSub($itemTotals, 'item_totals', 'item_totals.order_id', '=', 'orders.id')
+            ->where('orders.created_at', '>=', $start)
+            ->where('orders.created_at', '<', $end)
+            ->where('orders.status', '!=', OrderStatus::Cancelled->value)
+            ->selectRaw('DATE(orders.created_at) AS report_date')
+            ->groupByRaw('DATE(orders.created_at)');
+
+        return DB::query()->fromSub($days, 'profit_days')->count();
+    }
+
     protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
         [$start, $end] = $this->range($periodStart, $periodEnd);

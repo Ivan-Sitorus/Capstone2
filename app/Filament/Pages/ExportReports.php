@@ -23,6 +23,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
 use UnitEnum;
 
@@ -91,7 +92,7 @@ class ExportReports extends Page
             ]);
     }
 
-    public function download(string $report): void
+    public function download(string $report): ?RedirectResponse
     {
         $type = ReportType::tryFrom($report);
 
@@ -100,7 +101,7 @@ class ExportReports extends Page
         }
 
         if (! $this->validateReportRange($type)) {
-            return;
+            return null;
         }
 
         $range = $this->ranges[$type->value];
@@ -118,7 +119,7 @@ class ExportReports extends Page
                 ->duration(6000)
                 ->send();
 
-            return;
+            return null;
         }
 
         $user = Filament::auth()->user();
@@ -127,7 +128,8 @@ class ExportReports extends Page
             abort(403);
         }
 
-        app(ReportExportService::class)->request(
+        $service = app(ReportExportService::class);
+        $export = $service->request(
             $type,
             $startDate->toDateString(),
             $endDate->toDateString(),
@@ -135,11 +137,16 @@ class ExportReports extends Page
         );
 
         Notification::make()
-            ->title('Laporan sedang diproses')
-            ->body('File akan tersedia di riwayat ekspor dan dihapus otomatis setelah '.config('limits.export_retention_days').' hari.')
+            ->title('Unduhan dimulai')
+            ->body('Ekspor dialirkan langsung ke browser. Riwayat tetap disimpan dan dibersihkan otomatis setelah '.config('limits.export_retention_days').' hari.')
             ->success()
             ->duration(6000)
             ->send();
+
+        // Livewire menangani RedirectResponse sebagai navigasi penuh; respons
+        // route unduhan adalah streamed attachment sehingga browser mengunduh
+        // berkas tanpa memuat ulang halaman panel.
+        return redirect()->to($service->signedUrl($export));
     }
 
     private function reportSection(ReportType $type): Section
@@ -178,7 +185,7 @@ class ExportReports extends Page
     private function historySection(): Section
     {
         return Section::make('Riwayat Ekspor')
-            ->description('Berkas diproses di latar belakang dan dihapus otomatis setelah '.config('limits.export_retention_days').' hari.')
+            ->description('Ekspor dialirkan langsung saat diunduh; riwayat disimpan dan dibersihkan otomatis setelah '.config('limits.export_retention_days').' hari.')
             ->schema([
                 RepeatableEntry::make('export_history')
                     ->hiddenLabel()

@@ -6,11 +6,9 @@ use App\Enums\ReportExportStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ExportLimitExceededException;
-use App\Exceptions\QueryTooLargeException;
 use App\Exports\IngredientStockExport;
 use App\Exports\IngredientUsageExport;
 use App\Exports\SalesExport;
-use App\Jobs\GenerateReportExportJob;
 use App\Models\Ingredient;
 use App\Models\Menu;
 use App\Models\Order;
@@ -22,13 +20,19 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Testing\TestResponse;
 use OpenSpout\Reader\XLSX\Reader;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\TestCase;
 use ZipArchive;
 
 /**
  * Streaming export: worksheet bulanan, batas baris, index created_at,
  * dan performa ekspor setahun dengan fixture besar (50k baris).
+ *
+ * Ekspor sekarang sinkron: route unduhan menjalankan query berchunk lalu
+ * mengalirkan XLSX langsung ke respons, tanpa job/worker/berkas tersimpan.
  */
 class ExportStreamingTest extends TestCase
 {
@@ -44,6 +48,9 @@ class ExportStreamingTest extends TestCase
         $this->assertSame(366, config('limits.export_max_days'));
         $this->assertSame(1000, config('limits.export_chunk_size'));
         $this->assertSame(1800, config('limits.export_job_timeout'));
+
+        $this->assertSame(100000, config('exports.max_rows'));
+        $this->assertSame(3, config('exports.rate_limit_per_minute'));
     }
 
     public function test_date_ranged_report_is_split_into_monthly_sheets(): void
@@ -141,10 +148,10 @@ class ExportStreamingTest extends TestCase
         }
     }
 
-    public function test_file_row_cap_rejects_export_and_marks_record_failed(): void
+    public function test_row_cap_rejects_export_before_streaming_anything(): void
     {
         Storage::fake('exports');
-        config(['limits.export_max_file_rows' => 4]);
+        config(['exports.max_rows' => 4]);
 
         $ingredient = $this->ingredient();
         $this->insertMovements($ingredient, [
@@ -156,36 +163,37 @@ class ExportStreamingTest extends TestCase
             '2026-01-06 08:00:00',
         ]);
 
-        $export = $this->pendingExport($this->admin(), '2026-01-01', '2026-01-31');
-        $job = new GenerateReportExportJob($export);
+        $admin = $this->admin();
+        $export = $this->pendingExport($admin, '2026-01-01', '2026-01-31');
 
-        try {
-            $job->handle();
-            $this->fail('Ekspor di atas batas berkas harus ditolak.');
-        } catch (ExportLimitExceededException $e) {
-            $this->assertStringContainsString('4 baris per berkas', $e->getMessage());
-        }
+        $response = $this->actingAs($admin, 'admin')->get($this->signedUrl($export));
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('melebihi batas 4 baris', (string) $response->getContent());
+        $this->assertStringContainsString('Persempit rentang tanggal', (string) $response->getContent());
+        $this->assertNull($response->headers->get('Content-Disposition'));
+        $this->assertNotInstanceOf(StreamedResponse::class, $response->baseResponse);
 
         $export->refresh();
 
         $this->assertSame(ReportExportStatus::Failed, $export->status);
-        $this->assertStringContainsString('4 baris per berkas', (string) $export->error);
+        $this->assertStringContainsString('melebihi batas 4 baris', (string) $export->error);
+        $this->assertNotNull($export->finished_at);
         $this->assertSame([], Storage::disk('exports')->allFiles(), 'Tidak boleh ada berkas parsial.');
     }
 
-    public function test_job_rejects_date_range_above_366_days(): void
+    public function test_date_range_above_366_days_is_rejected_before_streaming_anything(): void
     {
         Storage::fake('exports');
-        $export = $this->pendingExport($this->admin(), '2025-01-01', '2026-10-01');
-        $job = new GenerateReportExportJob($export);
 
-        try {
-            $job->handle();
-            $this->fail('Rentang di atas 366 hari harus ditolak.');
-        } catch (QueryTooLargeException $e) {
-            $this->assertStringContainsString('maksimal 366 hari', $e->getMessage());
-            $job->failed($e);
-        }
+        $admin = $this->admin();
+        $export = $this->pendingExport($admin, '2025-01-01', '2026-10-01');
+
+        $response = $this->actingAs($admin, 'admin')->get($this->signedUrl($export));
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('maksimal 366 hari', (string) $response->getContent());
+        $this->assertNull($response->headers->get('Content-Disposition'));
 
         $export->refresh();
 
@@ -194,39 +202,36 @@ class ExportStreamingTest extends TestCase
         $this->assertSame([], Storage::disk('exports')->allFiles());
     }
 
-    public function test_job_accepts_exactly_366_days(): void
+    public function test_exactly_366_days_is_streamed_and_recorded(): void
     {
         Storage::fake('exports');
-        $export = $this->pendingExport($this->admin(), '2025-01-01', '2026-01-01');
 
-        (new GenerateReportExportJob($export))->handle();
+        $admin = $this->admin();
+        $export = $this->pendingExport($admin, '2025-01-01', '2026-01-01');
+
+        $response = $this->actingAs($admin, 'admin')->get($this->signedUrl($export));
+
+        $response->assertOk()->assertDownload('pemakaian-bahan-baku_2025-01-01_2026-01-01.xlsx');
+        $this->assertInstanceOf(StreamedResponse::class, $response->baseResponse);
+
+        $path = $this->streamToTempFile($response);
+
+        try {
+            $sheets = $this->readSheets($path);
+            $this->assertSame(['Laporan'], array_keys($sheets), 'Rentang tanpa data tetap menghasilkan satu worksheet header.');
+        } finally {
+            @unlink($path);
+        }
 
         $export->refresh();
 
         $this->assertSame(ReportExportStatus::Completed, $export->status);
         $this->assertSame(0, $export->rows);
-        Storage::disk('exports')->assertExists((string) $export->path);
-    }
-
-    public function test_queue_and_worker_timeouts_leave_room_for_the_export_job(): void
-    {
-        Storage::fake('exports');
-        $export = $this->pendingExport($this->admin(), '2026-01-01', '2026-01-31');
-        $job = new GenerateReportExportJob($export);
-
-        $this->assertSame((int) config('limits.export_job_timeout'), $job->timeout);
-
-        // retry_after harus lebih besar dari timeout job; kalau tidak, worker
-        // lain akan mengambil job yang masih berjalan dan ekspor ganda.
-        $this->assertGreaterThan(
-            $job->timeout,
-            (int) config('queue.connections.database.retry_after'),
-        );
-
-        $worker = (string) file_get_contents(base_path('docker-compose.worker.yml'));
-
-        $this->assertStringContainsString('--timeout='.$job->timeout, $worker);
-        $this->assertStringContainsString('--queue=default,exports', $worker);
+        $this->assertSame(ReportExport::DISK_STREAMED, $export->disk);
+        $this->assertNull($export->path);
+        $this->assertNotNull($export->started_at);
+        $this->assertNotNull($export->finished_at);
+        $this->assertSame([], Storage::disk('exports')->allFiles());
     }
 
     public function test_snapshot_report_stays_on_a_single_worksheet(): void
@@ -365,7 +370,7 @@ class ExportStreamingTest extends TestCase
         }
     }
 
-    public function test_50k_rows_export_keeps_memory_bounded_and_finishes_within_timeout(): void
+    public function test_50k_rows_export_streams_with_bounded_memory_and_correct_row_count(): void
     {
         Storage::fake('exports');
 
@@ -375,8 +380,8 @@ class ExportStreamingTest extends TestCase
         $this->insertManyMovements($ingredient, self::PERF_ROWS, '2025-01-01 00:00:00', 365 * 86400);
         $seedSeconds = (hrtime(true) - $seedStarted) / 1e9;
 
-        $export = $this->pendingExport($this->admin(), '2025-01-01', '2025-12-31');
-        $job = new GenerateReportExportJob($export);
+        $admin = $this->admin();
+        $export = $this->pendingExport($admin, '2025-01-01', '2025-12-31');
         $chunkSize = (int) config('limits.export_chunk_size');
 
         $this->assertSame(1000, $chunkSize);
@@ -388,7 +393,10 @@ class ExportStreamingTest extends TestCase
         DB::connection()->enableQueryLog();
 
         try {
-            $job->handle();
+            $response = $this->actingAs($admin, 'admin')->get($this->signedUrl($export));
+            $response->assertOk()->assertDownload('pemakaian-bahan-baku_2025-01-01_2025-12-31.xlsx');
+
+            $path = $this->streamToTempFile($response);
         } finally {
             $queryLog = DB::connection()->getQueryLog();
             DB::connection()->disableQueryLog();
@@ -396,91 +404,79 @@ class ExportStreamingTest extends TestCase
 
         $elapsed = (hrtime(true) - $started) / 1e9;
         $peakDelta = memory_get_peak_usage(true) - $memoryBefore;
+        $sizeBytes = 0;
 
-        $export->refresh();
+        try {
+            $sheets = $this->countSheetRowsFromFile($path);
+            $sizeBytes = (int) filesize($path);
 
-        $this->assertSame(ReportExportStatus::Completed, $export->status);
-        $this->assertSame(self::PERF_ROWS, $export->rows);
-        $this->assertSame('exports', $job->queue);
+            $export->refresh();
 
-        $sheets = $this->countSheetRowsFromFile(
-            Storage::disk('exports')->path((string) $export->path),
-        );
+            $this->assertSame(ReportExportStatus::Completed, $export->status);
+            $this->assertSame(self::PERF_ROWS, $export->rows);
+            $this->assertSame(ReportExport::DISK_STREAMED, $export->disk);
+            $this->assertNull($export->path);
+            $this->assertNotNull($export->finished_at);
 
-        $this->assertCount(12, $sheets, 'Rentang 365 hari harus menghasilkan 12 worksheet bulanan.');
-        $this->assertSame(
-            ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12'],
-            array_keys($sheets),
-        );
-
-        foreach ($sheets as $name => $rows) {
-            $this->assertLessThanOrEqual(100000, $rows, "Worksheet {$name} melebihi batas 100k baris.");
-            $this->assertGreaterThan(
-                $chunkSize,
-                $rows,
-                "Worksheet {$name} harus melewati satu chunk agar pagination lazyById benar-benar diuji.",
+            $this->assertCount(12, $sheets, 'Rentang 365 hari harus menghasilkan 12 worksheet bulanan.');
+            $this->assertSame(
+                ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12'],
+                array_keys($sheets),
             );
+
+            foreach ($sheets as $name => $rows) {
+                $this->assertLessThanOrEqual(100000, $rows, "Worksheet {$name} melebihi batas 100k baris.");
+                $this->assertGreaterThan(
+                    $chunkSize,
+                    $rows,
+                    "Worksheet {$name} harus melewati satu chunk agar pagination lazyById benar-benar diuji.",
+                );
+            }
+
+            $this->assertSame(self::PERF_ROWS, array_sum($sheets));
+
+            // Pagination lazyById harus berjalan per chunk (limit 1000), bukan
+            // satu query per bulan yang memuat seluruh bulan ke memori. Satu
+            // query tambahan adalah preflight COUNT untuk batas baris.
+            $stockQueries = array_filter(
+                $queryLog,
+                function (array $entry): bool {
+                    $sql = str_replace(['"', '`', '[', ']'], '', strtolower((string) $entry['query']));
+
+                    return str_contains($sql, 'from stock_movements');
+                },
+            );
+
+            $expectedChunks = array_sum(array_map(
+                fn (int $rows): int => intdiv($rows, $chunkSize) + 1,
+                $sheets,
+            ));
+
+            $this->assertSame(
+                $expectedChunks + 1,
+                count($stockQueries),
+                'Ekspor harus membaca stock_movements per chunk 1000 baris plus satu preflight COUNT.',
+            );
+
+            $this->assertLessThan(
+                128 * 1024 * 1024,
+                $peakDelta,
+                sprintf('Kenaikan memori %.1f MB melebihi batas 128 MB.', $peakDelta / 1048576),
+            );
+
+            $this->assertSame([], Storage::disk('exports')->allFiles(), 'Ekspor streaming tidak boleh menulis berkas.');
+        } finally {
+            @unlink($path);
         }
 
-        $this->assertSame(self::PERF_ROWS, array_sum($sheets));
-
-        // Pagination lazyById harus berjalan per chunk (limit 1000), bukan
-        // satu query per bulan yang memuat seluruh bulan ke memori.
-        $stockQueries = array_filter(
-            $queryLog,
-            function (array $entry): bool {
-                $sql = str_replace(['"', '`', '[', ']'], '', strtolower((string) $entry['query']));
-
-                return str_contains($sql, 'from stock_movements');
-            },
-        );
-
-        $expectedChunks = array_sum(array_map(
-            fn (int $rows): int => intdiv($rows, $chunkSize) + 1,
-            $sheets,
-        ));
-
-        $this->assertSame(
-            $expectedChunks,
-            count($stockQueries),
-            'Ekspor harus membaca stock_movements per chunk 1000 baris, bukan sekali per bulan.',
-        );
-        $this->assertGreaterThan(
-            count($sheets),
-            count($stockQueries),
-            'Setiap worksheet bulanan harus terdiri dari lebih dari satu query chunk.',
-        );
-
-        $this->assertLessThan(
-            128 * 1024 * 1024,
-            $peakDelta,
-            sprintf('Kenaikan memori %.1f MB melebihi batas 128 MB.', $peakDelta / 1048576),
-        );
-
-        $this->assertLessThan(
-            60,
-            $seedSeconds + $elapsed,
-            sprintf(
-                'Seed + ekspor %.1f detik melewati anggaran 60 detik per test.',
-                $seedSeconds + $elapsed,
-            ),
-        );
-
-        $this->assertLessThan(
-            $job->timeout,
-            $elapsed,
-            sprintf('Ekspor %.1f detik melewati timeout job %d detik.', $elapsed, $job->timeout),
-        );
-
         fwrite(STDERR, sprintf(
-            "\n[perf] rows=%d seed=%.1fs export=%.1fs chunks=%d peak=%.1fMB size=%.1fMB budget=60s timeout=%ds\n",
+            "\n[perf] rows=%d seed=%.1fs export=%.1fs queries=%d peak=%.1fMB size=%.1fMB\n",
             self::PERF_ROWS,
             $seedSeconds,
             $elapsed,
             count($stockQueries),
             $peakDelta / 1048576,
-            filesize(Storage::disk('exports')->path((string) $export->path)) / 1048576,
-            $job->timeout,
+            $sizeBytes / 1048576,
         ));
     }
 
@@ -587,8 +583,40 @@ class ExportStreamingTest extends TestCase
             'date_from' => $from,
             'date_to' => $to,
             'status' => ReportExportStatus::Pending,
-            'disk' => 'exports',
+            'disk' => ReportExport::DISK_STREAMED,
         ]);
+    }
+
+    private function signedUrl(ReportExport $export): string
+    {
+        return URL::temporarySignedRoute(
+            'filament.admin.exports.download',
+            now()->addMinutes(10),
+            ['reportExport' => $export->getRouteKey()],
+        );
+    }
+
+    private function streamToTempFile(TestResponse $response): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'p6_09b_').'.xlsx';
+        $handle = fopen($path, 'wb');
+
+        $this->assertNotFalse($handle);
+
+        ob_start(function (string $buffer) use ($handle): string {
+            fwrite($handle, $buffer);
+
+            return '';
+        });
+
+        try {
+            $response->sendContent();
+        } finally {
+            ob_end_clean();
+            fclose($handle);
+        }
+
+        return $path;
     }
 
     private function exportToTemp(
@@ -631,7 +659,7 @@ class ExportStreamingTest extends TestCase
 
     /**
      * Hitung baris data per worksheet langsung dari XML supaya verifikasi
-     * 590k baris tidak ikut memuat seluruh isi berkas ke memori.
+     * 50k baris tidak ikut memuat seluruh isi berkas ke memori.
      *
      * @return array<string, int>
      */

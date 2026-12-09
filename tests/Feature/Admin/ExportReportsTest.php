@@ -13,7 +13,6 @@ use App\Exports\ProfitExport;
 use App\Exports\ReportExport;
 use App\Exports\SalesExport;
 use App\Filament\Pages\ExportReports;
-use App\Jobs\GenerateReportExportJob;
 use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
@@ -28,7 +27,6 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\DatePicker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use OpenSpout\Common\Entity\Cell;
@@ -105,9 +103,8 @@ class ExportReportsTest extends TestCase
         $this->assertSame('filament-panels::pages.page', $page->instance()->getView());
     }
 
-    public function test_section_action_dispatches_the_queued_export(): void
+    public function test_section_action_creates_a_pending_audit_row_and_redirects_to_the_streamed_download(): void
     {
-        Queue::fake();
         Storage::fake('exports');
 
         $admin = $this->admin();
@@ -119,9 +116,19 @@ class ExportReportsTest extends TestCase
             ->set('ranges.sales.end', '2026-10-31')
             ->callAction(TestAction::make('export_sales')->schemaComponent('penjualan::ranges::section', 'form'))
             ->assertHasNoErrors()
-            ->assertNotified('Laporan sedang diproses');
+            ->assertNotified('Unduhan dimulai')
+            ->assertRedirectContains('/admin/exports/');
 
-        Queue::assertPushedOn('exports', GenerateReportExportJob::class);
+        $export = ReportExportRecord::query()->sole();
+
+        $this->assertSame($admin->getKey(), $export->user_id);
+        $this->assertSame('sales', $export->report_type);
+        $this->assertSame('2026-10-01', $export->date_from->toDateString());
+        $this->assertSame('2026-10-31', $export->date_to->toDateString());
+        $this->assertSame(ReportExportStatus::Pending, $export->status);
+        $this->assertSame(ReportExportRecord::DISK_STREAMED, $export->disk);
+        $this->assertNull($export->path);
+        $this->assertSame([], Storage::disk('exports')->allFiles());
     }
 
     public function test_inline_range_error_clears_after_the_range_is_corrected(): void
@@ -183,7 +190,7 @@ class ExportReportsTest extends TestCase
 
         Livewire::test(ExportReports::class)
             ->assertSee('Riwayat Ekspor')
-            ->assertSee('Menunggu antrean')
+            ->assertSee('Menunggu unduhan')
             ->assertDontSee('01 Feb 2024')
             ->assertSeeHtml('wire:poll.5s');
 

@@ -11,6 +11,13 @@ class ReportExport extends Model
 {
     use HasPublicId;
 
+    /**
+     * Penanda ekspor sinkron: tidak ada berkas yang disimpan. Nilai `disk`
+     * dipertahankan sebagai sentinel agar baris audit lama dan baru tetap
+     * dapat dibedakan tanpa migrasi; `path` dibiarkan null.
+     */
+    public const DISK_STREAMED = 'sync';
+
     protected $fillable = [
         'user_id',
         'report_type',
@@ -77,11 +84,42 @@ class ReportExport extends Model
         ])->save();
     }
 
+    /**
+     * Tandai ekspor sinkron selesai tanpa menyimpan berkas.
+     *
+     * `started_at` diisi saat streaming dimulai dan `finished_at` diisi setelah
+     * berkas selesai dialirkan. `expires_at` tetap null karena tidak ada objek
+     * penyimpanan yang perlu dibersihkan; retensi baris audit tetap memakai
+     * `created_at` dan dijalankan oleh `exports:cleanup`.
+     */
+    public function markStreamed(int $rows): void
+    {
+        $this->forceFill([
+            'status' => ReportExportStatus::Completed,
+            'disk' => self::DISK_STREAMED,
+            'path' => null,
+            'rows' => $rows,
+            'error' => null,
+            'finished_at' => now(),
+            'expires_at' => null,
+        ])->save();
+    }
+
     public function isDownloadable(): bool
     {
         return $this->status === ReportExportStatus::Completed
             && is_string($this->path)
             && $this->path !== ''
             && ($this->expires_at === null || $this->expires_at->isFuture());
+    }
+
+    /**
+     * Ekspor sinkron selesai tanpa berkas; tautan unduh akan membuat ulang
+     * laporan dari query, bukan membaca objek tersimpan.
+     */
+    public function isStreamed(): bool
+    {
+        return $this->status === ReportExportStatus::Completed
+            && ($this->path === null || $this->path === '');
     }
 }

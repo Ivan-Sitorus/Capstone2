@@ -277,8 +277,14 @@ produksi.
 ### 7.1 Batasan yang diketahui (P6-08)
 
 - **Tidak ada queue worker daemon.** `QUEUE_CONNECTION=database` tetapi tidak
-  ada worker; job menumpuk di tabel `jobs` dan tidak pernah diproses. Export,
-  notifikasi, dan job mining yang mengandalkan queue tidak akan jalan.
+  ada worker; job menumpuk di tabel `jobs` dan tidak pernah diproses.
+  Notifikasi dan job mining yang mengandalkan queue tidak akan jalan. Ekspor
+  laporan **tidak lagi** memakai queue: route unduhan menghasilkan XLSX secara
+  sinkron dengan query berchunk (`config/exports.php`, batas 100.000 baris dan
+  3 ekspor/menit/pengguna), mengalirkannya langsung ke respons, dan hanya
+  menyimpan baris audit `report_exports` tanpa berkas. Capability `exports`
+  pada profil `vercel` tetap `false` di repository ini; promosinya ke `true`
+  adalah langkah deployment terpisah setelah smoke test.
 - **Scheduler tidak berjalan.** Tidak ada cron di `vercel.json` dan tidak ada
   `schedule:run`. Vercel Cron pada plan Hobby hanya boleh sekali per hari, jadi
   jadwal menit/jam Laravel tidak bisa diandalkan.

@@ -21,7 +21,18 @@ interface ReportExport
     public function rows(string $startDate, string $endDate): iterable;
 
     /**
+     * Jumlah baris data yang akan dihasilkan untuk rentang tanggal tersebut.
+     *
+     * Dipakai sebagai preflight batas baris sebelum respons streaming dimulai
+     * agar permintaan di atas batas tidak menghasilkan berkas terpotong.
+     * Implementasi harus memakai query agregat, bukan memuat seluruh baris.
+     */
+    public function countRows(string $startDate, string $endDate): int;
+
+    /**
      * Tulis laporan sebagai berkas XLSX tanpa gaya.
+     *
+     * `$path` boleh berupa `php://output` untuk ekspor streaming.
      */
     public function export(string $path, string $startDate, string $endDate): void;
 
