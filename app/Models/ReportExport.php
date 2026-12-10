@@ -4,8 +4,11 @@ namespace App\Models;
 
 use App\Enums\ReportExportStatus;
 use App\Models\Concerns\HasPublicId;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 class ReportExport extends Model
 {
@@ -17,6 +20,19 @@ class ReportExport extends Model
      * dapat dibedakan tanpa migrasi; `path` dibiarkan null.
      */
     public const DISK_STREAMED = 'sync';
+
+    /**
+     * Batas umur baris `processing` sebelum dianggap yatim. Request streaming
+     * Vercel dibatasi 300 detik; 10 menit memberi ruang untuk antrean request,
+     * penulisan audit terakhir, dan clock skew antar instance.
+     */
+    public const STALE_PROCESSING_SECONDS = 600;
+
+    /** Jeda minimum antar sapuan opportunistic per proses. */
+    public const STALE_SWEEP_INTERVAL_SECONDS = 60;
+
+    /** Jumlah maksimum baris yang disapu satu request agar tetap murah. */
+    public const STALE_SWEEP_LIMIT = 100;
 
     protected $fillable = [
         'user_id',
@@ -44,6 +60,71 @@ class ReportExport extends Model
             'finished_at' => 'datetime',
             'expires_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Tandai ekspor `processing` yang sudah melewati batas umur sebagai gagal.
+     *
+     * Satu conditional UPDATE: subquery hanya memilih kandidat, sedangkan WHERE
+     * luar mengulang seluruh filter. Dua proses boleh memilih baris yang sama,
+     * tetapi hanya UPDATE pertama yang mengubahnya; UPDATE kedua mencocokkan
+     * nol baris. Tidak ada baca-lalu-tulis di level aplikasi.
+     */
+    public static function markStaleExportsFailed(int $olderThanSeconds, int $limit): int
+    {
+        $limit = max(1, $limit);
+        $cutoff = now()->subSeconds(max(0, $olderThanSeconds));
+
+        $query = static::query();
+        self::applyStaleProcessingConditions($query, $cutoff);
+
+        return $query
+            ->whereIn('id', function (QueryBuilder $candidates) use ($cutoff, $limit): void {
+                $candidates->select('id')
+                    ->from('report_exports');
+
+                self::applyStaleProcessingConditions($candidates, $cutoff);
+                $candidates->orderBy('id')->limit($limit);
+            })
+            ->update([
+                'status' => ReportExportStatus::Failed->value,
+                'error' => sprintf(
+                    'Ekspor tidak selesai lebih dari %d detik; ditandai gagal oleh pembersihan ekspor.',
+                    max(0, $olderThanSeconds),
+                ),
+                'finished_at' => now(),
+            ]);
+    }
+
+    /**
+     * Probe murah sebelum sapuan opportunistic dijalankan.
+     */
+    public static function hasStaleProcessing(int $olderThanSeconds): bool
+    {
+        $query = static::query();
+        self::applyStaleProcessingConditions(
+            $query,
+            now()->subSeconds(max(0, $olderThanSeconds)),
+        );
+
+        return $query->exists();
+    }
+
+    /**
+     * Baris lama tanpa `started_at` tetap disapu memakai `created_at`.
+     */
+    private static function applyStaleProcessingConditions(
+        Builder|QueryBuilder $query,
+        CarbonInterface $cutoff,
+    ): void {
+        $query->where('status', ReportExportStatus::Processing->value)
+            ->where(function (Builder|QueryBuilder $query) use ($cutoff): void {
+                $query->where('started_at', '<=', $cutoff)
+                    ->orWhere(function (Builder|QueryBuilder $query) use ($cutoff): void {
+                        $query->whereNull('started_at')
+                            ->where('created_at', '<=', $cutoff);
+                    });
+            });
     }
 
     public function user(): BelongsTo

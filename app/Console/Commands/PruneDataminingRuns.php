@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\DataminingRunStatus;
 use App\Models\DataminingRun;
-use App\Services\Datamining\MiningClient;
+use App\Services\Datamining\StaleRunReaper;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 
@@ -25,11 +25,9 @@ class PruneDataminingRuns extends Command
     public const KEEP_PER_TYPE = 3;
 
     /**
-     * Margin setelah timeout pipeline sebelum run `running` dianggap yatim,
-     * dalam detik. Memberi ruang untuk penulisan status terakhir dan clock
-     * skew antara worker dan command.
+     * Alias lama; nilai sebenarnya dimiliki unit bersama StaleRunReaper.
      */
-    public const STALE_RUNNING_MARGIN_SECONDS = 300;
+    public const STALE_RUNNING_MARGIN_SECONDS = StaleRunReaper::STALE_MARGIN_SECONDS;
 
     protected $signature = 'datamining:prune
         {--dry-run : Hitung run yang akan dihapus tanpa menghapus}
@@ -52,11 +50,13 @@ class PruneDataminingRuns extends Command
         // Sweep sebelum menghitung id yang bisa dipangkas: run yatim yang
         // lebih tua dari retensi/per-type keep ikut terhapus pada run yang
         // sama, sedangkan run yatim yang masih baru tetap tersimpan sebagai
-        // `failed` agar terlihat di UI.
-        $staleBefore = Carbon::now()->subSeconds(
-            MiningClient::pipelineTimeoutSeconds() + self::STALE_RUNNING_MARGIN_SECONDS,
+        // `failed` agar terlihat di UI. Unit ini juga dipakai jalur request.
+        $reaper = app(StaleRunReaper::class);
+        $stale = $this->markStaleRunningRuns(
+            $reaper,
+            $reaper->staleThresholdSeconds(),
+            $dryRun,
         );
-        $stale = $this->markStaleRunningRuns($staleBefore, $dryRun);
 
         $ids = $this->prunableIds($cutoff, $keep);
         $deleted = count($ids);
@@ -81,25 +81,25 @@ class PruneDataminingRuns extends Command
 
     /**
      * Tandai run `running` yang lebih tua dari timeout pipeline + margin
-     * sebagai gagal. Dry-run hanya menghitung.
+     * sebagai gagal. Dry-run hanya menghitung; update memakai unit bersama.
      */
-    private function markStaleRunningRuns(Carbon $before, bool $dryRun): int
-    {
-        $query = DataminingRun::query()
-            ->where('status', DataminingRunStatus::Running->value)
-            ->where('created_at', '<', $before);
-
+    private function markStaleRunningRuns(
+        StaleRunReaper $reaper,
+        int $olderThanSeconds,
+        bool $dryRun,
+    ): int {
         if ($dryRun) {
-            return $query->count();
+            return $reaper->countStaleMiningRuns($olderThanSeconds);
         }
 
-        return $query->update([
-            'status' => DataminingRunStatus::Failed->value,
-            'error' => sprintf(
-                'Run tidak selesai dalam batas waktu pipeline %d detik; ditandai gagal oleh datamining:prune.',
-                MiningClient::pipelineTimeoutSeconds(),
-            ),
-        ]);
+        $marked = 0;
+
+        do {
+            $batch = $reaper->markStaleMiningRunsFailed($olderThanSeconds, 500);
+            $marked += $batch;
+        } while ($batch === 500);
+
+        return $marked;
     }
 
     /**

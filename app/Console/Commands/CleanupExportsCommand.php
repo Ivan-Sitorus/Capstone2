@@ -11,7 +11,7 @@ class CleanupExportsCommand extends Command
 {
     protected $signature = 'exports:cleanup {--days= : Retention period in days}';
 
-    protected $description = 'Delete generated report exports older than the retention period';
+    protected $description = 'Mark abandoned exports failed and delete generated report exports older than the retention period';
 
     public function handle(): int
     {
@@ -22,6 +22,7 @@ class CleanupExportsCommand extends Command
 
         $days = max(1, $days);
         $cutoff = Carbon::now()->subDays($days);
+        $stale = $this->markStaleExports();
         $deleted = 0;
 
         ReportExport::query()
@@ -37,8 +38,31 @@ class CleanupExportsCommand extends Command
                 }
             });
 
+        if ($stale > 0) {
+            $this->info("Marked {$stale} stale export(s) as failed.");
+        }
+
         $this->info("Deleted {$deleted} expired export(s).");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Pakai unit yang sama dengan jalur request agar tidak ada logika ganda.
+     * Batch diulang sampai habis, lalu retensi berjalan seperti biasa.
+     */
+    private function markStaleExports(): int
+    {
+        $marked = 0;
+
+        do {
+            $batch = ReportExport::markStaleExportsFailed(
+                ReportExport::STALE_PROCESSING_SECONDS,
+                500,
+            );
+            $marked += $batch;
+        } while ($batch === 500);
+
+        return $marked;
     }
 }

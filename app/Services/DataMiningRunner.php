@@ -8,6 +8,7 @@ use App\Models\DataminingRun;
 use App\Services\Datamining\DatasetQuery;
 use App\Services\Datamining\MiningClient;
 use App\Services\Datamining\RunRecorder;
+use App\Services\Datamining\StaleRunReaper;
 use App\Support\DataminingCacheKey;
 use App\Support\DataminingPayload;
 use App\Support\DataminingSelection;
@@ -67,6 +68,7 @@ class DataMiningRunner
         private readonly DatasetQuery $datasets,
         private readonly MiningClient $client,
         private readonly RunRecorder $recorder,
+        private readonly StaleRunReaper $staleRuns,
     ) {}
 
     /**
@@ -96,6 +98,11 @@ class DataMiningRunner
         ?string $dateTo = null,
         ?DataminingSelection $selection = null,
     ): DataminingRun {
+        // Vercel tidak menjalankan scheduler. Sapu run yatim di sini supaya
+        // run yang mati karena OOM/SIGKILL tidak tampil "Diproses" selamanya;
+        // unit ini throttled dan menelan kegagalannya sendiri.
+        $this->staleRuns->reapOpportunistically();
+
         $selection ??= DataminingSelection::none();
 
         $this->assertAllowed($type, $dateFrom, $dateTo);

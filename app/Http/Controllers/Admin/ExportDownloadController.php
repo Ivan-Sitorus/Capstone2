@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ReportExport;
 use App\Support\Feature;
 use App\Support\LimitGuard;
+use App\Support\OpportunisticThrottle;
 use App\Support\QueryGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -50,6 +51,11 @@ class ExportDownloadController extends Controller
             // Tanda tangan URL saja tidak cukup: tautan yang bocor tidak boleh
             // dipakai akun admin lain.
             abort_unless($user !== null && (int) $user->getKey() === (int) $reportExport->user_id, 403);
+
+            // Vercel tidak menjalankan scheduler. Request unduhan yang sah
+            // menjadi titik sapu untuk ekspor yang prosesnya mati di tengah
+            // stream; throttled dan tidak boleh menggagalkan unduhan.
+            $this->sweepStaleExports();
 
             $type = ReportType::tryFrom($reportExport->report_type);
 
@@ -260,6 +266,36 @@ class ExportDownloadController extends Controller
             E_USER_ERROR,
             E_RECOVERABLE_ERROR,
         ], true);
+    }
+
+    /**
+     * Sapu ekspor `processing` yang yatim paling sering sekali per interval.
+     *
+     * Probe `exists()` dijalankan lebih dulu agar request normal tanpa
+     * kandidat tidak mengonsumsi jendela throttle. Kegagalan maintenance
+     * dilaporkan tetapi tidak menggagalkan unduhan.
+     */
+    private function sweepStaleExports(): void
+    {
+        try {
+            if (! ReportExport::hasStaleProcessing(ReportExport::STALE_PROCESSING_SECONDS)) {
+                return;
+            }
+
+            if (! OpportunisticThrottle::allows(
+                'exports.stale-processing',
+                ReportExport::STALE_SWEEP_INTERVAL_SECONDS,
+            )) {
+                return;
+            }
+
+            ReportExport::markStaleExportsFailed(
+                ReportExport::STALE_PROCESSING_SECONDS,
+                ReportExport::STALE_SWEEP_LIMIT,
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function failPendingRecord(ReportExport $export, string $message): void
