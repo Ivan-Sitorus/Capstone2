@@ -2750,22 +2750,31 @@ Appendix ini ditambahkan di akhir plan oleh P10-05. Isi plan di atas tidak diuba
 - **Waived/superseded: 3**
   - **P6-04** — R2/S3 untuk export: digantikan export streaming sinkron yang tidak menyimpan file (`path=null`).
   - **P6-05** — worker daemon Vercel: digantikan export dan mining sinkron. Koreksi pasca-review: `vercel.queue=false` (`afc6d6b9`), dan `CashierPasswordReset` memakai `notifyNow()` saat queue tidak tersedia, sehingga tidak ada job queue yang dikirim di Vercel.
-  - **P6-06** — scheduler daemon: hanya pelepasan reservasi kedaluwarsa yang digantikan conditional `UPDATE` idempoten pada request path. Lima command harian (`exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`, `backup:verify`) tetap terjadwal dan **tidak berjalan di Vercel**; ini limitation/risiko, bukan klaim scheduler tergantikan penuh.
+  - **P6-06** — scheduler daemon: hanya pelepasan reservasi kedaluwarsa yang digantikan conditional `UPDATE` idempoten pada request path. `7ea8a98e` menambahkan sweep oportunistik untuk baris export/mining yang basi (export 600 s; mining timeout + 300 s), tetapi lima command harian (`exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`, `backup:verify`) tetap terjadwal dan **tidak berjalan di Vercel**; ini limitation/risiko, bukan klaim scheduler tergantikan penuh.
 - **Gate akhir:** G0–G4 dan G9 **PASS**; G5 (VPS live), G6 (Vercel production), G7 (Android production), dan G8 (owner sign-off) **WAIVED**. G1 dan G4 PASS hanya karena failure path-nya kini tertutup test review-fix. Rincian dan alasan ada di `docs/acceptance.md`.
-- **Angka akhir:** PHP **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** (`3312b802`, setelah seluruh review fix); PHP 8.4.28 **1495 / 17970 / 0 failures / 6 skipped** (matrix pra-review `b7bb07b9`, tidak dijalankan ulang setelah review fix); Vitest **231 tests**, lines **79.83%** (DS 100%); Playwright Chromium **97/97**; E2E kritis **8/8**; empat guard (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) exit 0; **29** migrasi (23 create-only + 6 additive).
+- **Angka akhir:** PHP **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** (`3312b802`, setelah review fix putaran 1); full suite setelah putaran 2 (`b2919f8e`, `44570e6d`, `7ea8a98e`) masih **PENDING** dan tidak diklaim; PHP 8.4.28 **1495 / 17970 / 0 failures / 6 skipped** (matrix pra-review `b7bb07b9`, tidak dijalankan ulang setelah review fix); Vitest **231 tests**, lines **79.83%** (DS 100%); Playwright Chromium **97/97**; E2E kritis **8/8**; empat guard (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) exit 0; **29** migrasi (23 create-only + 6 additive).
 - **Waiver eksplisit: 6** (P6-04, P6-05, P6-06, VPS live, Vercel production use, Android release); **open risk: 12** (Turso `TRANSACTION_TIMEOUT`, WAN p99 5.05 s + 11.49 s, FFI teardown, order lokal ≈5 s, audit IP ingress, rate limit mining per instance, scheduler Vercel tidak jalan, storage Vercel butuh kredensial S3/R2, VPS `UNVERIFIED`, kontrol Android belum ada, rotasi password owner, tiga smoke order).
 - **Keputusan rilis: belum ada.** Blok tanda tangan pemilik di `docs/acceptance.md` §9 sengaja kosong. Dokumen ini bukan klaim rilis; pemilik yang menandatangani.
 
 ## Appendix J — Post-acceptance review fixes (2026-12-10)
 
-Appendix ini mencatat review pasca-acceptance tanpa mengubah jumlah task plan.
-Jumlah task tetap **121**, dengan **118 selesai** dan **3 waived/superseded**
-(P6-04, P6-05, P6-06); review fix adalah koreksi di dalam task yang sudah
-selesai, bukan task baru.
+Appendix ini mencatat **dua putaran review** pasca-acceptance tanpa mengubah
+jumlah task plan. Jumlah task tetap **121**, dengan **118 selesai** dan
+**3 waived/superseded** (P6-04, P6-05, P6-06); review fix adalah koreksi di
+dalam task yang sudah selesai, bukan task baru.
 
-Review menemukan **2 blocker + 6 high + 6 medium + 5 low**. Seluruh blocker dan
-high sudah diperbaiki. Item medium/low yang tercantum di bawah juga sudah
-diperbaiki. Commit perbaikan:
+**Putaran 1** menemukan **2 blocker + 6 high + 6 medium + 5 low**. Blocker dan
+high ditutup, tetapi H3/H6 baru tertutup sebagian di `7467de67`. Dari lima low,
+L17 ditutup oleh `4bd3533c`; L15, L16, L18, dan L19 tetap OPEN/PARTIAL dan
+dicatat apa adanya di `docs/acceptance.md` §5.
+
+**Putaran 2** memverifikasi hasil putaran 1 dan menemukan **H3/H6 hanya tertutup
+sebagian** di `7467de67`, plus empat item lanjutan: sweep baris basi, fallback
+rate-limit customer, kegagalan mail reset yang senyap, dan business time di luar
+exporter. Semua item putaran 2 ditutup oleh `b2919f8e`, `44570e6d`, dan
+`7ea8a98e`; rincian per finding dan statusnya ada di `docs/acceptance.md` §5.
+
+### Commit putaran 1
 
 | Commit | Scope |
 |---|---|
@@ -2777,14 +2786,28 @@ diperbaiki. Commit perbaikan:
 | `afc6d6b9` | `vercel.queue/scheduler=false`, password reset `notifyNow()`, `APP_URL` fail-fast |
 | `805a5e06` | Endpoint mining publik: cap 20 MiB, 411 tanpa length, 10 req/60 s per instance |
 | `3312b802` | Restore `set_time_limit` di setiap jalur export |
+| `7467de67` | Rewrite acceptance: lokasi evidence, waiver, upload, failure path, angka, risiko |
+
+### Commit putaran 2
+
+| Commit | Scope |
+|---|---|
+| `b2919f8e` | Fallback rate-limit customer konstan (`customer`, `no-table`); mail reset gagal tidak lagi 500 dan tetap menulis audit |
+| `44570e6d` | Business time di halaman export, widget dashboard, dan dataset mining |
+| `7ea8a98e` | Sweep oportunistik baris export basi (600 s) dan mining basi (timeout + 300 s), throttle 60 s, tanpa scheduler |
 
 Konsekuensi untuk status plan:
 
 - **Task count tidak berubah:** 121 total, 118 selesai, 3 waived/superseded.
 - **Gate tidak berubah:** G0–G4 dan G9 PASS; G5–G8 WAIVED. PASS G1/G4 sekarang
   didukung failure-path test dari review fix.
-- **Angka suite berubah:** PHP 1504/17773 (lama) menjadi **1540/18153**,
-  0 failures/0 errors/19 skipped, 08:23.488.
-- **Open risk berubah:** 6 menjadi **12**; waiver tetap 6.
+- **Angka suite:** PHP 1504/17773 (lama) menjadi **1540/18153**, 0 failures/0
+  errors/19 skipped, 08:23.488 pada `3312b802` (putaran 1). Re-run full suite
+  setelah putaran 2 masih **PENDING** dan tidak diklaim.
+- **Open risk tetap 12:** semua risiko di `docs/acceptance.md` §7 masih terbuka;
+  RK-07 lebih sempit karena baris basi disapu oportunistik, tetapi command
+  terjadwal tetap tidak berjalan di Vercel.
+- **Audit review:** tabel 19 finding putaran 1 + 4 item putaran 2 ada di
+  `docs/acceptance.md` §5.
 - **Rilis tetap belum diklaim:** blok tanda tangan pemilik di
   `docs/acceptance.md` §9 kosong.

@@ -34,7 +34,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-07 | B-clean 23 create-only + additive |
 | [`backup-restore.md`](backup-restore.md) | DevOps + DB Engineer | draft | 2026-12-07 | RPO/RTO per profil; drill belum live |
 | [`testing.md`](testing.md) | QA | current | 2026-12-08 | Perintah, CI, coverage, runtime, evidence, status guard |
-| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-10 | Release acceptance record: bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; blok tanda tangan pemilik kosong — bukan klaim rilis |
+| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-10 | Release acceptance record: tabel audit 19 finding putaran 1 + 4 item putaran 2 (§5); bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; full suite putaran 2 pending; blok tanda tangan pemilik kosong — bukan klaim rilis |
 | [`limit-runbook.md`](limit-runbook.md) | DevOps + Backend | current | 2026-12-07 | Mode degradasi per profil |
 | [`export.md`](export.md) | Backend | current | 2026-12-07 | Queue export, disk, retensi |
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |

@@ -18,8 +18,10 @@
 | Gates WAIVED | **G5, G6, G7, G8** (§6) |
 | Gates with FAIL | **0** |
 | Explicit waivers | **6** (§6) |
+| Review findings | **23** — 19 round-1 findings + 4 round-2 follow-ups (§5) |
 | Open risks | **12** (§7) |
-| Last measured code state | `3312b802` (`fix(exports): restore the php execution limit after streaming`) |
+| Last code commit in scope | `7ea8a98e` (`fix(ops): reap stale export and mining rows without a scheduler`) |
+| Last full-suite measurement | `3312b802` — 1540 tests / 18153 assertions; re-run after round 2 **PENDING** |
 
 ## 0. How to read the verdicts
 
@@ -87,7 +89,8 @@ cannot inspect the original raw logs.
 | E2E critical 8/8 | `.omo/evidence/P10-02b/final-run.log` | Seed a `vps` database on port 8012 as recorded in the summary, then `BASE_URL=http://127.0.0.1:8012 npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium` |
 | Guards exit 0: `check-tests`, `check-docs`, `check-migrations`, `turso/check-install` | `.omo/evidence/P10-01/guard-*.log`; `review-fixes-h`; this record | `bash tools/check-tests.sh`, `bash tools/check-docs.sh`, `bash tools/check-migrations.sh`, `bash tools/turso/check-install.sh` |
 | 29 migrations = 23 create-only + 6 additive, 0 data-writing | `.omo/evidence/P10-01`; `tools/check-migrations.sh` output | `bash tools/check-migrations.sh` |
-| Review round: 2 blockers, 6 high, 6 medium, 5 low | `.omo/evidence/review-fixes-a` … `review-fixes-h`, one `summary.md` per lane | Re-run the targeted PHPUnit/Pytest command recorded in each summary |
+| Review round 1: 2 blockers, 6 high, 6 medium, 5 low | `.omo/evidence/review-fixes-a` … `review-fixes-h`, one `summary.md` per lane | Re-run the targeted PHPUnit/Pytest command recorded in each summary |
+| Review round 2: 4 follow-ups (H3/H6 residual, customer fallback, silent mail, business time) | `.omo/evidence/review-fixes-j`, `review-fixes-k`, `review-fixes-l` | Re-run the targeted commands in those summaries; the full-suite re-run is pending |
 
 ### 3.2 Environment-specific numbers
 
@@ -102,13 +105,62 @@ cited operator-side summaries.
 | Android SM-T225 performance, install, 16 KB, cut list | `.omo/evidence/P7-05`, `P7-08`, `P7-09b` | The physical device and the signed APK; procedure in [`docs/deployment/android.md`](deployment/android.md) |
 | VPS live | none — never executed | A provisioned host; procedure in [`docs/deployment/vps.md`](deployment/vps.md) |
 
+### 3.3 How to reproduce from a clean clone
+
+Run from the repository root. The first command creates the SQLite file the
+PHPUnit configuration expects; the optional JUnit path is gitignored like the
+rest of `.omo/evidence/`.
+
+```bash
+# Full PHP suite (PHP 8.5; last completed result 1540/18153 at 3312b802)
+touch database/testing.sqlite
+php vendor/bin/phpunit -c phpunit.xml
+# optional raw JUnit:
+# php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/review-fixes-m/junit.xml
+
+# PHP 8.4.28 cross-version matrix (needs an 8.4.28 CLI)
+php vendor/bin/phpunit -c phpunit.memory.xml
+
+# Vitest + coverage
+npx vitest run --coverage
+
+# Playwright Chromium (boots the app via PLAYWRIGHT_WEB_SERVER)
+PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium
+
+# Critical E2E against a seeded vps database on port 8012
+BASE_URL=http://127.0.0.1:8012 npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium
+
+# Guards (all must exit 0)
+bash tools/check-tests.sh
+bash tools/check-docs.sh
+bash tools/check-migrations.sh
+bash tools/turso/check-install.sh
+```
+
+Deploy verification (requires Vercel credentials and a Turso database; this is
+the P6-16 procedure):
+
+```bash
+npx -y vercel@latest deploy --prod --yes
+curl -sS -o /dev/null -w '%{http_code}\n' https://<deployment>/kasir/login
+curl -sS https://<deployment>/mining/health
+# Then log in as admin, export one XLSX report, and repeat POST /mining/run
+# 11 times with the X-API-Key to observe 200/400 then 429 + Retry-After.
+```
+
+The exact smoke scripts used for P6-16 are operator-local under
+`.omo/evidence/P6-16/`; the deployment procedure and manual checks are in
+[`docs/deployment/vercel.md`](deployment/vercel.md). A clean clone can re-run the
+commands above but cannot read the original logs.
+
 ## 4. Measured release evidence
 
 ### 4.1 Tests and quality
 
 | Check | Result | Measured at | Evidence |
 |---|---|---|---|
-| PHP 8.5.12 full suite (after all review fixes) | **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** wall time | `3312b802` | `.omo/evidence/review-fixes-h/junit.xml`; JUnit total 495.594 s |
+| PHP 8.5.12 full suite (last completed, after round-1 fixes) | **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** wall time | `3312b802` | `.omo/evidence/review-fixes-h/junit.xml`; JUnit total 495.594 s |
+| PHP 8.5.12 full suite after round-2 fixes (`b2919f8e`, `44570e6d`, `7ea8a98e`) | **PENDING** — not yet re-run and not claimed | — | final-suite lane; targeted round-2 suites are listed in §5 |
 | PHP 8.4.28 matrix (pre-review) | **1495 tests / 17970 assertions / 0 failures / 6 skipped** | `b7bb07b9` | `.omo/evidence/P10-01/junit-84.xml` |
 | Vitest | **231 tests** in 26 files; lines **79.83%**; design-system lines **100%** | `b7bb07b9` | `.omo/evidence/P10-01/vitest.log` |
 | Playwright Chromium | **97/97** passed (5.3 min) | `b7bb07b9` plus asset republish | `.omo/evidence/P10-02/after-playwright-chromium-final.log` |
@@ -120,6 +172,12 @@ The PHP 8.4.28 row is the last cross-version matrix and **predates the
 review-fix round**; it was not re-run after those commits. The 13 additional
 skips on PHP 8.5 are sodium-dependent tests that run on 8.4.28 because the host
 8.5 lacks `ext-sodium`.
+
+The 1540-test run is the last **completed** full suite and predates the
+round-2 commits. Round 2 was verified with targeted suites: exports + mining
+**212 tests / 1511 assertions** (`7ea8a98e`), auth + customer **160 / 1223**
+(`b2919f8e`), and admin + datamining **352 / 2755** (`44570e6d`). The final
+all-fixes full-suite re-run remains **pending** and is not claimed here.
 
 ### 4.2 Vercel (Hobby smoke)
 
@@ -140,7 +198,7 @@ measurements.
 | Mining | synchronous; association **6 s cold / 0–1 s warm**; Prophet **2–3.9 s**; `jobs=0` after every run |
 | HTTP | `/kasir/login` **200**; admin dashboard **200** |
 | Storage | Logical `media`/`private`/`exports` map to `media-s3`/`private-s3`/`exports-s3`; S3/R2 credentials are required for uploads (RK-08) |
-| Queue / scheduler | `vercel.queue=false`, `vercel.scheduler=false` (`afc6d6b9`); password reset uses `notifyNow()`; five daily scheduler commands do not run (RK-07) |
+| Queue / scheduler | `vercel.queue=false`, `vercel.scheduler=false` (`afc6d6b9`); password reset uses `notifyNow()`; five daily scheduler commands are still registered but do **not** run on Vercel (RK-07). Stale export/mining rows are reaped opportunistically from the request path (`7ea8a98e`), but that is not scheduler execution. |
 
 ### 4.3 Android (SM-T225, Android 14 / SDK 34)
 
@@ -169,36 +227,92 @@ measurements.
 | Runbooks and scripts | exist under `docs/deployment/` and `scripts/` |
 | Live TLS / deploy / restore | never executed — **`UNVERIFIED LIVE`** |
 
-## 5. Review round and the M14 correction
+## 5. Review findings and closure
 
-A post-acceptance review found **2 blockers + 6 high + 6 medium + 5 low**
-findings. All 2 blockers and all 6 high findings are fixed. The medium/low
-findings listed in the table below are fixed in the same commits; no blocker or
-high finding is waived.
+Two post-acceptance review rounds were run. Round 1 found **19 findings**:
+2 blockers, 6 high, 6 medium, and 5 low. Round 2 re-checked the fixes and found
+that **H3 and H6 were only partially closed** at `7467de67`, plus four follow-up
+items: the residual stale-row gap, a customer rate-limit fallback bypass, a
+silent password-reset mail failure, and business-time drift outside the
+exporters. The original review artifact was never committed; this section is the
+in-repo record.
 
-| Finding | Fix | Commit |
-|---|---|---|
-| QRIS proof link returned 403 on Vercel after the HTTPS→HTTP hop; proof was read from the wrong disk | `signed:relative` route + `absolute: false` URL; controller streams from the profile disk (`private-s3` on Vercel) | `b134a717` |
-| Exports used UTC for date bounds, display, and grouping | `BusinessTime` bounds/display/grouping; stale UTC test expectations corrected | `4bd3533c`, `f9f9bc4a` |
-| Export mid-stream failure left the audit row `processing`; `set_time_limit(300)` leaked | shutdown handler + failure marking; execution limit restored on every path | `4bd3533c`, `3312b802` |
-| libSQL retried `BEGIN` without ending the stale server transaction | rollback-first, then one `BEGIN IMMEDIATE` retry | `b6816ae4` |
-| Mining `running` rows orphaned by OOM/SIGKILL/deploy | `failIfUnfinished()` + stale-row prune sweep | `b6816ae4` |
-| VPS mining timeout silently capped at 60 s | profile-aware timeout (VPS uses the configured 900 s) | `b6816ae4` |
-| IP-based throttles were effectively global on Vercel | identity-based limiters for login, recovery, password change, customer API, and Filament | `ba8e93a0` |
-| Vercel advertised queue/scheduler it did not run; `CashierPasswordReset` was queued | `vercel.queue=false`, `vercel.scheduler=false`; `notifyNow()` when the queue is unavailable; internal cron routes absent | `afc6d6b9` |
-| `APP_URL` was not validated at container start | fail-fast for missing or non-https `APP_URL`; explicit local-testing override | `afc6d6b9` |
-| Public mining endpoint was unbounded | 20 MiB body cap, 411 without `Content-Length`, 10 requests/60 s per instance | `805a5e06` |
-| `FEATURE_EXPORTS=false` did not stop export downloads | controller and page both refuse; no export row created | `4bd3533c` |
-| Signed export URL bypassed `LimitGuard` | re-check + 503 with the same degraded-mode message | `4bd3533c` |
-| A failed re-download overwrote a `Completed` export row | `markFailedUnlessCompleted()` | `4bd3533c` |
-| M14 — this acceptance record overstated evidence availability, queue/scheduler replacement, and upload persistence | This rewrite: evidence location, waiver wording, uploads, failure paths, numbers, and risks corrected | this commit |
+**Status vocabulary.** CLOSED = fixed and pinned by a test or an explicit
+recorded check. PARTIAL = fixed on some paths but a named gap remains. OPEN =
+not fixed by this review-fix series.
 
-The review fixes were verified by local targeted tests, Pint, PHP lint, and the
-literal full PHP suite. No live Vercel re-run of QRIS proof delivery, SMTP
-password reset, or S3/R2 uploads was performed; those remain part of the
-waived Vercel production gate (G6) and the risks in §7.
+### 5.1 Round-1 findings (19)
 
-### 5.1 What M14 changed in this record
+| ID | Severity | Finding | Status | Closed by |
+|---|---|---|---|---|
+| B1 | Blocker | QRIS proof links always returned 403 on Vercel because the absolute signed URL was validated against the HTTPS→HTTP hop. | **CLOSED** | `b134a717` |
+| B2 | Blocker | Excel exports used UTC for date bounds, display, and grouping instead of the business timezone. | **CLOSED** | `4bd3533c`, `f9f9bc4a` |
+| H3 | High | Mid-stream export failure could leave the audit row `processing`; the raised PHP execution limit was never restored. | **CLOSED** — partial at `7467de67`, completed by `7ea8a98e` | `4bd3533c`, `3312b802`, `7ea8a98e` |
+| H4 | High | libSQL retried `BEGIN IMMEDIATE` without ending the stale server transaction. | **CLOSED** | `b6816ae4` |
+| H5 | High | Vercel QRIS proof viewing read the wrong (local) disk and called `path()` on an S3-capable disk. | **CLOSED** | `b134a717` |
+| H6 | High | Mining failures before `execute()` or process death left `running` rows forever. | **CLOSED** — partial at `7467de67`, completed by `7ea8a98e` | `b6816ae4`, `7ea8a98e` |
+| H7 | High | Empty `TRUSTED_PROXIES` turned per-IP throttles into one global bucket on Vercel. | **CLOSED** — audit IP attribution remains RK-05 | `ba8e93a0` |
+| H8 | High | VPS mining was silently capped at 60 s despite the 900 s VPS configuration. | **CLOSED** | `b6816ae4` |
+| M9 | Medium | `FEATURE_EXPORTS=false` did not stop export generation or signed downloads. | **CLOSED** | `4bd3533c` |
+| M10 | Medium | Vercel advertised queue/scheduler capabilities it did not run; password reset was queued forever. | **CLOSED** | `afc6d6b9` |
+| M11 | Medium | `APP_URL` was required by the HTTPS-forcing code but not validated at container start. | **CLOSED** | `afc6d6b9` |
+| M12 | Medium | Public mining `/run` was protected only by a shared key, with no body cap or rate limit. | **CLOSED** | `805a5e06` |
+| M13 | Medium | Streamed exports reached through a signed URL bypassed `LimitGuard`. | **CLOSED** | `4bd3533c` |
+| M14 | Medium | Acceptance record claimed in-repo evidence and overstated queue/scheduler/upload coverage. | **CLOSED** | `7467de67`; this commit |
+| L15 | Low | `k6/read-load.js` did not threshold response-content checks, so a 200 with a wrong body could pass. | **OPEN** | — |
+| L16 | Low | E2E did not exercise a synchronous mining run or reservation expiry. | **OPEN** — `c3ea683e` strengthened the vps surface assertion only | — |
+| L17 | Low | A failed re-download of a completed streamed export overwrote its audit row as failed. | **CLOSED** | `4bd3533c` |
+| L18 | Low | libSQL package kept stale duplicate classes and a duplicate `strict_types` declaration. | **OPEN** | — |
+| L19 | Low | Operational hygiene: ignored `set_time_limit` result, non-HTTPS `DATAMINING_URL`, tag-pinned base images, stale queue comments, scratch artifacts. | **PARTIAL** — timeout comments corrected in `b6816ae4`; other items remain | `b6816ae4` |
+
+### 5.2 H3/H6 correction (round 2)
+
+The earlier record said all blockers and highs were fixed at `7467de67`. That
+was only true for the paths covered by the round-1 tests: a process killed
+before the export shutdown handler ran, or a Vercel deployment with
+`scheduler=false`, could still leave stale `processing`/`running` rows forever.
+`7ea8a98e` closes the residual gap with opportunistic sweeps invoked from the
+normal request path, so a scheduler is not required to repair stale rows:
+
+- **Exports:** `processing` rows older than **600 s** since `started_at`
+  (falling back to `created_at`) are marked `failed`, at most 100 rows per
+  request, with a **60 s** per-process throttle.
+- **Mining:** `running` rows older than
+  **`MiningClient::pipelineTimeoutSeconds() + 300 s`** since `created_at` are
+  marked `failed`, at most 100 rows per request, with a **60 s** per-process
+  throttle.
+- The scheduled commands (`exports:cleanup`, `datamining:prune`) call the same
+  units in 500-row batches. The sweeps make the stale-row state self-healing
+  under normal traffic; they do **not** make the scheduler run on Vercel.
+
+### 5.3 Round-2 follow-ups (4)
+
+| ID | Severity | Finding | Status | Closed by |
+|---|---|---|---|---|
+| R2-01 | High (H3/H6 residual) | Stale export and mining rows were still not reaped where the scheduler is disabled (Vercel). | **CLOSED** | `7ea8a98e` |
+| R2-02 | Medium | Customer rate-limit fallback used a rotatable session id, so an anonymous caller could mint unbounded buckets. | **CLOSED** | `b2919f8e` |
+| R2-03 | Medium | Synchronous password-reset mail failure returned 500 for a known email while an unknown email returned success, and skipped the audit row. | **CLOSED** | `b2919f8e` |
+| R2-04 | Medium | Export UI defaults, dashboard widgets, and mining datasets still used UTC calendar days. | **CLOSED** | `44570e6d` |
+
+**Customer fallback (`b2919f8e`).** `RateLimitKey::customer()` now uses the
+constant key **`customer|no-table`** when no table and no bound customer identity
+exist; a bare session id is no longer treated as identity. Table-bound
+(`customer-table|<id>`) and identified-session (`customer-session|<hash>`)
+buckets are unchanged. Tests prove a rotating session cookie still hits 429 on
+the 61st request.
+
+**Silent mail failure (`b2919f8e`).** `PasswordResetService::deliver()` catches
+`Throwable`, logs `auth.password_reset.mail_failed` with the recipient address
+redacted, still records `password.reset_link_sent`, and returns the same generic
+302/status as an unknown email. A Vercel-profile test throws a
+`TransportException` and asserts no 500, the audit row, and no email in the log.
+
+**Business time (`44570e6d`).** The export page defaults/max date, the mining
+`DatasetQuery` bounds and grouping, and the `PenjualanChartWidget` /
+`PemakaianBahanBakuWidget` ranges/grouping now use `BusinessTime`
+(`Asia/Jakarta`, UTC+7). Boundary tests cover 17:00 UTC as 00:00 WIB.
+
+### 5.4 What the M14 rewrite changed (retained history)
 
 - **Evidence location.** The record no longer says the evidence "exists in this
   repository". §3 states plainly that `.omo/evidence/**` is gitignored and
@@ -217,8 +331,17 @@ waived Vercel production gate (G6) and the risks in §7.
 - **G1/G4.** Both gates are PASS only after their failure paths were covered by
   the review fixes; the previous PASS was not supported by failure-path
   evidence.
-- **Numbers.** The final PHP suite is updated from 1504/17773 to
-  **1540/18153**, and the risk list is expanded from 6 to **12** open risks.
+- **Numbers and audit.** The 1540/18153 suite was measured at `3312b802`; the
+  round-2 re-run is pending. This table records all 19 round-1 findings and the
+  4 round-2 follow-ups so the review is auditable from a clean clone.
+
+**Verification.** Round-1 fixes were verified by targeted tests, Pint, PHP lint,
+and the literal full PHP suite at `3312b802`. Round-2 fixes were verified by
+targeted suites: exports + mining **212 tests / 1511 assertions** (`7ea8a98e`),
+auth + customer **160 / 1223** (`b2919f8e`), and admin + datamining
+**352 / 2755** (`44570e6d`). No live Vercel re-run of QRIS proof delivery, SMTP
+password reset, or S3/R2 uploads was performed; those remain part of the waived
+Vercel production gate (G6) and the risks in §7.
 
 ## 6. Waivers
 
@@ -231,7 +354,7 @@ A waiver does not convert a failed criterion into a PASS.
 |---|---|---|---|
 | 1 | **P6-04** — R2/S3 object storage for exports | **Superseded.** Exports stream synchronously to `php://output` and store nothing; the audit row is `path=null` and no export file exists. Uploaded proofs and media are a separate path and do use S3/R2 on Vercel. | If a persisted export or object-storage export path is reintroduced, run P6-04: upload `media`/`private`/`exports`, verify signed downloads, redeploy persistence, no local file, and no chart bucket. |
 | 2 | **P6-05** — Vercel worker daemon | **Superseded for the current paths, with a correction.** `vercel.queue=false` since `afc6d6b9`; exports and mining are synchronous. `CashierPasswordReset` still implements `ShouldQueue`, but `PasswordResetService::deliver()` uses `notifyNow()` when the queue capability is false, so no job is dispatched on Vercel. The earlier claim that no queue path remained was false before that fix. | If any queued job path is reintroduced (export, mining, notification), deploy and verify a worker daemon or external worker, or make the path synchronous; check `jobs`/`failed_jobs` and the `DATAMINING_URL` binding. |
-| 3 | **P6-06** — Vercel scheduler daemon | **Partially replaced, not eliminated.** `stock:release-expired-reservations` is replaced by an idempotent conditional `UPDATE` per row on cashier/customer request paths. The other scheduled commands — `exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`, `backup:verify` — are registered in `routes/console.php` but **do not run on Vercel** (`scheduler=false`, no Vercel Cron). This is an open limitation, RK-07, not a claim that scheduling is fully replaced. | If those jobs are required on Vercel, implement and verify Vercel Cron or an external cron/worker that runs `schedule:run` (or the individual commands), inspect `schedule:list`, and record job/command evidence. |
+| 3 | **P6-06** — Vercel scheduler daemon | **Partially replaced, not eliminated.** `stock:release-expired-reservations` is replaced by an idempotent conditional `UPDATE` per row on cashier/customer request paths. `7ea8a98e` also reaps stale export and mining rows opportunistically from the request path. The scheduled commands — `exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`, `backup:verify` — are registered in `routes/console.php` but **do not run on Vercel** (`scheduler=false`, no Vercel Cron), so retention deletion and backup verification remain inactive. This is an open limitation, RK-07, not a claim that scheduling is fully replaced. | If those jobs are required on Vercel, implement and verify Vercel Cron or an external cron/worker that runs `schedule:run` (or the individual commands), inspect `schedule:list`, and record job/command evidence. |
 | 4 | **VPS live** — TLS, deploy, restore | No server was provisioned; runbooks and scripts exist but were never exercised live. | Provision a host; execute deploy, TLS, backup/restore drill (row counts + `PRAGMA integrity_check` + `PRAGMA foreign_key_check`), scheduler run, and rollback; record evidence and remove `UNVERIFIED LIVE`. |
 | 5 | **Vercel production use** | Hobby is **non-commercial**; commercial use requires Pro. Also: no S3/R2 credentials or verified object storage, no failover, no PITR restore drill, five daily scheduler jobs do not run, the mining rate limit is per instance, and audit IPs show the ingress address. | Pro plan; provision and verify S3/R2 for all three logical disks; add external cron or accept the missing jobs in writing; add a global edge/WAF mining limit; pin trusted-proxy/real-IP configuration or accept ingress IPs; multi-region/failover and a PITR restore drill; monitoring; re-run cold-start and load evidence on Pro. |
 | 6 | **Android release** | Kiosk/DPC, a production keystore, and a tested lost-device procedure are **not in place**; the app is **testing only**. | Meet and verify the three blocking preconditions in [`docs/security/risk-acceptance-android.md`](security/risk-acceptance-android.md): OS lock + kiosk/DPC; production keystore + secret manager + `versionCode` policy; tested remote wipe or explicit written data-breach acceptance. Then re-run the device gate and re-sign. |
@@ -239,7 +362,10 @@ A waiver does not convert a failed criterion into a PASS.
 ## 7. Open risks
 
 These are residual risks, not waivers. Several are also reasons a gate remains
-WAIVED; they are listed here so they are not hidden behind a gate label.
+WAIVED; they are listed here so they are not hidden behind a gate label. The list
+was re-checked after `7ea8a98e`: all **12** remain open, and none was closed by
+either review round. RK-07 is narrower because stale rows are now reaped
+opportunistically, but the scheduled commands themselves still do not run.
 
 | # | Risk | Measurement / impact | Mitigation / owner |
 |---|---|---|---|
@@ -247,9 +373,9 @@ WAIVED; they are listed here so they are not hidden behind a gate label.
 | RK-02 | **WAN tail latency** | Read p99 is **5.05 s** (P10-03: 771 reads, 0% errors; p50 177 ms / p95 559 ms). An earlier Turso run observed p99 **11.49 s** (P6-06: 100 sequential `SELECT 1` over TLS). | Monitor tail latency; keep compute and Turso regions close; do not claim a tail-latency SLA. Owner: DevOps. |
 | RK-03 | **FFI teardown segfault** | Observed intermittently after successful output (exit 139 after JSON/OK was written). Mitigated by explicit statement teardown, but still a risk and not proven eliminated. | Unset statements explicitly before connection teardown; treat exit 139 after flushed output as a teardown defect, verify the output separately, and rerun. Owner: DB Engineer. |
 | RK-04 | **Local order creation ≈5 s/order** | 100/100 orders succeeded in **10m45.3s** on a single-process harness (≈**5 s/order**, 9.3 orders/min, serialized). Not re-measured under FrankenPHP. | Measure order creation under FrankenPHP on the real VPS before café use; keep transactions short and re-run the k6 burst on the host. Owner: DevOps + Backend. |
-| RK-05 | **Audit IPs show the ingress address** | With `TRUSTED_PROXIES` empty on Vercel, audit and log IP columns record the Vercel ingress address, not the client. Identity-based rate limits (`ba8e93a0`) no longer depend on IP, but attribution is still wrong. | Pin trusted proxies/real-IP headers at the edge, or explicitly accept ingress-only audit IPs. Owner: Security + DevOps. |
+| RK-05 | **Audit IPs show the ingress address** | With `TRUSTED_PROXIES` empty on Vercel, audit and log IP columns record the Vercel ingress address, not the client. Identity-based rate limits (`ba8e93a0`, `b2919f8e`) no longer depend on IP, but attribution is still wrong. | Pin trusted proxies/real-IP headers at the edge, or explicitly accept ingress-only audit IPs. Owner: Security + DevOps. |
 | RK-06 | **Mining rate limit is per instance** | The 10 requests/60 s limit lives in the mining process; a fleet of N instances allows N×10/min and a restart/cold start resets the window. | Add a Vercel edge/WAF rule for `/mining/run` if a global limit is required. Owner: DevOps + Security. |
-| RK-07 | **Vercel scheduler jobs do not run** | `vercel.scheduler=false` and no Vercel Cron is configured. `exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`, and `backup:verify` never execute on Vercel; only expired-reservation release is replaced in the request path. | External cron/worker, or an explicit written acceptance of the retention/verification gap. Owner: DevOps. |
+| RK-07 | **Vercel scheduler jobs do not run** | `vercel.scheduler=false` and no Vercel Cron is configured. `exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`, and `backup:verify` never execute on Vercel; only expired-reservation release is replaced in the request path. `7ea8a98e` reaps stale export rows (600 s) and stale mining rows (pipeline timeout + 300 s) opportunistically, so orphaned status rows no longer persist under normal traffic — but the scheduled commands themselves (`exports:cleanup`, `ops:prune`, `qris:prune`, `backup:verify`) remain inactive, and `datamining:prune` retention still does not run. | External cron/worker, or an explicit written acceptance of the retention/verification gap. Owner: DevOps. |
 | RK-08 | **Vercel storage requires S3/R2 credentials** | `config/filesystems.php` maps Vercel `media`/`private`/`exports` to `media-s3`/`private-s3`/`exports-s3`. Without credentials, uploads (QRIS proof, images) **fail**; with them, objects persist. This is not "lost on the ephemeral filesystem". | Provision buckets + credentials, configure CORS/lifecycle/signed URLs, and verify upload/read on the deployment. Owner: DevOps + Backend. |
 | RK-09 | **VPS live is `UNVERIFIED`** | No host was provisioned. Deploy, TLS, scheduler, backup/restore, and rollback have never been executed on a real server. | Close waiver 4 with live evidence. Owner: DevOps. |
 | RK-10 | **Android release controls are missing** | Kiosk/DPC, a production keystore, and a tested lost-device procedure are not in place; several scale scenarios are unmeasured. The app is testing only. | Close waiver 6 with the three blocking preconditions and a re-signed release. Owner: Android + Security. |
@@ -285,7 +411,9 @@ WAIVED; they are listed here so they are not hidden behind a gate label.
 - Add Vercel Cron or an external cron/worker for `exports:cleanup`,
   `datamining:prune`, `ops:prune`, `qris:prune`, and `backup:verify`; verify
   `schedule:list` and the job logs. Retain `vercel.scheduler=false` only if the
-  jobs are accepted as missing in writing.
+  jobs are accepted as missing in writing. The opportunistic stale-row sweeps
+  from `7ea8a98e` repair export/mining status on the request path, but they do
+  not perform retention deletion, pruning, or backup verification.
 - Add a global edge/WAF limit for `/mining/run` if the per-instance limit is not
   sufficient.
 - Pin trusted-proxy/real-IP configuration so audit IPs are client IPs, or
@@ -352,9 +480,13 @@ clean clone can open.
 | Streamed exports on Vercel | `.omo/evidence/P6-10/summary.md` |
 | Mining container deployment | `.omo/evidence/P6-12/summary.md` |
 | Synchronous web → mining end-to-end | `.omo/evidence/P6-15/summary.md` |
+| Post-review Vercel deploy and smoke | `.omo/evidence/P6-16/summary.md` |
 | Pre-review 1504-test PHP suite | `.omo/evidence/P6-14/summary.md` |
-| Final 1540-test PHP suite after review fixes | `.omo/evidence/review-fixes-h/summary.md` and `junit.xml` |
+| Last completed 1540-test PHP suite (round 1, `3312b802`) | `.omo/evidence/review-fixes-h/summary.md` and `junit.xml` |
+| Round-2 full suite | **PENDING** — no evidence file recorded yet |
 | Review-fix lanes A–H (exports, QRIS, libSQL/mining, Vercel, rate limits, tests, mining bound, execution limit) | `.omo/evidence/review-fixes-a/` … `.omo/evidence/review-fixes-h/` |
+| Round-2 lanes J–L (customer fallback + mail, stale-row sweeps, business time) | `.omo/evidence/review-fixes-j/`, `review-fixes-k/`, `review-fixes-l/` |
+| This audit update | `.omo/evidence/review-fixes-m/summary.md` |
 | Android release performance gate | `.omo/evidence/P7-05/summary.md` |
 | Android install/upgrade/16 KB/stability | `.omo/evidence/P7-08/summary.md` |
 | Android risk acceptance | [`docs/security/risk-acceptance-android.md`](security/risk-acceptance-android.md) |
@@ -369,5 +501,10 @@ clean clone can open.
 - `android` is **testing only**; it is not claimed secure and must not be used
   for real café/customer data until the blocking preconditions are met.
 - No waiver in this record converts a failed criterion into a PASS.
+- The final full-suite re-run after the round-2 commits is **pending**; the
+  1540/18153 result is the round-1 measurement at `3312b802`, not a final
+  all-fixes claim.
+- Four low findings remain open or partial (L15, L16, L18, L19); they are recorded
+  honestly in §5 and are test/cleanup debt, not blocker/high closures.
 - No `.omo/evidence/**` file is present in a clean checkout; the numbers are
   reproducible only by re-running the commands in §3.
