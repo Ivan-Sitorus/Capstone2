@@ -291,7 +291,7 @@ class ExportReportsTest extends TestCase
             $this->assertSame([
                 '2026-10',
                 'ORD-TEST-0001',
-                '2026-10-15 10:30:00',
+                '2026-10-15 17:30:00',
                 'Budi Pelanggan',
                 'Kasir Test',
                 'Input Kasir',
@@ -386,20 +386,20 @@ class ExportReportsTest extends TestCase
             $this->assertSame('2026-10', $sheets['Penjualan'][2][0]);
 
             $this->assertContains(
-                ['ORD-TEST-0001', '2026-10-15 10:30:00', 'Budi Pelanggan', 'Kopi Test', 2, 10000, 20000],
+                ['ORD-TEST-0001', '2026-10-15 17:30:00', 'Budi Pelanggan', 'Kopi Test', 2, 10000, 20000],
                 array_slice($sheets['Item Pesanan'], 1),
             );
             $this->assertContains(
-                ['ORD-TEST-0002', '2026-10-16 11:00:00', 'Siti Piutang', 'Kopi Test', 1, 5000, 5000],
+                ['ORD-TEST-0002', '2026-10-16 18:00:00', 'Siti Piutang', 'Kopi Test', 1, 5000, 5000],
                 array_slice($sheets['Item Pesanan'], 1),
             );
 
             $this->assertContains(
-                ['ORD-TEST-0002', '2026-10-20 09:15:00', 'Siti Piutang', 'Tunai', 3000, 'Kasir Test', 'Cicilan pertama', '-'],
+                ['ORD-TEST-0002', '2026-10-20 16:15:00', 'Siti Piutang', 'Tunai', 3000, 'Kasir Test', 'Cicilan pertama', '-'],
                 array_slice($sheets['Pembayaran Piutang'], 1),
             );
             $this->assertContains(
-                ['ORD-TEST-0002', '2026-10-21 10:00:00', 'Siti Piutang', 'Transfer', 1000, 'Kasir Test', 'Cicilan kedua', '2026-10-22 11:30:00'],
+                ['ORD-TEST-0002', '2026-10-21 17:00:00', 'Siti Piutang', 'Transfer', 1000, 'Kasir Test', 'Cicilan kedua', '2026-10-22 18:30:00'],
                 array_slice($sheets['Pembayaran Piutang'], 1),
             );
         } finally {
