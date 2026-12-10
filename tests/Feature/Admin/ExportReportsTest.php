@@ -11,6 +11,7 @@ use App\Exports\IngredientStockExport;
 use App\Exports\IngredientUsageExport;
 use App\Exports\ProfitExport;
 use App\Exports\ReportExport;
+use App\Exports\ReportType;
 use App\Exports\SalesExport;
 use App\Filament\Pages\ExportReports;
 use App\Models\Category;
@@ -53,6 +54,28 @@ class ExportReportsTest extends TestCase
     {
         $this->get('/admin/ekspor-laporan')
             ->assertRedirect(route('filament.admin.auth.login'));
+    }
+
+    public function test_default_range_uses_the_jakarta_month_and_day(): void
+    {
+        // 18:00 UTC on 31 December is already 01:00 WIB on 1 January.
+        Carbon::setTestNow(Carbon::parse('2026-12-31 18:00:00', 'UTC'));
+
+        try {
+            $this->actingAs($this->admin(), 'admin');
+
+            $page = Livewire::test(ExportReports::class);
+
+            foreach (ReportType::cases() as $type) {
+                $this->assertSame(
+                    ['start' => '2027-01-01', 'end' => '2027-01-01'],
+                    $page->get('ranges.'.$type->value),
+                    $type->value.' must default to the Jakarta business month and day.',
+                );
+            }
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_date_pickers_are_live_date_only_and_bounded(): void

@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Filament\Widgets\PemakaianBahanBakuWidget;
 use App\Filament\Widgets\TopBahanBakuWidget;
 use App\Models\Ingredient;
+use App\Support\BusinessTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -83,8 +84,8 @@ class BahanBakuWidgetValidityTest extends TestCase
         $this->movement($ingredient->id, 'adjustment_decrease', -2, $at);
 
         $widget = new PemakaianBahanBakuWidget;
-        $widget->from = $at->toDateString();
-        $widget->until = $at->toDateString();
+        $widget->from = BusinessTime::displayDate($at);
+        $widget->until = BusinessTime::displayDate($at);
         $widget->filter = 'Bahan Uji';
 
         $data = $this->invokeData($widget);

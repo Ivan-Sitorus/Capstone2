@@ -5,7 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\OrderStatus;
 use App\Filament\Support\ChartPalette;
 use App\Models\Order;
-use App\Support\DbDialect;
+use App\Support\BusinessTime;
 use Filament\Support\RawJs;
 use Filament\Widgets\LineChartWidget;
 use Illuminate\Support\Carbon;
@@ -21,12 +21,12 @@ class PenjualanChartWidget extends LineChartWidget
 
     private function rangeFrom(): string
     {
-        return $this->from ?? now()->subDays(6)->toDateString();
+        return $this->from ?? BusinessTime::nowDisplay()->subDays(6)->toDateString();
     }
 
     private function rangeUntil(): string
     {
-        return $this->until ?? now()->toDateString();
+        return $this->until ?? BusinessTime::nowDisplay()->toDateString();
     }
 
     #[On('dashboard-filters-changed')]
@@ -120,10 +120,13 @@ class PenjualanChartWidget extends LineChartWidget
             $cursor->addDay();
         }
 
+        [$start] = BusinessTime::dayRangeForDate($from);
+        [, $end] = BusinessTime::dayRangeForDate($to);
+
         Order::query()
-            ->selectRaw(DbDialect::dateFormat('created_at', 'YYYY-MM-DD').' as day, sum(total_amount) as total')
-            ->whereDate('created_at', '>=', $from)
-            ->whereDate('created_at', '<=', $to)
+            ->selectRaw(BusinessTime::localDate('created_at').' as day, sum(total_amount) as total')
+            ->where('created_at', '>=', $start->format('Y-m-d H:i:s'))
+            ->where('created_at', '<', $end->format('Y-m-d H:i:s'))
             ->where('status', '!=', OrderStatus::Cancelled->value)
             ->groupBy('day')
             ->get()

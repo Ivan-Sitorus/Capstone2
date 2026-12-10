@@ -6,10 +6,12 @@ use App\Enums\ReportExportStatus;
 use App\Exports\ReportType;
 use App\Services\ReportExportHistory;
 use App\Services\ReportExportService;
+use App\Support\BusinessTime;
 use App\Support\Feature;
 use App\Support\LimitGuard;
 use App\Support\ReportRangeValidator;
 use BackedEnum;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -59,8 +61,9 @@ class ExportReports extends Page
 
     public function mount(): void
     {
-        $start = now()->startOfMonth()->toDateString();
-        $end = now()->toDateString();
+        $today = BusinessTime::toDisplay(BusinessTime::now());
+        $start = $today->startOfMonth()->toDateString();
+        $end = $today->toDateString();
 
         $this->ranges = [];
 
@@ -184,7 +187,7 @@ class ExportReports extends Page
                     ->required()
                     ->live()
                     ->displayFormat('d M Y')
-                    ->maxDate(fn (Get $get): Carbon => $this->dateOrNow($get("{$key}.end")))
+                    ->maxDate(fn (Get $get): CarbonInterface => $this->dateOrNow($get("{$key}.end")))
                     ->afterStateUpdated(fn (): bool => $this->refreshRangeValidation($type)),
                 DatePicker::make("{$key}.end")
                     ->label('Sampai')
@@ -192,7 +195,7 @@ class ExportReports extends Page
                     ->live()
                     ->displayFormat('d M Y')
                     ->minDate(fn (Get $get): ?Carbon => $this->parseDate($get("{$key}.start")))
-                    ->maxDate(now())
+                    ->maxDate(BusinessTime::toDisplay(BusinessTime::now()))
                     ->afterStateUpdated(fn (): bool => $this->refreshRangeValidation($type)),
             ])
             ->columns(2)
@@ -291,8 +294,8 @@ class ExportReports extends Page
         return ReportRangeValidator::parse($value);
     }
 
-    private function dateOrNow(mixed $value): Carbon
+    private function dateOrNow(mixed $value): CarbonInterface
     {
-        return $this->parseDate($value) ?? now();
+        return $this->parseDate($value) ?? BusinessTime::toDisplay(BusinessTime::now());
     }
 }

@@ -3,8 +3,8 @@
 namespace App\Services\Datamining;
 
 use App\Exceptions\QueryTooLargeException;
+use App\Support\BusinessTime;
 use App\Support\DataminingSelection;
-use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,16 +67,18 @@ final class DatasetQuery
      */
     private function dateBounds(?string $dateFrom, ?string $dateTo): array
     {
-        $start = $dateFrom !== null && trim($dateFrom) !== ''
-            ? substr(trim($dateFrom), 0, 10).' 00:00:00'
-            : null;
+        $start = null;
+
+        if ($dateFrom !== null && trim($dateFrom) !== '') {
+            [$startAt] = BusinessTime::dayRangeForDate(substr(trim($dateFrom), 0, 10));
+            $start = $startAt->format('Y-m-d H:i:s');
+        }
 
         $end = null;
 
         if ($dateTo !== null && trim($dateTo) !== '') {
-            $end = (new DateTimeImmutable(substr(trim($dateTo), 0, 10)))
-                ->modify('+1 day')
-                ->format('Y-m-d').' 00:00:00';
+            [, $endAt] = BusinessTime::dayRangeForDate(substr(trim($dateTo), 0, 10));
+            $end = $endAt->format('Y-m-d H:i:s');
         }
 
         return [$start, $end];
@@ -93,14 +95,18 @@ final class DatasetQuery
             ->where('o.status', 'completed')
             ->when($start !== null, fn ($query) => $query->where('o.created_at', '>=', $start))
             ->when($end !== null, fn ($query) => $query->where('o.created_at', '<', $end))
-            ->when($menuIds !== [], fn ($query) => $query->whereIn('m.id', $menuIds))
+            ->when($menuIds !== [], fn ($query) => $query->whereIn('m.id', $menuIds));
+
+        $orderDate = BusinessTime::localDate('o.created_at');
+
+        $query
             ->selectRaw(
-                'DATE(o.created_at) as tanggal, m.name as nama_item, '
+                $orderDate.' as tanggal, m.name as nama_item, '
                 .'SUM(oi.quantity) as jumlah, '
                 .'SUM(oi.subtotal - (COALESCE(oi.cost_price, 0) * oi.quantity)) as keuntungan',
             )
-            ->groupByRaw('DATE(o.created_at), m.name')
-            ->orderByRaw('DATE(o.created_at) ASC, m.name ASC');
+            ->groupByRaw($orderDate.', m.name')
+            ->orderByRaw($orderDate.' ASC, m.name ASC');
 
         $rows = $this->rowsFromCursor($query, static function (object $row): array {
             return [
@@ -132,7 +138,7 @@ final class DatasetQuery
             ->when($start !== null, fn ($query) => $query->where('o.created_at', '>=', $start))
             ->when($end !== null, fn ($query) => $query->where('o.created_at', '<', $end))
             ->orderBy('oi.id')
-            ->selectRaw('DATE(o.created_at) as tanggal, o.order_code as order_id, m.name as nama_item');
+            ->selectRaw(BusinessTime::localDate('o.created_at').' as tanggal, o.order_code as order_id, m.name as nama_item');
 
         $rows = $this->rowsFromCursor($query, static function (object $row): array {
             return [
@@ -164,13 +170,17 @@ final class DatasetQuery
             ->whereNotNull('mi.ingredient_id')
             ->when($start !== null, fn ($query) => $query->where('o.created_at', '>=', $start))
             ->when($end !== null, fn ($query) => $query->where('o.created_at', '<', $end))
-            ->when($ingredientIds !== [], fn ($query) => $query->whereIn('i.id', $ingredientIds))
+            ->when($ingredientIds !== [], fn ($query) => $query->whereIn('i.id', $ingredientIds));
+
+        $orderDate = BusinessTime::localDate('o.created_at');
+
+        $query
             ->selectRaw(
-                'DATE(o.created_at) as tanggal, i.name as bahan_baku, i.unit as unit, '
+                $orderDate.' as tanggal, i.name as bahan_baku, i.unit as unit, '
                 .'SUM(oi.quantity * mi.quantity_used) as jumlah_digunakan',
             )
-            ->groupByRaw('DATE(o.created_at), i.id, i.name, i.unit')
-            ->orderByRaw('DATE(o.created_at) ASC, i.name ASC');
+            ->groupByRaw($orderDate.', i.id, i.name, i.unit')
+            ->orderByRaw($orderDate.' ASC, i.name ASC');
 
         $rows = $this->rowsFromCursor($query, static function (object $row): array {
             return [

@@ -67,6 +67,27 @@ class DatasetQueryTest extends TestCase
         $this->assertSame('ml', $dataset['rows'][0]['Unit']);
     }
 
+    public function test_date_bounds_and_grouping_use_the_jakarta_business_day(): void
+    {
+        // 1 January WIB spans 2025-12-31 17:00 UTC until 2026-01-01 17:00 UTC.
+        $this->insertOrderWithItem('ORD-BEFORE', '2025-12-31 16:59:59');
+        $this->insertOrderWithItem('ORD-START', '2025-12-31 17:00:00');
+        $this->insertOrderWithItem('ORD-END', '2026-01-01 16:59:59');
+        $this->insertOrderWithItem('ORD-AFTER', '2026-01-01 17:00:00');
+
+        $dataset = (new DatasetQuery)->datasetFor('association', '2026-01-01', '2026-01-01');
+
+        $this->assertSame(3, $dataset['total_transactions']);
+        $this->assertSame(
+            ['ORD-001', 'ORD-START', 'ORD-END'],
+            array_values(array_unique(array_column($dataset['rows'], 'Order_id'))),
+        );
+        $this->assertSame(
+            ['2026-01-01'],
+            array_values(array_unique(array_column($dataset['rows'], 'Tanggal'))),
+        );
+    }
+
     public function test_unknown_type_is_rejected_before_query(): void
     {
         $this->expectException(QueryTooLargeException::class);
@@ -81,6 +102,28 @@ class DatasetQueryTest extends TestCase
         $this->expectExceptionMessage('Tidak ada data pesanan selesai');
 
         (new DatasetQuery)->datasetFor('prediction', '2026-02-01', '2026-02-02');
+    }
+
+    private function insertOrderWithItem(string $code, string $createdAt): void
+    {
+        $orderId = DB::table('orders')->insertGetId([
+            'order_code' => $code,
+            'status' => 'completed',
+            'order_type' => 'dine-in',
+            'receipt_token' => (string) Str::uuid(),
+            'total_amount' => 20000,
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+
+        DB::table('order_items')->insert([
+            'order_id' => $orderId,
+            'menu_id' => 1,
+            'quantity' => 1,
+            'unit_price' => 20000,
+            'cost_price' => 8000,
+            'subtotal' => 20000,
+        ]);
     }
 
     private function seedOrders(): void

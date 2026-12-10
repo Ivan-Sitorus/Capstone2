@@ -5,7 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\MovementType;
 use App\Filament\Support\ChartPalette;
 use App\Models\Ingredient;
-use App\Support\DbDialect;
+use App\Support\BusinessTime;
 use Carbon\CarbonInterface;
 use Filament\Support\RawJs;
 use Filament\Widgets\LineChartWidget;
@@ -23,12 +23,12 @@ class PemakaianBahanBakuWidget extends LineChartWidget
 
     private function rangeFrom(): string
     {
-        return $this->from ?? now()->subDays(6)->toDateString();
+        return $this->from ?? BusinessTime::nowDisplay()->subDays(6)->toDateString();
     }
 
     private function rangeUntil(): string
     {
-        return $this->until ?? now()->toDateString();
+        return $this->until ?? BusinessTime::nowDisplay()->toDateString();
     }
 
     private function defaultIngredient(): ?string
@@ -186,19 +186,24 @@ class PemakaianBahanBakuWidget extends LineChartWidget
 
         $ingredient = $this->selectedIngredient();
 
+        [$start] = BusinessTime::dayRangeForDate($from);
+        [, $end] = BusinessTime::dayRangeForDate($to);
+
+        $movementDate = BusinessTime::localDate('m.created_at');
+
         $query = DB::table('stock_movements as m')
             ->join('ingredients as i', 'i.id', '=', 'm.ingredient_id')
             ->whereNull('i.deleted_at')
             ->where('m.movement_type', MovementType::Sale->value)
-            ->whereDate('m.created_at', '>=', $from)
-            ->whereDate('m.created_at', '<=', $to)
-            ->selectRaw(DbDialect::date('m.created_at').' as day, SUM(-m.quantity_change) as total');
+            ->where('m.created_at', '>=', $start->format('Y-m-d H:i:s'))
+            ->where('m.created_at', '<', $end->format('Y-m-d H:i:s'))
+            ->selectRaw($movementDate.' as day, SUM(-m.quantity_change) as total');
 
         if ($ingredient) {
             $query->where('i.name', $ingredient);
         }
 
-        $query->groupByRaw(DbDialect::date('m.created_at'))
+        $query->groupByRaw($movementDate)
             ->get()
             ->each(function ($row) use (&$days) {
                 $day = $row->day instanceof CarbonInterface ? $row->day->toDateString() : substr((string) $row->day, 0, 10);
