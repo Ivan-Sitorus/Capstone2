@@ -2749,9 +2749,42 @@ Appendix ini ditambahkan di akhir plan oleh P10-05. Isi plan di atas tidak diuba
 - **Selesai: 118** — seluruh P0-01..P10-05 dan P11-01..P11-07, kecuali tiga task yang di-waive di bawah. P11-01..P11-07 dieksekusi sebagai evidence `A1`–`A7`; P10-05 adalah dokumen acceptance ini.
 - **Waived/superseded: 3**
   - **P6-04** — R2/S3 untuk export: digantikan export streaming sinkron yang tidak menyimpan file (`path=null`).
-  - **P6-05** — worker daemon Vercel: digantikan export dan mining sinkron; tidak ada jalur queue yang dibutuhkan Vercel.
-  - **P6-06** — scheduler daemon: digantikan pelepasan reservasi kedaluwarsa oportunistik (conditional `UPDATE` idempoten, throttle 60 s).
-- **Gate akhir:** G0–G4 dan G9 **PASS**; G5 (VPS live), G6 (Vercel production), G7 (Android production), dan G8 (owner sign-off) **WAIVED**. Rincian dan alasan ada di `docs/acceptance.md`.
-- **Angka akhir:** PHP **1504 tests / 17773 assertions / 0 failures / 0 errors / 19 skipped** (9:08.853); PHP 8.4.28 **1495 / 17970 / 0 failures / 6 skipped**; Vitest **231 tests**, lines **79.83%** (DS 100%); Playwright Chromium **97/97**; E2E kritis **8/8**; empat guard (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) exit 0; **29** migrasi (23 create-only + 6 additive).
-- **Waiver eksplisit: 6** (P6-04, P6-05, P6-06, VPS live, Vercel production use, Android release); **open risk: 6** (Turso `TRANSACTION_TIMEOUT`, WAN p99, FFI teardown, order lokal ≈5 s, rotasi password owner, tiga smoke order).
-- **Keputusan rilis: belum ada.** Blok tanda tangan pemilik di `docs/acceptance.md` §7 sengaja kosong. Dokumen ini bukan klaim rilis; pemilik yang menandatangani.
+  - **P6-05** — worker daemon Vercel: digantikan export dan mining sinkron. Koreksi pasca-review: `vercel.queue=false` (`afc6d6b9`), dan `CashierPasswordReset` memakai `notifyNow()` saat queue tidak tersedia, sehingga tidak ada job queue yang dikirim di Vercel.
+  - **P6-06** — scheduler daemon: hanya pelepasan reservasi kedaluwarsa yang digantikan conditional `UPDATE` idempoten pada request path. Lima command harian (`exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`, `backup:verify`) tetap terjadwal dan **tidak berjalan di Vercel**; ini limitation/risiko, bukan klaim scheduler tergantikan penuh.
+- **Gate akhir:** G0–G4 dan G9 **PASS**; G5 (VPS live), G6 (Vercel production), G7 (Android production), dan G8 (owner sign-off) **WAIVED**. G1 dan G4 PASS hanya karena failure path-nya kini tertutup test review-fix. Rincian dan alasan ada di `docs/acceptance.md`.
+- **Angka akhir:** PHP **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** (`3312b802`, setelah seluruh review fix); PHP 8.4.28 **1495 / 17970 / 0 failures / 6 skipped** (matrix pra-review `b7bb07b9`, tidak dijalankan ulang setelah review fix); Vitest **231 tests**, lines **79.83%** (DS 100%); Playwright Chromium **97/97**; E2E kritis **8/8**; empat guard (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) exit 0; **29** migrasi (23 create-only + 6 additive).
+- **Waiver eksplisit: 6** (P6-04, P6-05, P6-06, VPS live, Vercel production use, Android release); **open risk: 12** (Turso `TRANSACTION_TIMEOUT`, WAN p99 5.05 s + 11.49 s, FFI teardown, order lokal ≈5 s, audit IP ingress, rate limit mining per instance, scheduler Vercel tidak jalan, storage Vercel butuh kredensial S3/R2, VPS `UNVERIFIED`, kontrol Android belum ada, rotasi password owner, tiga smoke order).
+- **Keputusan rilis: belum ada.** Blok tanda tangan pemilik di `docs/acceptance.md` §9 sengaja kosong. Dokumen ini bukan klaim rilis; pemilik yang menandatangani.
+
+## Appendix J — Post-acceptance review fixes (2026-12-10)
+
+Appendix ini mencatat review pasca-acceptance tanpa mengubah jumlah task plan.
+Jumlah task tetap **121**, dengan **118 selesai** dan **3 waived/superseded**
+(P6-04, P6-05, P6-06); review fix adalah koreksi di dalam task yang sudah
+selesai, bukan task baru.
+
+Review menemukan **2 blocker + 6 high + 6 medium + 5 low**. Seluruh blocker dan
+high sudah diperbaiki. Item medium/low yang tercantum di bawah juga sudah
+diperbaiki. Commit perbaikan:
+
+| Commit | Scope |
+|---|---|
+| `b134a717` | QRIS proof: `signed:relative` dan disk `private-s3` yang benar |
+| `4bd3533c` | Export: `BusinessTime`, mid-stream failure, feature flag, `LimitGuard`, completed-row overwrite |
+| `f9f9bc4a` | Test export: ekspektasi waktu Jakarta menggantikan UTC |
+| `b6816ae4` | libSQL rollback-first; mining `running` orphan reap; timeout mining sadar profil |
+| `ba8e93a0` | Rate limit berbasis identitas, bukan IP |
+| `afc6d6b9` | `vercel.queue/scheduler=false`, password reset `notifyNow()`, `APP_URL` fail-fast |
+| `805a5e06` | Endpoint mining publik: cap 20 MiB, 411 tanpa length, 10 req/60 s per instance |
+| `3312b802` | Restore `set_time_limit` di setiap jalur export |
+
+Konsekuensi untuk status plan:
+
+- **Task count tidak berubah:** 121 total, 118 selesai, 3 waived/superseded.
+- **Gate tidak berubah:** G0–G4 dan G9 PASS; G5–G8 WAIVED. PASS G1/G4 sekarang
+  didukung failure-path test dari review fix.
+- **Angka suite berubah:** PHP 1504/17773 (lama) menjadi **1540/18153**,
+  0 failures/0 errors/19 skipped, 08:23.488.
+- **Open risk berubah:** 6 menjadi **12**; waiver tetap 6.
+- **Rilis tetap belum diklaim:** blok tanda tangan pemilik di
+  `docs/acceptance.md` §9 kosong.
