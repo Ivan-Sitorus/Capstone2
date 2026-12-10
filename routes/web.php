@@ -120,7 +120,11 @@ Route::prefix('kasir')->middleware($cashierMiddleware)->group(function () {
         ->middleware('system.writable')
         ->name('kasir.order.confirm-payment');
     Route::get('/pesanan/{order}/qris/proof', [CashierOrderController::class, 'showQrisProof'])
-        ->middleware(['signed', 'feature:qris_proof'])
+        // Tanda tangan relatif: Vercel meneruskan request https sebagai http
+        // ke container karena TRUSTED_PROXIES kosong, sehingga validasi
+        // absolut (skema+host) selalu gagal. Path, query, dan expiry tetap
+        // ditandatangani.
+        ->middleware(['signed:relative', 'feature:qris_proof'])
         ->name('kasir.order.qris.proof');
     // Terima QRIS tetap tersedia tanpa flag bukti: alur QRIS tanpa bukti
     // harus tetap bisa diselesaikan kasir.

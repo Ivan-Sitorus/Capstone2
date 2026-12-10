@@ -249,6 +249,7 @@ class OrderPublicIdContractTest extends TestCase
             'kasir.order.qris.proof',
             now()->addMinutes(5),
             ['order' => $order->id],
+            absolute: false,
         );
 
         $this->get($numericSignedUrl)->assertNotFound();

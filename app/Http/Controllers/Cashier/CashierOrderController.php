@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CashierOrderController extends Controller
 {
@@ -188,20 +189,24 @@ class CashierOrderController extends Controller
 
     /**
      * Sajikan bukti dari disk privat lewat URL bertanda tangan berumur pendek.
+     *
+     * Disk mengikuti pemetaan profil yang dipakai saat unggah (`private` di
+     * vps/android, `private-s3` di vercel); jangan pernah memakai `path()` di
+     * disk S3. `response()` melakukan streaming dari driver apa pun.
      */
-    public function showQrisProof(Order $order)
+    public function showQrisProof(Order $order): StreamedResponse
     {
         if (! $order->payment_proof) {
             abort(404);
         }
 
-        $disk = Storage::disk(UploadQrisProofAction::DISK);
+        $disk = Storage::disk(UploadQrisProofAction::disk());
 
         if (! $disk->exists($order->payment_proof)) {
             abort(404);
         }
 
-        return response()->file($disk->path($order->payment_proof));
+        return $disk->response($order->payment_proof, basename($order->payment_proof));
     }
 
     public function whatsappLink(Request $request, Order $order, WhatsAppReceiptService $waService): JsonResponse

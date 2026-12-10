@@ -295,6 +295,11 @@ class Order extends Model
     /**
      * URL sementara untuk melihat bukti QRIS di disk privat. Ditandatangani dan
      * hanya berlaku 5 menit agar path file tidak pernah menjadi URL publik.
+     *
+     * Tanda tangan dibuat relatif (`absolute: false`) karena profil vercel
+     * memaksa URL https tetapi container tanpa trusted proxy melihat request
+     * sebagai http; signature absolut akan ditolak middleware `signed`.
+     * Path, query, dan expiry tetap ditandatangani.
      */
     public function getPaymentProofUrlAttribute(): ?string
     {
@@ -306,6 +311,7 @@ class Order extends Model
             'kasir.order.qris.proof',
             now()->addMinutes(5),
             ['order' => $this->getRouteKey()],
+            absolute: false,
         );
     }
 }
