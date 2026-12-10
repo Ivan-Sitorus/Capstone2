@@ -21,6 +21,7 @@ except ImportError:
     TestClient = None  # httpx (test-only) belum terpasang
 
 from minepos_mining import api as mining_api
+from minepos_mining.api.limits import MAX_REQUEST_BYTES, RATE_LIMIT_REQUESTS
 from minepos_mining.api.routers import run as run_router
 from minepos_mining.services import runner as run_service
 
@@ -134,6 +135,108 @@ class ApiSecurityTest(unittest.TestCase):
         response = self._post_run(headers={"X-API-Key": API_KEY})
 
         self.assertEqual(503, response.status_code)
+
+    def test_oversized_body_is_rejected_with_413_before_pipeline(self):
+        oversized = b"{" + b"x" * (MAX_REQUEST_BYTES + 1) + b"}"
+        with mock.patch.object(run_service, "run_request") as compute:
+            response = self.client.post(
+                "/run",
+                content=oversized,
+                headers={
+                    "X-API-Key": API_KEY,
+                    "Content-Type": "application/json",
+                },
+            )
+
+        self.assertEqual(413, response.status_code)
+        self.assertIn(
+            f"maksimal {MAX_REQUEST_BYTES // (1024 * 1024)} MiB",
+            response.json()["detail"],
+        )
+        compute.assert_not_called()
+
+    def test_oversized_body_without_key_is_still_rejected_by_auth_first(self):
+        oversized = b"{" + b"x" * (MAX_REQUEST_BYTES + 1) + b"}"
+        response = self.client.post(
+            "/run",
+            content=oversized,
+            headers={"Content-Type": "application/json"},
+        )
+
+        self.assertEqual(401, response.status_code)
+        self.assertEqual(
+            "API key wajib dikirim lewat X-API-Key atau Authorization: Bearer.",
+            response.json()["detail"],
+        )
+
+    def test_chunked_body_is_rejected_with_411(self):
+        def chunks():
+            yield b"{}"
+
+        with mock.patch.object(run_service, "run_request") as compute:
+            response = self.client.post(
+                "/run",
+                content=chunks(),
+                headers={
+                    "X-API-Key": API_KEY,
+                    "Content-Type": "application/json",
+                },
+            )
+
+        self.assertEqual(411, response.status_code)
+        self.assertIn("Content-Length", response.json()["detail"])
+        compute.assert_not_called()
+
+    def test_burst_above_rate_limit_returns_429_with_retry_after(self):
+        headers = {"X-API-Key": API_KEY}
+        with mock.patch.object(run_service, "run_request", return_value=RESULT):
+            for attempt in range(RATE_LIMIT_REQUESTS):
+                response = self._post_run(headers=headers)
+                self.assertEqual(200, response.status_code, f"request {attempt + 1}")
+
+            blocked = self._post_run(headers=headers)
+
+        self.assertEqual(429, blocked.status_code)
+        self.assertIn("Batas permintaan data mining", blocked.json()["detail"])
+        retry_after = blocked.headers.get("Retry-After")
+        self.assertIsNotNone(retry_after)
+        self.assertGreaterEqual(int(retry_after), 1)
+
+    def test_rate_limit_buckets_are_per_forwarded_client(self):
+        with mock.patch.object(run_service, "run_request", return_value=RESULT):
+            for _ in range(RATE_LIMIT_REQUESTS):
+                response = self._post_run(
+                    headers={
+                        "X-API-Key": API_KEY,
+                        "X-Forwarded-For": "203.0.113.10",
+                    }
+                )
+                self.assertEqual(200, response.status_code)
+
+            blocked = self._post_run(
+                headers={
+                    "X-API-Key": API_KEY,
+                    "X-Forwarded-For": "203.0.113.10",
+                }
+            )
+            other_client = self._post_run(
+                headers={
+                    "X-API-Key": API_KEY,
+                    "X-Forwarded-For": "203.0.113.11",
+                }
+            )
+
+        self.assertEqual(429, blocked.status_code)
+        self.assertEqual(200, other_client.status_code)
+
+    def test_unauthenticated_traffic_does_not_consume_the_rate_budget(self):
+        for _ in range(RATE_LIMIT_REQUESTS * 2):
+            self.assertEqual(401, self._post_run().status_code)
+
+        with mock.patch.object(run_service, "run_request", return_value=RESULT):
+            response = self._post_run(headers={"X-API-Key": API_KEY})
+
+        self.assertEqual(200, response.status_code)
 
     def test_run_id_must_be_a_json_integer(self):
         for bad_run_id in ("7", 7.0, True, None, 0, -1):

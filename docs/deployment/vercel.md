@@ -1,45 +1,54 @@
 # Deployment Vercel (`vercel`)
 
-Status: **MINING WEB SYNCHRONOUS (2026-12-10, P6-13) — smoke deployment,
-belum production-ready.** Container FrankenPHP berjalan sebagai Vercel
-Service, migrasi dan seed produksi dijalankan sekali dari workstation,
+Status: **MINING WEB SYNCHRONOUS TERBUKTI E2E (2026-12-10, P6-15) — smoke
+deployment, belum production-ready.** Container FrankenPHP berjalan sebagai
+Vercel Service, migrasi dan seed produksi dijalankan sekali dari workstation,
 `/kasir/login` merender UI asli, login owner ke Filament `/admin` dan login
 kasir berhasil dengan **`TRUSTED_PROXIES` kosong**, dan satu order dibuat lewat
 UI kasir dengan `order_items.public_id` terisi. Data tersimpan di Turso Cloud
 dan diverifikasi setelah cold start. Ekspor laporan tersedia di Vercel: XLSX
 dihasilkan sinkron dan dialirkan langsung ke browser, tanpa worker dan tanpa
 S3. Layanan mining Python berjalan sebagai container service kedua (`/mining`,
-health 200, Prophet 3,9 s). Sejak P6-13, Filament memanggil `POST
-{DATAMINING_URL}/run` secara sinkron (tanpa queue) untuk profil `vps` dan
-`vercel`; `android` tetap tanpa capability `datamining_run`. Worker dan
-scheduler tetap belum ada, tetapi mining web tidak lagi bergantung padanya.
-Uji end-to-end Vercel untuk jalur baru ini adalah langkah deploy berikutnya.
+health 200). Sejak P6-13, Filament memanggil `POST {DATAMINING_URL}/run`
+secara sinkron (tanpa queue) untuk profil `vps` dan `vercel`; `android` tetap
+tanpa capability `datamining_run`. Deployment P6-15 membuktikan jalur
+web → mining di Vercel: association selesai 6 detik pada panggilan dingin dan
+0–1 detik saat hangat, Prophet 2 detik pada horizon 2 hari, payload v2
+tersimpan tanpa base64/gambar, dan tabel `jobs`/`failed_jobs` tetap kosong.
+Worker dan scheduler tetap belum ada, tetapi mining web tidak bergantung
+padanya.
 
 | Item | Nilai terukur |
 |---|---|
-| Deployment final | `dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF` (READY, production; P6-12) |
+| Deployment final | `dpl_BF9Jdt3b6LLDDYSNSybXPtLF77o1` (READY, production; P6-15) |
 | URL publik | https://capstone2-p604-smoke.vercel.app |
 | Layanan mining | https://capstone2-p604-smoke.vercel.app/mining — `/mining/health` 200, JSON data-only |
-| Jalur mining web | Filament → `DataMiningRunner` → `POST {DATAMINING_URL}/run` sinkron; `vercel.datamining_run=true` (P6-13, belum E2E deploy) |
+| Jalur mining web | Filament → `DataMiningRunner` → `POST {DATAMINING_URL}/run` sinkron; `vercel.datamining_run=true`; **E2E PASS (P6-15)** |
 | Project Vercel | `capstone2-p604-smoke` (team `niohasts-projects`) |
 | Runtime | Container, 2048 MB, timeout 300 s; region `sin1` |
-| Build final | 57,25 s (inspect `timeToReady`; P6-12, warm cache) |
+| Build final | **90,78 s** `timeToReady` (build 1m31s + post-build 28s; web image **39,3 s**, mining image **2,4 s**) |
+| Build P6-12 | 57,25 s (inspect `timeToReady`; warm cache) |
 | Build P6-10 | 92,5 s (inspect duration) |
 | Percobaan deploy | 125 s (autoload gagal), 105 s (fix autoload), 60 s (P6-07), 116,8 s (P6-08), 206,0 s (P6-10, signature absolut -> 403), 103 s wall (P6-10 final) |
 | Percobaan deploy P6-12 | 130,97 s (mining cold), 90,85 s (perbaikan path `/mining`), 57,25 s (environment final) |
+| Percobaan deploy P6-15 | 90,78 s `timeToReady` (web 39,3 s, mining 2,4 s, post-build 28 s) |
 | Region container | `sin1`, terbukti `X-Vercel-Id: sin1::sin1::...` |
-| `/kasir/login` | 200, HTML 31.072 B, TTFB hangat ~1,0 s (P6-08) |
-| Cold start (scale-to-zero) | P6-07: TTFB **5,10 s**; P6-08: TTFB **5,38 s** / total 5,38 s; instance stop 12:01:34Z, boot baru 12:02:38Z |
+| `/kasir/login` | 200, HTML 31.072 B, TTFB hangat ~1,0 s (P6-08); dingin 6,21 s (P6-15) |
+| Cold start (scale-to-zero) | P6-07: TTFB **5,10 s**; P6-08: TTFB **5,38 s** / total 5,38 s; instance stop 12:01:34Z, boot baru 12:02:38Z; P6-15: TTFB 6,21 s |
 | Login owner | `admin@minepos.com` -> Filament `/admin` dashboard (P6-08, P6-10) |
 | Login kasir | berhasil dengan user cashier (sesi cookie) |
 | Mutasi uji | order `ORD-091226-0002` / `01M9DAK7FJEWX8AYST5R24EH06` (P6-08) |
 | `order_items.public_id` | terisi (`01M9DAK7GNTCWQ1TCE62RX1QWE`), 0 NULL (P6-08) |
 | Ekspor streaming | `penjualan_2026-12-01_2026-12-09.xlsx`, 7.952 B, HTTP 200 `attachment`, **2,64 s**, audit `rows=4`, `path=null` (P6-10) |
+| Mining association (E2E) | **6 s** dingin (run #1), 0–1 s hangat (run #2–#3); payload v2 1.602 B, `wire:loading` terlihat |
+| Mining Prophet (E2E) | **2 s** (horizon 2 hari); Livewire `POST .../update` **2.032 ms**; payload v2 2.104 B |
+| Queue saat mining | `jobs` = 0, `failed_jobs` = 0, `job_batches` = 0 setelah semua run |
 | Data | Turso/libSQL remote; bertahan setelah cold start |
 | Upload repo | ~11,9 MB setelah `.vercelignore` (batas 100 MB) |
 
-Bukti mentah ada di `.omo/evidence/P6-10/` (terbaru), `.omo/evidence/P6-08/`,
-dan `.omo/evidence/P6-07/`. Pengukuran P6-04/P6-05 tetap disimpan di
+Bukti mentah ada di `.omo/evidence/P6-15/` (terbaru), `.omo/evidence/P6-13/`,
+`.omo/evidence/P6-12/`, `.omo/evidence/P6-10/`, `.omo/evidence/P6-08/`, dan
+`.omo/evidence/P6-07/`. Pengukuran P6-04/P6-05 tetap disimpan di
 `.omo/evidence/P6-04/` dan `.omo/evidence/P6-05/`.
 
 ## 1. Batas unggah 100 MB
@@ -292,18 +301,20 @@ produksi.
 | IP klien untuk rate limit per klien | **BELUM** | Tanpa CIDR ingress, `$request->ip()` adalah peer langsung |
 | Ekspor streaming (Vercel) | **LULUS (P6-10)** | sales XLSX HTTP 200 `attachment`, 7.952 B, 2,64 s; audit `completed` `rows=4` `path=null`; tanpa worker/S3 |
 | Layanan mining (container) | **LULUS (P6-12)** | `/mining/health` 200; association 1,16–1,74 s; Prophet 3,89 s; image 155.586.941 B; region `sin1` |
-| Web → mining via `DATAMINING_URL` | **BELUM (E2E)** | Kode P6-13 sudah sinkron: Filament → `DataMiningRunner` → `POST {DATAMINING_URL}/run`; `vercel.datamining_run=true`; timeout 5 s connect / 60 s total dan retry hanya sekali pada connection error. Deploy + uji runtime berikutnya |
+| Batas body + rate limit mining | **LULUS (test)** | body >20 MiB → 413; burst >10/menit/klien → 429 + `Retry-After`; per instance, bukan global (butuh Vercel edge/WAF) |
+| Web → mining via `DATAMINING_URL` | **LULUS (E2E, P6-15)** | Filament → `DataMiningRunner` → `POST {DATAMINING_URL}/run`; association `completed` 6 s dingin / 0–1 s hangat, Prophet `completed` 2 s; payload v2 data-only; `jobs`/`failed_jobs` 0; tanpa 500 |
 | Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` dan `mining`; ekspor dan mining web sama-sama tidak bergantung pada worker (keduanya sinkron) |
 | Storage S3/R2 | **BELUM** | Filesystem container ephemeral; upload hilang saat restart |
 | Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
 | Upload < 100 MB | **LULUS** | Deploy P6-08 berhasil; `.vercelignore` ~11,9 MB |
 | Komersial (Hobby) | **BELUM** | Plan Hobby Vercel non-komersial |
 
-### 7.1 Batasan yang diketahui (P6-08)
+### 7.1 Batasan yang diketahui (P6-08, diperbarui P6-15)
 
 - **Tidak ada queue worker daemon.** `QUEUE_CONNECTION=database` tetapi tidak
   ada worker; job menumpuk di tabel `jobs` dan tidak pernah diproses.
-  Notifikasi dan job mining yang mengandalkan queue tidak akan jalan. Ekspor
+  Notifikasi dan job yang mengandalkan queue tidak akan jalan; mining web
+  **tidak** memakai queue sejak P6-13 (lihat butir berikut). Ekspor
   laporan **tidak memakai queue**: route unduhan menghasilkan XLSX secara
   sinkron dengan query berchunk (`config/exports.php`, batas **100.000 baris**
   per ekspor dan **3 ekspor/menit/pengguna**), mengalirkannya langsung ke
@@ -318,8 +329,10 @@ produksi.
   health/pipeline-nya terverifikasi. Sejak P6-13 capability
   `vercel.datamining_run` bernilai `true`; Filament memanggil
   `POST {DATAMINING_URL}/run` langsung dari request pengguna dengan timeout
-  connect 5 s / total 60 s. Tidak ada worker queue yang dibutuhkan. Bukti
-  runtime web → mining belum ada sampai deployment P6-13 dijalankan.
+  connect 5 s / total 60 s. Tidak ada worker queue yang dibutuhkan; P6-15
+  membuktikan association dan Prophet selesai di request yang sama tanpa job.
+  Caveat: run yang lebih lama dari 60 s akan `failed`, bukan masuk queue, dan
+  prefix `/mining` dapat dijangkau publik dengan proteksi `X-API-Key` saja.
 - **`TRANSACTION_TIMEOUT` pada transaksi panjang.** Turso/sqld memaksa rollback
   transaksi tulis yang berjalan lebih dari ~5 detik saat ada writer lain
   menunggu (`TRANSACTION_TIMEOUT`, HTTP 500). Aplikasi tidak punya retry
@@ -526,17 +539,17 @@ Setelah redeploy, unduhan 200 seperti tabel di atas.
 Artefak: `export-sales.json`, `export-sales.xlsx`, `report-exports.json`,
 `routes-vercel.json`, `routes-android.json`, `deploy-2.log`, `inspect-2.json`.
 
-## 10. Layanan mining Python (P6-12)
+## 10. Layanan mining Python (P6-12, E2E P6-15)
 
-Status: **LIVE sebagai container service `mining`; web memanggilnya secara
-sinkron sejak kode P6-13.** Image mining pertama kali dibangun di
+Status: **LIVE sebagai container service `mining` dan jalur web → mining sudah
+terbukti E2E di Vercel (P6-15).** Image mining pertama kali dibangun di
 `dpl_8v5bhpoMACrQxcjMqKPUtZazsZjG` (health masih 404 karena transform path),
-jalur `/mining` bekerja di `dpl_8mjj4ZdTgLdsoqorivNX2SvDbZWN`, dan deployment
-final dengan environment lengkap adalah
-`dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF` (READY, production, `sin1`). Tidak ada
-worker/scheduler; `vercel.datamining_run` sekarang `true` dan request Filament
-menunggu hasil HTTP langsung (biasanya 2–4 detik), sehingga tidak ada job yang
-menunggu worker.
+jalur `/mining` bekerja di `dpl_8mjj4ZdTgLdsoqorivNX2SvDbZWN`, environment
+lengkap P6-12 di `dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF`, dan deployment E2E P6-15
+adalah `dpl_BF9Jdt3b6LLDDYSNSybXPtLF77o1` (READY, production, `sin1`). Tidak
+ada worker/scheduler; `vercel.datamining_run` bernilai `true` dan request
+Filament menunggu hasil HTTP langsung (association 6 s dingin / 0–1 s hangat,
+Prophet 2 s), sehingga tidak ada job yang menunggu worker.
 
 ### 10.1 Image
 
@@ -583,10 +596,11 @@ Ukuran output container mining menurut `vercel inspect`: **155.586.941 byte**
 ```
 
 Binding ini tercatat di metadata deployment Vercel
-(`services[web].bindings`). Kode P6-13 sudah memakai binding tersebut:
-`DataMiningRunner` mengirim `POST {DATAMINING_URL}/run` dari request Filament
-dan tidak lagi men-dispatch job ke queue. **Belum ada bukti runtime** web →
-mining karena deployment P6-13 belum dijalankan. Jangan mengisi
+(`services[web].bindings`). `DataMiningRunner` mengirim `POST
+{DATAMINING_URL}/run` dari request Filament dan tidak lagi men-dispatch job ke
+queue. P6-15 membuktikan binding tersebut bekerja saat runtime: halaman
+`/admin/asosiatif-menu` dan `/admin/prediksi-menu` menyelesaikan run tanpa
+worker, dan tidak ada baris baru di `jobs`/`failed_jobs`. Jangan mengisi
 `DATAMINING_URL` manual; binding yang menginjeksinya.
 
 Endpoint mining:
@@ -598,8 +612,12 @@ Endpoint mining:
 
 `POST /run` fail-closed tanpa `DATAMINING_API_KEY`; secret itu sekarang ada di
 project env Vercel dan dipakai bersama oleh `web` (Laravel) dan `mining`.
-Membuka prefix `/mining` publik adalah keputusan operasional untuk health dan
-verifikasi pipeline; `/run` tetap terlindungi shared secret.
+**Caveat keamanan:** prefix `/mining` sepenuhnya dapat dijangkau publik
+(`https://…/mining/...`), bukan hanya dari dalam binding service. `/health`
+memang publik; `/run` terlindungi shared secret `X-API-Key`, batas body 20 MiB,
+dan rate limit 10 permintaan/menit per klien **per container instance** (lihat
+§10.5), tanpa IP allowlist atau mTLS. Batas per instance bukan pengganti WAF
+global. Jangan melemahkan secret dan rotasi bila bocor.
 
 ### 10.3 Verifikasi P6-12
 
@@ -618,7 +636,8 @@ Build time (`vercel inspect`):
 | Deploy | Web | Mining | Total `timeToReady` |
 |---|---:|---:|---:|
 | Pertama, cold build (`dpl_8v5bhpoMACrQxcjMqKPUtZazsZjG`) | ±48 s | **47,3 s** (pip install 32,4 s) | **130,97 s** |
-| Final, warm cache (`dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF`) | 27,8 s | **2,5 s** (layer cache) | **57,25 s** |
+| Final P6-12, warm cache (`dpl_C8FTqHyU5cUVcUuLD8qfAcMMWkJF`) | 27,8 s | **2,5 s** (layer cache) | **57,25 s** |
+| P6-15 E2E (`dpl_BF9Jdt3b6LLDDYSNSybXPtLF77o1`) | **39,3 s** | **2,4 s** | **90,78 s** (build 1m31s + post-build 28s) |
 
 Catatan kegagalan yang ditemui: percobaan pertama memakai service-level
 `routes` + `request.path` transform; transform tidak diterapkan pada container
@@ -626,16 +645,17 @@ sehingga `/mining/health` sampai ke Uvicorn sebagai `/mining/health` dan
 FastAPI membalas 404. Perbaikannya adalah service-scoped `rewrites` di atas,
 yang terbukti bekerja pada deploy berikutnya.
 
-### 10.4 Alur sinkron P6-13 (kode, belum deploy)
+### 10.4 Alur sinkron P6-13 dan bukti E2E Vercel (P6-15)
 
-`DataMiningRunner` sekarang membuat baris `datamining_runs` berstatus
-`running`, membaca dataset bounded dari database Laravel, lalu langsung
-mengirim `POST {DATAMINING_URL}/run` dengan header `X-API-Key`. Respons
-`status=ok` diparse sebagai payload v2 dan disimpan bersama status `completed`;
-kegagalan HTTP/koneksi/timeout disimpan sebagai status `failed` dengan pesan
-yang bisa ditampilkan ke pengguna. Durasi dirender dari selisih
+`DataMiningRunner` membuat baris `datamining_runs` berstatus `running`,
+membaca dataset bounded dari database Laravel, lalu langsung mengirim
+`POST {DATAMINING_URL}/run` dengan header `X-API-Key`. Respons `status=ok`
+diparse sebagai payload v2 dan disimpan bersama status `completed`; kegagalan
+HTTP/koneksi/timeout disimpan sebagai status `failed` dengan pesan yang bisa
+ditampilkan ke pengguna. Durasi dirender dari selisih
 `created_at`/`updated_at`, sesuai skema `datamining_runs` yang ada (tidak ada
-kolom durasi terpisah).
+kolom durasi terpisah). Jalur ini sudah berjalan di deployment P6-15, bukan
+hanya di test.
 
 Kebijakan waktu dan retry:
 
@@ -645,6 +665,38 @@ Kebijakan waktu dan retry:
 | Total timeout | 60 s | Pipeline terukur 1,74 s (association) dan 3,89 s (Prophet), jadi 60 s ≈ 15x pipeline tercepat dan tetap memberi ruang cold start/dataset lebih besar. |
 | Retry | maksimal 1 | Hanya untuk `ConnectionException` non-timeout (mis. connection refused/DNS). Timeout dan respons 4xx/5xx tidak di-retry agar request tidak menunggu 2 × 60 s. |
 
+Bukti E2E Vercel P6-15 (deployment `dpl_BF9Jdt3b6LLDDYSNSybXPtLF77o1`, smoke
+admin sementara, tiga order uji selesai pada 7–9 Des 2026; email smoke admin
+dicatat, password tidak):
+
+| Uji | Hasil |
+|---|---|
+| Login smoke admin -> `/admin` | HTTP 200, dashboard `Dashboard - MinePOS - Admin` |
+| Asosiasi lewat UI `/admin/asosiatif-menu` | `wire:loading` "Data mining sedang berjalan…" terlihat; run row `completed`; **6 s** pada panggilan dingin (run #1), **0–1 s** saat hangat (run #2–#3) |
+| Payload asosiasi | schema v2; `summary`/`tables`/`charts`; 1.602 B; `freq_1_itemsets` 1 baris; 2 chart; **tanpa** `base64`/`data:image`/SVG/PNG |
+| Prophet lewat UI `/admin/prediksi-menu` | horizon 2 hari; run row `completed`; **2 s** (`POST .../update` 2.032 ms); payload v2 2.104 B, 3 chart |
+| Queue | `jobs` = 0, `failed_jobs` = 0, `job_batches` = 0 setelah semua run; tidak ada job yang di-dispatch |
+| Halaman setelah run | `/admin/asosiatif-menu` dan `/admin/prediksi-menu` tetap 200; tidak ada 500, page error, atau request HTTP >= 400 |
+
+**Caveat operasional P6-15:**
+
+- **Tidak ada queue worker.** Semua run berjalan di request pengguna. Bila
+  pipeline melebihi **60 s** total timeout, `MiningClient` menandai run
+  `failed` dan pengguna menerima notifikasi gagal; run tidak dipindahkan ke
+  queue dan tidak dicoba ulang otomatis. `DataMiningRunner` menaikkan
+  `max_execution_time` PHP ke 90 s selama run, tetapi Vercel container tetap
+  dibatasi 300 s. Dataset yang jauh lebih besar dari smoke ini bisa melewati
+  60 s dan gagal, bukan menunggu di belakang worker.
+- **Mining dapat dijangkau publik.** `/mining/health` publik; `/mining/run`
+  dijaga `X-API-Key` bersama (`DATAMINING_API_KEY`), batas body 20 MiB, dan
+  rate limit 10 permintaan/menit per klien per instance (lihat §10.5), tanpa
+  allowlist IP atau WAF. Batas itu nyata untuk satu klien pada satu instance,
+  tetapi bukan batas global; boundary production tetap memerlukan Vercel
+  edge/WAF.
+- **Retry bukan untuk kegagalan pipeline.** Hanya kegagalan koneksi
+  non-timeout yang di-retry sekali (jeda 250 ms). Timeout dan 4xx/5xx langsung
+  menjadi run `failed`.
+
 Kegagalan service tidak melempar exception ke halaman: aksi Filament
 menampilkan notifikasi `Data mining gagal` berisi pesan dari
 `datamining_runs.error`. Selama request berjalan, modal menampilkan
@@ -653,4 +705,42 @@ tidak ada delay buatan.
 
 Artefak mentah P6-12: `.omo/evidence/P6-12/` (`summary.md`, `deploy-*.log`,
 `inspect*.json`, `health.txt`, `pipeline-*.json`, `final-*.json`,
-`build-logs*.txt`). Bukti P6-13: `.omo/evidence/P6-13/`.
+`build-logs*.txt`). Bukti P6-13: `.omo/evidence/P6-13/`. Bukti E2E P6-15:
+`.omo/evidence/P6-15/` (`summary.md`, `deploy.log`, `inspect.json`,
+`build-logs.txt`, `association.json`, `prophet.json`, `runs-*.json`,
+`health.json`, screenshot loading/completed, dan bukti cleanup smoke admin).
+
+### 10.5 Batas body dan rate limit `POST /run` (M12)
+
+`POST /run` dijaga sebelum FastAPI membaca body. Guard dipasang sebagai
+middleware ASGI, bukan dependency FastAPI, karena FastAPI 0.162 membaca body
+lebih dulu sebelum dependency berjalan; dependency saja tidak mencegah body
+besar di-buffer.
+
+| Guard | Nilai | Respons | Catatan |
+|---|---:|---|---|
+| API key | wajib, `hmac.compare_digest` | 401/403; 503 bila secret server kosong | Dicek **pertama**; permintaan tanpa key tidak membaca body dan tidak memakai jatah rate limit |
+| Ukuran body | **20 MiB** (`Content-Length`) | 413 bila melebihi; 411 bila `Content-Length` tidak ada atau body chunked | 16 MiB adalah cap dataset (`MAX_DATASET_BYTES`); 4 MiB sisanya untuk envelope dan escaping JSON. Laravel/Guzzle selalu mengirim `Content-Length` untuk endpoint JSON ini |
+| Rate limit | **10 permintaan / 60 detik per klien** | 429 + `Retry-After` (detik) | Fixed-window in-process; key = hop pertama `X-Forwarded-For` (Vercel menimpanya di edge), fallback peer langsung |
+
+Batas ini **per container instance, bukan global**. Vercel dapat menjalankan N
+instance dan setiap instance punya penghitung sendiri; cold start atau restart
+mengosongkan window. Batas efektif armada karenanya N x nilai di atas, dan
+penyerang yang menyebar ke banyak instance masih dapat menembusnya. Nilai ini
+tetap nyata untuk satu klien abusive pada satu instance, tetapi batas global
+harus dipasang di Vercel edge/WAF (mis. firewall rule per IP untuk
+`/mining/run`), bukan di aplikasi Python. Container tidak membuka port publik
+langsung; seluruh trafik masuk lewat ingress Vercel.
+
+Payload nyata jauh di bawah cap: dataset dibatasi 20.000 baris dan 16 MiB
+setelah normalisasi, sedangkan smoke run hanya mengirim 6–20 baris dengan body
+beberapa KB. Karena itu 20 MiB tidak memotong payload yang diterima pipeline,
+tetapi menolak body tak terbatas sebelum di-buffer. Permintaan tanpa
+`Content-Length`/chunked ditolak 411 agar tidak ada jalur body tanpa batas.
+
+Tes (`datamining/test_api_security.py`) menambahkan enam kasus: body >20 MiB →
+413, body besar tanpa key tetap 401 (auth lebih dulu), body chunked → 411,
+burst di atas limit → 429 + `Retry-After`, bucket terpisah per klien
+`X-Forwarded-For`, dan traffic tanpa key tidak memakai jatah. Modul tersebut
+lulus **20 tes**; suite `datamining` penuh lulus **76 tes + 36 subtes**
+(`pytest datamining -q`).
