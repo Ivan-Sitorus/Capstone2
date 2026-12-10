@@ -101,37 +101,38 @@ class DataMiningRunner
         $this->assertAllowed($type, $dateFrom, $dateTo);
 
         // PHP web production default max_execution_time=30 detik; run sinkron
-        // boleh menunggu HTTP sampai 60 detik. Beri headroom untuk baca
+        // boleh menunggu HTTP sampai timeout efektif profil (60 detik di
+        // Vercel, nilai DATAMINING_TIMEOUT di VPS). Beri headroom untuk baca
         // dataset + koneksi + pipeline tanpa mengubah php.ini deployment.
         // Limit lama dipulihkan agar proses CLI/PHPUnit yang menjalankan test
-        // lain tidak ikut berubah menjadi 90 detik.
+        // lain tidak ikut berubah.
         $previousTimeLimit = ini_get('max_execution_time');
-        @set_time_limit(MiningClient::PIPELINE_TIMEOUT_SECONDS + 30);
+        @set_time_limit(MiningClient::pipelineTimeoutSeconds() + 30);
 
         try {
             $run = $this->recorder->start($type, $dateFrom, $dateTo, $selection);
 
-            // Fingerprint dihitung sekali dan dipakai ulang oleh pipeline,
-            // sehingga key cache lokal dan key yang dikembalikan Python
-            // selalu identik.
-            $cacheKey = $this->cacheKeyObject($type, $dateFrom, $dateTo, $selection);
+            try {
+                // Fingerprint dihitung sekali dan dipakai ulang oleh pipeline,
+                // sehingga key cache lokal dan key yang dikembalikan Python
+                // selalu identik.
+                $cacheKey = $this->cacheKeyObject($type, $dateFrom, $dateTo, $selection);
 
-            $cached = Cache::get($cacheKey->toString());
+                $cached = Cache::get($cacheKey->toString());
 
-            if (is_array($cached)) {
-                // Cache lama bisa berisi payload v1. Hanya payload v2 yang
-                // diadopsi; bentuk lain dibuang tanpa fallback dan run tetap
-                // dikirim ke pipeline.
-                $canonical = DataminingPayload::parse($cached, $type);
+                if (is_array($cached)) {
+                    // Cache lama bisa berisi payload v1. Hanya payload v2 yang
+                    // diadopsi; bentuk lain dibuang tanpa fallback dan run
+                    // tetap dikirim ke pipeline.
+                    $canonical = DataminingPayload::parse($cached, $type);
 
-                if ($canonical !== null) {
-                    return $this->recorder->adoptCached($run, $canonical);
+                    if ($canonical !== null) {
+                        return $this->recorder->adoptCached($run, $canonical);
+                    }
+
+                    Cache::forget($cacheKey->toString());
                 }
 
-                Cache::forget($cacheKey->toString());
-            }
-
-            try {
                 return $this->execute(
                     $run,
                     $cacheKey->toString(),
@@ -141,20 +142,48 @@ class DataMiningRunner
             } catch (QueryTooLargeException $exception) {
                 // Validasi input yang baru terdeteksi saat membaca dataset
                 // tetap dilempar agar Filament menampilkan pesan "tidak dapat
-                // dijalankan"; run sudah ditandai failed oleh execute().
+                // dijalankan"; execute() biasanya sudah menandai run failed.
+                $this->failIfUnfinished($run, $exception->getMessage());
+
                 throw $exception;
-            } catch (RuntimeException) {
+            } catch (RuntimeException $exception) {
                 // execute() menandai run failed dengan pesan yang sudah
-                // diterjemahkan MiningClient (timeout/koneksi/HTTP).
-                // Kembalikan run terbaru; lapisan Filament yang menampilkan
-                // notifikasi.
+                // diterjemahkan MiningClient (timeout/koneksi/HTTP). Kegagalan
+                // sebelum execute() (fingerprint/cache) juga harus menutup run
+                // agar tidak tertinggal `running` selamanya.
+                $this->failIfUnfinished($run, $this->client->exceptionMessage($exception));
+
                 return $run->refresh();
+            } catch (Throwable $exception) {
+                // Throwable tak terduga sebelum/selama pipeline: run tidak
+                // boleh tertinggal `running`, lalu exception aslinya tetap
+                // dilempar ke caller.
+                $this->failIfUnfinished($run, $this->client->exceptionMessage($exception));
+
+                throw $exception;
             }
         } finally {
             if ($previousTimeLimit !== false) {
                 @set_time_limit(max(0, (int) $previousTimeLimit));
             }
         }
+    }
+
+    /**
+     * Tutup run yang belum terminal sebagai `failed`.
+     *
+     * execute() sudah menandai run gagal untuk kegagalan pipeline, jadi helper
+     * ini tidak menulis ulang run yang sudah selesai/gagal. Semua throwable
+     * setelah recorder->start() harus berakhir di sini supaya baris tidak
+     * tertinggal `running` saat proses mati sebelum pipeline dipanggil.
+     */
+    private function failIfUnfinished(DataminingRun $run, string $message): void
+    {
+        if ($run->isFinished()) {
+            return;
+        }
+
+        $this->recorder->fail($run, $message);
     }
 
     /**

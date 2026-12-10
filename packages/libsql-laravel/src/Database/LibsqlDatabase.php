@@ -6,10 +6,12 @@ namespace Libsql\Laravel\Database;
 
 use Libsql\Connection;
 use Libsql\Database;
+use Libsql\LibsqlException;
 
 class LibsqlDatabase
 {
     protected Connection $db;
+
     protected Database $conn;
 
     private string $connection_mode;
@@ -89,11 +91,11 @@ class LibsqlDatabase
 
         if ($database === ':memory:' || (empty($database) && empty($url))) {
             $mode = 'memory';
-        } elseif (empty($database) && !empty($url)) {
+        } elseif (empty($database) && ! empty($url)) {
             $mode = 'remote';
-        } elseif (!empty($database) && empty($url)) {
+        } elseif (! empty($database) && empty($url)) {
             $mode = 'local';
-        } elseif (!empty($database) && !empty($url)) {
+        } elseif (! empty($database) && ! empty($url)) {
             $mode = 'remote_replica';
         }
 
@@ -166,22 +168,24 @@ class LibsqlDatabase
         // fails immediately when another connection already holds it.
         try {
             $this->db->executeBatch('BEGIN IMMEDIATE');
-        } catch (\Libsql\LibsqlException $e) {
-            if (!$this->isTransactionStateMismatch($e)) {
+        } catch (LibsqlException $e) {
+            if (! $this->isTransactionStateMismatch($e)) {
                 throw $e;
             }
 
             // The server rejected BEGIN because its state disagrees with the
             // adapter. This is the recovery path for a stale local flag (the
             // old failure mode) and for a Hrana stream that was lost after a
-            // transient WAN error: the local state cannot be trusted, so reset
-            // it and retry BEGIN exactly once. If the retry also fails, that
-            // failure surfaces to the caller.
+            // transient WAN error: the local state cannot be trusted. End any
+            // server-side transaction first, then reset the flag and retry
+            // BEGIN exactly once. If the retry also fails, that failure
+            // surfaces to the caller.
+            $this->endServerTransaction();
             $this->in_transaction = false;
 
             try {
                 $this->db->executeBatch('BEGIN IMMEDIATE');
-            } catch (\Libsql\LibsqlException $retry) {
+            } catch (LibsqlException $retry) {
                 $this->in_transaction = false;
 
                 throw $retry;
@@ -191,6 +195,29 @@ class LibsqlDatabase
         $this->in_transaction = true;
 
         return true;
+    }
+
+    /**
+     * Best-effort end of the server-side transaction before BEGIN is retried.
+     *
+     * A BEGIN rejected with "cannot start a transaction within a transaction"
+     * means the stream still holds a transaction the local flag does not
+     * reflect. Only ROLLBACK can clear it, so retrying BEGIN without this
+     * step would fail again and leave the connection unusable.
+     *
+     * A ROLLBACK failure must not block the single retry: "no transaction is
+     * active" is the desired end state, and a lost Hrana stream means the old
+     * transaction is already unreachable (the retry may open a fresh stream).
+     * If the server is still unusable, the retry's own exception is what
+     * reaches the caller.
+     */
+    private function endServerTransaction(): void
+    {
+        try {
+            $this->db->executeBatch('ROLLBACK');
+        } catch (\Throwable) {
+            // Best effort: see comment above.
+        }
     }
 
     /**
@@ -291,12 +318,12 @@ class LibsqlDatabase
             return 'NULL';
         }
 
-        return "'" . $this->escapeString($input) . "'";
+        return "'".$this->escapeString($input)."'";
     }
 
     public function commit(): bool
     {
-        if (!$this->inTransaction()) {
+        if (! $this->inTransaction()) {
             throw new \PDOException('No active transaction');
         }
 
@@ -322,7 +349,7 @@ class LibsqlDatabase
 
     public function rollBack(): bool
     {
-        if (!$this->inTransaction()) {
+        if (! $this->inTransaction()) {
             throw new \PDOException('No active transaction');
         }
 
@@ -343,5 +370,4 @@ class LibsqlDatabase
 
         return true;
     }
-
 }

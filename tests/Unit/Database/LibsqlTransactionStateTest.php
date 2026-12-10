@@ -28,7 +28,7 @@ final class LibsqlTransactionStateTest extends TestCase
 {
     public function test_commit_failure_clears_the_flag_and_surfaces_the_original_exception(): void
     {
-        $connection = new ScriptedLibsqlConnection();
+        $connection = new ScriptedLibsqlConnection;
         $connection->expect('BEGIN IMMEDIATE');
         $connection->expect(
             'COMMIT',
@@ -64,7 +64,7 @@ final class LibsqlTransactionStateTest extends TestCase
 
     public function test_rollback_failure_clears_the_flag_and_surfaces_the_original_exception(): void
     {
-        $connection = new ScriptedLibsqlConnection();
+        $connection = new ScriptedLibsqlConnection;
         $connection->expect('BEGIN IMMEDIATE');
         $connection->expect(
             'ROLLBACK',
@@ -94,17 +94,23 @@ final class LibsqlTransactionStateTest extends TestCase
     }
 
     /**
-     * A BEGIN rejected by the server as a transaction-state mismatch gets one
-     * retry after the local flag is reset. The three messages below are the
-     * ones the adapter treats as a stale/incoherent transaction state.
+     * A BEGIN rejected by the server as a transaction-state mismatch must end
+     * the stale server transaction with ROLLBACK before the single BEGIN
+     * retry. The three messages below are the ones the adapter treats as a
+     * stale/incoherent transaction state.
+     *
+     * The scripted connection pins the order: if the adapter retries BEGIN
+     * without a ROLLBACK first, the fake rejects the unexpected call and the
+     * test fails.
      *
      * @param  non-empty-string  $message
      */
     #[DataProvider('transactionStateMismatchProvider')]
-    public function test_begin_retries_once_after_a_transaction_state_mismatch(string $message): void
+    public function test_begin_rolls_back_the_stale_server_transaction_before_retrying_once(string $message): void
     {
-        $connection = new ScriptedLibsqlConnection();
+        $connection = new ScriptedLibsqlConnection;
         $connection->expect('BEGIN IMMEDIATE', new LibsqlException($message, 409));
+        $connection->expect('ROLLBACK');
         $connection->expect('BEGIN IMMEDIATE');
         $connection->expect('COMMIT');
 
@@ -117,9 +123,39 @@ final class LibsqlTransactionStateTest extends TestCase
         self::assertFalse($database->inTransaction());
 
         self::assertSame(
-            ['BEGIN IMMEDIATE', 'BEGIN IMMEDIATE', 'COMMIT'],
+            ['BEGIN IMMEDIATE', 'ROLLBACK', 'BEGIN IMMEDIATE', 'COMMIT'],
             $connection->executed,
-            'The adapter must retry BEGIN exactly once before running the transaction body.',
+            'The adapter must end the stale server transaction before retrying BEGIN exactly once.',
+        );
+    }
+
+    /**
+     * ROLLBACK may itself report that the server already ended the
+     * transaction. That is the desired end state, so the retry still runs.
+     */
+    public function test_begin_recovery_ignores_a_rollback_with_no_active_transaction(): void
+    {
+        $connection = new ScriptedLibsqlConnection;
+        $connection->expect(
+            'BEGIN IMMEDIATE',
+            new LibsqlException('cannot start a transaction within a transaction', 409),
+        );
+        $connection->expect(
+            'ROLLBACK',
+            new LibsqlException('cannot rollback - no transaction is active', 1),
+        );
+        $connection->expect('BEGIN IMMEDIATE');
+        $connection->expect('COMMIT');
+
+        $database = $this->databaseWith($connection);
+        $this->forceTransactionFlag($database, true);
+
+        self::assertTrue($database->beginTransaction());
+        self::assertTrue($database->commit());
+
+        self::assertSame(
+            ['BEGIN IMMEDIATE', 'ROLLBACK', 'BEGIN IMMEDIATE', 'COMMIT'],
+            $connection->executed,
         );
     }
 
@@ -133,10 +169,32 @@ final class LibsqlTransactionStateTest extends TestCase
         yield 'server already ended the transaction' => ['cannot commit - no transaction is active'];
     }
 
+    public function test_begin_recovery_still_retries_when_rollback_cannot_reach_the_lost_stream(): void
+    {
+        $connection = new ScriptedLibsqlConnection;
+        $connection->expect('BEGIN IMMEDIATE', new LibsqlException('stream not found: dead', 404));
+        $connection->expect('ROLLBACK', new LibsqlException('stream not found: dead', 404));
+        $connection->expect('BEGIN IMMEDIATE');
+        $connection->expect('COMMIT');
+
+        $database = $this->databaseWith($connection);
+        $this->forceTransactionFlag($database, true);
+
+        self::assertTrue($database->beginTransaction());
+        self::assertTrue($database->commit());
+
+        self::assertSame(
+            ['BEGIN IMMEDIATE', 'ROLLBACK', 'BEGIN IMMEDIATE', 'COMMIT'],
+            $connection->executed,
+            'The retry must run on a fresh stream even when the old stream cannot be rolled back.',
+        );
+    }
+
     public function test_begin_retry_failure_is_surfaced_and_the_flag_stays_clear(): void
     {
-        $connection = new ScriptedLibsqlConnection();
+        $connection = new ScriptedLibsqlConnection;
         $connection->expect('BEGIN IMMEDIATE', new LibsqlException('stream not found: dead', 404));
+        $connection->expect('ROLLBACK');
         $connection->expect('BEGIN IMMEDIATE', new LibsqlException('connection reset by peer', 500));
 
         $database = $this->databaseWith($connection);
@@ -150,12 +208,12 @@ final class LibsqlTransactionStateTest extends TestCase
         }
 
         self::assertFalse($database->inTransaction());
-        self::assertSame(['BEGIN IMMEDIATE', 'BEGIN IMMEDIATE'], $connection->executed);
+        self::assertSame(['BEGIN IMMEDIATE', 'ROLLBACK', 'BEGIN IMMEDIATE'], $connection->executed);
     }
 
     public function test_unrelated_begin_error_is_not_retried(): void
     {
-        $connection = new ScriptedLibsqlConnection();
+        $connection = new ScriptedLibsqlConnection;
         $connection->expect('BEGIN IMMEDIATE', new LibsqlException('authorization denied', 401));
 
         $database = $this->databaseWith($connection);
@@ -224,7 +282,7 @@ final class ScriptedLibsqlConnection extends Connection
 
         $step = array_shift($this->script);
         if ($step === null) {
-            throw new \RuntimeException('Unexpected executeBatch() call: ' . $sql);
+            throw new \RuntimeException('Unexpected executeBatch() call: '.$sql);
         }
         if ($step['sql'] !== $sql) {
             throw new \RuntimeException("Expected executeBatch('{$step['sql']}'), got '{$sql}'.");

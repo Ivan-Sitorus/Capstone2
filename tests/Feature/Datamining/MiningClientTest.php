@@ -3,6 +3,7 @@
 namespace Tests\Feature\Datamining;
 
 use App\Models\DataminingRun;
+use App\Profiles\Profile;
 use App\Services\Datamining\MiningClient;
 use App\Support\DataminingSelection;
 use Illuminate\Http\Client\ConnectionException;
@@ -108,6 +109,32 @@ class MiningClientTest extends TestCase
             'gagal',
             $client->exceptionMessage(new RuntimeException('gagal')),
         );
+    }
+
+    public function test_vps_profile_honors_the_configured_900_second_timeout(): void
+    {
+        config([
+            'profiles.active' => Profile::Vps->value,
+            'datamining.timeout' => 900,
+        ]);
+
+        $this->assertSame(900, MiningClient::pipelineTimeoutSeconds());
+        $this->assertSame(
+            'Pipeline data mining melebihi batas waktu 900 detik.',
+            (new MiningClient)->exceptionMessage(
+                new ConnectionException('cURL error 28: Operation timed out'),
+            ),
+        );
+    }
+
+    public function test_vercel_profile_keeps_the_60_second_synchronous_cap(): void
+    {
+        config([
+            'profiles.active' => Profile::Vercel->value,
+            'datamining.timeout' => 900,
+        ]);
+
+        $this->assertSame(60, MiningClient::pipelineTimeoutSeconds());
     }
 
     public function test_http_failure_without_detail_uses_status_message(): void

@@ -106,9 +106,13 @@ class PruneDataminingRunsTest extends TestCase
         $this->assertSame(5, DataminingRun::query()->count());
     }
 
-    public function test_running_runs_are_never_deleted(): void
+    public function test_running_runs_are_not_deleted_while_they_can_still_be_in_progress(): void
     {
-        $running = $this->makeRun('prediction', '2026-01-01 12:00:00', 'running');
+        config(['datamining.timeout' => 60]);
+
+        // 60s timeout + 300s margin: one minute old is still inside the
+        // pipeline window and must survive both the stale sweep and pruning.
+        $running = $this->makeRun('prediction', '2026-12-07 11:59:00', 'running');
 
         foreach (range(1, 4) as $day) {
             $this->makeRun('prediction', '2026-12-0'.$day.' 12:00:00');
@@ -116,8 +120,42 @@ class PruneDataminingRunsTest extends TestCase
 
         $this->artisan('datamining:prune')->assertExitCode(0);
 
-        $this->assertDatabaseHas('datamining_runs', ['id' => $running->id]);
-        $this->assertSame(4, DataminingRun::query()->count());
+        $this->assertDatabaseHas('datamining_runs', ['id' => $running->id, 'status' => 'running']);
+        $this->assertSame(3, DataminingRun::query()->count());
+    }
+
+    public function test_prune_marks_running_runs_stale_after_the_pipeline_timeout_and_margin(): void
+    {
+        config(['datamining.timeout' => 60]);
+
+        // 60s timeout + 300s margin = 360s. Ten minutes is stale; one minute
+        // is still within the pipeline window.
+        $stale = $this->makeRun('prediction', '2026-12-07 11:50:00', 'running');
+        $fresh = $this->makeRun('prediction', '2026-12-07 11:59:00', 'running');
+
+        $this->artisan('datamining:prune')
+            ->expectsOutputToContain('Marked 1 stale datamining run(s) as failed.')
+            ->assertExitCode(0);
+
+        $stale->refresh();
+        $fresh->refresh();
+
+        $this->assertSame('failed', $stale->status);
+        $this->assertStringContainsString('batas waktu pipeline 60 detik', (string) $stale->error);
+        $this->assertSame('running', $fresh->status);
+    }
+
+    public function test_dry_run_reports_stale_running_runs_without_updating_them(): void
+    {
+        config(['datamining.timeout' => 60]);
+
+        $stale = $this->makeRun('prediction', '2026-12-07 11:50:00', 'running');
+
+        $this->artisan('datamining:prune', ['--dry-run' => true])
+            ->expectsOutputToContain('Would mark 1 stale datamining run(s) as failed.')
+            ->assertExitCode(0);
+
+        $this->assertSame('running', $stale->refresh()->status);
     }
 
     public function test_prune_deletes_rows_only_and_never_touches_chart_files(): void

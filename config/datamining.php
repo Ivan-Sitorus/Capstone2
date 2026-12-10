@@ -78,8 +78,10 @@ $active = $profiles[$activeProfile];
 return [
     'url' => env('DATAMINING_URL', 'http://datamining:8001'),
 
-    // Nilai efektif profil aktif. DataMiningRunner membaca `timeout` untuk
-    // batas HTTP pipeline, sedangkan job memakai nilai profil secara eksplisit.
+    // Nilai efektif profil aktif. DataMiningRunner/MiningClient membaca
+    // `timeout` untuk batas HTTP pipeline (profil Vercel tetap dibatasi 60
+    // detik oleh client karena request sinkron), sedangkan job memakai nilai
+    // profil secara eksplisit.
     'timeout' => (int) $active['timeout'],
     'tries' => (int) $active['tries'],
     'backoff' => (int) $active['backoff'],

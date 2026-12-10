@@ -3,6 +3,7 @@
 namespace App\Services\Datamining;
 
 use App\Models\DataminingRun;
+use App\Profiles\Profile;
 use App\Support\DataminingSelection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -30,13 +31,13 @@ final class MiningClient
     public const CONNECT_TIMEOUT_SECONDS = 5;
 
     /**
-     * Batas waktu total satu pipeline, dalam detik.
+     * Batas waktu default pipeline dan hard cap profil Vercel, dalam detik.
      *
-     * Pengukuran P6-12: association 1,74 s dan Prophet 3,89 s. Enam puluh
-     * detik adalah ~15x pipeline tercepat yang terukur dan tetap memberi
-     * ruang untuk cold start container (health dingin 5,59 s) serta dataset
-     * yang lebih besar, tanpa menahan request pengguna selama 780-900 detik
-     * seperti konfigurasi queue lama.
+     * Pengukuran P6-12: association 1,74 s dan Prophet 3,89 s. Profil Vercel
+     * membatasi request sinkron ke 60 detik; profil VPS memakai
+     * DATAMINING_TIMEOUT apa adanya (default 900 detik) untuk pipeline
+     * Prophet yang lebih panjang. Hard cap yang sama untuk semua profil akan
+     * memotong timeout VPS secara diam-diam.
      */
     public const PIPELINE_TIMEOUT_SECONDS = 60;
 
@@ -148,7 +149,7 @@ final class MiningClient
 
             try {
                 return Http::connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
-                    ->timeout($this->pipelineTimeout())
+                    ->timeout(self::pipelineTimeoutSeconds())
                     ->acceptJson()
                     ->withHeaders(self::authHeaders())
                     ->post($url, $body);
@@ -190,7 +191,7 @@ final class MiningClient
 
         if ($exception instanceof ConnectionException) {
             $lower = strtolower($message);
-            $timeout = $this->pipelineTimeout();
+            $timeout = self::pipelineTimeoutSeconds();
 
             if (str_contains($lower, 'timed out')
                 || str_contains($lower, 'timeout')
@@ -206,7 +207,15 @@ final class MiningClient
             : 'Pipeline data mining gagal tanpa pesan error.';
     }
 
-    private function pipelineTimeout(): int
+    /**
+     * Batas waktu efektif pipeline untuk profil deployment aktif, dalam detik.
+     *
+     * Vercel tetap dibatasi 60 detik karena request sinkronnya berjalan di
+     * dalam anggaran fungsi platform. VPS (dan profil lain yang kelak
+     * mengizinkan run) memakai nilai `datamining.timeout` apa adanya, sehingga
+     * DATAMINING_TIMEOUT=900 tidak lagi dipotong menjadi 60 detik oleh client.
+     */
+    public static function pipelineTimeoutSeconds(): int
     {
         $configured = (int) config('datamining.timeout', self::PIPELINE_TIMEOUT_SECONDS);
 
@@ -214,7 +223,11 @@ final class MiningClient
             $configured = self::PIPELINE_TIMEOUT_SECONDS;
         }
 
-        return min(self::PIPELINE_TIMEOUT_SECONDS, $configured);
+        if (Profile::tryFrom((string) config('profiles.active')) === Profile::Vercel) {
+            return min(self::PIPELINE_TIMEOUT_SECONDS, $configured);
+        }
+
+        return $configured;
     }
 
     private function httpFailureMessage(Response $response): string
