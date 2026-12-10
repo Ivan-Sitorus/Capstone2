@@ -1,0 +1,15 @@
+
+Running 8 tests using 1 worker
+
+  ✓  1 [chromium] › tests\playwright\e2e-critical.spec.ts:140:5 › critical cashier and admin flows on the vps profile › cashier logs in with valid credentials (16.0s)
+  ✓  2 [chromium] › tests\playwright\e2e-critical.spec.ts:149:5 › critical cashier and admin flows on the vps profile › invalid cashier credentials show an error and stay on the login page (14.6s)
+  ✓  3 [chromium] › tests\playwright\e2e-critical.spec.ts:162:5 › critical cashier and admin flows on the vps profile › cash order with 2 items appears in Pesanan Aktif (46.8s)
+  ✓  4 [chromium] › tests\playwright\e2e-critical.spec.ts:189:5 › critical cashier and admin flows on the vps profile › QRIS proof is uploaded, accepted, and the order reaches processing/completed (1.5m)
+  ✓  5 [chromium] › tests\playwright\e2e-critical.spec.ts:275:5 › critical cashier and admin flows on the vps profile › pay-later order accepts a partial payment and updates the remaining balance (51.8s)
+  ✓  6 [chromium] › tests\playwright\e2e-critical.spec.ts:327:5 › critical cashier and admin flows on the vps profile › sales export downloads a real XLSX attachment (1.2m)
+  ✓  7 [chromium] › tests\playwright\e2e-critical.spec.ts:366:5 › critical cashier and admin flows on the vps profile › datamining resource index renders with its table on the vps profile (1.1m)
+  ✓  8 [chromium] › tests\playwright\e2e-critical.spec.ts:385:5 › critical cashier and admin flows on the vps profile › snapshot data mining page is absent on the vps profile (android-only) (42.5s)
+
+  Slow test file: [chromium] › tests\playwright\e2e-critical.spec.ts (6.7m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  8 passed (6.7m)

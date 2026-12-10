@@ -1,0 +1,6 @@
+
+  GET|HEAD       admin/prediksi-menu filament.admin.resources.prediksi-menu.index › App\Filament\Resources\PrediksiMe…
+  GET|HEAD       admin/prediksi-menu/{record} filament.admin.resources.prediksi-menu.view › App\Filament\Resources\Pr…
+
+                                                                                                    Showing [2] routes
+

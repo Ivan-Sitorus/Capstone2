@@ -363,18 +363,39 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         expect(bytes.length).toBeGreaterThan(1000);
     });
 
-    test('mining snapshot page renders without running an analysis', async ({ page }) => {
+    test('datamining resource index renders with its table on the vps profile', async ({ page }) => {
         await loginAdmin(page);
-        const response = await page.goto(appUrl('/admin/snapshot-data-mining'), { waitUntil: 'domcontentloaded' });
-        expect(response, 'no HTTP response for the mining snapshot page').not.toBeNull();
-        expect(response!.status(), 'mining snapshot page HTTP status').toBe(200);
-        await page.waitForURL(/\/admin\/snapshot-data-mining/);
 
-        await expect(page.getByText('Snapshot Data Mining', { exact: true }).first()).toBeVisible();
-        await expect(page.getByText('Tampilan hanya-baca untuk snapshot data mining', { exact: false })).toBeVisible();
+        // vps/vercel expose datamining through auto-discovered Filament
+        // resources, not through the Android-only snapshot page. The slug is
+        // singular and comes from PrediksiMenuResource::$slug.
+        const response = await page.goto(appUrl('/admin/prediksi-menu'), { waitUntil: 'domcontentloaded' });
+        expect(response, 'no HTTP response for the datamining resource index').not.toBeNull();
+        expect(response!.status(), 'datamining resource index HTTP status').toBe(200);
+        await page.waitForURL(/\/admin\/prediksi-menu$/);
 
-        const emptyState = page.getByText('Belum ada snapshot data mining', { exact: true });
-        const summaryHeading = page.getByText('Ringkasan', { exact: true });
-        await expect(emptyState.or(summaryHeading).first()).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Prediksi Menu', level: 1 })).toBeVisible();
+        const table = page.locator('table.fi-ta-table');
+        await expect(table).toBeVisible();
+        await expect(table.getByRole('columnheader', { name: 'Waktu Run' })).toBeVisible();
+        await expect(table.getByRole('columnheader', { name: 'Jumlah Menu' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Buat Prediksi Menu' })).toBeVisible();
+    });
+
+    test('snapshot data mining page is absent on the vps profile (android-only)', async ({ page }) => {
+        await loginAdmin(page);
+
+        // This is the real contract, in both directions: DataminingSnapshotPage
+        // sets `$isDiscovered = false` and AdminPanelProvider registers it only
+        // in ANDROID_PAGES, so vps/vercel must not resolve the route. The
+        // Android-side coverage stays in
+        // tests/Feature/Admin/DataminingSnapshotPageTest and
+        // tests/Feature/Android/AndroidExportCutTest; this Playwright case
+        // guards the server profiles against accidentally registering it.
+        const response = await page.goto(appUrl('/admin/snapshot-data-mining'), {
+            waitUntil: 'domcontentloaded',
+        });
+        expect(response, 'no HTTP response for the android-only snapshot page').not.toBeNull();
+        expect(response!.status(), 'snapshot page must not exist on vps').toBe(404);
     });
 });
