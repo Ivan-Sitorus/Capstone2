@@ -38,17 +38,22 @@ final class RateLimitKey
     }
 
     /**
-     * Customer API identity: the scanned cafe table, then the browser session.
+     * Customer API identity: the scanned cafe table, then a session that has
+     * already bound a customer identity, then one constant bucket.
      *
-     * The table id lives in the server-side session (bound by the entry
-     * route), not in a client-supplied field, so a caller cannot choose an
-     * arbitrary bucket per request. Anonymous callers without a table still
-     * get one bucket per session.
+     * The table id and the bound phone live in the server-side session (bound
+     * by the entry and order routes), not in a client-supplied field, so a
+     * caller cannot choose an arbitrary bucket per request. A bare session id
+     * is not an identity: `customer.session` starts a session on every API
+     * request, so an anonymous caller can drop the cookie and receive a fresh
+     * id for every request. Requests without a table or bound identity
+     * therefore share one constant bucket, matching the limiter rule that a
+     * missing identity must never disable the limit.
      */
     public static function customer(Request $request): string
     {
         if (! $request->hasSession()) {
-            return 'customer|missing';
+            return 'customer|no-table';
         }
 
         $session = $request->session();
@@ -58,13 +63,17 @@ final class RateLimitKey
             return 'customer-table|'.$table;
         }
 
-        $id = $session->getId();
+        $phone = $session->get(CustomerSession::PHONE_KEY);
 
-        if (is_string($id) && $id !== '') {
-            return 'customer-session|'.hash('sha256', $id);
+        if (is_string($phone) && trim($phone) !== '') {
+            $id = $session->getId();
+
+            if (is_string($id) && $id !== '') {
+                return 'customer-session|'.hash('sha256', $id);
+            }
         }
 
-        return 'customer|missing';
+        return 'customer|no-table';
     }
 
     public static function emailHash(mixed $email): string

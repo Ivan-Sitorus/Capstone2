@@ -13,10 +13,12 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Mockery;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class PasswordResetFlowTest extends TestCase
@@ -88,6 +90,55 @@ class PasswordResetFlowTest extends TestCase
             'event' => 'password.reset_link_sent',
             'subject_id' => $cashier->getKey(),
         ]);
+    }
+
+    public function test_mail_transport_failure_keeps_the_generic_response_and_records_audit(): void
+    {
+        $this->useProfile('vercel');
+        $cashier = $this->cashier();
+
+        $dispatcher = Mockery::mock(Dispatcher::class);
+        $dispatcher->shouldReceive('sendNow')->once()->andThrow(
+            new TransportException("Rejected recipient {$cashier->email}"),
+        );
+        $dispatcher->shouldNotReceive('send');
+        $this->app->instance(Dispatcher::class, $dispatcher);
+
+        Log::spy();
+
+        $known = $this->from(route('kasir.forgot'))
+            ->post(route('kasir.forgot.send'), ['email' => $cashier->email]);
+
+        // A broken transport must not surface as a 500 for a known address;
+        // that would make the known and unknown cases distinguishable.
+        $known->assertRedirect(route('kasir.forgot'))
+            ->assertSessionHas('status');
+
+        // The audit row is recorded even though delivery failed.
+        $this->assertDatabaseHas('audit_events', [
+            'event' => 'password.reset_link_sent',
+            'subject_id' => $cashier->getKey(),
+        ]);
+
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context) use ($cashier): bool {
+            $encoded = json_encode($context);
+
+            return $message === 'auth.password_reset.mail_failed'
+                && ($context['user_id'] ?? null) === $cashier->getKey()
+                && ! str_contains((string) $encoded, $cashier->email);
+        });
+
+        $unknown = $this->from(route('kasir.forgot'))
+            ->post(route('kasir.forgot.send'), ['email' => 'missing@example.test']);
+
+        $unknown->assertRedirect(route('kasir.forgot'))
+            ->assertSessionHas('status');
+
+        $this->assertSame($known->getStatusCode(), $unknown->getStatusCode());
+        $this->assertSame(
+            $known->getSession()->get('status'),
+            $unknown->getSession()->get('status'),
+        );
     }
 
     public function test_unknown_email_returns_the_same_generic_response_without_sending_mail(): void

@@ -12,10 +12,12 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
+use Throwable;
 
 /**
  * Alur reset kata sandi online (broker Laravel) dan offline (kata sandi
@@ -71,16 +73,33 @@ class PasswordResetService
      * Profil tanpa capability queue (Vercel/Android) tidak punya worker,
      * sehingga `notify()` akan menumpuk job selamanya. `notifyNow()`
      * melewati ShouldQueue dan tetap memakai channel mail yang sama.
+     *
+     * Kegagalan pengiriman tidak boleh menjadi 500: pada email terdaftar itu
+     * membedakannya dari email tak dikenal (enumerasi akun) sekaligus
+     * menggagalkan audit. Kegagalan dicatat ke log tanpa alamat email atau
+     * token, lalu pemanggil tetap mencatat event audit yang sama.
      */
     private function deliver(User $user, CashierPasswordReset $notification): void
     {
-        if ($this->profiles->can(Capability::Queue)) {
-            $user->notify($notification);
+        try {
+            if ($this->profiles->can(Capability::Queue)) {
+                $user->notify($notification);
 
-            return;
+                return;
+            }
+
+            $user->notifyNow($notification);
+        } catch (Throwable $exception) {
+            Log::warning('auth.password_reset.mail_failed', [
+                'user_id' => $user->getKey(),
+                'channel' => 'cashier',
+                'exception' => $exception::class,
+                'error' => Str::limit(
+                    str_replace($user->getEmailForPasswordReset(), '[redacted]', $exception->getMessage()),
+                    500,
+                ),
+            ]);
         }
-
-        $user->notifyNow($notification);
     }
 
     /**
