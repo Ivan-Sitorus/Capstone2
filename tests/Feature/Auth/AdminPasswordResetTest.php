@@ -4,9 +4,9 @@ namespace Tests\Feature\Auth;
 
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
-use App\Filament\Auth\RequestPasswordReset;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\User;
+use App\Providers\Filament\IdentityRequestPasswordReset;
 use App\Services\Auth\PasswordResetService;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -40,7 +40,7 @@ class AdminPasswordResetTest extends TestCase
     public function test_filament_password_reset_pages_are_registered(): void
     {
         $this->assertSame(
-            RequestPasswordReset::class,
+            IdentityRequestPasswordReset::class,
             Filament::getPanel('admin')->getRequestPasswordResetRouteAction(),
         );
 

@@ -3,7 +3,6 @@
 namespace App\Providers\Filament;
 
 use App\Enums\Capability;
-use App\Filament\Auth\RequestPasswordReset;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Pages\AboutSettingsPage;
 use App\Filament\Pages\CafeProfileSettingsPage;
@@ -176,8 +175,8 @@ class AdminPanelProvider extends PanelProvider
         // kondisi auto-login gagal halaman login tampil dan bisa dipakai.
         if ($profiles->can(Capability::Auth)) {
             $panel = $panel
-                ->login()
-                ->passwordReset(requestAction: RequestPasswordReset::class);
+                ->login(IdentityLogin::class)
+                ->passwordReset(requestAction: IdentityRequestPasswordReset::class);
         }
 
         if ($profiles->isAndroid()) {

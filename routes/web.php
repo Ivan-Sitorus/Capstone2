@@ -27,33 +27,44 @@ $isAndroid = $profiles->isAndroid();
 // tidak pernah menyajikan halaman login/recovery.
 if ($profiles->can(Capability::Auth)) {
     Route::get('/kasir/login', [AuthController::class, 'showLogin'])->name('kasir.login');
-    Route::post('/kasir/login', [AuthController::class, 'login'])->name('kasir.login.attempt');
+    // Limiter `login` memakai email ternormalisasi + guard. Controller tetap
+    // menghitung kegagalan dengan kunci internalnya, tetapi route limiter
+    // adalah batas pertama sehingga percobaan dari IP ingress yang sama tidak
+    // pernah menjadi bucket global.
+    Route::post('/kasir/login', [AuthController::class, 'login'])
+        ->middleware('throttle:login')
+        ->name('kasir.login.attempt');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
     // Pemulihan kata sandi kasir. Respons permintaan selalu generik agar tidak
-    // membocorkan email mana yang terdaftar.
+    // membocorkan email mana yang terdaftar. Throttle dikunci per email
+    // ternormalisasi, bukan per IP: di Vercel `$request->ip()` adalah alamat
+    // ingress proxy saat TRUSTED_PROXIES kosong, sehingga bucket IP akan
+    // mengunci pemulihan untuk semua pengguna sekaligus.
     Route::get('/kasir/lupa-sandi', [PasswordResetController::class, 'showForgot'])->name('kasir.forgot');
     Route::post('/kasir/lupa-sandi', [PasswordResetController::class, 'sendForgot'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:password-recovery')
         ->name('kasir.forgot.send');
     Route::get('/kasir/reset-sandi/{token}', [PasswordResetController::class, 'showReset'])->name('kasir.reset.form');
     Route::post('/kasir/reset-sandi', [PasswordResetController::class, 'reset'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:password-recovery')
         ->name('kasir.reset.submit');
 
-    // Login dengan kode pemulihan sekali pakai (offline/LAN).
+    // Login dengan kode pemulihan sekali pakai (offline/LAN). Limiter `login`
+    // memakai email + guard, bukan IP (lihat AppServiceProvider).
     Route::get('/kasir/pemulihan', [RecoveryLoginController::class, 'show'])->name('kasir.login.recovery');
     Route::post('/kasir/pemulihan', [RecoveryLoginController::class, 'login'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:login')
         ->name('kasir.login.recovery.attempt');
 
     // Wajib ganti kata sandi setelah reset admin. Mendukung guard web dan admin.
     // Android tidak mendaftarkan route ini: owner tidak punya UI ganti sandi.
+    // Limiter `password-change` dikunci per user id, bukan IP.
     Route::get('/ubah-sandi', [PasswordChangeController::class, 'show'])
         ->middleware('auth:web,admin')
         ->name('password.change');
     Route::post('/ubah-sandi', [PasswordChangeController::class, 'update'])
-        ->middleware(['auth:web,admin', 'throttle:10,1'])
+        ->middleware(['auth:web,admin', 'throttle:password-change'])
         ->name('password.change.update');
 }
 

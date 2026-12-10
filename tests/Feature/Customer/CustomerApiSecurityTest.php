@@ -22,7 +22,7 @@ class CustomerApiSecurityTest extends TestCase
             $this->assertNotNull($route, "Route {$name} tidak ditemukan.");
             $middleware = $route->gatherMiddleware();
 
-            $this->assertContains('throttle:60,1', $middleware, "{$name} tanpa throttle.");
+            $this->assertContains('throttle:customer-api', $middleware, "{$name} tanpa throttle.");
             $this->assertContains('customer.origin', $middleware, "{$name} tanpa cek origin.");
         }
     }

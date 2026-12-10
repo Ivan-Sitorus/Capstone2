@@ -333,11 +333,12 @@ produksi.
   ketentuan Vercel hanya untuk penggunaan non-komersial; deployment komersial
   memerlukan plan berbayar.
 - **IP klien tidak direkonstruksi.** `TRUSTED_PROXIES` kosong: `$request->ip()`
-  adalah peer langsung (ingress Vercel), sehingga throttle per IP untuk request
-  anonim memakai bucket bersama dan satu klien dapat menghabiskan jatah klien
-  lain. URL https tidak bergantung pada nilai ini karena dipaksa profil.
-  Membuka wildcard demi IP klien akan mengorbankan keamanan rate limit; jangan
-  lakukan tanpa CIDR ingress terukur.
+  adalah peer langsung (ingress Vercel), sehingga audit IP tidak menunjukkan
+  klien sebenarnya dan throttle berbasis IP memakai bucket bersama. URL https
+  tidak bergantung pada nilai ini karena dipaksa profil. Jangan membuka
+  wildcard proxy demi IP klien; itu membuat `X-Forwarded-For` dapat dipalsukan.
+  Rate limit aplikasi **tidak** memakai IP untuk aksi beridentitas; lihat
+  §7.1.1.
 - **Filesystem ephemeral.** `FILESYSTEM_DISK=local`; gambar/foto yang diunggah
   ke container hilang saat scale-to-zero atau redeploy. Belum ada S3/R2.
 - **Satu region database, tanpa failover.** Turso dipakai sebagai satu database
@@ -345,6 +346,36 @@ produksi.
 - **FFI/teardown.** Satu run `public_ids:verify` mencetak hasil OK lalu
   `Segmentation fault` saat shutdown FFI (run ulang exit 0). `turso/libsql`
   juga mengeluarkan deprecation PHP 8.5. Ini risiko driver yang belum selesai.
+
+### 7.1.1 Rate limit berbasis identitas (H7)
+
+Selama `TRUSTED_PROXIES` kosong, `$request->ip()` di Vercel adalah alamat
+ingress proxy. Karena itu route tidak lagi memakai `throttle:5,1` /
+`throttle:60,1`; named limiter di `AppServiceProvider` memakai identitas yang
+memiliki aksi:
+
+| Route | Limiter | Key | Batas |
+|---|---|---|---|
+| `POST /kasir/login` | `login` | email ternormalisasi (SHA-256) + guard `web` | 5/menit |
+| `POST /kasir/pemulihan` | `login` | email ternormalisasi + guard `web` | 5/menit |
+| `POST /kasir/lupa-sandi`, `POST /kasir/reset-sandi` | `password-recovery` | email ternormalisasi | 5/menit |
+| `POST /ubah-sandi` | `password-change` | user id guard `web`/`admin` | 10/menit |
+| `POST /api/pesanan`, `POST /api/pesanan/{order}/pay/*`, `POST /api/pesanan/{order}/qris-proof` | `customer-api` | id meja dari sesi, fallback id sesi browser | 60/menit |
+| Login dan reset kata sandi Filament `/admin` | override key Livewire | email ternormalisasi + guard `admin` | 5/menit login, 2/menit reset |
+
+Email dinormalisasi (trim + lowercase) lalu di-hash, sehingga variasi huruf
+besar/kecil berbagi satu bucket tanpa menyimpan email mentah sebagai key. Bila
+identitas yang diharapkan tidak ada (mis. payload tanpa email atau sesi tanpa
+meja), limiter memakai key konstanta `...|missing`; limiter tidak pernah
+nonaktif, tetapi request cacat tersebut berbagi satu bucket. Request tanpa
+identitas sama sekali tetap harus berakhir sebagai error validasi, bukan
+sebagai jalur normal.
+
+Rate limit dan audit IP berbasis IP hanya dapat dipulihkan dengan mematok CIDR
+ingress Vercel di `TRUSTED_PROXIES` (atau menaruh WAF di depan). Sampai itu
+dilakukan, key identitas adalah mekanisme yang didukung; kolom `ip` pada
+`audit_events` tetap berisi alamat ingress, bukan IP klien.
+
 ### 7.2 Yang sudah diperbaiki (P6-08)
 
 - **`order_items.public_id` NULL dari bulk insert.** `a31c002` menambahkan

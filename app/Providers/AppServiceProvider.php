@@ -11,8 +11,10 @@ use App\Observers\BatchPaymentObserver;
 use App\Observers\MenuObserver;
 use App\Observers\OrderPaymentObserver;
 use App\Profiles\ProfileManager;
+use App\Services\Auth\AuthAuditLogger;
 use App\Services\MenuImageService;
 use App\Support\DatabaseRateLimiter;
+use App\Support\RateLimitKey;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Panel;
@@ -23,11 +25,13 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Cache\NullStore;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -80,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->forceHttpsUrlsOnVercel();
+        $this->registerRateLimiters();
 
         Route::bind('orderCode', function (string $value): Order {
             return Order::where('order_code', $value)->firstOrFail();
@@ -118,6 +123,67 @@ class AppServiceProvider extends ServiceProvider
 
         // Filter tabel memakai dropdown kustom yang konsisten dengan select form.
         SelectFilter::configureUsing(fn (SelectFilter $filter): SelectFilter => $filter->native(false));
+    }
+
+    /**
+     * Named limiters keyed by identity instead of IP.
+     *
+     * `throttle:5,1` derives its key from `$request->ip()`. On Vercel with
+     * `TRUSTED_PROXIES` empty that is the ingress proxy, so every user shares
+     * one bucket and a single attacker can lock password recovery for
+     * everyone. Each limiter below uses the identity that owns the action and
+     * keeps the previous per-minute budget (5 login, 5 password recovery,
+     * 10 password change, 60 customer API).
+     */
+    private function registerRateLimiters(): void
+    {
+        RateLimiterFacade::for('login', function (Request $request): Limit {
+            // The cashier login and the recovery-code login share the `web`
+            // guard; the Filament admin panel uses the `admin` guard. Keep the
+            // guards in separate buckets even when the email is the same.
+            $guard = $request->is('admin', 'admin/*') ? 'admin' : 'web';
+            $email = $request->input('email');
+            $channel = $request->routeIs('kasir.login.recovery.attempt') ? 'recovery' : 'password';
+
+            return Limit::perMinute(5)
+                ->by(RateLimitKey::login($guard, $email))
+                ->response(function (Request $request, array $headers) use ($channel, $email, $guard) {
+                    $seconds = (int) ($headers['Retry-After'] ?? 60);
+
+                    // The controller only records blocked attempts it sees;
+                    // the route limiter blocks first, so keep the audit trail
+                    // and the redirect-with-error response here.
+                    app(AuthAuditLogger::class)->record('auth.login_blocked', [
+                        'reason' => 'rate_limited',
+                        'channel' => $channel,
+                        'guard' => $guard,
+                        'email_hash' => RateLimitKey::emailHash($email),
+                    ]);
+
+                    if ($channel === 'recovery') {
+                        return response('Too Many Attempts.', 429, $headers);
+                    }
+
+                    $response = back()->withErrors([
+                        'email' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik.",
+                    ]);
+                    $response->headers->set('Retry-After', (string) $seconds);
+
+                    return $response;
+                });
+        });
+
+        RateLimiterFacade::for('password-recovery', fn (Request $request): Limit => Limit::perMinute(5)->by(
+            RateLimitKey::email('password-recovery', $request->input('email')),
+        ));
+
+        RateLimiterFacade::for('password-change', fn (Request $request): Limit => Limit::perMinute(10)->by(
+            RateLimitKey::user($request),
+        ));
+
+        RateLimiterFacade::for('customer-api', fn (Request $request): Limit => Limit::perMinute(60)->by(
+            RateLimitKey::customer($request),
+        ));
     }
 
     /**
