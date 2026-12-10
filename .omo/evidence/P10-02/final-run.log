@@ -1,0 +1,45 @@
+
+Running 7 tests using 1 worker
+
+  ✓  1 [chromium] › tests\playwright\e2e-critical.spec.ts:140:5 › critical cashier and admin flows on the vps profile › cashier logs in with valid credentials (15.8s)
+  ✓  2 [chromium] › tests\playwright\e2e-critical.spec.ts:149:5 › critical cashier and admin flows on the vps profile › invalid cashier credentials show an error and stay on the login page (16.8s)
+  ✓  3 [chromium] › tests\playwright\e2e-critical.spec.ts:162:5 › critical cashier and admin flows on the vps profile › cash order with 2 items appears in Pesanan Aktif (49.5s)
+  ✓  4 [chromium] › tests\playwright\e2e-critical.spec.ts:189:5 › critical cashier and admin flows on the vps profile › QRIS proof is uploaded, accepted, and the order reaches processing/completed (1.5m)
+  ✓  5 [chromium] › tests\playwright\e2e-critical.spec.ts:275:5 › critical cashier and admin flows on the vps profile › pay-later order accepts a partial payment and updates the remaining balance (52.2s)
+  ✓  6 [chromium] › tests\playwright\e2e-critical.spec.ts:327:5 › critical cashier and admin flows on the vps profile › sales export downloads a real XLSX attachment (1.2m)
+  ✘  7 [chromium] › tests\playwright\e2e-critical.spec.ts:366:5 › critical cashier and admin flows on the vps profile › mining snapshot page renders without running an analysis (46.8s)
+
+
+  1) [chromium] › tests\playwright\e2e-critical.spec.ts:366:5 › critical cashier and admin flows on the vps profile › mining snapshot page renders without running an analysis 
+
+    Error: mining snapshot page HTTP status
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 404
+
+      368 |         const response = await page.goto(appUrl('/admin/snapshot-data-mining'), { waitUntil: 'domcontentloaded' });
+      369 |         expect(response, 'no HTTP response for the mining snapshot page').not.toBeNull();
+    > 370 |         expect(response!.status(), 'mining snapshot page HTTP status').toBe(200);
+          |                                                                        ^
+      371 |         await page.waitForURL(/\/admin\/snapshot-data-mining/);
+      372 |
+      373 |         await expect(page.getByText('Snapshot Data Mining', { exact: true }).first()).toBeVisible();
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:370:72
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-8c019-without-running-an-analysis-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-8c019-without-running-an-analysis-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-8c019-without-running-an-analysis-chromium\error-context.md
+
+  Slow test file: [chromium] › tests\playwright\e2e-critical.spec.ts (5.7m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 failed
+    [chromium] › tests\playwright\e2e-critical.spec.ts:366:5 › critical cashier and admin flows on the vps profile › mining snapshot page renders without running an analysis 
+  6 passed (5.7m)

@@ -1,0 +1,380 @@
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import fs from 'node:fs';
+
+/**
+ * P10-02 critical cashier/admin flows for the `vps` profile.
+ *
+ * The suite is environment-driven so the same spec can be pointed at the
+ * Vercel deployment later:
+ *
+ *   BASE_URL=http://127.0.0.1:8010 \
+ *   E2E_CASHIER_EMAIL=kasir@minepos.com E2E_CASHIER_PASSWORD=password \
+ *   E2E_ADMIN_EMAIL=admin@minepos.com E2E_ADMIN_PASSWORD=password \
+ *   npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium
+ *
+ * `E2E_TABLE_CODE` is the customer table used for the QRIS proof flow.
+ * Defaults target the local, bounded `php artisan migrate:fresh --seed` DB.
+ */
+const BASE_URL = process.env.BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:8010';
+const CASHIER_EMAIL = process.env.E2E_CASHIER_EMAIL ?? 'kasir@minepos.com';
+const CASHIER_PASSWORD = process.env.E2E_CASHIER_PASSWORD ?? 'password';
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'admin@minepos.com';
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? process.env.DEMO_PASSWORD ?? 'password';
+const TABLE_CODE = process.env.E2E_TABLE_CODE ?? 'MEJA0001';
+
+const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+// A valid 1x1 PNG. The server validates the uploaded file by MIME/extension.
+const PROOF_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlS8AAAAASUVORK5CYII=',
+    'base64',
+);
+
+test.setTimeout(120_000);
+
+function appUrl(path: string): string {
+    return `${BASE_URL.replace(/\/$/, '')}${path}`;
+}
+
+function parseRupiah(value: string): number {
+    const digits = value.replace(/[^\d]/g, '');
+
+    return digits === '' ? 0 : Number(digits);
+}
+
+async function loginCashier(page: Page): Promise<void> {
+    await page.goto(appUrl('/kasir/login'), { waitUntil: 'domcontentloaded' });
+    await page.locator('#email').fill(CASHIER_EMAIL);
+    await page.locator('#password').fill(CASHIER_PASSWORD);
+    await page.getByRole('button', { name: /^masuk$/i }).click();
+    await page.waitForURL(/\/kasir\/(pesanan-baru|dashboard)/, { timeout: 20_000 });
+}
+
+async function loginAdmin(page: Page): Promise<void> {
+    await page.goto(appUrl('/admin/login'), { waitUntil: 'domcontentloaded' });
+    await page.locator('input[type="email"]').fill(ADMIN_EMAIL);
+    await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
+    await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/admin', { timeout: 30_000 });
+    await expect(page.getByRole('link', { name: 'Ekspor Laporan' })).toBeVisible();
+}
+
+/**
+ * Add the first N available menus to the cashier cart and return their names.
+ * Clicking `.first()` each time is deliberate: an added item is replaced by a
+ * quantity stepper, so the next available "+ Tambah" belongs to another card.
+ */
+async function addFirstAvailableMenus(page: Page, count: number): Promise<string[]> {
+    const names: string[] = [];
+    const tiles = page.locator('.menu-tile:not([disabled])');
+
+    await expect(tiles.first()).toBeVisible();
+    expect(await tiles.count()).toBeGreaterThanOrEqual(count);
+
+    for (let index = 0; index < count; index += 1) {
+        const tile = tiles.nth(index);
+        names.push((await tile.locator('.menu-tile__name').innerText()).trim());
+        await tile.click();
+        await expect(page.locator('.pos__cart-count')).toHaveText(String(index + 1));
+    }
+
+    return names;
+}
+
+async function submitCashierPayment(
+    page: Page,
+    customerName: string,
+    method: 'cash' | 'qris' | 'pay_later',
+): Promise<void> {
+    await page.getByRole('button', { name: /BAYAR/ }).click();
+    await expect(page.locator('.pay-modal')).toBeVisible();
+
+    await page.locator('#pay-customer-name').fill(customerName);
+    await page
+        .locator('.pay-option')
+        .nth(method === 'cash' ? 0 : method === 'qris' ? 1 : 2)
+        .click();
+    await page.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
+
+    await expect(page.getByText('Pesanan Diterima!')).toBeVisible({ timeout: 30_000 });
+    await page.locator('.success-popup__ok').click();
+}
+
+async function createCashierOrder(
+    page: Page,
+    customerName: string,
+    method: 'cash' | 'qris' | 'pay_later',
+): Promise<string[]> {
+    await loginCashier(page);
+    await page.goto(appUrl('/kasir/pesanan-baru'), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.pos__grid')).toBeVisible();
+
+    const menuNames = await addFirstAvailableMenus(page, 2);
+    await submitCashierPayment(page, customerName, method);
+
+    return menuNames;
+}
+
+async function addCustomerCartItems(page: Page, count: number): Promise<string[]> {
+    const names: string[] = [];
+    const cartItems = page.locator('.cart-aside .cart-item');
+
+    for (let index = 0; index < count; index += 1) {
+        const addButton = page.getByRole('button', { name: /^\+ Tambah$/ }).first();
+        await expect(addButton).toBeVisible();
+
+        const card = addButton.locator('xpath=ancestor::article[contains(@class, "menu-card")]');
+        names.push((await card.locator('.menu-card__name').innerText()).trim());
+        await addButton.click();
+        await expect(cartItems).toHaveCount(index + 1);
+    }
+
+    return names;
+}
+
+function orderCardByCode(page: Page, orderCode: string): Locator {
+    return page.locator('.order-card').filter({ hasText: orderCode }).first();
+}
+
+test.describe('critical cashier and admin flows on the vps profile', () => {
+    test('cashier logs in with valid credentials', async ({ page }) => {
+        await loginCashier(page);
+
+        await expect(page).toHaveURL(/\/kasir\/(pesanan-baru|dashboard)/);
+        await expect(page).toHaveTitle(/Pesanan Baru|Dashboard/);
+        await expect(page.getByPlaceholder('Cari menu...')).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Keranjang Pesanan', level: 2 })).toBeVisible();
+    });
+
+    test('invalid cashier credentials show an error and stay on the login page', async ({ page }) => {
+        await page.goto(appUrl('/kasir/login'), { waitUntil: 'domcontentloaded' });
+        await page.locator('#email').fill(CASHIER_EMAIL);
+        await page.locator('#password').fill(`definitely-wrong-${RUN_ID}`);
+        await page.getByRole('button', { name: /^masuk$/i }).click();
+
+        await expect(page.getByRole('alert').filter({ hasText: 'Email atau kata sandi salah' })).toBeVisible({
+            timeout: 20_000,
+        });
+        await expect(page).toHaveURL(/\/kasir\/login/);
+        await expect(page.locator('#email')).toBeVisible();
+    });
+
+    test('cash order with 2 items appears in Pesanan Aktif', async ({ page }) => {
+        const customerName = `P10 Cash ${RUN_ID}`;
+        const menuNames = await createCashierOrder(page, customerName, 'cash');
+
+        expect(menuNames).toHaveLength(2);
+
+        await page.goto(appUrl('/kasir/pesanan-aktif'), { waitUntil: 'domcontentloaded' });
+        await expect(page.getByRole('heading', { name: 'Pesanan Aktif', level: 1 })).toBeVisible();
+
+        const newestCard = page.locator('.order-card').first();
+        await expect(newestCard).toBeVisible();
+        await expect(newestCard).toHaveAttribute('data-status', 'pending');
+        await expect(newestCard.locator('.order-card__method')).toContainText('Tunai');
+
+        const orderCode = (await newestCard.locator('.order-card__code').innerText()).trim();
+        expect(orderCode.length).toBeGreaterThan(3);
+
+        await newestCard.getByRole('button', { name: 'Detail' }).click();
+        await page.waitForURL(/\/kasir\/pesanan\/.+/);
+
+        await expect(page.getByRole('heading', { name: new RegExp(`Detail Pesanan ${orderCode}`) })).toBeVisible();
+        await expect(page.getByText(customerName, { exact: true })).toBeVisible();
+        for (const menuName of menuNames) {
+            await expect(page.locator('.items-table__name').filter({ hasText: menuName })).toBeVisible();
+        }
+    });
+
+    test('QRIS proof is uploaded, accepted, and the order reaches processing/completed', async ({ browser }) => {
+        const customerName = `P10 QRIS ${RUN_ID}`;
+        const customer = await browser.newContext();
+        const customerPage = await customer.newPage();
+
+        // Customer: bind identity to a seeded table and submit an order.
+        await customerPage.goto(appUrl(`/pelanggan?meja=${TABLE_CODE}`), { waitUntil: 'domcontentloaded' });
+        await expect(customerPage.getByRole('heading', { name: /^Meja \d+$/ })).toBeVisible();
+        await customerPage.locator('input[placeholder="Masukkan nama lengkap"]').fill(customerName);
+        await customerPage.locator('input[placeholder="0812 3456 7890"]').fill('081234567890');
+        await customerPage.getByRole('button', { name: /^Masuk$/ }).click();
+        await customerPage.waitForURL(/\/pelanggan\/menu/);
+
+        await expect(customerPage.locator('.menu-card').first()).toBeVisible();
+        await addCustomerCartItems(customerPage, 2);
+        await expect(customerPage.locator('.cart-aside .cart-item')).toHaveCount(2);
+        await customerPage
+            .locator('.cart-aside')
+            .getByRole('button', { name: /Lanjut Pembayaran/ })
+            .click();
+        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/payment/);
+
+        await customerPage.getByRole('radio', { name: /QRIS/i }).click();
+        await customerPage.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
+        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/payment\/qris/);
+
+        await customerPage.locator('#proof-upload').setInputFiles({
+            name: 'p10-02-proof.png',
+            mimeType: 'image/png',
+            buffer: PROOF_PNG,
+        });
+        await customerPage.getByRole('button', { name: /Kirim Bukti Pembayaran/ }).click();
+        await expect(customerPage.getByText('Bukti Dikirim!')).toBeVisible({ timeout: 30_000 });
+
+        // Read the generated order code from the real customer history UI.
+        await customerPage.goto(appUrl('/pelanggan/riwayat'), { waitUntil: 'domcontentloaded' });
+        const historyCard = customerPage.locator('.history-card').first();
+        await expect(historyCard).toBeVisible();
+        const orderCode = (await historyCard.locator('.history-card__code').innerText()).trim();
+        expect(orderCode.length).toBeGreaterThan(3);
+
+        await customer.close();
+
+        // Cashier: verify the submitted proof and accept it.
+        const cashier = await browser.newContext();
+        const cashierPage = await cashier.newPage();
+        await loginCashier(cashierPage);
+        await cashierPage.goto(appUrl('/kasir/pesanan-aktif'), { waitUntil: 'domcontentloaded' });
+
+        await cashierPage.getByPlaceholder('Cari ID pesanan').fill(orderCode);
+        const qrisCard = orderCardByCode(cashierPage, orderCode);
+        await expect(qrisCard).toBeVisible({ timeout: 20_000 });
+        await expect(qrisCard.getByRole('button', { name: 'Lihat Bukti' })).toBeVisible();
+
+        const proofResponsePromise = cashierPage.waitForResponse((response) => response.url().includes('/qris/proof'), {
+            timeout: 20_000,
+        });
+        await qrisCard.getByRole('button', { name: 'Lihat Bukti' }).click();
+        const proofResponse = await proofResponsePromise;
+        expect(proofResponse.status()).toBe(200);
+        expect(proofResponse.headers()['content-type']).toContain('image/png');
+
+        const modal = cashierPage.locator('.cashier-modal').filter({ hasText: 'Konfirmasi Pembayaran QRIS' });
+        await expect(modal).toBeVisible();
+        const proofImage = modal.locator('img[alt="Bukti QRIS"]');
+        await expect(proofImage).toBeVisible();
+        await expect(proofImage).toHaveJSProperty('naturalWidth', 1, { timeout: 20_000 });
+
+        await modal.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
+        await expect(orderCardByCode(cashierPage, orderCode)).toHaveAttribute('data-status', 'processing', {
+            timeout: 20_000,
+        });
+
+        // Complete it from the order detail page, matching the app's state machine.
+        await orderCardByCode(cashierPage, orderCode).getByRole('button', { name: 'Detail' }).click();
+        await cashierPage.waitForURL(/\/kasir\/pesanan\/.+/);
+        await expect(
+            cashierPage.getByRole('heading', { name: new RegExp(`Detail Pesanan ${orderCode}`) }),
+        ).toBeVisible();
+        await expect(cashierPage.getByRole('button', { name: 'Tandai Selesai' })).toBeVisible();
+        await cashierPage.getByRole('button', { name: 'Tandai Selesai' }).click();
+
+        await expect(cashierPage.locator('.order-show__status-area')).toContainText('Selesai', { timeout: 20_000 });
+        await cashier.close();
+    });
+
+    test('pay-later order accepts a partial payment and updates the remaining balance', async ({ page }) => {
+        const customerName = `P10 Piutang ${RUN_ID}`;
+        await createCashierOrder(page, customerName, 'pay_later');
+
+        await page.goto(appUrl('/kasir/piutang'), { waitUntil: 'domcontentloaded' });
+        await expect(page.getByRole('heading', { name: 'Piutang', level: 1 })).toBeVisible();
+
+        await page.getByPlaceholder('Cari ID pesanan, pelanggan, atau telepon').fill(customerName);
+        await page.getByRole('button', { name: /^Cari$/ }).click();
+
+        const row = page.locator('.receivables-table tbody tr').filter({ hasText: customerName }).first();
+        await expect(row).toBeVisible({ timeout: 20_000 });
+        const cells = row.locator('td');
+
+        const total = parseRupiah(await cells.nth(2).innerText());
+        const paidBefore = parseRupiah(await cells.nth(3).innerText());
+        const remainingBefore = parseRupiah(await cells.nth(4).innerText());
+        expect(total).toBeGreaterThan(1);
+        expect(paidBefore).toBe(0);
+        expect(remainingBefore).toBe(total);
+        await expect(row).toContainText('Belum Lunas');
+
+        const orderCode = (await cells.nth(0).locator('.history-table__code').innerText()).trim();
+        const partial = Math.max(1, Math.floor(total / 2));
+        expect(partial).toBeLessThan(total);
+
+        await row.locator('.receivable-row__toggle').click();
+        const desktopDetails = page.locator('.receivables-table-wrap .receivable-details');
+        await expect(desktopDetails).toBeVisible();
+        await desktopDetails.getByRole('button', { name: 'Catat Pembayaran' }).click();
+
+        const paymentModal = page.locator('.payment-modal');
+        await expect(paymentModal).toBeVisible();
+        await paymentModal.locator('input.cashier-input').first().fill(String(partial));
+        await paymentModal.getByRole('button', { name: 'Simpan Pembayaran' }).click();
+        await expect(paymentModal).toBeHidden({ timeout: 20_000 });
+
+        const paidRow = page.locator('.receivables-table tbody tr').filter({ hasText: orderCode }).first();
+        await expect(paidRow).toBeVisible();
+        await expect.poll(async () => parseRupiah(await paidRow.locator('td').nth(3).innerText())).toBe(partial);
+        expect(parseRupiah(await paidRow.locator('td').nth(4).innerText())).toBe(total - partial);
+        await expect(paidRow).toContainText('Belum Lunas');
+
+        const paidToggle = paidRow.locator('.receivable-row__toggle');
+        if ((await paidToggle.getAttribute('aria-expanded')) !== 'true') {
+            await paidToggle.click();
+        }
+        const details = page.locator('.receivables-table-wrap .receivable-details');
+        await expect(details).toBeVisible();
+        expect(parseRupiah(await details.locator('.receivable-details__amount').first().innerText())).toBe(partial);
+    });
+
+    test('sales export downloads a real XLSX attachment', async ({ page }) => {
+        await loginAdmin(page);
+        await page.goto(appUrl('/admin/ekspor-laporan'), { waitUntil: 'domcontentloaded' });
+        await page.waitForURL(/\/admin\/ekspor-laporan/);
+
+        const downloadButtons = page.getByRole('button', { name: 'Download Excel' });
+        await expect(downloadButtons).toHaveCount(4, { timeout: 20_000 });
+        await expect(page.getByText('Penjualan', { exact: true }).first()).toBeVisible();
+
+        let exportResponseStatus: number | null = null;
+        let contentDisposition = '';
+
+        page.on('response', (response) => {
+            if (!response.url().includes('/exports/')) return;
+            exportResponseStatus = response.status();
+            contentDisposition = response.headers()['content-disposition'] ?? '';
+        });
+
+        const [download] = await Promise.all([
+            page.waitForEvent('download', { timeout: 60_000 }),
+            downloadButtons.first().click(),
+        ]);
+
+        expect(await download.failure()).toBeNull();
+        expect(download.suggestedFilename()).toMatch(/^penjualan_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/);
+
+        // `content-disposition` and the ZIP/XLSX magic bytes prove this is a
+        // real attachment, not an HTML error page saved with an xlsx name.
+        expect(exportResponseStatus).toBe(200);
+        expect(contentDisposition.toLowerCase()).toContain('attachment');
+        expect(contentDisposition).toContain('.xlsx');
+
+        const downloadedPath = await download.path();
+        expect(downloadedPath).not.toBeNull();
+        const bytes = fs.readFileSync(downloadedPath as string);
+        expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK');
+        expect(bytes.length).toBeGreaterThan(1000);
+    });
+
+    test('mining snapshot page renders without running an analysis', async ({ page }) => {
+        await loginAdmin(page);
+        const response = await page.goto(appUrl('/admin/snapshot-data-mining'), { waitUntil: 'domcontentloaded' });
+        expect(response, 'no HTTP response for the mining snapshot page').not.toBeNull();
+        expect(response!.status(), 'mining snapshot page HTTP status').toBe(200);
+        await page.waitForURL(/\/admin\/snapshot-data-mining/);
+
+        await expect(page.getByText('Snapshot Data Mining', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Tampilan hanya-baca untuk snapshot data mining', { exact: false })).toBeVisible();
+
+        const emptyState = page.getByText('Belum ada snapshot data mining', { exact: true });
+        const summaryHeading = page.getByText('Ringkasan', { exact: true });
+        await expect(emptyState.or(summaryHeading).first()).toBeVisible();
+    });
+});
