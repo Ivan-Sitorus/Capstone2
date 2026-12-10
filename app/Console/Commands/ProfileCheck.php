@@ -128,8 +128,8 @@ class ProfileCheck extends Command
                 'datamining_run' => true,
                 'datamining_snapshot' => true,
                 'filament' => true,
-                'queue' => true,
-                'scheduler' => true,
+                'queue' => false,
+                'scheduler' => false,
                 'auth' => true,
                 'admin_lite' => false,
             ],
@@ -803,7 +803,10 @@ class ProfileCheck extends Command
         $schedulerEnabled = self::EXPECTED[$target->value]['capabilities']['scheduler'];
 
         if (! $schedulerEnabled) {
-            $this->recordPass('Scheduler: capability false; Android memakai boot/opportunistic tasks, bukan schedule:work.');
+            $this->recordPass(sprintf(
+                'Scheduler: capability false untuk [%s]; tidak ada schedule:work/cron yang diasumsikan.',
+                $target->value,
+            ));
 
             return;
         }

@@ -6,6 +6,9 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Notifications\CashierPasswordReset;
+use App\Profiles\ProfileManager;
+use App\Services\Auth\PasswordResetService;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +16,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\TestCase;
 
 class PasswordResetFlowTest extends TestCase
@@ -48,6 +52,42 @@ class PasswordResetFlowTest extends TestCase
             ShouldQueue::class,
             new CashierPasswordReset('token'),
         );
+    }
+
+    public function test_vps_profile_keeps_reset_notification_on_the_queue(): void
+    {
+        $this->useProfile('vps');
+        $cashier = $this->cashier();
+
+        $dispatcher = Mockery::mock(Dispatcher::class);
+        $dispatcher->shouldReceive('send')->once();
+        $dispatcher->shouldNotReceive('sendNow');
+        $this->app->instance(Dispatcher::class, $dispatcher);
+
+        app(PasswordResetService::class)->sendCashierLink($cashier->email);
+
+        $this->assertDatabaseHas('audit_events', [
+            'event' => 'password.reset_link_sent',
+            'subject_id' => $cashier->getKey(),
+        ]);
+    }
+
+    public function test_vercel_profile_sends_reset_notification_immediately(): void
+    {
+        $this->useProfile('vercel');
+        $cashier = $this->cashier();
+
+        $dispatcher = Mockery::mock(Dispatcher::class);
+        $dispatcher->shouldReceive('sendNow')->once();
+        $dispatcher->shouldNotReceive('send');
+        $this->app->instance(Dispatcher::class, $dispatcher);
+
+        app(PasswordResetService::class)->sendCashierLink($cashier->email);
+
+        $this->assertDatabaseHas('audit_events', [
+            'event' => 'password.reset_link_sent',
+            'subject_id' => $cashier->getKey(),
+        ]);
     }
 
     public function test_unknown_email_returns_the_same_generic_response_without_sending_mail(): void
@@ -157,5 +197,11 @@ class PasswordResetFlowTest extends TestCase
         ])->assertRedirect(route('kasir.login'));
 
         $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
+    }
+
+    private function useProfile(string $profile): void
+    {
+        config(['profiles.active' => $profile]);
+        $this->app->forgetInstance(ProfileManager::class);
     }
 }

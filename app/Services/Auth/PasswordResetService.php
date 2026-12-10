@@ -2,10 +2,12 @@
 
 namespace App\Services\Auth;
 
+use App\Enums\Capability;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Notifications\CashierPasswordReset;
+use App\Profiles\ProfileManager;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +32,7 @@ class PasswordResetService
     public function __construct(
         private readonly AuthAuditLogger $audit,
         private readonly AuthSessionInvalidator $sessions,
+        private readonly ProfileManager $profiles,
     ) {}
 
     /**
@@ -54,7 +57,7 @@ class PasswordResetService
                     'email' => $user->email,
                 ]);
 
-                $user->notify($notification);
+                $this->deliver($user, $notification);
 
                 $this->audit->record('password.reset_link_sent', [
                     'user_id' => $user->getKey(),
@@ -62,6 +65,22 @@ class PasswordResetService
                 ]);
             },
         );
+    }
+
+    /**
+     * Profil tanpa capability queue (Vercel/Android) tidak punya worker,
+     * sehingga `notify()` akan menumpuk job selamanya. `notifyNow()`
+     * melewati ShouldQueue dan tetap memakai channel mail yang sama.
+     */
+    private function deliver(User $user, CashierPasswordReset $notification): void
+    {
+        if ($this->profiles->can(Capability::Queue)) {
+            $user->notify($notification);
+
+            return;
+        }
+
+        $user->notifyNow($notification);
     }
 
     /**

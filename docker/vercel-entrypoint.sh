@@ -21,6 +21,32 @@ if [ -z "${APP_KEY:-}" ]; then
     exit 1
 fi
 
+# AppServiceProvider forces https URLs on the vercel profile, but it only
+# forces the root URL when APP_URL is set. Without it every route()/signed URL
+# silently falls back to https://localhost. Fail at boot instead.
+#
+# ALLOW_INSECURE_APP_URL=true is an explicit local-testing escape hatch; never
+# set it in a deployment.
+app_url="${APP_URL:-}"
+
+if [ -z "$app_url" ]; then
+    echo "APP_URL is required; set the public https URL in the Vercel project environment." >&2
+    exit 1
+fi
+
+case "$app_url" in
+    https://*) ;;
+    *)
+        if [ "${ALLOW_INSECURE_APP_URL:-false}" = "true" ]; then
+            echo "WARNING: APP_URL [$app_url] is not https; allowed only because ALLOW_INSECURE_APP_URL=true (local testing)." >&2
+        else
+            echo "APP_URL must use https:// (got [$app_url]); set the public https URL in the Vercel project environment." >&2
+            echo "For local testing only, set ALLOW_INSECURE_APP_URL=true to allow an http URL." >&2
+            exit 1
+        fi
+        ;;
+esac
+
 # Turso wins whenever a remote URL is present; otherwise fall back to the
 # ephemeral SQLite file used by local/smoke runs.
 if [ -n "${TURSO_DATABASE_URL:-}" ]; then

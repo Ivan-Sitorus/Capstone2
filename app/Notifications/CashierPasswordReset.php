@@ -7,8 +7,11 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
- * Email reset kata sandi kasir. Dikirim melalui queue agar request HTTP tidak
- * menunggu SMTP, dan URL selalu menunjuk ke halaman reset kasir.
+ * Email reset kata sandi kasir.
+ *
+ * Notification ini tetap antre di profil dengan worker (VPS). Profil tanpa
+ * worker (Vercel/Android) mengirimkannya lewat `notifyNow()` di
+ * PasswordResetService, sehingga email tidak tertinggal di tabel jobs.
  */
 class CashierPasswordReset extends BaseNotification implements ShouldQueue
 {

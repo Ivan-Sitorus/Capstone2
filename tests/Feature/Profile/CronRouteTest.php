@@ -16,6 +16,9 @@ class CronRouteTest extends TestCase
     private const SECRET = 'p3-11-probe-secret-not-a-real-credential';
 
     /**
+     * Hanya VPS yang punya worker + scheduler. Vercel tidak mendaftarkan
+     * endpoint cron internal karena capability queue/scheduler false.
+     *
      * @return array<string, array{string}>
      */
     public static function serverProfiles(): array
@@ -26,8 +29,18 @@ class CronRouteTest extends TestCase
         ];
     }
 
-    #[DataProvider('serverProfiles')]
-    public function test_production_server_profiles_register_both_internal_cron_routes(string $profile): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function queueProfiles(): array
+    {
+        return [
+            'vps' => ['vps'],
+        ];
+    }
+
+    #[DataProvider('queueProfiles')]
+    public function test_vps_production_registers_both_internal_cron_routes(string $profile): void
     {
         $routes = $this->cronRoutes($this->routeList($profile, 'production'));
 
@@ -50,7 +63,7 @@ class CronRouteTest extends TestCase
         foreach ($routes as $uri => $route) {
             $method = (string) ($route['method'] ?? '');
 
-            // Vercel Cron mengirim GET; POST disediakan untuk pemanggilan manual.
+            // Cron eksternal mengirim GET; POST disediakan untuk pemanggilan manual.
             $this->assertStringContainsString('GET', $method, "Route [{$uri}] harus menerima GET.");
             $this->assertStringContainsString('POST', $method, "Route [{$uri}] harus menerima POST.");
 
@@ -72,6 +85,18 @@ class CronRouteTest extends TestCase
         $this->assertNoInternalCronRoutes(
             $routes,
             "Route cron internal tidak boleh aktif pada [{$profile}/testing].",
+        );
+    }
+
+    public function test_vercel_production_does_not_register_internal_cron_routes(): void
+    {
+        $routes = $this->routeList('vercel', 'production');
+
+        // Vercel hanya punya service web + mining: tidak ada worker queue dan
+        // tidak ada schedule:run, jadi endpoint cron internalnya harus absen.
+        $this->assertNoInternalCronRoutes(
+            $routes,
+            'Vercel production tidak boleh mendaftarkan endpoint cron internal tanpa queue worker/scheduler.',
         );
     }
 
@@ -107,7 +132,7 @@ class CronRouteTest extends TestCase
         }
     }
 
-    #[DataProvider('serverProfiles')]
+    #[DataProvider('queueProfiles')]
     public function test_missing_wrong_and_correct_cron_secret(string $profile): void
     {
         $probe = $this->probe($profile, self::SECRET, migrate: true);

@@ -32,6 +32,8 @@ class ProfileCheckCommandTest extends TestCase
             $this->assertStringContainsString('Session: [cookie]', $output);
             $this->assertStringContainsString('Cache: [array]', $output);
             $this->assertStringContainsString('Database: connection [libsql]', $output);
+            $this->assertStringContainsString('Queue: [database]', $output);
+            $this->assertStringContainsString('Scheduler: capability false', $output);
         }
 
         if ($profile === 'vps') {

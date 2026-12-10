@@ -69,8 +69,10 @@ return [
                 'datamining_run' => true,
                 'datamining_snapshot' => true,
                 'filament' => true,
-                'queue' => true,
-                'scheduler' => true,
+                // Vercel hanya menjalankan service web + mining: tidak ada
+                // queue worker dan tidak ada cron schedule:run.
+                'queue' => false,
+                'scheduler' => false,
                 'auth' => true,
                 'admin_lite' => false,
             ],
