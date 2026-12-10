@@ -2740,3 +2740,18 @@ Implementasi **hanya** dimulai setelah semua checkbox di bawah dicentang dan dit
 | QA Lead |  |  |  |
 
 **Pernyataan:** dengan menandatangani checklist ini, approver menyetujui plan dan exception yang dicantumkan, serta memahami bahwa implementasi dimulai hanya setelah instruksi eksplisit. Plan ini tidak mengubah kode aplikasi, config, tes, atau dokumen lain.
+
+## Appendix I — Status eksekusi akhir (P10-05, 2026-12-10)
+
+Appendix ini ditambahkan di akhir plan oleh P10-05. Isi plan di atas tidak diubah.
+
+- **Total task unik: 121** (P0-01..P11-07, termasuk P4-13 dan P11-01..P11-07).
+- **Selesai: 118** — seluruh P0-01..P10-05 dan P11-01..P11-07, kecuali tiga task yang di-waive di bawah. P11-01..P11-07 dieksekusi sebagai evidence `A1`–`A7`; P10-05 adalah dokumen acceptance ini.
+- **Waived/superseded: 3**
+  - **P6-04** — R2/S3 untuk export: digantikan export streaming sinkron yang tidak menyimpan file (`path=null`).
+  - **P6-05** — worker daemon Vercel: digantikan export dan mining sinkron; tidak ada jalur queue yang dibutuhkan Vercel.
+  - **P6-06** — scheduler daemon: digantikan pelepasan reservasi kedaluwarsa oportunistik (conditional `UPDATE` idempoten, throttle 60 s).
+- **Gate akhir:** G0–G4 dan G9 **PASS**; G5 (VPS live), G6 (Vercel production), G7 (Android production), dan G8 (owner sign-off) **WAIVED**. Rincian dan alasan ada di `docs/acceptance.md`.
+- **Angka akhir:** PHP **1504 tests / 17773 assertions / 0 failures / 0 errors / 19 skipped** (9:08.853); PHP 8.4.28 **1495 / 17970 / 0 failures / 6 skipped**; Vitest **231 tests**, lines **79.83%** (DS 100%); Playwright Chromium **97/97**; E2E kritis **8/8**; empat guard (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) exit 0; **29** migrasi (23 create-only + 6 additive).
+- **Waiver eksplisit: 6** (P6-04, P6-05, P6-06, VPS live, Vercel production use, Android release); **open risk: 6** (Turso `TRANSACTION_TIMEOUT`, WAN p99, FFI teardown, order lokal ≈5 s, rotasi password owner, tiga smoke order).
+- **Keputusan rilis: belum ada.** Blok tanda tangan pemilik di `docs/acceptance.md` §7 sengaja kosong. Dokumen ini bukan klaim rilis; pemilik yang menandatangani.
