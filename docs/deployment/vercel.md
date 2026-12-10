@@ -1,55 +1,56 @@
 # Deployment Vercel (`vercel`)
 
-Status: **MINING WEB SYNCHRONOUS TERBUKTI E2E (2026-12-10, P6-15) — smoke
-deployment, belum production-ready.** Container FrankenPHP berjalan sebagai
-Vercel Service, migrasi dan seed produksi dijalankan sekali dari workstation,
-`/kasir/login` merender UI asli, login owner ke Filament `/admin` dan login
-kasir berhasil dengan **`TRUSTED_PROXIES` kosong**, dan satu order dibuat lewat
-UI kasir dengan `order_items.public_id` terisi. Data tersimpan di Turso Cloud
-dan diverifikasi setelah cold start. Ekspor laporan tersedia di Vercel: XLSX
-dihasilkan sinkron dan dialirkan langsung ke browser, tanpa worker dan tanpa
-S3. Layanan mining Python berjalan sebagai container service kedua (`/mining`,
-health 200). Sejak P6-13, Filament memanggil `POST {DATAMINING_URL}/run`
-secara sinkron (tanpa queue) untuk profil `vps` dan `vercel`; `android` tetap
-tanpa capability `datamining_run`. Deployment P6-15 membuktikan jalur
-web → mining di Vercel: association selesai 6 detik pada panggilan dingin dan
-0–1 detik saat hangat, Prophet 2 detik pada horizon 2 hari, payload v2
-tersimpan tanpa base64/gambar, dan tabel `jobs`/`failed_jobs` tetap kosong.
-Worker dan scheduler tetap belum ada, tetapi mining web tidak bergantung
-padanya.
+Status: **POST-REVIEW FIXES TERVERIFIKASI DI VERCEL (2026-12-10, P6-16) —
+smoke deployment, belum production-ready.** Deployment
+`dpl_9SY5cvXjwcwpm8RB466xTHk1t979` READY di production. Container FrankenPHP
+berjalan sebagai Vercel Service dengan Turso; `/kasir/login` 200, login admin
+sementara dan login kasir berhasil, dan satu order baru bertahan setelah cold
+start. Ekspor penjualan sinkron menghasilkan XLSX yang timestamp-nya **waktu
+Jakarta (UTC+7)**, bukan UTC. `POST /mining/run` mengembalikan **429 +
+`Retry-After`** setelah 10 permintaan dalam satu menit, dan body besar ditolak
+**413** oleh ingress Vercel (batas aplikasi 20 MiB tetap diuji unit, lihat
+§11.5). Entrypoint container berjalan, membuktikan `APP_URL` lolos validasi
+`https://`; nilai persisnya tidak dicatat. QRIS proof **belum dapat diuji
+live** karena deployment tidak memiliki kredensial S3/R2 (fix signature
+ditutup test, bukan bukti live). Worker dan scheduler tetap belum ada;
+mining web tetap sinkron dan tidak bergantung padanya.
 
 | Item | Nilai terukur |
 |---|---|
-| Deployment final | `dpl_BF9Jdt3b6LLDDYSNSybXPtLF77o1` (READY, production; P6-15) |
+| Deployment final | `dpl_9SY5cvXjwcwpm8RB466xTHk1t979` (READY, production; P6-16) |
 | URL publik | https://capstone2-p604-smoke.vercel.app |
 | Layanan mining | https://capstone2-p604-smoke.vercel.app/mining — `/mining/health` 200, JSON data-only |
 | Jalur mining web | Filament → `DataMiningRunner` → `POST {DATAMINING_URL}/run` sinkron; `vercel.datamining_run=true`; **E2E PASS (P6-15)** |
 | Project Vercel | `capstone2-p604-smoke` (team `niohasts-projects`) |
 | Runtime | Container, 2048 MB, timeout 300 s; region `sin1` |
-| Build final | **90,78 s** `timeToReady` (build 1m31s + post-build 28s; web image **39,3 s**, mining image **2,4 s**) |
+| Build final | **136,9 s** `timeToReady` (build 2m; web image **78,5 s**, mining image **2,6 s**) |
 | Build P6-12 | 57,25 s (inspect `timeToReady`; warm cache) |
 | Build P6-10 | 92,5 s (inspect duration) |
 | Percobaan deploy | 125 s (autoload gagal), 105 s (fix autoload), 60 s (P6-07), 116,8 s (P6-08), 206,0 s (P6-10, signature absolut -> 403), 103 s wall (P6-10 final) |
 | Percobaan deploy P6-12 | 130,97 s (mining cold), 90,85 s (perbaikan path `/mining`), 57,25 s (environment final) |
 | Percobaan deploy P6-15 | 90,78 s `timeToReady` (web 39,3 s, mining 2,4 s, post-build 28 s) |
+| Percobaan deploy P6-16 | 136,9 s `timeToReady` (web 78,5 s, mining 2,6 s, build 2m) |
 | Region container | `sin1`, terbukti `X-Vercel-Id: sin1::sin1::...` |
-| `/kasir/login` | 200, HTML 31.072 B, TTFB hangat ~1,0 s (P6-08); dingin 6,21 s (P6-15) |
+| `/kasir/login` | 200, HTML 31.216 B, TTFB hangat ~1,0 s (P6-08); dingin 6,21 s (P6-15); 200/31.216 B TTFB 1,78 s (P6-16) |
 | Cold start (scale-to-zero) | P6-07: TTFB **5,10 s**; P6-08: TTFB **5,38 s** / total 5,38 s; instance stop 12:01:34Z, boot baru 12:02:38Z; P6-15: TTFB 6,21 s |
 | Login owner | `admin@minepos.com` -> Filament `/admin` dashboard (P6-08, P6-10) |
 | Login kasir | berhasil dengan user cashier (sesi cookie) |
-| Mutasi uji | order `ORD-091226-0002` / `01M9DAK7FJEWX8AYST5R24EH06` (P6-08) |
-| `order_items.public_id` | terisi (`01M9DAK7GNTCWQ1TCE62RX1QWE`), 0 NULL (P6-08) |
-| Ekspor streaming | `penjualan_2026-12-01_2026-12-09.xlsx`, 7.952 B, HTTP 200 `attachment`, **2,64 s**, audit `rows=4`, `path=null` (P6-10) |
+| Mutasi uji | order `ORD-101226-0001` / `01M9FAD1EV4RC1623B9ZNVMHE1` (P6-16) |
+| `order_items.public_id` | terisi (`01M9FAD1FHRAS4F0Z1KG3AFJ3W`), 0 NULL (P6-16) |
+| Ekspor streaming | `penjualan_2026-12-01_2026-12-10.xlsx`, 8.399 B, HTTP 200 `attachment`, **2,60 s**, audit `rows=12`, `path=null` (P6-16) |
+| Timestamp ekspor | XLSX `2026-12-10 13:31:41` untuk `orders.created_at` UTC `2026-12-10 06:31:41`; semua baris +7 jam (P6-16) |
+| Rate limit mining live | 10 × 400 lalu 2 × **429 + `Retry-After: 59`** dalam 1,78 s (P6-16) |
 | Mining association (E2E) | **6 s** dingin (run #1), 0–1 s hangat (run #2–#3); payload v2 1.602 B, `wire:loading` terlihat |
 | Mining Prophet (E2E) | **2 s** (horizon 2 hari); Livewire `POST .../update` **2.032 ms**; payload v2 2.104 B |
-| Queue saat mining | `jobs` = 0, `failed_jobs` = 0, `job_batches` = 0 setelah semua run |
+| Queue saat mining | `jobs` = 0, `failed_jobs` = 0, `job_batches` = 0 setelah semua run (P6-15, P6-16) |
+| QRIS proof live | **BELUM** — tidak ada kredensial S3/R2 di deployment P6-16 (lihat §11.7) |
 | Data | Turso/libSQL remote; bertahan setelah cold start |
 | Upload repo | ~11,9 MB setelah `.vercelignore` (batas 100 MB) |
 
-Bukti mentah ada di `.omo/evidence/P6-15/` (terbaru), `.omo/evidence/P6-13/`,
-`.omo/evidence/P6-12/`, `.omo/evidence/P6-10/`, `.omo/evidence/P6-08/`, dan
-`.omo/evidence/P6-07/`. Pengukuran P6-04/P6-05 tetap disimpan di
-`.omo/evidence/P6-04/` dan `.omo/evidence/P6-05/`.
+Bukti mentah ada di `.omo/evidence/P6-16/` (terbaru), `.omo/evidence/P6-15/`,
+`.omo/evidence/P6-13/`, `.omo/evidence/P6-12/`, `.omo/evidence/P6-10/`,
+`.omo/evidence/P6-08/`, dan `.omo/evidence/P6-07/`. Pengukuran P6-04/P6-05
+tetap disimpan di `.omo/evidence/P6-04/` dan `.omo/evidence/P6-05/`.
 
 ## 1. Batas unggah 100 MB
 
@@ -299,12 +300,15 @@ produksi.
 | Region `sin1` | **LULUS** | `X-Vercel-Id: sin1::sin1::...` |
 | URL https tanpa trusted proxy | **LULUS (P6-08)** | `TRUSTED_PROXIES` dihapus dari project; aset/Livewire https, tanpa CSP |
 | IP klien untuk rate limit per klien | **BELUM** | Tanpa CIDR ingress, `$request->ip()` adalah peer langsung |
-| Ekspor streaming (Vercel) | **LULUS (P6-10)** | sales XLSX HTTP 200 `attachment`, 7.952 B, 2,64 s; audit `completed` `rows=4` `path=null`; tanpa worker/S3 |
+| Ekspor streaming (Vercel) | **LULUS (P6-16)** | sales XLSX HTTP 200 `attachment`, 8.399 B, 2,60 s; audit `completed` `rows=12` `path=null`; timestamp XLSX = UTC+7 (Jakarta); tanpa worker/S3 |
+| Timestamp ekspor bisnis | **LULUS (P6-16)** | `orders.created_at` UTC `2026-12-10 06:31:41` → XLSX `2026-12-10 13:31:41`; seluruh baris +7 jam |
+| Entrypoint `APP_URL` check | **LULUS (P6-16)** | container boot dan melayani 200; `APP_URL` kelas `https://…`; log `libsql: skipping startup migrations` |
 | Layanan mining (container) | **LULUS (P6-12)** | `/mining/health` 200; association 1,16–1,74 s; Prophet 3,89 s; image 155.586.941 B; region `sin1` |
-| Batas body + rate limit mining | **LULUS (test)** | body >20 MiB → 413; burst >10/menit/klien → 429 + `Retry-After`; per instance, bukan global (butuh Vercel edge/WAF) |
+| Batas body + rate limit mining | **LULUS (live, P6-16)** | 10 request pertama 400, request ke-11/12 **429 + `Retry-After: 59`** dalam 1,78 s; body 4 MiB sampai aplikasi (422), 4,5 MiB dan 21 MiB ditolak **413** oleh ingress Vercel. Guard 20 MiB aplikasi diuji unit, tidak dapat dijangkau live karena batas edge lebih rendah |
 | Web → mining via `DATAMINING_URL` | **LULUS (E2E, P6-15)** | Filament → `DataMiningRunner` → `POST {DATAMINING_URL}/run`; association `completed` 6 s dingin / 0–1 s hangat, Prophet `completed` 2 s; payload v2 data-only; `jobs`/`failed_jobs` 0; tanpa 500 |
 | Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` dan `mining`; ekspor dan mining web sama-sama tidak bergantung pada worker (keduanya sinkron) |
 | Storage S3/R2 | **BELUM** | Filesystem container ephemeral; upload hilang saat restart |
+| QRIS proof live (S3/R2) | **BELUM** | Tidak ada kredensial S3/R2 di project P6-16; upload/proof tidak dapat dijalankan di Vercel sampai storage dikonfigurasi. `QrisProofDeliveryTest` menutup jalur signature, bukan bukti live |
 | Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
 | Upload < 100 MB | **LULUS** | Deploy P6-08 berhasil; `.vercelignore` ~11,9 MB |
 | Komersial (Hobby) | **BELUM** | Plan Hobby Vercel non-komersial |
@@ -744,3 +748,160 @@ burst di atas limit → 429 + `Retry-After`, bucket terpisah per klien
 `X-Forwarded-For`, dan traffic tanpa key tidak memakai jatah. Modul tersebut
 lulus **20 tes**; suite `datamining` penuh lulus **76 tes + 36 subtes**
 (`pytest datamining -q`).
+
+## 11. Verifikasi P6-16 (post-review di Vercel)
+
+Deployment `dpl_9SY5cvXjwcwpm8RB466xTHk1t979` (READY, production) dibangun dari
+worktree `modernization/integration` pada commit `3312b802`; verifikasi ini
+tidak mengubah kode aplikasi. Bukti mentah: `.omo/evidence/P6-16/`.
+
+### 11.1 Build dan deployment
+
+| Item | Nilai |
+|---|---|
+| Deployment | `dpl_9SY5cvXjwcwpm8RB466xTHk1t979` |
+| State | READY, target production, environment production |
+| `timeToReady` | **136,9 s** (build 2m) |
+| Web image | **78,5 s**, output 276.622.341 B |
+| Mining image | **2,6 s** (layer cache), output 155.593.910 B |
+| Region | `sin1` (`X-Vercel-Id: sin1::sin1::...`) |
+| Alias produksi | `capstone2-p604-smoke.vercel.app` |
+| Machine | 2 vCPU / 8192 MiB (`basic`, fixed) |
+
+### 11.2 Health, login admin sementara, dan login kasir
+
+| Uji | Hasil |
+|---|---|
+| `GET /kasir/login` | **200**, HTML 31.216 B, TTFB hangat **1,78 s** |
+| `GET /mining/health` | **200**, `{"status":"ok","service":"MinePOS Data Mining API"}`, 51 B, TTFB dingin **6,35 s** |
+| `GET /admin/login` | **200**, judul `Login - MinePOS - Admin` |
+| Login admin sementara → `GET /admin` | **200**, judul `Dashboard - MinePOS - Admin` |
+| Login kasir → `/kasir/pesanan-baru` | berhasil (200), tanpa error console/page |
+| Admin sementara | dibuat di Turso (id 5), password hanya di file temp; owner `admin@minepos.com` tidak disentuh |
+
+### 11.3 Order end-to-end
+
+Order dibuat lewat UI kasir (menu `Kopi P6-07` → BAYAR → Cash → nama pelanggan
+→ Konfirmasi Pembayaran). `POST /kasir/pesanan-baru` → **302**, toast
+`Pesanan berhasil dibuat dan siap diproses.`
+
+| Field | Nilai |
+|---|---|
+| `order_code` | `ORD-101226-0001` |
+| `public_id` | `01M9FAD1EV4RC1623B9ZNVMHE1` |
+| `order_items.public_id` | `01M9FAD1FHRAS4F0Z1KG3AFJ3W` (terisi, 0 NULL) |
+| `created_at` (UTC) | `2026-12-10 06:31:41` |
+| Status / total | `pending` / Rp15.000 |
+
+### 11.4 Ekspor penjualan dan timestamp Jakarta
+
+Ekspor dipicu dari `/admin/ekspor-laporan` dengan rentang `2026-12-01` s/d
+`2026-12-10`:
+
+| Bukti | Nilai |
+|---|---|
+| HTTP | **200**, `Content-Disposition: attachment; filename=penjualan_2026-12-01_2026-12-10.xlsx` |
+| `Content-Type` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
+| Ukuran | **8.399 B**, signature `PK` |
+| Waktu klik → unduhan selesai | **2,60 s** |
+| Audit `report_exports` | `01M9FAE5XRKZZD97QQZR8QEC7X`, `completed`, `rows=12`, `disk=sync`, `path=null` |
+| Error console/page | 0 |
+
+Perbandingan nilai tersimpan (UTC) dengan sel `Tanggal & Waktu` di XLSX:
+
+| Kode pesanan | `orders.created_at` (UTC) | XLSX (Jakarta) | Selisih |
+|---|---|---|---|
+| `ORD-091226-0001` | `2026-12-09 11:00:49` | `2026-12-09 18:00:49` | +7 jam |
+| `ORD-091226-0002` | `2026-12-09 11:56:35` | `2026-12-09 18:56:35` | +7 jam |
+| `P615-SMOKE-01` | `2026-12-07 10:00:00` | `2026-12-07 17:00:00` | +7 jam |
+| `P615-SMOKE-02` | `2026-12-08 10:00:00` | `2026-12-08 17:00:00` | +7 jam |
+| `P615-SMOKE-03` | `2026-12-09 10:00:00` | `2026-12-09 17:00:00` | +7 jam |
+| `ORD-101226-0001` | `2026-12-10 06:31:41` | `2026-12-10 13:31:41` | +7 jam |
+
+**Verdict timestamp: PASS — XLSX memakai waktu bisnis Asia/Jakarta (UTC+7),
+bukan UTC.** Nilai yang sama juga muncul di sheet `Item Pesanan`.
+
+### 11.5 Rate limit dan batas body mining (live)
+
+**Rate limit.** 12 request `POST /mining/run` dengan `X-API-Key` valid dan body
+`{}` dikirim berurutan dalam **1,78 s**:
+
+| Request | Status | `Retry-After` |
+|---:|---:|---:|
+| 1–10 | 400 (`run_id dan type wajib diisi.`) | — |
+| 11 | **429** | **59** |
+| 12 | **429** | **59** |
+
+Body 429: `Batas permintaan data mining tercapai; coba lagi setelah Retry-After.`
+Jadi limit 10/menit benar-benar aktif pada deployment, bukan hanya di test.
+Batas ini tetap **per container instance**, bukan global; fleet dapat menjalankan
+N instance dan cold start mereset window.
+
+**Batas body.** Karena ingress Vercel menolak body besar sebelum container:
+
+| Ukuran body | Status | Sumber |
+|---:|---:|---|
+| 4 MiB | **422** (`json_invalid`) | aplikasi mining (sampai ke container) |
+| 4,5 MiB | **413** `FUNCTION_PAYLOAD_TOO_LARGE` | ingress Vercel |
+| 5 MiB | **413** `FUNCTION_PAYLOAD_TOO_LARGE` | ingress Vercel |
+| 21 MiB | **413** `FUNCTION_PAYLOAD_TOO_LARGE` | ingress Vercel |
+
+**Verdict 413: PASS pada level platform.** Guard 20 MiB di
+`MiningRequestGuardMiddleware` tetap benar dan diuji unit
+(`test_api_security.py`), tetapi **tidak dapat diamati live** karena batas
+ingress Vercel lebih rendah (~4,5 MiB), sehingga request >20 MiB sudah ditolak
+sebelum mencapai aplikasi. Ini bukan regresi aplikasi; ini batas platform yang
+perlu diketahui untuk payload mining besar.
+
+### 11.6 Validasi entrypoint `APP_URL`
+
+Container web boot dan melayani request 200, sehingga entrypoint
+`docker/vercel-entrypoint.sh` melewati pemeriksaan `APP_URL` (wajib ada dan
+`https://`). Log runtime memuat `libsql: skipping startup migrations`, yang
+berarti entrypoint berjalan sampai pemilihan koneksi dan eksekusi FrankenPHP.
+Nilai `APP_URL` hanya dicatat kelasnya: **`https://…`**. HTML `/kasir/login`
+memuat **0** URL `http://`, **6** URL absolut `https://…`, dan tidak ada
+`localhost`. Nilai persis tidak ditulis di bukti.
+
+### 11.7 QRIS: tidak dapat diuji live
+
+Project Vercel P6-16 tidak memiliki nama environment `R2_*`, `S3_*`, `AWS_*`,
+`FILESYSTEM_DISK`, atau `EXPORT_DISK` (lihat `.omo/evidence/P6-16/env-names.txt`).
+Tanpa object storage, upload bukti QRIS tidak dapat dibuat dan dibaca kembali di
+container ephemeral. Karena itu **QRIS upload/proof tidak dieksekusi di Vercel**.
+Perbaikan signature relatif ditutup oleh `QrisProofDeliveryTest` di suite, tetapi
+**belum terbukti live**. Ini tetap terbuka sampai bucket S3/R2 dikonfigurasi.
+
+### 11.8 Cold start dan persistensi order
+
+Request web terakhir sebelum pengukuran selesai pada `2026-12-10T06:40:26Z`.
+Log runtime menunjukkan seluruh instance lama berhenti (`FrankenPHP stopped`)
+pada `06:45:35Z`. Request pertama setelah idle dikirim `06:47:21.162Z`
+(`GET /kasir/pesanan/01M9FAD1EV4RC1623B9ZNVMHE1`); log menunjukkan
+`FrankenPHP started` pada `06:47:28.289Z` untuk request yang sama, jadi request
+itu benar-benar dilayani container baru.
+
+| Item | Nilai |
+|---|---|
+| HTTP | **200** |
+| TTFB (navigation timing) | **3,003 s** |
+| Total sampai network idle | **12,916 s** |
+| Isi halaman | kode `ORD-101226-0001`, pelanggan `P6-16 Live Order 063125`, tanggal `10 Des 2026, 13.31 WIB` |
+| Bukti container baru | `FrankenPHP started` `06:47:28.289Z`, setelah `FrankenPHP stopped` `06:45:35Z` |
+| Data | order dan item tetap ada di Turso setelah cold start |
+
+**Verdict persistensi: PASS.** Order yang dibuat sebelum idle tetap terbaca dari
+instance baru; tidak ada duplikasi atau kehilangan baris. Tampilan `13.31 WIB`
+juga konsisten dengan konversi Asia/Jakarta.
+
+### 11.9 Cleanup
+
+| Aksi | Hasil |
+|---|---|
+| Hapus order `ORD-101226-0001` | 1 baris `orders`, 1 baris `order_items`, 0 `order_payments`; `orders_total=5` |
+| Hapus admin sementara id 5 | `deleted_rows=1`, `still_exists=false`, `users_total=2` |
+| Admin tersisa | hanya `admin@minepos.com`; kasir `kasir.p607@minepos.com` tidak berubah |
+| Baris audit ekspor smoke | ikut terhapus lewat cascade `report_exports.user_id`; tersisa 3 baris lama |
+| Queue | `jobs=0`, `failed_jobs=0`, `job_batches=0` |
+
+Bukti: `smoke-order-delete.log`, `smoke-user-delete.log`, `db-final.json`.
