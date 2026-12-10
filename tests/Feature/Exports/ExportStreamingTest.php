@@ -58,8 +58,10 @@ class ExportStreamingTest extends TestCase
         $ingredient = $this->ingredient();
 
         $this->insertMovements($ingredient, [
-            '2026-01-31 23:59:59',
-            '2026-02-01 00:00:00',
+            // Batas bulan bisnis Asia/Jakarta: 31 Jan 23:59:59 WIB dan
+            // 1 Feb 00:00:00 WIB, bukan tengah malam UTC.
+            '2026-01-31 16:59:59',
+            '2026-01-31 17:00:00',
             '2026-03-15 10:00:00',
         ]);
 

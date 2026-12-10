@@ -6,6 +6,7 @@ use App\Enums\ReportExportStatus;
 use App\Exports\ReportType;
 use App\Services\ReportExportHistory;
 use App\Services\ReportExportService;
+use App\Support\Feature;
 use App\Support\LimitGuard;
 use App\Support\ReportRangeValidator;
 use BackedEnum;
@@ -71,6 +72,15 @@ class ExportReports extends Page
         }
     }
 
+    /**
+     * Halaman ekspor tidak boleh dirender saat kill switch deployment mati;
+     * ini juga menyembunyikannya dari navigasi panel.
+     */
+    public static function canAccess(): bool
+    {
+        return Feature::enabled('exports');
+    }
+
     public function content(Schema $schema): Schema
     {
         return $schema->components([
@@ -94,6 +104,19 @@ class ExportReports extends Page
 
     public function download(string $report): ?RedirectResponse
     {
+        // Lapisan kedua selain canAccess(): pemanggilan Livewire langsung
+        // (mis. setelah halaman sudah terbuka) tetap harus ditolak.
+        if (! Feature::enabled('exports')) {
+            Notification::make()
+                ->title('Ekspor dinonaktifkan')
+                ->body('Fitur ekspor dimatikan pada deployment ini.')
+                ->danger()
+                ->duration(6000)
+                ->send();
+
+            return null;
+        }
+
         $type = ReportType::tryFrom($report);
 
         if ($type === null) {

@@ -4,7 +4,7 @@ namespace App\Exports;
 
 use App\Enums\MovementType;
 use App\Enums\Unit;
-use Illuminate\Support\Carbon;
+use App\Support\BusinessTime;
 use Illuminate\Support\Facades\DB;
 
 class IngredientUsageExport extends AbstractXlsxExport
@@ -60,7 +60,7 @@ class IngredientUsageExport extends AbstractXlsxExport
 
         foreach ($query->lazyById($this->chunkSize(), 'sm.id', 'id') as $row) {
             yield [
-                Carbon::parse($row->created_at)->toDateString(),
+                BusinessTime::toDisplay($row->created_at)->toDateString(),
                 (string) $row->ingredient_name,
                 $row->menu_name ?: '',
                 round(abs((float) $row->quantity_change), 3),

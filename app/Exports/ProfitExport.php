@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Enums\OrderStatus;
+use App\Support\BusinessTime;
 use Illuminate\Support\Facades\DB;
 
 class ProfitExport extends AbstractXlsxExport
@@ -22,6 +23,8 @@ class ProfitExport extends AbstractXlsxExport
     {
         [$start, $end] = $this->range($startDate, $endDate);
 
+        $reportDate = BusinessTime::localDate('orders.created_at');
+
         $itemTotals = DB::table('order_items')
             ->selectRaw('order_id, SUM(unit_price * quantity) AS revenue, SUM(cost_price * quantity) AS cogs, SUM(subtotal) AS subtotal_total')
             ->groupBy('order_id');
@@ -31,8 +34,8 @@ class ProfitExport extends AbstractXlsxExport
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
             ->where('orders.status', '!=', OrderStatus::Cancelled->value)
-            ->selectRaw('DATE(orders.created_at) AS report_date')
-            ->groupByRaw('DATE(orders.created_at)');
+            ->selectRaw($reportDate.' AS report_date')
+            ->groupByRaw($reportDate);
 
         return DB::query()->fromSub($days, 'profit_days')->count();
     }
@@ -40,6 +43,8 @@ class ProfitExport extends AbstractXlsxExport
     protected function rowsForPeriod(string $periodStart, string $periodEnd): iterable
     {
         [$start, $end] = $this->range($periodStart, $periodEnd);
+
+        $reportDate = BusinessTime::localDate('orders.created_at');
 
         $itemTotals = DB::table('order_items')
             ->selectRaw('order_id, SUM(unit_price * quantity) AS revenue, SUM(cost_price * quantity) AS cogs, SUM(subtotal) AS subtotal_total')
@@ -50,12 +55,12 @@ class ProfitExport extends AbstractXlsxExport
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
             ->where('orders.status', '!=', OrderStatus::Cancelled->value)
-            ->selectRaw('DATE(orders.created_at) AS report_date')
+            ->selectRaw($reportDate.' AS report_date')
             ->selectRaw('COUNT(*) AS orders_count')
             ->selectRaw('COALESCE(SUM(item_totals.revenue), 0) AS revenue')
             ->selectRaw('COALESCE(SUM(item_totals.cogs), 0) AS cogs')
             ->selectRaw('COALESCE(SUM(item_totals.subtotal_total), 0) - COALESCE(SUM(orders.total_amount), 0) AS discount')
-            ->groupByRaw('DATE(orders.created_at)')
+            ->groupByRaw($reportDate)
             ->orderBy('report_date')
             ->cursor();
 

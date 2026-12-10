@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ReportExportStatus;
 use App\Exceptions\QueryTooLargeException;
+use App\Exports\ReportExport as ReportExportContract;
 use App\Exports\ReportType;
 use App\Http\Controllers\Controller;
 use App\Models\ReportExport;
+use App\Support\Feature;
+use App\Support\LimitGuard;
 use App\Support\QueryGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -24,6 +28,13 @@ use Throwable;
  */
 class ExportDownloadController extends Controller
 {
+    /**
+     * Vercel membatasi satu invokasi fungsi maksimal 300 detik. Batas waktu
+     * PHP tidak boleh melebihi cap platform agar proses tidak dibunuh di
+     * tengah penulisan XLSX tanpa sempat mencatat kegagalan.
+     */
+    private const REQUEST_TIME_LIMIT_SECONDS = 300;
+
     public function __invoke(Request $request, ReportExport $reportExport): Response
     {
         $user = $request->user();
@@ -35,6 +46,10 @@ class ExportDownloadController extends Controller
         $type = ReportType::tryFrom($reportExport->report_type);
 
         abort_if($type === null, 404);
+
+        // Kill switch deployment harus menutup seluruh permukaan ekspor,
+        // termasuk tautan bertanda tangan yang sudah beredar dan berkas lama.
+        abort_unless(Feature::enabled('exports'), 404);
 
         // Ekspor lama (sebelum streaming sinkron) tetap dapat diunduh dari
         // berkasnya sampai retensi menghapusnya.
@@ -48,6 +63,18 @@ class ExportDownloadController extends Controller
                 basename((string) $reportExport->path),
                 ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
             );
+        }
+
+        @set_time_limit(self::REQUEST_TIME_LIMIT_SECONDS);
+
+        // Mode degradasi harus diperiksa ulang di endpoint unduhan: URL
+        // bertanda tangan dapat dipakai tanpa melewati halaman Filament.
+        if (! LimitGuard::allowsHeavyAnalytics()) {
+            $message = 'Server sedang dalam mode '.LimitGuard::label().'. Ekspor besar hanya berjalan pada mode Normal; coba lagi setelah mode pulih.';
+
+            $this->failPendingRecord($reportExport, $message);
+
+            return $this->plainResponse($request, $message, 503);
         }
 
         $maxRows = max(1, (int) config('exports.max_rows', 100_000));
@@ -100,7 +127,12 @@ class ExportDownloadController extends Controller
             return $this->plainResponse($request, $message, 422);
         }
 
-        $reportExport->markProcessing();
+        // Unduhan ulang ekspor yang sudah selesai tidak boleh mengubah
+        // riwayat menjadi "processing" lalu "failed"; status Completed
+        // dipertahankan walau stream ulang gagal.
+        if ($reportExport->status !== ReportExportStatus::Completed) {
+            $reportExport->markProcessing();
+        }
 
         $filename = sprintf(
             '%s_%s_%s.xlsx',
@@ -114,21 +146,79 @@ class ExportDownloadController extends Controller
             // koneksi di tengah unduhan.
             ignore_user_abort(true);
 
-            try {
-                // `php://output` menulis langsung ke respons; tidak ada berkas
-                // ekspor sementara yang disimpan aplikasi.
-                $exporter->export('php://output', $from, $to);
-                $reportExport->markStreamed($exporter->rowCount());
-            } catch (Throwable $e) {
-                $reportExport->markFailed($e->getMessage());
-
-                throw $e;
-            }
+            $this->streamExport($reportExport, $exporter, $from, $to);
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
             'X-Accel-Buffering' => 'no',
         ]);
+    }
+
+    /**
+     * Alirkan XLSX dan pastikan baris audit tidak tertinggal "processing".
+     *
+     * - Throwable biasa ditangkap, dicatat gagal, lalu dilempar ulang.
+     * - Fatal error tidak dapat ditangkap; shutdown handler memeriksa
+     *   `error_get_last()` dan mencatat gagal selama stream belum selesai.
+     */
+    private function streamExport(
+        ReportExport $reportExport,
+        ReportExportContract $exporter,
+        string $from,
+        string $to,
+    ): void {
+        $finished = false;
+        $initialError = error_get_last();
+
+        register_shutdown_function(function () use ($reportExport, &$finished, $initialError): void {
+            if ($finished) {
+                return;
+            }
+
+            $error = error_get_last();
+
+            if ($error === null || $error === $initialError || ! $this->isFatalError($error['type'] ?? 0)) {
+                return;
+            }
+
+            try {
+                $reportExport->markFailedUnlessCompleted(
+                    'Ekspor berhenti karena kesalahan fatal: '.((string) ($error['message'] ?? 'tidak diketahui')),
+                );
+            } catch (Throwable) {
+                // Jangan menutupi fatal error asli dengan kegagalan pencatatan.
+            }
+        });
+
+        try {
+            // `php://output` menulis langsung ke respons; tidak ada berkas
+            // ekspor sementara yang disimpan aplikasi.
+            $exporter->export('php://output', $from, $to);
+
+            $reportExport->markStreamed($exporter->rowCount());
+        } catch (Throwable $e) {
+            try {
+                $reportExport->markFailedUnlessCompleted($e->getMessage());
+            } catch (Throwable) {
+                // Kegagalan pencatatan tidak boleh mengganti error utama.
+            }
+
+            throw $e;
+        } finally {
+            $finished = true;
+        }
+    }
+
+    private function isFatalError(int $type): bool
+    {
+        return in_array($type, [
+            E_ERROR,
+            E_PARSE,
+            E_CORE_ERROR,
+            E_COMPILE_ERROR,
+            E_USER_ERROR,
+            E_RECOVERABLE_ERROR,
+        ], true);
     }
 
     private function failPendingRecord(ReportExport $export, string $message): void

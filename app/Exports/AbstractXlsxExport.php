@@ -3,6 +3,8 @@
 namespace App\Exports;
 
 use App\Exceptions\ExportLimitExceededException;
+use App\Support\BusinessTime;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Options;
@@ -167,16 +169,17 @@ abstract class AbstractXlsxExport implements ReportExport
     }
 
     /**
-     * Ubah rentang Y-m-d inklusif menjadi rentang datetime setengah terbuka.
+     * Ubah rentang Y-m-d inklusif menjadi rentang datetime UTC setengah
+     * terbuka berdasarkan hari kalender bisnis (Asia/Jakarta).
      *
-     * @return array{0: Carbon, 1: Carbon}
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */
     protected function range(string $startDate, string $endDate): array
     {
-        return [
-            Carbon::parse($startDate)->startOfDay(),
-            Carbon::parse($endDate)->startOfDay()->addDay(),
-        ];
+        [$start] = BusinessTime::dayRangeForDate($startDate);
+        [, $end] = BusinessTime::dayRangeForDate($endDate);
+
+        return [$start, $end];
     }
 
     /**

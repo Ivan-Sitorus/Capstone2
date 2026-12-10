@@ -5,7 +5,7 @@ namespace App\Exports;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
-use Illuminate\Support\Carbon;
+use App\Support\BusinessTime;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -120,7 +120,7 @@ class SalesExport extends AbstractXlsxExport
         foreach ($query->lazyById($this->chunkSize(), 'orders.id', 'id') as $row) {
             $subtotal = (int) $row->subtotal_total;
             $total = (int) $row->total_amount;
-            $createdAt = Carbon::parse($row->created_at);
+            $createdAt = BusinessTime::toDisplay($row->created_at);
 
             yield [
                 $createdAt->format('Y-m'),
@@ -168,7 +168,7 @@ class SalesExport extends AbstractXlsxExport
         foreach ($query->lazyById($this->chunkSize(), 'oi.id', 'id') as $row) {
             yield [
                 (string) $row->order_code,
-                Carbon::parse($row->created_at)->format('Y-m-d H:i:s'),
+                BusinessTime::toDisplay($row->created_at)->format('Y-m-d H:i:s'),
                 $row->customer_name ?: '-',
                 $row->menu_name ?: '-',
                 (int) $row->quantity,
@@ -208,13 +208,13 @@ class SalesExport extends AbstractXlsxExport
         foreach ($query->lazyById($this->chunkSize(), 'op.id', 'id') as $row) {
             yield [
                 (string) $row->order_code,
-                Carbon::parse($row->payment_date)->format('Y-m-d H:i:s'),
+                BusinessTime::toDisplay($row->payment_date)->format('Y-m-d H:i:s'),
                 $row->customer_name ?: '-',
                 PaymentMethod::tryFrom((string) $row->payment_method)?->label() ?? (string) $row->payment_method,
                 (int) $row->amount,
                 $row->cashier_name ?: '-',
                 $row->note ?: '',
-                $row->voided_at ? Carbon::parse($row->voided_at)->format('Y-m-d H:i:s') : '-',
+                $row->voided_at ? BusinessTime::toDisplay($row->voided_at)->format('Y-m-d H:i:s') : '-',
             ];
         }
     }

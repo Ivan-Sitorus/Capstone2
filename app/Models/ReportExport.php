@@ -85,6 +85,33 @@ class ReportExport extends Model
     }
 
     /**
+     * Tandai gagal hanya bila baris belum Completed.
+     *
+     * Unduhan ulang ekspor sinkron yang sudah selesai menjalankan ulang query
+     * dan stream; kegagalan pada percobaan ulang tidak boleh menimpa riwayat
+     * sukses yang sudah tercatat. Status dibaca ulang dari database supaya
+     * keputusan tidak memakai model yang sudah basi.
+     */
+    public function markFailedUnlessCompleted(string $error): void
+    {
+        $status = static::query()->whereKey($this->getKey())->value('status');
+
+        if ($status === null) {
+            return;
+        }
+
+        $current = $status instanceof ReportExportStatus
+            ? $status
+            : ReportExportStatus::tryFrom((string) $status);
+
+        if ($current === ReportExportStatus::Completed) {
+            return;
+        }
+
+        $this->markFailed($error);
+    }
+
+    /**
      * Tandai ekspor sinkron selesai tanpa menyimpan berkas.
      *
      * `started_at` diisi saat streaming dimulai dan `finished_at` diisi setelah
