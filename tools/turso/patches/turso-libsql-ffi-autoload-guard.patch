@@ -1,26 +1,131 @@
-Do not kill every PHP process when ext-ffi is absent.
+Keep the libSQL FFI autoload hook non-fatal when FFI cannot be used.
 
 turso/libsql registers src/functions.php in Composer's autoload "files", so it
-runs on every request/CLI command. Its top-level
-`if (!extension_loaded('ffi')) { die('FFI extension is not loaded'); }` kills
-the whole application with exit status 0 whenever ext-ffi is not enabled — even
-for DB_CONNECTION=sqlite, which never uses libSQL. Every phpunit/artisan run
-then "passes" without doing anything. Return from the include instead: a
-sqlite-only run boots normally, and using the libSQL driver without ext-ffi
-fails at the point of use.
+runs on every request/CLI command. Upstream starts with
 
-Upstream package: turso/libsql v0.2.5.
+    if (!extension_loaded('ffi')) {
+        die('FFI extension is not loaded');
+    }
+
+and then calls FFI::cdef() at include time. Two environment failures make that
+fatal for the whole application, including the sqlite-only `vps` profile:
+
+  - ext-ffi is absent (die() exits 0, so artisan/phpunit never run);
+  - ext-ffi is present but the FFI API is restricted, e.g. Debian/Ubuntu's
+    default ffi.enable=preload. FFI::cdef() then throws
+    FFI\Exception: FFI API is restricted by "ffi.enable" configuration
+    directive (the same happens for a missing/incompatible shared library).
+
+This patch makes getFFI() remember any initialisation failure and re-throw it
+as a descriptive LibsqlException on first real use, while the autoload-time
+setup block swallows it. Processes that never touch libSQL boot normally;
+libSQL connections fail loudly instead of running on a dead FFI. The
+`default => die("Unsupported OS ...")` arm becomes an exception for the same
+reason.
+
+Upstream package: turso/libsql v0.2.5 (5d23eef985edb9335093dcca9ac0a6b1b0ce6467).
 --- a/src/functions.php
 +++ b/src/functions.php
-@@ -8,8 +8,10 @@
+@@ -8,38 +8,72 @@ use Exception;
+ use FFI;
  use FFI\CData;
  
- if (!extension_loaded('ffi')) {
+-if (!extension_loaded('ffi')) {
 -    die('FFI extension is not loaded');
-+    // This file is autoloaded on every PHP process; do not kill sqlite-only
-+    // runs. libSQL use without ext-ffi fails when getFFI() is first called.
-+    return;
+-}
+-
+-/** @internal */
++/**
++ * @internal
++ *
++ * This file is a Composer "files" autoload entry, so it is included on every
++ * request. FFI can be compiled in but restricted by `ffi.enable=preload` (the
++ * Debian/Ubuntu default), or the bundled shared library may not match this
++ * platform. Such a failure must not abort a process that never uses libSQL:
++ * remember the cause and throw a descriptive exception at the point of use.
++ */
+ function getFFI(): ?FFI
+ {
+     /** @var ?FFI */
+     static $ffi = null;
++    /** @var ?\Throwable */
++    static $error = null;
++
++    if ($ffi !== null) {
++        return $ffi;
++    }
+ 
+-    if ($ffi === null) {
+-        $os = php_uname('s');
+-        $arch = php_uname('m');
+-
+-        $ffi = FFI::cdef(
+-            file_get_contents(__DIR__ . '/../lib/libsql.h'),
+-            __DIR__ . match ([$os, $arch]) {
+-                ["Darwin", "arm64"] => '/../lib/aarch64-apple-darwin/liblibsql.dylib',
+-                ["Darwin", "x86_64"] => '/../lib/x86_64-apple-darwin/liblibsql.dylib',
+-                ["Linux", "x86_64"] => '/../lib/x86_64-unknown-linux-gnu/liblibsql.so',
+-                ["Linux", "arm64"] => '/../lib/aarch64-unknown-linux-gnu/liblibsql.so',
+-                ["Linux", "aarch64"] => '/../lib/aarch64-unknown-linux-gnu/liblibsql.so',
+-                ["Windows NT", "AMD64"] => '/../lib/x86_64-pc-windows-gnu/libsql.dll',
+-                default => die("Unsupported OS $os $arch"),
+-            },
++    if ($error === null) {
++        try {
++            if (!extension_loaded('ffi')) {
++                throw new LibsqlException('The FFI extension is not loaded');
++            }
++
++            $os = php_uname('s');
++            $arch = php_uname('m');
++
++            $ffi = FFI::cdef(
++                file_get_contents(__DIR__ . '/../lib/libsql.h'),
++                __DIR__ . match ([$os, $arch]) {
++                    ["Darwin", "arm64"] => '/../lib/aarch64-apple-darwin/liblibsql.dylib',
++                    ["Darwin", "x86_64"] => '/../lib/x86_64-apple-darwin/liblibsql.dylib',
++                    ["Linux", "x86_64"] => '/../lib/x86_64-unknown-linux-gnu/liblibsql.so',
++                    ["Linux", "arm64"] => '/../lib/aarch64-unknown-linux-gnu/liblibsql.so',
++                    ["Linux", "aarch64"] => '/../lib/aarch64-unknown-linux-gnu/liblibsql.so',
++                    ["Windows NT", "AMD64"] => '/../lib/x86_64-pc-windows-gnu/libsql.dll',
++                    default => throw new LibsqlException("Unsupported OS: $os $arch"),
++                },
++            );
++        } catch (LibsqlException | FFI\Exception $e) {
++            // "ffi.enable" restricted (preload instead of true), a missing or
++            // incompatible shared library, or an unsupported platform: keep
++            // the reason for the first real use instead of killing autoload.
++            $error = $e;
++        }
++    }
++
++    if ($error !== null) {
++        throw new LibsqlException(
++            'libSQL is unavailable: ' . $error->getMessage()
++            . '. The libSQL driver needs ext-ffi enabled with ffi.enable=true in php.ini'
++            . ' ("preload" is not enough) and the bundled libSQL shared library for this platform.',
++            0,
++            $error,
+         );
+     }
+ 
+     return $ffi;
+ }
+ 
+-{
++// Autoload-time binding setup: best effort only. Processes that only use
++// sqlite/mysql never need libSQL, so an FFI failure here is not fatal;
++// getFFI() re-throws it when the driver is actually asked for a connection.
++try {
+     $ffi = getFFI();
+ 
+     $version = new CharBox('libsql-php');
+@@ -50,6 +84,8 @@ function getFFI(): ?FFI
+     $ffi->libsql_setup($config);
+ 
+     $version->destroy();
++} catch (LibsqlException | FFI\Exception) {
++    // Deliberately swallowed; see getFFI().
  }
  
  /** @internal */
- function getFFI(): ?FFI

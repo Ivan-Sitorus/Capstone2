@@ -97,6 +97,15 @@ menaruh token di image atau repo; isi sebagai secret project Vercel.
 Runbook operasi Turso (provisioning, rotasi token, migrasi rilis, PITR, kuota,
 dan insiden) ada di [`turso.md`](turso.md).
 
+**FFI wajib penuh untuk libSQL.** Driver `libsql` memakai `turso/libsql` (FFI),
+jadi `ffi.enable=true` harus aktif di SAPI yang membuka koneksi Turso. Sejak
+guard patch di `tools/turso/patches/turso-libsql-ffi-autoload-guard.patch`,
+`turso/libsql` yang di-autoload pada setiap request tidak lagi mematikan
+proses ketika FFI hanya `preload` (default Debian/Ubuntu) atau pustaka bersama
+tidak cocok: container tetap boot untuk fallback SQLite, tetapi koneksi libSQL
+pertama gagal dengan `LibsqlException` yang jelas. Jangan mengandalkan
+`ffi.enable=preload` untuk Turso.
+
 ### Migrasi: satu langkah rilis, bukan container start
 
 **Pilihan: migrasi dijalankan sekali per rilis dari CI/workstation, bukan dari

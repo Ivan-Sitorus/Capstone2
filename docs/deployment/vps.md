@@ -7,6 +7,14 @@ restore drill yang dijalankan. Jangan membaca dokumen ini sebagai bukti deploy.
 Profil `vps` adalah satu instance Laravel dengan SQLite di volume persisten.
 Tidak ada replika kedua, load balancer, atau database jaringan.
 
+Profil ini tidak membutuhkan FFI. Meski `turso/libsql` di-autoload pada setiap
+request, guard patch
+(`tools/turso/patches/turso-libsql-ffi-autoload-guard.patch`) membuat
+`ffi.enable=preload` (default Debian/Ubuntu) atau ext-ffi yang tidak terpasang
+tidak lagi mematikan proses: artisan, PHP-FPM, dan `/up` tetap berjalan.
+Koneksi libSQL, bila suatu saat dipakai, tetap gagal keras dengan
+`LibsqlException` yang jelas.
+
 ## 1. Prasyarat
 
 | Komponen | Minimum | Rekomendasi |
