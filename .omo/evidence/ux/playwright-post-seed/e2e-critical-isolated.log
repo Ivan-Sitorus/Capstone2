@@ -1,0 +1,13 @@
+
+Running 8 tests using 1 worker
+
+  ✓  1 [chromium] › tests\playwright\e2e-critical.spec.ts:178:5 › critical cashier and admin flows on the vps profile › cashier logs in with valid credentials (3.2s)
+  ✓  2 [chromium] › tests\playwright\e2e-critical.spec.ts:187:5 › critical cashier and admin flows on the vps profile › invalid cashier credentials show an error and stay on the login page (2.3s)
+  ✓  3 [chromium] › tests\playwright\e2e-critical.spec.ts:200:5 › critical cashier and admin flows on the vps profile › cash order with 2 items appears in Pesanan Aktif (6.0s)
+  ✓  4 [chromium] › tests\playwright\e2e-critical.spec.ts:227:5 › critical cashier and admin flows on the vps profile › QRIS proof is uploaded, accepted, and the order reaches processing/completed (8.5s)
+  ✓  5 [chromium] › tests\playwright\e2e-critical.spec.ts:313:5 › critical cashier and admin flows on the vps profile › pay-later order accepts a partial payment and updates the remaining balance (6.7s)
+  ✓  6 [chromium] › tests\playwright\e2e-critical.spec.ts:365:5 › critical cashier and admin flows on the vps profile › sales export downloads a real XLSX attachment (15.1s)
+  ✓  7 [chromium] › tests\playwright\e2e-critical.spec.ts:404:5 › critical cashier and admin flows on the vps profile › datamining resource index renders with its table on the vps profile (5.3s)
+  ✓  8 [chromium] › tests\playwright\e2e-critical.spec.ts:423:5 › critical cashier and admin flows on the vps profile › snapshot data mining page is absent on the vps profile (android-only) (4.6s)
+
+  8 passed (1.2m)

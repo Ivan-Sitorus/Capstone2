@@ -9,6 +9,16 @@ import path from 'node:path';
  */
 export const E2E_DB_FILE = path.resolve(process.env.PLAYWRIGHT_DB_DATABASE ?? 'database/playwright.sqlite');
 
+/**
+ * Suite `e2e-critical.spec.ts` membuat order, pembayaran, dan piutang, jadi ia
+ * memakai server + database sendiri agar tidak mengubah data yang dibaca
+ * baseline visual di `E2E_DB_FILE`.
+ */
+export const E2E_CRITICAL_DB_FILE = path.resolve(
+    process.env.PLAYWRIGHT_CRITICAL_DB_DATABASE ?? 'database/playwright-critical.sqlite',
+);
+export const E2E_CRITICAL_BASE_URL = 'http://127.0.0.1:8010';
+
 // BASE_URL alias lets Playwright and k6 share one env var; PLAYWRIGHT_BASE_URL wins.
 export const E2E_BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.BASE_URL ?? 'http://127.0.0.1:8000';
 
@@ -22,12 +32,12 @@ export const E2E_CASHIER_PASSWORD = process.env.E2E_CASHIER_PASSWORD ?? 'passwor
  * cookie. Session tetap disimpan di tabel `sessions` karena array driver tidak
  * bertahan antar request HTTP sungguhan.
  */
-export function e2eAppEnv(): Record<string, string> {
+export function e2eAppEnv(dbFile: string = E2E_DB_FILE): Record<string, string> {
     return {
         APP_ENV: 'testing',
         APP_DEBUG: 'false',
         DB_CONNECTION: 'sqlite',
-        DB_DATABASE: E2E_DB_FILE,
+        DB_DATABASE: dbFile,
         SESSION_DRIVER: 'database',
         SESSION_ENCRYPT: 'false',
         SESSION_SECURE_COOKIE: 'false',

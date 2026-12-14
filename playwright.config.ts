@@ -1,24 +1,40 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_BASE_URL, e2eAppEnv } from './tests/playwright/support/e2e-env';
+import {
+    E2E_BASE_URL,
+    E2E_CRITICAL_BASE_URL,
+    E2E_CRITICAL_DB_FILE,
+    E2E_DB_FILE,
+    e2eAppEnv,
+} from './tests/playwright/support/e2e-env';
 
-// Set PLAYWRIGHT_WEB_SERVER=1 to prepare the seeded SQLite E2E database and
+// Set PLAYWRIGHT_WEB_SERVER=1 to prepare the seeded SQLite E2E databases and
 // boot `php artisan serve`. The app reads the TypeScript entry
 // (`resources/js/app.tsx`), so `npm run build` must have run first.
 const manageWebServer = process.env.PLAYWRIGHT_WEB_SERVER === '1';
 
+function seederServer(port: number, baseUrl: string, dbFile: string) {
+    return {
+        // `migrate:fresh --seed` always targets a dedicated E2E SQLite file,
+        // never a production database. The seed provides the cashier account
+        // and demo orders used by the specs.
+        command:
+            'php artisan migrate:fresh --seed --force --no-interaction && ' +
+            `php artisan serve --host=127.0.0.1 --port=${port}`,
+        url: `${baseUrl.replace(/\/$/, '')}/up`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 180_000,
+        env: e2eAppEnv(dbFile),
+    };
+}
+
 const webServer = manageWebServer
-    ? {
-          // `migrate:fresh --seed` always targets E2E_DB_FILE (database/playwright.sqlite
-          // by default), never a production database. The seed provides the cashier
-          // account and demo orders used by the smoke/cutover specs.
-          command:
-              'php artisan migrate:fresh --seed --force --no-interaction && ' +
-              'php artisan serve --host=127.0.0.1 --port=8000',
-          url: `${E2E_BASE_URL.replace(/\/$/, '')}/up`,
-          reuseExistingServer: !process.env.CI,
-          timeout: 180_000,
-          env: e2eAppEnv(),
-      }
+    ? [
+          // Main suite server + seeded database (visual baselines, smoke, etc.).
+          seederServer(8000, E2E_BASE_URL, E2E_DB_FILE),
+          // `e2e-critical.spec.ts` creates orders/payments, so it runs against
+          // its own seeded server + database to keep the visual data untouched.
+          seederServer(8010, E2E_CRITICAL_BASE_URL, E2E_CRITICAL_DB_FILE),
+      ]
     : undefined;
 
 export default defineConfig({

@@ -1,0 +1,13 @@
+
+Running 4 tests using 1 worker
+
+C:\dev\apps\Capstone2\tests\playwright\__screenshots__\chromium\visual.spec.ts\public-receipt-360.png is re-generated, writing actual.
+  ✓  1 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @360px (5.0s)
+C:\dev\apps\Capstone2\tests\playwright\__screenshots__\chromium\visual.spec.ts\public-receipt-768.png is re-generated, writing actual.
+  ✓  2 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @768px (5.3s)
+C:\dev\apps\Capstone2\tests\playwright\__screenshots__\chromium\visual.spec.ts\public-receipt-1024.png is re-generated, writing actual.
+  ✓  3 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @1024px (4.9s)
+C:\dev\apps\Capstone2\tests\playwright\__screenshots__\chromium\visual.spec.ts\public-receipt-1440.png is re-generated, writing actual.
+  ✓  4 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @1440px (14.2s)
+
+  4 passed (45.0s)

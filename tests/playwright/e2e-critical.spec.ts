@@ -1,5 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { E2E_CRITICAL_BASE_URL, E2E_CRITICAL_DB_FILE } from './support/e2e-env';
 
 /**
  * P10-02 critical cashier/admin flows for the `vps` profile.
@@ -13,14 +15,50 @@ import fs from 'node:fs';
  *   npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium
  *
  * `E2E_TABLE_CODE` is the customer table used for the QRIS proof flow.
- * Defaults target the local, bounded `php artisan migrate:fresh --seed` DB.
+ * When unset it is resolved from the seeded critical DB, because
+ * DemoCafeSeeder generates deterministic but non-fixed short codes. Defaults
+ * target the dedicated local `migrate:fresh --seed` server on port 8010.
  */
-const BASE_URL = process.env.BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:8010';
+const BASE_URL = process.env.BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? E2E_CRITICAL_BASE_URL;
 const CASHIER_EMAIL = process.env.E2E_CASHIER_EMAIL ?? 'kasir@minepos.com';
 const CASHIER_PASSWORD = process.env.E2E_CASHIER_PASSWORD ?? 'password';
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'admin@minepos.com';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? process.env.DEMO_PASSWORD ?? 'password';
-const TABLE_CODE = process.env.E2E_TABLE_CODE ?? 'MEJA0001';
+
+let cachedTableCode: string | null = null;
+
+function resolveTableCode(): string {
+    const override = process.env.E2E_TABLE_CODE?.trim();
+
+    if (override) return override;
+
+    if (cachedTableCode) return cachedTableCode;
+
+    if (!fs.existsSync(E2E_CRITICAL_DB_FILE)) {
+        throw new Error(
+            `E2E_TABLE_CODE is unset and the seeded critical DB was not found at ${E2E_CRITICAL_DB_FILE}. ` +
+                'Run with PLAYWRIGHT_WEB_SERVER=1 or set E2E_TABLE_CODE.',
+        );
+    }
+
+    const database = new DatabaseSync(E2E_CRITICAL_DB_FILE, { readOnly: true });
+
+    try {
+        const row = database
+            .prepare('select short_code from cafe_tables order by id limit 1')
+            .get() as { short_code?: string } | undefined;
+
+        if (!row?.short_code) {
+            throw new Error(`No seeded cafe table in ${E2E_CRITICAL_DB_FILE}`);
+        }
+
+        cachedTableCode = row.short_code;
+
+        return cachedTableCode;
+    } finally {
+        database.close();
+    }
+}
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -192,7 +230,7 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         const customerPage = await customer.newPage();
 
         // Customer: bind identity to a seeded table and submit an order.
-        await customerPage.goto(appUrl(`/pelanggan?meja=${TABLE_CODE}`), { waitUntil: 'domcontentloaded' });
+        await customerPage.goto(appUrl(`/pelanggan?meja=${resolveTableCode()}`), { waitUntil: 'domcontentloaded' });
         await expect(customerPage.getByRole('heading', { name: /^Meja \d+$/ })).toBeVisible();
         await customerPage.locator('input[placeholder="Masukkan nama lengkap"]').fill(customerName);
         await customerPage.locator('input[placeholder="0812 3456 7890"]').fill('081234567890');
