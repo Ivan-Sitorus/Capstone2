@@ -36,6 +36,7 @@ const routeMock = vi.hoisted(() =>
 
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import BottomNav from '@/features/customer/components/BottomNav';
+import TopNav from '@/features/customer/components/TopNav';
 import useCartStore from '@/features/customer/store/cartStore';
 import { CUSTOMER_SESSION_KEY } from '@/features/customer/lib/customerSession';
 
@@ -83,6 +84,46 @@ describe('CustomerLayout', () => {
         expect(screen.queryByRole('link', { name: /Keranjang/ })).not.toBeInTheDocument();
     });
 
+    it('renders only the top navigation on tablet/desktop', () => {
+        mobile.value = false;
+
+        render(
+            <CustomerLayout activeTab="riwayat">
+                <p>Konten</p>
+            </CustomerLayout>,
+        );
+
+        expect(screen.getAllByRole('navigation', { name: 'Navigasi pelanggan' })).toHaveLength(1);
+        expect(document.querySelector('.top-nav')).toBeInTheDocument();
+        expect(document.querySelector('.bottom-nav')).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('href', '/menu');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/riwayat');
+        expect(screen.getByRole('link', { name: 'Tentang' })).toHaveAttribute('href', '/tentang');
+        expect(screen.queryByRole('link', { name: /Keranjang/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Menu' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('renders only the bottom navigation on mobile', () => {
+        mobile.value = true;
+
+        render(
+            <CustomerLayout activeTab="menu">
+                <p>Konten</p>
+            </CustomerLayout>,
+        );
+
+        expect(screen.getAllByRole('navigation', { name: 'Navigasi pelanggan' })).toHaveLength(1);
+        expect(document.querySelector('.bottom-nav')).toBeInTheDocument();
+        expect(document.querySelector('.top-nav')).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('href', '/menu');
+        expect(screen.getByRole('link', { name: 'Keranjang' })).toHaveAttribute('href', '/keranjang');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/riwayat');
+        expect(screen.getByRole('link', { name: 'Tentang' })).toHaveAttribute('href', '/tentang');
+        expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Keranjang' })).not.toHaveAttribute('aria-current');
+    });
+
     it('hides the bottom navigation and keeps the content', () => {
         render(
             <CustomerLayout showBottomNav={false} activeTab="menu">
@@ -92,6 +133,19 @@ describe('CustomerLayout', () => {
 
         expect(screen.queryByRole('navigation', { name: 'Navigasi pelanggan' })).not.toBeInTheDocument();
         expect(document.querySelector('.app-shell__inner')).toHaveAttribute('data-nav', 'false');
+    });
+
+    it('hides the top navigation too when navigation is disabled', () => {
+        mobile.value = false;
+
+        render(
+            <CustomerLayout showBottomNav={false} activeTab="menu">
+                <p>Konten</p>
+            </CustomerLayout>,
+        );
+
+        expect(screen.queryByRole('navigation', { name: 'Navigasi pelanggan' })).not.toBeInTheDocument();
+        expect(document.querySelector('.top-nav')).not.toBeInTheDocument();
     });
 
     it('clears the cart on mount when no customer session exists', () => {
@@ -134,6 +188,45 @@ describe('CustomerLayout', () => {
     });
 });
 
+describe('TopNav', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear();
+        mobile.value = false;
+        useCartStore.setState({ items: [], tableCode: null, hydrated: false });
+        vi.stubGlobal('route', routeMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('renders the three desktop tabs without the cart tab', () => {
+        render(<TopNav activeTab="menu" />);
+
+        expect(screen.getByRole('navigation', { name: 'Navigasi pelanggan' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('href', '/menu');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/riwayat');
+        expect(screen.getByRole('link', { name: 'Tentang' })).toHaveAttribute('href', '/tentang');
+        expect(screen.queryByRole('link', { name: /Keranjang/ })).not.toBeInTheDocument();
+    });
+
+    it('marks only the active tab with aria-current', () => {
+        render(<TopNav activeTab="tentang" />);
+
+        expect(screen.getByRole('link', { name: 'Tentang' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Menu' })).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('renders no active state for a tab that is not part of the top navigation', () => {
+        render(<TopNav activeTab="cart" />);
+
+        expect(screen.getByRole('link', { name: 'Menu' })).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('link', { name: 'Tentang' })).not.toHaveAttribute('aria-current');
+    });
+});
+
 describe('BottomNav', () => {
     beforeEach(() => {
         window.sessionStorage.clear();
@@ -154,6 +247,20 @@ describe('BottomNav', () => {
         expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/riwayat');
         expect(screen.getByRole('link', { name: 'Tentang' })).toHaveAttribute('href', '/tentang');
         expect(screen.queryByRole('link', { name: /Keranjang/ })).not.toBeInTheDocument();
+    });
+
+    it('renders all four tabs on mobile with the active tab marked', () => {
+        mobile.value = true;
+
+        render(<BottomNav activeTab="riwayat" />);
+
+        expect(screen.getByRole('navigation', { name: 'Navigasi pelanggan' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('href', '/menu');
+        expect(screen.getByRole('link', { name: 'Keranjang' })).toHaveAttribute('href', '/keranjang');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/riwayat');
+        expect(screen.getByRole('link', { name: 'Tentang' })).toHaveAttribute('href', '/tentang');
+        expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Menu' })).not.toHaveAttribute('aria-current');
     });
 
     it('adds the cart tab with a count badge on mobile', () => {

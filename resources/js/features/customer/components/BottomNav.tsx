@@ -1,16 +1,8 @@
 import { Link } from '@inertiajs/react';
-import { Home, ShoppingCart, Clock, Info } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
-
-interface BottomNavTab {
-    key: string;
-    label: string;
-    Icon: LucideIcon;
-    href: string;
-}
+import { customerNavTabs } from './customerNav';
 
 export interface BottomNavProps {
     activeTab?: string;
@@ -19,25 +11,19 @@ export interface BottomNavProps {
 export default function BottomNav({ activeTab }: BottomNavProps) {
     const { count } = useCart();
     const isMobile = useIsMobile();
-
-    const tabs: BottomNavTab[] = [
-        { key: 'menu', label: 'Menu', Icon: Home, href: route('customer.menu') },
-        { key: 'cart', label: 'Keranjang', Icon: ShoppingCart, href: route('customer.cart') },
-        { key: 'riwayat', label: 'Riwayat', Icon: Clock, href: route('customer.history') },
-        { key: 'tentang', label: 'Tentang', Icon: Info, href: route('customer.about') },
-    ].filter((tab) => isMobile || tab.key !== 'cart');
+    const tabs = customerNavTabs({ includeCart: isMobile });
 
     return (
         <nav className="bottom-nav" aria-label="Navigasi pelanggan">
             <ul className="bottom-nav__list">
-                {tabs.map(({ key, label, Icon, href }) => {
+                {tabs.map(({ key, label, Icon, routeName }) => {
                     const active = activeTab === key;
                     const showBadge = key === 'cart' && count > 0;
 
                     return (
                         <li className="bottom-nav__item" key={key}>
                             <Link
-                                href={href}
+                                href={route(routeName)}
                                 className="bottom-nav__link"
                                 aria-current={active ? 'page' : undefined}
                                 aria-label={showBadge ? `${label}, ${count} item` : undefined}

@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import BottomNav from '@/features/customer/components/BottomNav';
+import TopNav from '@/features/customer/components/TopNav';
 import useCartStore from '@/features/customer/store/cartStore';
+import { useIsMobile } from '@/Hooks/useMediaQuery';
 import { Toast, ToastRegion } from '@/Components/ui/ds';
 import type { SharedProps } from '@/types/shared';
 
@@ -26,6 +28,7 @@ export interface CustomerLayoutProps {
 export default function CustomerLayout({ children, activeTab = 'menu', showBottomNav = true }: CustomerLayoutProps) {
     const { flash } = usePage().props as SharedProps & { flash: FlashWithInfo };
     const [info, setInfo] = useState<string | null>(null);
+    const isMobile = useIsMobile();
 
     useEffect(() => {
         try {
@@ -55,11 +58,13 @@ export default function CustomerLayout({ children, activeTab = 'menu', showBotto
                     Lewati ke konten
                 </a>
 
+                {showBottomNav && !isMobile && <TopNav activeTab={activeTab} />}
+
                 <div className="app-shell__content" id="main-content">
                     {children}
                 </div>
 
-                {showBottomNav && <BottomNav activeTab={activeTab} />}
+                {showBottomNav && isMobile && <BottomNav activeTab={activeTab} />}
             </div>
 
             <ToastRegion>{info && <Toast icon={<span aria-hidden="true">⏳</span>}>{info}</Toast>}</ToastRegion>

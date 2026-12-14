@@ -176,6 +176,76 @@ body {
     }
 }
 
+/* ── Top navigation (tablet/desktop, >= 768px) ──────────────── */
+
+/*
+ * Rendered only at >= 768px (CustomerLayout swaps it in for BottomNav).
+ * Hidden by default so the landmark cannot appear on mobile if the component
+ * is ever mounted there; responsive.css turns the wrapper into a flex row.
+ */
+.customer-topbar {
+    display: none;
+}
+
+.top-nav__list {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.top-nav__item {
+    flex: 0 0 auto;
+}
+
+.top-nav__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: 0 var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    text-decoration: none;
+    transition:
+        background var(--duration-base) var(--ease-out),
+        border-color var(--duration-base) var(--ease-out),
+        color var(--duration-base) var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.top-nav__link:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.top-nav__link[aria-current='page'] {
+    background: var(--surface-inverse);
+    color: var(--text-inverse);
+    font-weight: var(--weight-semibold);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .top-nav__link:hover {
+        background: var(--state-hover-bg);
+        border-color: var(--state-hover-border);
+        color: var(--state-hover-fg);
+    }
+
+    .top-nav__link[aria-current='page']:hover {
+        background: var(--surface-inverse);
+        border-color: var(--surface-inverse);
+        color: var(--text-inverse);
+    }
+}
+
 /* ── Shared page scaffolding ────────────────────────────────── */
 .page {
     display: flex;

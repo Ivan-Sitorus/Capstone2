@@ -27,6 +27,36 @@ interface VisualScenario {
 }
 
 let cachedReceiptToken: string | null = null;
+let cachedTableCode: string | null = null;
+
+function firstTableCode(): string {
+    if (cachedTableCode) return cachedTableCode;
+
+    if (!fs.existsSync(E2E_DB_FILE)) {
+        throw new Error(
+            `E2E SQLite database not found at ${E2E_DB_FILE}. ` +
+                'Run with PLAYWRIGHT_WEB_SERVER=1 so the config seeds database/playwright.sqlite.',
+        );
+    }
+
+    const database = new DatabaseSync(E2E_DB_FILE, { readOnly: true });
+
+    try {
+        const row = database
+            .prepare('select short_code from cafe_tables order by id limit 1')
+            .get() as { short_code?: string } | undefined;
+
+        if (!row?.short_code) {
+            throw new Error(`No seeded cafe table in ${E2E_DB_FILE}`);
+        }
+
+        cachedTableCode = row.short_code;
+
+        return cachedTableCode;
+    } finally {
+        database.close();
+    }
+}
 
 function firstReceiptToken(): string {
     if (cachedReceiptToken) return cachedReceiptToken;
@@ -59,8 +89,10 @@ function firstReceiptToken(): string {
 
 /** Stable identity/cart fixtures from DemoCafeSeeder (Meja 1, Espresso id 1). */
 async function seedCustomer(page: Page, withCart: boolean): Promise<void> {
+    const tableCode = firstTableCode();
+
     await page.addInitScript(
-        ({ withCart }) => {
+        ({ withCart, tableCode }) => {
             try {
                 sessionStorage.setItem(
                     'minepos_customer',
@@ -68,7 +100,7 @@ async function seedCustomer(page: Page, withCart: boolean): Promise<void> {
                         name: 'QA Visual',
                         phone: '',
                         hasDiscountAccess: false,
-                        tableCode: 'MEJA0001',
+                        tableCode,
                         tableNumber: '1',
                     }),
                 );
@@ -78,7 +110,7 @@ async function seedCustomer(page: Page, withCart: boolean): Promise<void> {
                         'minepos_customer_cart',
                         JSON.stringify({
                             version: 1,
-                            tableCode: 'MEJA0001',
+                            tableCode,
                             items: [
                                 {
                                     menuId: 1,
@@ -98,7 +130,7 @@ async function seedCustomer(page: Page, withCart: boolean): Promise<void> {
                 /* sessionStorage is unavailable before the app origin exists. */
             }
         },
-        { withCart },
+        { withCart, tableCode },
     );
 }
 
@@ -143,7 +175,7 @@ const SCENARIOS: VisualScenario[] = [
     },
     {
         name: 'customer-identity',
-        path: () => '/pelanggan?meja=MEJA0001',
+        path: () => `/pelanggan?meja=${firstTableCode()}`,
         ready: async (page) => {
             await expect(page.getByRole('heading', { name: 'Meja 1' })).toBeVisible();
             await expect(page.locator('input[placeholder="Masukkan nama lengkap"]')).toBeVisible();
@@ -151,7 +183,7 @@ const SCENARIOS: VisualScenario[] = [
     },
     {
         name: 'customer-menu',
-        path: () => '/pelanggan/menu?meja=MEJA0001',
+        path: () => `/pelanggan/menu?meja=${firstTableCode()}`,
         customer: 'session',
         ready: async (page) => {
             await expect(page.getByPlaceholder('Cari menu favoritmu...')).toBeVisible();

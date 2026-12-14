@@ -1,0 +1,587 @@
+<testsuites id="" name="" tests="105" failures="0" skipped="0" errors="0" time="362.4802450000001">
+<testsuite name="css-budget.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="1" failures="0" skipped="0" time="0.076" errors="0">
+<testcase name="P8-12 CSS budget › non-Filament CSS stays within 120 KB gzip total and 60 KB gzip per route" classname="css-budget.spec.ts" time="0.076">
+<properties>
+<property name="css-budget" value="total=20317 B gzip; max-route=20317 B gzip; budgets=122880/61440 B gzip; filament-excluded=71340 B gzip">
+</property>
+</properties>
+<system-out>
+<![CDATA[[css-budget] total non-Filament: 20317 B gzip (19.84 KB / 122880 B budget) from assets/app-ByzpPsww.css
+[css-budget] /kasir/login: 20317 B gzip (19.84 KB / 61440 B budget) [assets/app-ByzpPsww.css]
+[css-budget] /kasir/dashboard: 20317 B gzip (19.84 KB / 61440 B budget) [assets/app-ByzpPsww.css]
+[css-budget] /kasir/pesanan-baru: 20317 B gzip (19.84 KB / 61440 B budget) [assets/app-ByzpPsww.css]
+[css-budget] /pelanggan?meja=MEJA0001: 20317 B gzip (19.84 KB / 61440 B budget) [assets/app-ByzpPsww.css]
+[css-budget] /pelanggan/menu: 20317 B gzip (19.84 KB / 61440 B budget) [assets/app-ByzpPsww.css]
+[css-budget] /pelanggan/keranjang: 20317 B gzip (19.84 KB / 61440 B budget) [assets/app-ByzpPsww.css]
+[css-budget] /struk-pesanan/<token>: 20317 B gzip (19.84 KB / 61440 B budget) [assets/app-ByzpPsww.css]
+[css-budget] /admin/login: 0 B gzip (0.00 KB / 61440 B budget) [Filament theme excluded from non-Filament budget] [shared CSS only]
+[css-budget] Filament theme (excluded by plan §11.6): 71340 B gzip (69.67 KB) [assets/theme-lo9KE5NF.css]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="customer-menu-ux.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="16" failures="0" skipped="0" time="37.168" errors="0">
+<testcase name="customer menu search › shared search box and brand focus ring @360" classname="customer-menu-ux.spec.ts" time="2.095">
+</testcase>
+<testcase name="customer menu search › shared search box and brand focus ring @768" classname="customer-menu-ux.spec.ts" time="2.038">
+</testcase>
+<testcase name="customer menu search › shared search box and brand focus ring @1024" classname="customer-menu-ux.spec.ts" time="2.171">
+</testcase>
+<testcase name="customer menu search › shared search box and brand focus ring @1366" classname="customer-menu-ux.spec.ts" time="2.096">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @360" classname="customer-menu-ux.spec.ts" time="2.106">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @768" classname="customer-menu-ux.spec.ts" time="1.704">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @1024" classname="customer-menu-ux.spec.ts" time="6.806">
+</testcase>
+<testcase name="customer category chips › toggle appears only when chips overflow @1366" classname="customer-menu-ux.spec.ts" time="2.89">
+</testcase>
+<testcase name="customer category chips › toggle collapses when the row stops overflowing on resize" classname="customer-menu-ux.spec.ts" time="2.288">
+</testcase>
+<testcase name="customer menu group label › shows one count label per category, including Semua" classname="customer-menu-ux.spec.ts" time="1.831">
+</testcase>
+<testcase name="customer cart bar badge › caps the shared nav badge at 9+" classname="customer-menu-ux.spec.ts" time="1.618">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @360" classname="customer-menu-ux.spec.ts" time="1.825">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @768" classname="customer-menu-ux.spec.ts" time="1.801">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @1024" classname="customer-menu-ux.spec.ts" time="2.059">
+</testcase>
+<testcase name="customer page titles › history title uses the eyebrow style @1366" classname="customer-menu-ux.spec.ts" time="2.021">
+</testcase>
+<testcase name="customer page titles › cart title uses the eyebrow style at 360" classname="customer-menu-ux.spec.ts" time="1.819">
+</testcase>
+</testsuite>
+<testsuite name="customer-typography.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="16" failures="0" skipped="0" time="27.082" errors="0">
+<testcase name="customer semantic typography › menu typography @360" classname="customer-typography.spec.ts" time="2.227">
+</testcase>
+<testcase name="customer semantic typography › cart typography @360" classname="customer-typography.spec.ts" time="1.231">
+</testcase>
+<testcase name="customer semantic typography › history typography @360" classname="customer-typography.spec.ts" time="1.109">
+</testcase>
+<testcase name="customer semantic typography › about typography @360" classname="customer-typography.spec.ts" time="1.167">
+</testcase>
+<testcase name="customer semantic typography › menu typography @768" classname="customer-typography.spec.ts" time="2.499">
+</testcase>
+<testcase name="customer semantic typography › cart redirects to menu @768" classname="customer-typography.spec.ts" time="1.751">
+</testcase>
+<testcase name="customer semantic typography › history typography @768" classname="customer-typography.spec.ts" time="1.384">
+</testcase>
+<testcase name="customer semantic typography › about typography @768" classname="customer-typography.spec.ts" time="1.608">
+</testcase>
+<testcase name="customer semantic typography › menu typography @1024" classname="customer-typography.spec.ts" time="2.327">
+</testcase>
+<testcase name="customer semantic typography › cart redirects to menu @1024" classname="customer-typography.spec.ts" time="1.785">
+</testcase>
+<testcase name="customer semantic typography › history typography @1024" classname="customer-typography.spec.ts" time="1.215">
+</testcase>
+<testcase name="customer semantic typography › about typography @1024" classname="customer-typography.spec.ts" time="1.532">
+</testcase>
+<testcase name="customer semantic typography › menu typography @1366" classname="customer-typography.spec.ts" time="2.566">
+</testcase>
+<testcase name="customer semantic typography › cart redirects to menu @1366" classname="customer-typography.spec.ts" time="1.701">
+</testcase>
+<testcase name="customer semantic typography › history typography @1366" classname="customer-typography.spec.ts" time="1.419">
+</testcase>
+<testcase name="customer semantic typography › about typography @1366" classname="customer-typography.spec.ts" time="1.561">
+</testcase>
+</testsuite>
+<testsuite name="e2e-critical.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="8" failures="0" skipped="0" time="50.168" errors="0">
+<testcase name="critical cashier and admin flows on the vps profile › cashier logs in with valid credentials" classname="e2e-critical.spec.ts" time="3.286">
+</testcase>
+<testcase name="critical cashier and admin flows on the vps profile › invalid cashier credentials show an error and stay on the login page" classname="e2e-critical.spec.ts" time="3.108">
+</testcase>
+<testcase name="critical cashier and admin flows on the vps profile › cash order with 2 items appears in Pesanan Aktif" classname="e2e-critical.spec.ts" time="7.423">
+</testcase>
+<testcase name="critical cashier and admin flows on the vps profile › QRIS proof is uploaded, accepted, and the order reaches processing/completed" classname="e2e-critical.spec.ts" time="7.881">
+</testcase>
+<testcase name="critical cashier and admin flows on the vps profile › pay-later order accepts a partial payment and updates the remaining balance" classname="e2e-critical.spec.ts" time="7.4">
+</testcase>
+<testcase name="critical cashier and admin flows on the vps profile › sales export downloads a real XLSX attachment" classname="e2e-critical.spec.ts" time="7.745">
+</testcase>
+<testcase name="critical cashier and admin flows on the vps profile › datamining resource index renders with its table on the vps profile" classname="e2e-critical.spec.ts" time="7.199">
+</testcase>
+<testcase name="critical cashier and admin flows on the vps profile › snapshot data mining page is absent on the vps profile (android-only)" classname="e2e-critical.spec.ts" time="6.126">
+</testcase>
+</testsuite>
+<testsuite name="password-toggle.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="1" failures="0" skipped="0" time="1.242" errors="0">
+<testcase name="cashier login password toggle › reveals and hides the password without submitting or shifting the input" classname="password-toggle.spec.ts" time="1.242">
+</testcase>
+</testsuite>
+<testsuite name="qa-evidence.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="15" failures="0" skipped="0" time="72.756" errors="0">
+<testcase name="customer evidence › customer menu @360" classname="qa-evidence.spec.ts" time="4.859">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer cart @360" classname="qa-evidence.spec.ts" time="3.927">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer menu @768" classname="qa-evidence.spec.ts" time="7.032">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer cart @768" classname="qa-evidence.spec.ts" time="7.432">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer menu @1024" classname="qa-evidence.spec.ts" time="11.505">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="customer evidence › customer cart @1024" classname="qa-evidence.spec.ts" time="5.212">
+<properties>
+<property name="axe" value="none">
+</property>
+</properties>
+</testcase>
+<testcase name="cashier evidence › cashier login @360" classname="qa-evidence.spec.ts" time="2.358">
+</testcase>
+<testcase name="cashier evidence › cashier dashboard @360" classname="qa-evidence.spec.ts" time="3.599">
+</testcase>
+<testcase name="cashier evidence › cashier login @768" classname="qa-evidence.spec.ts" time="2.407">
+</testcase>
+<testcase name="cashier evidence › cashier dashboard @768" classname="qa-evidence.spec.ts" time="3.619">
+</testcase>
+<testcase name="cashier evidence › cashier login @1024" classname="qa-evidence.spec.ts" time="2.309">
+</testcase>
+<testcase name="cashier evidence › cashier dashboard @1024" classname="qa-evidence.spec.ts" time="12.416">
+</testcase>
+<testcase name="admin evidence › admin login @360" classname="qa-evidence.spec.ts" time="2">
+</testcase>
+<testcase name="admin evidence › admin login @768" classname="qa-evidence.spec.ts" time="2.036">
+</testcase>
+<testcase name="admin evidence › admin login @1024" classname="qa-evidence.spec.ts" time="2.045">
+</testcase>
+</testsuite>
+<testsuite name="receivables.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="5" failures="0" skipped="0" time="12.369" errors="0">
+<testcase name="receivables › search icon is flex-centered inside the field" classname="receivables.spec.ts" time="2.537">
+</testcase>
+<testcase name="receivables › removes the payment-date filter and keeps explicit order-date labels" classname="receivables.spec.ts" time="2.422">
+</testcase>
+<testcase name="receivables › receivables table typography matches the order history table" classname="receivables.spec.ts" time="3.019">
+</testcase>
+<testcase name="receivables › mobile card list and stacked filters fit 360px" classname="receivables.spec.ts" time="2.19">
+</testcase>
+<testcase name="receivables › mobile card list and stacked filters fit 390px" classname="receivables.spec.ts" time="2.201">
+</testcase>
+</testsuite>
+<testsuite name="smoke.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="7" failures="0" skipped="0" time="7.256" errors="0">
+<testcase name="cashier › login page renders the credential form" classname="smoke.spec.ts" time="0.887">
+</testcase>
+<testcase name="cashier › login form fits a 360px viewport" classname="smoke.spec.ts" time="0.692">
+</testcase>
+<testcase name="cashier › login form fits a 768px viewport" classname="smoke.spec.ts" time="0.762">
+</testcase>
+<testcase name="customer › identity entry point renders the QR scan state" classname="smoke.spec.ts" time="0.963">
+</testcase>
+<testcase name="customer › menu page renders the catalogue shell" classname="smoke.spec.ts" time="1.074">
+</testcase>
+<testcase name="customer › menu uses self-hosted Inter without external font requests" classname="smoke.spec.ts" time="2.094">
+</testcase>
+<testcase name="admin › Filament login page renders" classname="smoke.spec.ts" time="0.784">
+</testcase>
+</testsuite>
+<testsuite name="typescript-cutover.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="4" failures="0" skipped="0" time="5.784" errors="0">
+<testcase name="TypeScript cutover › login page resolves Pages/Auth/Login.tsx" classname="typescript-cutover.spec.ts" time="0.859">
+</testcase>
+<testcase name="TypeScript cutover › cashier area resolves Pages/Cashier/*.tsx" classname="typescript-cutover.spec.ts" time="2.866">
+</testcase>
+<testcase name="TypeScript cutover › customer menu resolves Pages/Customer/Menu/Index.tsx" classname="typescript-cutover.spec.ts" time="1.054">
+</testcase>
+<testcase name="TypeScript cutover › public receipt resolves Pages/Receipt/Show.tsx" classname="typescript-cutover.spec.ts" time="1.005">
+</testcase>
+</testsuite>
+<testsuite name="visual.spec.ts" timestamp="2026-12-14T18:00:15.951Z" hostname="chromium" tests="32" failures="0" skipped="0" time="137.551" errors="0">
+<testcase name="P8-12 visual regression › kasir-login @360px" classname="visual.spec.ts" time="2.977">
+<properties>
+<property name="a11y-smoke" value="kasir-login @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-login-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-login @360px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 29 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-login @768px" classname="visual.spec.ts" time="3.202">
+<properties>
+<property name="a11y-smoke" value="kasir-login @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-login-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-login @768px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 29 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-login @1024px" classname="visual.spec.ts" time="3.234">
+<properties>
+<property name="a11y-smoke" value="kasir-login @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-login-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-login @1024px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 29 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-login @1440px" classname="visual.spec.ts" time="3.475">
+<properties>
+<property name="a11y-smoke" value="kasir-login @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-login-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-login @1440px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 29 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-dashboard @360px" classname="visual.spec.ts" time="3.96">
+<properties>
+<property name="a11y-smoke" value="kasir-dashboard @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-dashboard-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-dashboard @360px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 36 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-dashboard @768px" classname="visual.spec.ts" time="4.261">
+<properties>
+<property name="a11y-smoke" value="kasir-dashboard @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-dashboard-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-dashboard @768px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 39 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-dashboard @1024px" classname="visual.spec.ts" time="19.809">
+<properties>
+<property name="a11y-smoke" value="kasir-dashboard @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-dashboard-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-dashboard @1024px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 39 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-dashboard @1440px" classname="visual.spec.ts" time="4.214">
+<properties>
+<property name="a11y-smoke" value="kasir-dashboard @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-dashboard-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-dashboard @1440px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 38 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-create-order @360px" classname="visual.spec.ts" time="4.144">
+<properties>
+<property name="a11y-smoke" value="kasir-create-order @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-create-order-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-create-order @360px: 0 critical, 0 serious, 1 moderate, 0 minor (1 nodes, 26 rules passed)">
+</property>
+<property name="axe-report" value="kasir-create-order @360px [moderate] page-has-heading-one: Page should contain a level-one heading -&gt; html">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-create-order @768px" classname="visual.spec.ts" time="4.08">
+<properties>
+<property name="a11y-smoke" value="kasir-create-order @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-create-order-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-create-order @768px: 0 critical, 0 serious, 1 moderate, 0 minor (1 nodes, 30 rules passed)">
+</property>
+<property name="axe-report" value="kasir-create-order @768px [moderate] page-has-heading-one: Page should contain a level-one heading -&gt; html">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-create-order @1024px" classname="visual.spec.ts" time="4.514">
+<properties>
+<property name="a11y-smoke" value="kasir-create-order @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-create-order-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-create-order @1024px: 0 critical, 0 serious, 1 moderate, 0 minor (1 nodes, 32 rules passed)">
+</property>
+<property name="axe-report" value="kasir-create-order @1024px [moderate] page-has-heading-one: Page should contain a level-one heading -&gt; html">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › kasir-create-order @1440px" classname="visual.spec.ts" time="5.938">
+<properties>
+<property name="a11y-smoke" value="kasir-create-order @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="kasir-create-order-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="kasir-create-order @1440px: 0 critical, 0 serious, 1 moderate, 0 minor (1 nodes, 32 rules passed)">
+</property>
+<property name="axe-report" value="kasir-create-order @1440px [moderate] page-has-heading-one: Page should contain a level-one heading -&gt; html">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-identity @360px" classname="visual.spec.ts" time="2.927">
+<properties>
+<property name="a11y-smoke" value="customer-identity @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-identity-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-identity @360px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 32 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-identity @768px" classname="visual.spec.ts" time="2.725">
+<properties>
+<property name="a11y-smoke" value="customer-identity @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-identity-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-identity @768px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 32 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-identity @1024px" classname="visual.spec.ts" time="3.678">
+<properties>
+<property name="a11y-smoke" value="customer-identity @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-identity-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-identity @1024px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 32 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-identity @1440px" classname="visual.spec.ts" time="3.95">
+<properties>
+<property name="a11y-smoke" value="customer-identity @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-identity-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-identity @1440px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 32 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-menu @360px" classname="visual.spec.ts" time="4.472">
+<properties>
+<property name="a11y-smoke" value="customer-menu @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-menu-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-menu @360px: 0 critical, 0 serious, 2 moderate, 0 minor (80 nodes, 39 rules passed)">
+</property>
+<property name="axe-report" value="customer-menu @360px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-menu @360px [moderate] region: All page content should be contained by landmarks -&gt; #_r_0_ | .menu-page__group-head | article:nth-child(1) &gt; .menu-card__body &gt; h3 | article:nth-child(1) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(2) &gt; .menu-card__body &gt; h3 | article:nth-child(2) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(3) &gt; .menu-card__body &gt; h3 | article:nth-child(3) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(4) &gt; .menu-card__body &gt; h3 | article:nth-child(4) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(5) &gt; .menu-card__body &gt; h3 | article:nth-child(5) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(6) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(6) &gt; .menu-card__body &gt; h3 | article:nth-child(6) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(7) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(7) &gt; .menu-card__body &gt; h3 | article:nth-child(7) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(8) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(8) &gt; .menu-card__body &gt; h3 | article:nth-child(8) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(9) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(9) &gt; .menu-card__body &gt; h3 | article:nth-child(9) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(10) &gt; .menu-card__body &gt; h3 | article:nth-child(10) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(11) &gt; .menu-card__body &gt; h3 | article:nth-child(11) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(12) &gt; .menu-card__body &gt; h3 | article:nth-child(12) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(13) &gt; .menu-card__body &gt; h3 | article:nth-child(13) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(14) &gt; .menu-card__body &gt; h3 | article:nth-child(14) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(15) &gt; .menu-card__body &gt; h3 | article:nth-child(15) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(16) &gt; .menu-card__body &gt; h3 | article:nth-child(16) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(17) &gt; .menu-card__body &gt; h3 | article:nth-child(17) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(18) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(18) &gt; .menu-card__body &gt; h3 | article:nth-child(18) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(19) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(19) &gt; .menu-card__body &gt; h3 | article:nth-child(19) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(20) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(20) &gt; .menu-card__body &gt; h3 | article:nth-child(20) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(21) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(21) &gt; .menu-card__body &gt; h3 | article:nth-child(21) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(22) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(22) &gt; .menu-card__body &gt; h3 | article:nth-child(22) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(23) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(23) &gt; .menu-card__body &gt; h3 | article:nth-child(23) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(24) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(24) &gt; .menu-card__body &gt; h3 | article:nth-child(24) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(25) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(25) &gt; .menu-card__body &gt; h3 | article:nth-child(25) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(26) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(26) &gt; .menu-card__body &gt; h3 | article:nth-child(26) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(27) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(27) &gt; .menu-card__body &gt; h3 | article:nth-child(27) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(28) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(28) &gt; .menu-card__body &gt; h3 | article:nth-child(28) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(29) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(29) &gt; .menu-card__body &gt; h3 | article:nth-child(29) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(30) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(30) &gt; .menu-card__body &gt; h3 | article:nth-child(30) &gt; .menu-card__body &gt; .menu-card__price.type-price">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-menu @768px" classname="visual.spec.ts" time="3.81">
+<properties>
+<property name="a11y-smoke" value="customer-menu @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-menu-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-menu @768px: 0 critical, 0 serious, 2 moderate, 0 minor (80 nodes, 39 rules passed)">
+</property>
+<property name="axe-report" value="customer-menu @768px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-menu @768px [moderate] region: All page content should be contained by landmarks -&gt; #_r_0_ | .menu-page__group-head | article:nth-child(1) &gt; .menu-card__body &gt; h3 | article:nth-child(1) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(2) &gt; .menu-card__body &gt; h3 | article:nth-child(2) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(3) &gt; .menu-card__body &gt; h3 | article:nth-child(3) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(4) &gt; .menu-card__body &gt; h3 | article:nth-child(4) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(5) &gt; .menu-card__body &gt; h3 | article:nth-child(5) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(6) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(6) &gt; .menu-card__body &gt; h3 | article:nth-child(6) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(7) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(7) &gt; .menu-card__body &gt; h3 | article:nth-child(7) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(8) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(8) &gt; .menu-card__body &gt; h3 | article:nth-child(8) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(9) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(9) &gt; .menu-card__body &gt; h3 | article:nth-child(9) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(10) &gt; .menu-card__body &gt; h3 | article:nth-child(10) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(11) &gt; .menu-card__body &gt; h3 | article:nth-child(11) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(12) &gt; .menu-card__body &gt; h3 | article:nth-child(12) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(13) &gt; .menu-card__body &gt; h3 | article:nth-child(13) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(14) &gt; .menu-card__body &gt; h3 | article:nth-child(14) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(15) &gt; .menu-card__body &gt; h3 | article:nth-child(15) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(16) &gt; .menu-card__body &gt; h3 | article:nth-child(16) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(17) &gt; .menu-card__body &gt; h3 | article:nth-child(17) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(18) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(18) &gt; .menu-card__body &gt; h3 | article:nth-child(18) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(19) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(19) &gt; .menu-card__body &gt; h3 | article:nth-child(19) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(20) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(20) &gt; .menu-card__body &gt; h3 | article:nth-child(20) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(21) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(21) &gt; .menu-card__body &gt; h3 | article:nth-child(21) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(22) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(22) &gt; .menu-card__body &gt; h3 | article:nth-child(22) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(23) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(23) &gt; .menu-card__body &gt; h3 | article:nth-child(23) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(24) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(24) &gt; .menu-card__body &gt; h3 | article:nth-child(24) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(25) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(25) &gt; .menu-card__body &gt; h3 | article:nth-child(25) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(26) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(26) &gt; .menu-card__body &gt; h3 | article:nth-child(26) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(27) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(27) &gt; .menu-card__body &gt; h3 | article:nth-child(27) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(28) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(28) &gt; .menu-card__body &gt; h3 | article:nth-child(28) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(29) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(29) &gt; .menu-card__body &gt; h3 | article:nth-child(29) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(30) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(30) &gt; .menu-card__body &gt; h3 | article:nth-child(30) &gt; .menu-card__body &gt; .menu-card__price.type-price">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-menu @1024px" classname="visual.spec.ts" time="4.019">
+<properties>
+<property name="a11y-smoke" value="customer-menu @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-menu-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-menu @1024px: 0 critical, 0 serious, 2 moderate, 0 minor (80 nodes, 39 rules passed)">
+</property>
+<property name="axe-report" value="customer-menu @1024px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-menu @1024px [moderate] region: All page content should be contained by landmarks -&gt; #_r_0_ | .menu-page__group-head | article:nth-child(1) &gt; .menu-card__body &gt; h3 | article:nth-child(1) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(2) &gt; .menu-card__body &gt; h3 | article:nth-child(2) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(3) &gt; .menu-card__body &gt; h3 | article:nth-child(3) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(4) &gt; .menu-card__body &gt; h3 | article:nth-child(4) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(5) &gt; .menu-card__body &gt; h3 | article:nth-child(5) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(6) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(6) &gt; .menu-card__body &gt; h3 | article:nth-child(6) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(7) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(7) &gt; .menu-card__body &gt; h3 | article:nth-child(7) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(8) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(8) &gt; .menu-card__body &gt; h3 | article:nth-child(8) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(9) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(9) &gt; .menu-card__body &gt; h3 | article:nth-child(9) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(10) &gt; .menu-card__body &gt; h3 | article:nth-child(10) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(11) &gt; .menu-card__body &gt; h3 | article:nth-child(11) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(12) &gt; .menu-card__body &gt; h3 | article:nth-child(12) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(13) &gt; .menu-card__body &gt; h3 | article:nth-child(13) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(14) &gt; .menu-card__body &gt; h3 | article:nth-child(14) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(15) &gt; .menu-card__body &gt; h3 | article:nth-child(15) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(16) &gt; .menu-card__body &gt; h3 | article:nth-child(16) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(17) &gt; .menu-card__body &gt; h3 | article:nth-child(17) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(18) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(18) &gt; .menu-card__body &gt; h3 | article:nth-child(18) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(19) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(19) &gt; .menu-card__body &gt; h3 | article:nth-child(19) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(20) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(20) &gt; .menu-card__body &gt; h3 | article:nth-child(20) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(21) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(21) &gt; .menu-card__body &gt; h3 | article:nth-child(21) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(22) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(22) &gt; .menu-card__body &gt; h3 | article:nth-child(22) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(23) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(23) &gt; .menu-card__body &gt; h3 | article:nth-child(23) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(24) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(24) &gt; .menu-card__body &gt; h3 | article:nth-child(24) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(25) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(25) &gt; .menu-card__body &gt; h3 | article:nth-child(25) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(26) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(26) &gt; .menu-card__body &gt; h3 | article:nth-child(26) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(27) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(27) &gt; .menu-card__body &gt; h3 | article:nth-child(27) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(28) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(28) &gt; .menu-card__body &gt; h3 | article:nth-child(28) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(29) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(29) &gt; .menu-card__body &gt; h3 | article:nth-child(29) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(30) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(30) &gt; .menu-card__body &gt; h3 | article:nth-child(30) &gt; .menu-card__body &gt; .menu-card__price.type-price">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-menu @1440px" classname="visual.spec.ts" time="4.853">
+<properties>
+<property name="a11y-smoke" value="customer-menu @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-menu-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-menu @1440px: 0 critical, 0 serious, 2 moderate, 0 minor (80 nodes, 38 rules passed)">
+</property>
+<property name="axe-report" value="customer-menu @1440px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-menu @1440px [moderate] region: All page content should be contained by landmarks -&gt; .chips-wrap | .menu-page__group-head | article:nth-child(1) &gt; .menu-card__body &gt; h3 | article:nth-child(1) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(2) &gt; .menu-card__body &gt; h3 | article:nth-child(2) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(3) &gt; .menu-card__body &gt; h3 | article:nth-child(3) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(4) &gt; .menu-card__body &gt; h3 | article:nth-child(4) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(5) &gt; .menu-card__body &gt; h3 | article:nth-child(5) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(6) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(6) &gt; .menu-card__body &gt; h3 | article:nth-child(6) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(7) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(7) &gt; .menu-card__body &gt; h3 | article:nth-child(7) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(8) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(8) &gt; .menu-card__body &gt; h3 | article:nth-child(8) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(9) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(9) &gt; .menu-card__body &gt; h3 | article:nth-child(9) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(10) &gt; .menu-card__body &gt; h3 | article:nth-child(10) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(11) &gt; .menu-card__body &gt; h3 | article:nth-child(11) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(12) &gt; .menu-card__body &gt; h3 | article:nth-child(12) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(13) &gt; .menu-card__body &gt; h3 | article:nth-child(13) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(14) &gt; .menu-card__body &gt; h3 | article:nth-child(14) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(15) &gt; .menu-card__body &gt; h3 | article:nth-child(15) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(16) &gt; .menu-card__body &gt; h3 | article:nth-child(16) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(17) &gt; .menu-card__body &gt; h3 | article:nth-child(17) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(18) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(18) &gt; .menu-card__body &gt; h3 | article:nth-child(18) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(19) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(19) &gt; .menu-card__body &gt; h3 | article:nth-child(19) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(20) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(20) &gt; .menu-card__body &gt; h3 | article:nth-child(20) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(21) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(21) &gt; .menu-card__body &gt; h3 | article:nth-child(21) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(22) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(22) &gt; .menu-card__body &gt; h3 | article:nth-child(22) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(23) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(23) &gt; .menu-card__body &gt; h3 | article:nth-child(23) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(24) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(24) &gt; .menu-card__body &gt; h3 | article:nth-child(24) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(25) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(25) &gt; .menu-card__body &gt; h3 | article:nth-child(25) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(26) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(26) &gt; .menu-card__body &gt; h3 | article:nth-child(26) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(27) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(27) &gt; .menu-card__body &gt; h3 | article:nth-child(27) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(28) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(28) &gt; .menu-card__body &gt; h3 | article:nth-child(28) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(29) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(29) &gt; .menu-card__body &gt; h3 | article:nth-child(29) &gt; .menu-card__body &gt; .menu-card__price.type-price | article:nth-child(30) &gt; .menu-card__media &gt; .menu-card__stock | article:nth-child(30) &gt; .menu-card__body &gt; h3 | article:nth-child(30) &gt; .menu-card__body &gt; .menu-card__price.type-price">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-cart @360px" classname="visual.spec.ts" time="3.442">
+<properties>
+<property name="a11y-smoke" value="customer-cart @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-cart-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-cart @360px: 0 critical, 0 serious, 3 moderate, 0 minor (5 nodes, 33 rules passed)">
+</property>
+<property name="axe-report" value="customer-cart @360px [moderate] heading-order: Heading levels should only increase by one -&gt; h3">
+</property>
+<property name="axe-report" value="customer-cart @360px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-cart @360px [moderate] region: All page content should be contained by landmarks -&gt; .cart-item__info | .cart-item__actions | section">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-cart @768px" classname="visual.spec.ts" time="4.158">
+<properties>
+<property name="a11y-smoke" value="customer-cart @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-cart-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-cart @768px: 0 critical, 0 serious, 2 moderate, 0 minor (79 nodes, 39 rules passed)">
+</property>
+<property name="axe-report" value="customer-cart @768px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-cart @768px [moderate] region: All page content should be contained by landmarks -&gt; #_r_0_ | .menu-page__group-head | .menu-card:nth-child(1) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(1) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(2) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(2) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(3) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(3) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(4) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(4) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(5) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(5) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(6) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(6) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(6) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(7) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(7) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(7) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(8) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(8) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(8) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(9) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(9) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(9) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(10) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(10) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(11) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(11) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(12) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(12) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(13) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(13) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(14) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(14) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(15) &gt; .menu-card__body | .menu-card:nth-child(16) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(16) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(17) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(17) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(18) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(18) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(18) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(19) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(19) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(19) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(20) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(20) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(20) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(21) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(21) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(21) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(22) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(22) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(22) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(23) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(23) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(23) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(24) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(24) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(24) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(25) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(25) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(25) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(26) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(26) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(26) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(27) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(27) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(27) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(28) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(28) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(28) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(29) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(29) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(29) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(30) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(30) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(30) &gt; .menu-card__body &gt; .menu-card__price.type-price">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-cart @1024px" classname="visual.spec.ts" time="4.584">
+<properties>
+<property name="a11y-smoke" value="customer-cart @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-cart-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-cart @1024px: 0 critical, 0 serious, 2 moderate, 0 minor (79 nodes, 39 rules passed)">
+</property>
+<property name="axe-report" value="customer-cart @1024px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-cart @1024px [moderate] region: All page content should be contained by landmarks -&gt; #_r_0_ | .menu-page__group-head | .menu-card:nth-child(1) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(1) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(2) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(2) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(3) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(3) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(4) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(4) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(5) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(5) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(6) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(6) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(6) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(7) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(7) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(7) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(8) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(8) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(8) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(9) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(9) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(9) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(10) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(10) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(11) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(11) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(12) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(12) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(13) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(13) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(14) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(14) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(15) &gt; .menu-card__body | .menu-card:nth-child(16) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(16) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(17) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(17) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(18) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(18) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(18) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(19) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(19) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(19) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(20) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(20) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(20) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(21) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(21) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(21) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(22) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(22) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(22) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(23) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(23) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(23) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(24) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(24) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(24) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(25) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(25) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(25) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(26) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(26) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(26) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(27) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(27) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(27) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(28) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(28) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(28) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(29) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(29) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(29) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(30) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(30) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(30) &gt; .menu-card__body &gt; .menu-card__price.type-price">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › customer-cart @1440px" classname="visual.spec.ts" time="5.34">
+<properties>
+<property name="a11y-smoke" value="customer-cart @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="customer-cart-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="customer-cart @1440px: 0 critical, 0 serious, 2 moderate, 0 minor (79 nodes, 38 rules passed)">
+</property>
+<property name="axe-report" value="customer-cart @1440px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="customer-cart @1440px [moderate] region: All page content should be contained by landmarks -&gt; .chips-wrap | .menu-page__group-head | .menu-card:nth-child(1) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(1) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(2) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(2) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(3) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(3) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(4) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(4) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(5) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(5) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(6) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(6) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(6) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(7) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(7) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(7) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(8) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(8) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(8) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(9) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(9) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(9) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(10) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(10) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(11) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(11) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(12) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(12) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(13) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(13) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(14) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(14) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(15) &gt; .menu-card__body | .menu-card:nth-child(16) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(16) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(17) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(17) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(18) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(18) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(18) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(19) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(19) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(19) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(20) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(20) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(20) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(21) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(21) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(21) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(22) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(22) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(22) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(23) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(23) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(23) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(24) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(24) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(24) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(25) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(25) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(25) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(26) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(26) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(26) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(27) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(27) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(27) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(28) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(28) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(28) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(29) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(29) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(29) &gt; .menu-card__body &gt; .menu-card__price.type-price | .menu-card:nth-child(30) &gt; .menu-card__media &gt; .menu-card__stock | .menu-card:nth-child(30) &gt; .menu-card__body &gt; .menu-card__name | .menu-card:nth-child(30) &gt; .menu-card__body &gt; .menu-card__price.type-price">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › public-receipt @360px" classname="visual.spec.ts" time="2.891">
+<properties>
+<property name="a11y-smoke" value="public-receipt @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="public-receipt-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="public-receipt @360px: 0 critical, 0 serious, 2 moderate, 0 minor (2 nodes, 15 rules passed)">
+</property>
+<property name="axe-report" value="public-receipt @360px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="public-receipt @360px [moderate] region: All page content should be contained by landmarks -&gt; .receipt-page__inner">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › public-receipt @768px" classname="visual.spec.ts" time="3.701">
+<properties>
+<property name="a11y-smoke" value="public-receipt @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="public-receipt-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="public-receipt @768px: 0 critical, 0 serious, 2 moderate, 0 minor (2 nodes, 15 rules passed)">
+</property>
+<property name="axe-report" value="public-receipt @768px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="public-receipt @768px [moderate] region: All page content should be contained by landmarks -&gt; .receipt-page__inner">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › public-receipt @1024px" classname="visual.spec.ts" time="3.845">
+<properties>
+<property name="a11y-smoke" value="public-receipt @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="public-receipt-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="public-receipt @1024px: 0 critical, 0 serious, 2 moderate, 0 minor (2 nodes, 15 rules passed)">
+</property>
+<property name="axe-report" value="public-receipt @1024px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="public-receipt @1024px [moderate] region: All page content should be contained by landmarks -&gt; .receipt-page__inner">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › public-receipt @1440px" classname="visual.spec.ts" time="3.367">
+<properties>
+<property name="a11y-smoke" value="public-receipt @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="public-receipt-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="public-receipt @1440px: 0 critical, 0 serious, 2 moderate, 0 minor (2 nodes, 15 rules passed)">
+</property>
+<property name="axe-report" value="public-receipt @1440px [moderate] landmark-one-main: Document should have one main landmark -&gt; html">
+</property>
+<property name="axe-report" value="public-receipt @1440px [moderate] region: All page content should be contained by landmarks -&gt; .receipt-page__inner">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › admin-login @360px" classname="visual.spec.ts" time="2.64">
+<properties>
+<property name="a11y-smoke" value="admin-login @360px: 0 static findings">
+</property>
+<property name="visual-diff" value="admin-login-360.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="admin-login @360px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 37 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › admin-login @768px" classname="visual.spec.ts" time="2.385">
+<properties>
+<property name="a11y-smoke" value="admin-login @768px: 0 static findings">
+</property>
+<property name="visual-diff" value="admin-login-768.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="admin-login @768px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 37 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › admin-login @1024px" classname="visual.spec.ts" time="3.599">
+<properties>
+<property name="a11y-smoke" value="admin-login @1024px: 0 static findings">
+</property>
+<property name="visual-diff" value="admin-login-1024.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="admin-login @1024px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 37 rules passed)">
+</property>
+</properties>
+</testcase>
+<testcase name="P8-12 visual regression › admin-login @1440px" classname="visual.spec.ts" time="3.357">
+<properties>
+<property name="a11y-smoke" value="admin-login @1440px: 0 static findings">
+</property>
+<property name="visual-diff" value="admin-login-1440.png: byte-identical (0 differing pixels)">
+</property>
+<property name="axe-summary" value="admin-login @1440px: 0 critical, 0 serious, 0 moderate, 0 minor (0 nodes, 37 rules passed)">
+</property>
+</properties>
+</testcase>
+</testsuite>
+</testsuites>
