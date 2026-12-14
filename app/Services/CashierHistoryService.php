@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\CashierHistory;
 use App\Models\Order;
@@ -109,6 +110,7 @@ class CashierHistoryService
         $endTime = $session->ended_at ?? now();
 
         return Order::where('cashier_id', $session->user_id)
+            ->where('status', '!=', OrderStatus::Draft->value)
             ->whereBetween('created_at', [$session->started_at, $endTime])
             ->count();
     }

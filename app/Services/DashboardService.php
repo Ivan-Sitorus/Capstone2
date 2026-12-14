@@ -27,6 +27,7 @@ class DashboardService
     public function getTodayStats(): object
     {
         return Order::whereDate('created_at', today())
+            ->where('status', '!=', OrderStatus::Draft->value)
             ->selectRaw('
                 SUM(CASE WHEN status = ? THEN total_amount ELSE 0 END) AS total_penjualan,
                 SUM(CASE WHEN status = ? THEN 1 ELSE 0 END)            AS jumlah_transaksi,
@@ -53,6 +54,7 @@ class DashboardService
         return Order::with(['items' => fn ($q) => $q->select('id', 'order_id', 'menu_id', 'quantity')->with(['menu' => fn ($q) => $q->select('id', 'name')])])
             ->select('id', 'order_code', 'customer_name', 'total_amount', 'payment_method', 'status', 'created_at')
             ->whereDate('created_at', today())
+            ->where('status', '!=', OrderStatus::Draft->value)
             ->whereNotNull('payment_method')
             ->latest()
             ->take(5)

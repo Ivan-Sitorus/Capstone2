@@ -5,6 +5,7 @@ namespace App\Services\Stock;
 use App\Enums\ReservationStatus;
 use App\Enums\Unit;
 use App\Models\Menu;
+use App\Services\Orders\DraftOrderReaper;
 use App\Services\UnitConversionService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ final class MenuStockService
     public function __construct(
         private readonly UnitConversionService $unitConversion = new UnitConversionService,
         private readonly ExpiredReservationReleaser $expiredReservations = new ExpiredReservationReleaser,
+        private readonly DraftOrderReaper $draftReaper = new DraftOrderReaper,
     ) {}
 
     /**
@@ -211,6 +213,7 @@ final class MenuStockService
         // Cashier grid and customer catalog are the request-path reads that
         // must keep the reservation ledger current when no scheduler runs.
         $this->expiredReservations->releaseOpportunistically();
+        $this->draftReaper->reapOpportunistically();
 
         $decorated = $categories->map(function ($category) {
             $copy = clone $category;

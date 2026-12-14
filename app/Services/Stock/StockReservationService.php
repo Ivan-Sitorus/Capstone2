@@ -141,10 +141,20 @@ final class StockReservationService
      */
     public function releaseForOrder(Order $order, string $reason): int
     {
+        return self::releaseActiveReservationsForOrder((int) $order->getKey(), $reason);
+    }
+
+    /**
+     * Conditional release for one order. Shared with callers that only hold
+     * an order id (e.g. the stale-draft reaper) so release semantics stay in
+     * one place and a repeated call never double-releases.
+     */
+    public static function releaseActiveReservationsForOrder(int $orderId, string $reason): int
+    {
         $now = now();
 
         return StockReservation::query()
-            ->where('order_id', $order->id)
+            ->where('order_id', $orderId)
             ->where('status', ReservationStatus::Active->value)
             ->update([
                 'status' => ReservationStatus::Released->value,

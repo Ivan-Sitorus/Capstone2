@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Actions\PlaceCustomerOrderAction;
+use App\Enums\OrderStatus;
 use App\Exceptions\MenuUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Support\CustomerSession;
 use App\Support\QueryGuard;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -58,6 +60,7 @@ class CustomerOrderController extends Controller
             ])
                 ->select(['id', 'public_id', 'order_code', 'status', 'total_amount', 'created_at', 'payment_method', 'customer_name', 'phone'])
                 ->where('phone', $phone)
+                ->where('status', '!=', OrderStatus::Draft->value)
                 ->when($request->filled('from'), fn ($q) => $q->where(
                     'created_at',
                     '>=',
@@ -93,11 +96,15 @@ class CustomerOrderController extends Controller
         return Inertia::render('Customer/History/Index', ['orders' => $orders]);
     }
 
-    public function status(string $code): Response
+    public function status(string $code): Response|RedirectResponse
     {
         $order = Order::select(['id', 'public_id', 'order_code', 'status', 'total_amount', 'payment_method', 'created_at'])
             ->where('order_code', $code)
             ->firstOrFail();
+
+        if ($order->status === OrderStatus::Draft) {
+            return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
+        }
 
         return Inertia::render('Customer/Order/Status', [
             'order' => [
@@ -112,7 +119,7 @@ class CustomerOrderController extends Controller
         ]);
     }
 
-    public function showStatus(Order $order): Response
+    public function showStatus(Order $order): Response|RedirectResponse
     {
         return $this->status($order->order_code);
     }

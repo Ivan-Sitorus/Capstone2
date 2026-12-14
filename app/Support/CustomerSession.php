@@ -83,6 +83,41 @@ final class CustomerSession
         session([self::ORDERS_KEY => array_values($owned)]);
     }
 
+    /**
+     * Id pesanan yang termasuk milik sesi ini, dalam bentuk integer.
+     *
+     * @return list<int>
+     */
+    public static function rememberedOrderIds(): array
+    {
+        $ids = [];
+
+        foreach ((array) session(self::ORDERS_KEY, []) as $id) {
+            if (is_int($id) || (is_string($id) && ctype_digit($id))) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Hapus satu pesanan yang sudah tidak relevan dari daftar milik sesi,
+     * tanpa menyentuh pesanan lain yang pernah dibuat sesi ini.
+     */
+    public static function forgetOrder(int|Order $order): void
+    {
+        $id = (string) ($order instanceof Order ? $order->getKey() : $order);
+        $owned = array_map('strval', (array) session(self::ORDERS_KEY, []));
+
+        session([
+            self::ORDERS_KEY => array_values(array_filter(
+                $owned,
+                static fn (string $ownedId): bool => $ownedId !== $id,
+            )),
+        ]);
+    }
+
     public static function phone(): ?string
     {
         return self::normalize(session(self::PHONE_KEY));

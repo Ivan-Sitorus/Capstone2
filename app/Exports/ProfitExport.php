@@ -33,7 +33,10 @@ class ProfitExport extends AbstractXlsxExport
             ->joinSub($itemTotals, 'item_totals', 'item_totals.order_id', '=', 'orders.id')
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
-            ->where('orders.status', '!=', OrderStatus::Cancelled->value)
+            ->whereNotIn('orders.status', [
+                OrderStatus::Cancelled->value,
+                OrderStatus::Draft->value,
+            ])
             ->selectRaw($reportDate.' AS report_date')
             ->groupByRaw($reportDate);
 
@@ -54,7 +57,10 @@ class ProfitExport extends AbstractXlsxExport
             ->joinSub($itemTotals, 'item_totals', 'item_totals.order_id', '=', 'orders.id')
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
-            ->where('orders.status', '!=', OrderStatus::Cancelled->value)
+            ->whereNotIn('orders.status', [
+                OrderStatus::Cancelled->value,
+                OrderStatus::Draft->value,
+            ])
             ->selectRaw($reportDate.' AS report_date')
             ->selectRaw('COUNT(*) AS orders_count')
             ->selectRaw('COALESCE(SUM(item_totals.revenue), 0) AS revenue')

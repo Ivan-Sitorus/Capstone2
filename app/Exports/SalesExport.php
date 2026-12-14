@@ -59,18 +59,21 @@ class SalesExport extends AbstractXlsxExport
         $orders = DB::table('orders')
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
+            ->where('orders.status', '!=', OrderStatus::Draft->value)
             ->count();
 
         $items = DB::table('order_items as oi')
             ->join('orders as o', 'o.id', '=', 'oi.order_id')
             ->where('o.created_at', '>=', $start)
             ->where('o.created_at', '<', $end)
+            ->where('o.status', '!=', OrderStatus::Draft->value)
             ->count();
 
         $payments = DB::table('order_payments as op')
             ->join('orders as o', 'o.id', '=', 'op.order_id')
             ->where('op.payment_date', '>=', $start)
             ->where('op.payment_date', '<', $end)
+            ->where('o.status', '!=', OrderStatus::Draft->value)
             ->count();
 
         return $orders + $items + $payments;
@@ -104,6 +107,7 @@ class SalesExport extends AbstractXlsxExport
             ->leftJoin('users', 'users.id', '=', 'orders.cashier_id')
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
+            ->where('orders.status', '!=', OrderStatus::Draft->value)
             ->select([
                 'orders.id as id',
                 'orders.order_code',
@@ -154,6 +158,7 @@ class SalesExport extends AbstractXlsxExport
             ->leftJoin('menus as m', 'm.id', '=', 'oi.menu_id')
             ->where('o.created_at', '>=', $start)
             ->where('o.created_at', '<', $end)
+            ->where('o.status', '!=', OrderStatus::Draft->value)
             ->select([
                 'oi.id as id',
                 'o.order_code',
@@ -193,6 +198,7 @@ class SalesExport extends AbstractXlsxExport
             ->leftJoin('users as u', 'u.id', '=', 'op.cashier_id')
             ->where('op.payment_date', '>=', $start)
             ->where('op.payment_date', '<', $end)
+            ->where('o.status', '!=', OrderStatus::Draft->value)
             ->select([
                 'op.id as id',
                 'op.payment_date',

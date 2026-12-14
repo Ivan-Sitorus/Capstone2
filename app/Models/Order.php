@@ -212,7 +212,11 @@ class Order extends Model
 
     public function isActive(): bool
     {
-        return $this->status !== OrderStatus::Completed && $this->status !== OrderStatus::Cancelled;
+        return ! in_array($this->status, [
+            OrderStatus::Draft,
+            OrderStatus::Completed,
+            OrderStatus::Cancelled,
+        ], true);
     }
 
     /**
@@ -228,16 +232,18 @@ class Order extends Model
 
     /**
      * Pesanan yang harus terlihat kasir: semua pesanan kasir ditambah pesanan
-     * QR tunai/QRIS (bukti QRIS opsional).
+     * QR tunai/QRIS (bukti QRIS opsional). Draft pelanggan yang belum
+     * dikonfirmasi tidak pernah terlihat kasir.
      */
     public function scopeCashierVisible(Builder $query): Builder
     {
-        return $query->where(fn (Builder $q) => $q->where('order_type', OrderType::Cashier->value)
-            ->orWhere(fn (Builder $q2) => $q2->where('order_type', OrderType::Qr->value)
-                ->where(fn (Builder $q3) => $q3->where('payment_method', PaymentMethod::Cash->value)
-                    ->orWhere('payment_method', PaymentMethod::Qris->value)
-                )
-            ));
+        return $query->where('status', '!=', OrderStatus::Draft->value)
+            ->where(fn (Builder $q) => $q->where('order_type', OrderType::Cashier->value)
+                ->orWhere(fn (Builder $q2) => $q2->where('order_type', OrderType::Qr->value)
+                    ->where(fn (Builder $q3) => $q3->where('payment_method', PaymentMethod::Cash->value)
+                        ->orWhere('payment_method', PaymentMethod::Qris->value)
+                    )
+                ));
     }
 
     public function scopeByReceiptToken(Builder $query, string $token): Builder

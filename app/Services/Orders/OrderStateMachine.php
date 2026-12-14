@@ -46,6 +46,7 @@ final class OrderStateMachine
      * @var array<string, list<string>>
      */
     private const TRANSITIONS = [
+        'draft' => ['pending', 'cancelled'],
         'pending' => ['processing', 'cancelled'],
         'processing' => ['completed', 'cancelled'],
         'unpaid' => ['cancelled', 'completed'],

@@ -24,7 +24,11 @@ final class ActiveOrderQuery
     public function query(): Builder
     {
         return Order::query()
-            ->whereNotIn('status', [OrderStatus::Completed->value, OrderStatus::Cancelled->value])
+            ->whereNotIn('status', [
+                OrderStatus::Draft->value,
+                OrderStatus::Completed->value,
+                OrderStatus::Cancelled->value,
+            ])
             ->cashierVisible();
     }
 

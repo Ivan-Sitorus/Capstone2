@@ -172,6 +172,10 @@ class MenuListingAvailabilityTest extends TestCase
         $rejected = 0;
 
         for ($i = 0; $i < 20; $i++) {
+            // Sesi berbeda per percobaan agar tiap draft dihitung sebagai
+            // reservasi terpisah (bukan penggantian draft sesi yang sama).
+            $this->flushSession();
+
             $response = $this->postJson(
                 route('customer.order.store'),
                 $this->qrPayload($table, $menu)

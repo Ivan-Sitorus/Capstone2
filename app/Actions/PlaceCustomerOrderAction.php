@@ -8,6 +8,7 @@ use App\Models\CafeTable;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\Orders\DraftOrderReaper;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\AggregateStockValidator;
 use App\Services\Stock\ExpiredReservationReleaser;
@@ -21,7 +22,12 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Use case: membuat pesanan QR pelanggan dan menahan stok selama TTL reservasi.
+ * Use case: membuat draft pesanan QR pelanggan dan menahan stok selama TTL.
+ *
+ * Draft belum menjadi pesanan yang dikonfirmasi: status tetap Draft dan
+ * payment_method null sampai pelanggan menekan Konfirmasi Pembayaran. Draft
+ * sebelumnya milik sesi yang sama diganti agar tidak ada pesanan/reservasi
+ * ganda.
  *
  * Transaction: yes (order, item, reservasi stok, dan sesi pelanggan).
  * Side effects: orders, order_items, stock_reservations, customer session.
@@ -34,13 +40,15 @@ class PlaceCustomerOrderAction
         protected OrderLineBuilder $lineBuilder,
         protected AggregateStockValidator $aggregateStock,
         protected ExpiredReservationReleaser $expiredReservations,
+        protected DraftOrderReaper $draftReaper,
     ) {}
 
     public function handle(Request $request): JsonResponse
     {
-        // No scheduler on Vercel Hobby/Android: clear expired holds before
-        // this order competes for availability. Throttled and idempotent.
+        // No scheduler on Vercel Hobby/Android: clear expired holds and stale
+        // drafts before this order competes for availability. Idempotent.
         $this->expiredReservations->releaseOpportunistically();
+        $this->draftReaper->reapOpportunistically();
 
         // Keranjang mobile mengirim `customer_phone`, pemanggil lain memakai
         // `phone`; terima keduanya agar nomor benar-benar tersimpan dan bisa
@@ -94,8 +102,30 @@ class PlaceCustomerOrderAction
 
         CustomerSession::bindTable($table);
 
-        return DB::transaction(function () use ($request, $table) {
+        $removedDraftIds = [];
+
+        $order = DB::transaction(function () use ($request, $table, &$removedDraftIds) {
+            $removedDraftIds = [];
             $hasDiscountAccess = (bool) $request->input('has_discount_access', false);
+
+            // Ganti draft sebelumnya milik sesi ini: lepas hold-nya lewat
+            // service reservasi lalu hapus order draft di transaksi yang sama.
+            // Non-draft tidak pernah disentuh dan rollback memulihkan draft
+            // lama bila pesanan baru gagal disimpan.
+            $rememberedIds = CustomerSession::rememberedOrderIds();
+
+            if ($rememberedIds !== []) {
+                $previousDrafts = Order::query()
+                    ->whereIn('id', $rememberedIds)
+                    ->where('status', OrderStatus::Draft->value)
+                    ->get();
+
+                foreach ($previousDrafts as $draft) {
+                    $this->stockReservations->releaseForOrder($draft, 'replaced');
+                    $draft->delete();
+                    $removedDraftIds[] = (int) $draft->getKey();
+                }
+            }
 
             $order = Order::create([
                 'customer_name' => $request->customer_name,
@@ -103,7 +133,7 @@ class PlaceCustomerOrderAction
                 'table_id' => $table->id,
                 'cashier_id' => null,
                 'order_type' => 'qr',
-                'status' => OrderStatus::Pending->value,
+                'status' => OrderStatus::Draft->value,
                 'total_amount' => 0,
             ]);
 
@@ -147,23 +177,29 @@ class PlaceCustomerOrderAction
 
             $order->update(['total_amount' => $lines['total']]);
 
-            // Ikat identitas pelanggan anonim ke sesi browser ini agar
-            // permintaan riwayat/pembayaran/status berikutnya dapat diotorisasi
-            // terhadapnya, bukan terhadap identitas dari klien.
-            CustomerSession::bind($order->customer_name, $order->phone);
-            CustomerSession::rememberOrder($order);
-
-            return response()->json([
-                // `id` hanya untuk key/join internal. Semua URL wajib memakai
-                // `public_id`; `order_id` dipertahankan sebagai alias route-safe
-                // agar klien lama yang langsung mengarahkan ke halaman pembayaran
-                // tidak lagi menghasilkan 404.
-                'id' => $order->id,
-                'public_id' => $order->public_id,
-                'order_id' => $order->public_id,
-                'order_code' => $order->order_code,
-                'total_amount' => $order->total_amount,
-            ], 201);
+            return $order;
         }, 3);
+
+        foreach ($removedDraftIds as $removedDraftId) {
+            CustomerSession::forgetOrder($removedDraftId);
+        }
+
+        // Ikat identitas pelanggan anonim ke sesi browser ini agar
+        // permintaan riwayat/pembayaran/status berikutnya dapat diotorisasi
+        // terhadapnya, bukan terhadap identitas dari klien.
+        CustomerSession::bind($order->customer_name, $order->phone);
+        CustomerSession::rememberOrder($order);
+
+        return response()->json([
+            // `id` hanya untuk key/join internal. Semua URL wajib memakai
+            // `public_id`; `order_id` dipertahankan sebagai alias route-safe
+            // agar klien lama yang langsung mengarahkan ke halaman pembayaran
+            // tidak lagi menghasilkan 404.
+            'id' => $order->id,
+            'public_id' => $order->public_id,
+            'order_id' => $order->public_id,
+            'order_code' => $order->order_code,
+            'total_amount' => $order->total_amount,
+        ], 201);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\OrderStatus;
 use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\Order;
@@ -43,8 +44,12 @@ class DashboardStatsWidget extends StatsOverviewWidget
         // Penjualan & Transaksi memakai filter rentang
         $fromDate = $this->rangeFrom();
         $untilDate = Carbon::parse($this->rangeUntil())->endOfDay();
-        $totalRange = (float) Order::whereBetween('created_at', [$fromDate, $untilDate])->sum('total_amount');
-        $countRange = Order::whereBetween('created_at', [$fromDate, $untilDate])->count();
+        $totalRange = (float) Order::whereBetween('created_at', [$fromDate, $untilDate])
+            ->where('status', '!=', OrderStatus::Draft->value)
+            ->sum('total_amount');
+        $countRange = Order::whereBetween('created_at', [$fromDate, $untilDate])
+            ->where('status', '!=', OrderStatus::Draft->value)
+            ->count();
 
         $stokMenipis = Ingredient::query()
             ->select('id', 'name', 'low_stock_threshold')

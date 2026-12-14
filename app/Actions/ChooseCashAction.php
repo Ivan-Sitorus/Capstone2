@@ -9,28 +9,58 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Use case: memilih pembayaran tunai untuk pesanan pending.
+ * Use case: mengonfirmasi pesanan draft dengan pembayaran tunai.
+ *
+ * Transisi draft -> pending dan pemilihan metode terjadi dalam satu
+ * conditional update: dua konfirmasi bersamaan hanya menghasilkan satu
+ * pemenang, yang kalah mendapat 409.
  *
  * Transaction: yes (update order di dalam retryOnCodeCollision).
- * Side effects: orders (payment_method, order_code).
+ * Side effects: orders (status, payment_method, order_code).
  * Caller: CustomerPaymentController.
  */
 class ChooseCashAction
 {
     public function handle(Order $order): JsonResponse
     {
-        if ($order->status !== OrderStatus::Pending) {
-            return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
+        if ($order->status !== OrderStatus::Draft) {
+            return $this->invalidStatus();
         }
-        Order::retryOnCodeCollision(function () use ($order) {
-            DB::transaction(function () use ($order) {
-                $order->update([
-                    'payment_method' => PaymentMethod::Cash->value,
-                    'order_code' => Order::generateCode(),
-                ]);
+
+        $orderCode = null;
+        $confirmed = false;
+
+        Order::retryOnCodeCollision(function () use ($order, &$orderCode, &$confirmed): void {
+            $confirmed = false;
+
+            DB::transaction(function () use ($order, &$orderCode, &$confirmed): void {
+                $code = Order::generateCode();
+
+                $affected = Order::query()
+                    ->whereKey($order->getKey())
+                    ->where('status', OrderStatus::Draft->value)
+                    ->update([
+                        'status' => OrderStatus::Pending->value,
+                        'payment_method' => PaymentMethod::Cash->value,
+                        'order_code' => $code,
+                    ]);
+
+                if ($affected === 1) {
+                    $orderCode = $code;
+                    $confirmed = true;
+                }
             });
         });
 
-        return response()->json(['message' => 'ok', 'order_code' => $order->fresh()->order_code]);
+        if (! $confirmed) {
+            return $this->invalidStatus();
+        }
+
+        return response()->json(['message' => 'ok', 'order_code' => $orderCode]);
+    }
+
+    private function invalidStatus(): JsonResponse
+    {
+        return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
     }
 }

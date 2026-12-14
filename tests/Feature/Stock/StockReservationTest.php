@@ -252,9 +252,14 @@ class StockReservationTest extends TestCase
 
         $this->assertSame(2, $this->availability($menu));
 
+        // Simulasi pelanggan lain: sesi berbeda tidak mengganti draft pertama.
+        $this->flushSession();
+
         $this->postJson(route('customer.order.store'), $this->qrPayload($table, $menu, 3))
             ->assertStatus(422)
             ->assertJson(['message' => 'Stok habis']);
+
+        $this->flushSession();
 
         $this->postJson(route('customer.order.store'), $this->qrPayload($table, $menu, 2))
             ->assertCreated();
@@ -382,7 +387,11 @@ class StockReservationTest extends TestCase
 
         // SQLite serialises writers, so the loop models the same contention a
         // concurrent burst produces: every attempt must re-read held stock.
+        // Each iteration is a separate customer session so a draft is not
+        // replaced by the duplicate-checkout rule.
         for ($i = 0; $i < 20; $i++) {
+            $this->flushSession();
+
             $response = $this->postJson(
                 route('customer.order.store'),
                 $this->qrPayload($table, $menu, 1)

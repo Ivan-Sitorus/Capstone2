@@ -13,6 +13,7 @@ import CustomerLayout from '@/Layouts/CustomerLayout';
 import { readCustomerSession } from '@/features/customer/lib/customerSession';
 import { extractApiErrorMessage } from '@/features/customer/lib/validationErrors';
 import {
+    Badge,
     BodyText,
     Button,
     Card,
@@ -105,7 +106,11 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
                             <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
                         </IconButton>
                     }
-                />
+                >
+                    <Badge tone="neutral" dot>
+                        Belum dikonfirmasi
+                    </Badge>
+                </PageHeader>
 
                 <div className="payment-page__body">
                     <section className="payment-section">
@@ -178,6 +183,9 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
                     <Button size="lg" block onClick={handleSubmit} disabled={!selected || loading}>
                         {loading ? 'Memproses...' : 'Konfirmasi Pembayaran'}
                     </Button>
+                    <Subtitle as="p" style={{ marginTop: 'var(--space-2)', marginBottom: 0, textAlign: 'center' }}>
+                        Pesanan baru dibuat setelah Anda menekan Konfirmasi Pembayaran.
+                    </Subtitle>
                 </div>
             </div>
 

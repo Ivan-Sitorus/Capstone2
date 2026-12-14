@@ -74,6 +74,7 @@ class ViewCashierHistory extends Page implements HasTable
             ->query(
                 Order::with('cafeTable')
                     ->where('cashier_id', $session->user_id)
+                    ->where('status', '!=', OrderStatus::Draft->value)
                     ->whereBetween('created_at', [$session->started_at, $endedAt])
                     ->latest()
             )

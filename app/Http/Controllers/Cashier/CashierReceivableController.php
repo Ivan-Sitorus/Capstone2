@@ -36,7 +36,7 @@ class CashierReceivableController extends Controller
 
         $query = Order::query()
             ->where('payment_method', PaymentMethod::PayLater->value)
-            ->where('status', '!=', OrderStatus::Cancelled->value)
+            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Draft->value])
             ->with([
                 'cashier:id,name',
                 'items.menu:id,name',

@@ -91,7 +91,11 @@ class CafeTableTable
                     ->modalHeading(fn (CafeTable $record) => 'Hapus Meja '.$record->table_number)
                     ->before(function (DeleteAction $action, CafeTable $record) {
                         $activeOrders = $record->orders()
-                            ->whereNotIn('status', [OrderStatus::Completed->value, OrderStatus::Cancelled->value])
+                            ->whereNotIn('status', [
+                                OrderStatus::Draft->value,
+                                OrderStatus::Completed->value,
+                                OrderStatus::Cancelled->value,
+                            ])
                             ->count();
 
                         if ($activeOrders > 0) {

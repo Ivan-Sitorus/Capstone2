@@ -10,6 +10,7 @@ use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\InventoryService;
+use App\Services\Orders\DraftOrderReaper;
 use App\Services\Orders\OrderLineBuilder;
 use App\Services\Stock\AggregateStockValidator;
 use App\Services\Stock\ExpiredReservationReleaser;
@@ -31,13 +32,15 @@ class PlaceCashierOrderAction
         protected OrderLineBuilder $lineBuilder,
         protected AggregateStockValidator $aggregateStock,
         protected ExpiredReservationReleaser $expiredReservations,
+        protected DraftOrderReaper $draftReaper,
     ) {}
 
     public function handle(StoreOrderRequest $request): array
     {
-        // No scheduler on Vercel Hobby/Android: clear expired holds before
-        // this sale reads availability. Throttled and idempotent.
+        // No scheduler on Vercel Hobby/Android: clear expired holds and stale
+        // drafts before this sale reads availability. Idempotent.
         $this->expiredReservations->releaseOpportunistically();
+        $this->draftReaper->reapOpportunistically();
 
         $orderModel = null;
 

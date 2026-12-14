@@ -10,6 +10,7 @@ trait HasOrderStatusBadge
     public static function getStatusColor(string $state): string
     {
         return match (OrderStatus::tryFrom($state)) {
+            OrderStatus::Draft => 'gray',
             OrderStatus::Pending => 'warning',
             OrderStatus::Processing => 'info',
             OrderStatus::Completed => 'success',

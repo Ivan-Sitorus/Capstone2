@@ -127,7 +127,7 @@ class PenjualanChartWidget extends LineChartWidget
             ->selectRaw(BusinessTime::localDate('created_at').' as day, sum(total_amount) as total')
             ->where('created_at', '>=', $start->format('Y-m-d H:i:s'))
             ->where('created_at', '<', $end->format('Y-m-d H:i:s'))
-            ->where('status', '!=', OrderStatus::Cancelled->value)
+            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Draft->value])
             ->groupBy('day')
             ->get()
             ->each(function ($row) use (&$days) {

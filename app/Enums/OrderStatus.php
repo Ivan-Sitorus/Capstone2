@@ -4,6 +4,7 @@ namespace App\Enums;
 
 enum OrderStatus: string
 {
+    case Draft = 'draft';
     case Pending = 'pending';
     case Processing = 'processing';
     case Completed = 'completed';
@@ -13,6 +14,7 @@ enum OrderStatus: string
     public function label(): string
     {
         return match ($this) {
+            self::Draft => 'Belum Dikonfirmasi',
             self::Pending => 'Pending',
             self::Processing => 'Diproses',
             self::Completed => 'Selesai',
@@ -24,6 +26,7 @@ enum OrderStatus: string
     public function color(): string
     {
         return match ($this) {
+            self::Draft => 'gray',
             self::Pending => 'warning',
             self::Processing => 'info',
             self::Completed => 'success',

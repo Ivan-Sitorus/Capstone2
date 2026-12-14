@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Support\StorageUrl;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
@@ -21,7 +22,10 @@ class CustomerPaymentController extends Controller
 {
     public function showChoose(Order $order): Response
     {
-        if ($order->status !== OrderStatus::Pending) {
+        // Draft adalah state halaman ini (pelanggan belum mengonfirmasi).
+        // Pending tetap diterima agar tautan lama/refresh setelah konfirmasi
+        // tidak berubah menjadi 404; aksi konfirmasi sendiri hanya untuk Draft.
+        if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Pending], true)) {
             return Inertia::location('/pelanggan/riwayat');
         }
 
@@ -52,8 +56,12 @@ class CustomerPaymentController extends Controller
         return app(ChooseQrisAction::class)->handle($order);
     }
 
-    public function showQrisUpload(Order $order): Response
+    public function showQrisUpload(Order $order): Response|RedirectResponse
     {
+        if ($order->status === OrderStatus::Draft) {
+            return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
+        }
+
         if (in_array($order->status, [OrderStatus::Processing, OrderStatus::Completed])) {
             return Inertia::render('Customer/Payment/QrisStatus', ['order' => $this->orderData($order)]);
         }
@@ -76,8 +84,12 @@ class CustomerPaymentController extends Controller
         return app(UploadQrisProofAction::class)->handle($request, $order);
     }
 
-    public function showQrisStatus(Order $order): Response
+    public function showQrisStatus(Order $order): Response|RedirectResponse
     {
+        if ($order->status === OrderStatus::Draft) {
+            return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
+        }
+
         return Inertia::render('Customer/Payment/QrisStatus', ['order' => $this->orderData($order)]);
     }
 

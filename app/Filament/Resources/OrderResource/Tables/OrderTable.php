@@ -51,14 +51,17 @@ class OrderTable
                     ->dateTime('d M Y, H:i:s')
                     ->sortable(),
             ])
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['items.menu', 'cashier']))
+            ->modifyQueryUsing(fn (Builder $query) => $query
+                ->with(['items.menu', 'cashier'])
+                ->where('status', '!=', OrderStatus::Draft->value))
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options([
-                        OrderStatus::Pending->value => 'Pending',
-                        OrderStatus::Processing->value => 'Diproses',
-                        OrderStatus::Completed->value => 'Selesai',
+                        OrderStatus::Draft->value => OrderStatus::Draft->label(),
+                        OrderStatus::Pending->value => OrderStatus::Pending->label(),
+                        OrderStatus::Processing->value => OrderStatus::Processing->label(),
+                        OrderStatus::Completed->value => OrderStatus::Completed->label(),
                     ]),
                 SelectFilter::make('payment_method')
                     ->label('Metode Bayar')

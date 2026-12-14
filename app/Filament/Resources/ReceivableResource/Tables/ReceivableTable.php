@@ -28,6 +28,7 @@ class ReceivableTable
                     $q->where('payment_method', PaymentMethod::PayLater->value)
                         ->orWhere('status', OrderStatus::Unpaid->value);
                 })
+                ->where('status', '!=', OrderStatus::Draft->value)
                 ->with('cashier', 'orderPayments')
             )
             ->searchPlaceholder('Cari ID pesanan')

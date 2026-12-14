@@ -19,7 +19,7 @@ final class QrisInitCoverageTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_pending_customer_order_selects_qris_and_receives_cached_settings(): void
+    public function test_draft_customer_order_selects_qris_and_receives_cached_settings(): void
     {
         Cache::flush();
         Setting::set('qris_image', 'qris/test.png');
@@ -27,8 +27,8 @@ final class QrisInitCoverageTest extends TestCase
 
         $order = Order::factory()->create([
             'phone' => '081200000001',
-            'status' => 'pending',
-            'payment_method' => 'cash',
+            'status' => 'draft',
+            'payment_method' => null,
             'total_amount' => 42000,
             'cashier_id' => null,
         ]);
@@ -42,10 +42,11 @@ final class QrisInitCoverageTest extends TestCase
             ->assertJsonPath('qris_image', asset('storage/qris/test.png'));
 
         self::assertSame('qris', $order->fresh()->payment_method->value);
+        self::assertSame('pending', $order->fresh()->status->value);
         self::assertTrue(Cache::has('qris_settings'));
     }
 
-    public function test_non_pending_order_is_rejected_without_changing_payment_method(): void
+    public function test_non_draft_order_is_rejected_without_changing_payment_method(): void
     {
         $order = Order::factory()->create([
             'phone' => '081200000001',
@@ -60,5 +61,6 @@ final class QrisInitCoverageTest extends TestCase
             ->assertJsonPath('message', 'Status pesanan tidak valid.');
 
         self::assertSame('cash', $order->fresh()->payment_method->value);
+        self::assertSame('processing', $order->fresh()->status->value);
     }
 }

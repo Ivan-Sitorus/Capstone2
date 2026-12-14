@@ -64,6 +64,8 @@ class OrderStateMachineTest extends TestCase
         $machine = $this->machine();
 
         $allowed = [
+            [OrderStatus::Draft, OrderStatus::Pending],
+            [OrderStatus::Draft, OrderStatus::Cancelled],
             [OrderStatus::Pending, OrderStatus::Processing],
             [OrderStatus::Pending, OrderStatus::Cancelled],
             [OrderStatus::Processing, OrderStatus::Completed],
@@ -77,20 +79,33 @@ class OrderStateMachineTest extends TestCase
         }
 
         $blocked = [
+            [OrderStatus::Draft, OrderStatus::Processing],
+            [OrderStatus::Draft, OrderStatus::Completed],
+            [OrderStatus::Draft, OrderStatus::Unpaid],
+            [OrderStatus::Draft, OrderStatus::Draft],
+            [OrderStatus::Pending, OrderStatus::Draft],
             [OrderStatus::Pending, OrderStatus::Completed],
             [OrderStatus::Pending, OrderStatus::Pending],
+            [OrderStatus::Processing, OrderStatus::Draft],
             [OrderStatus::Processing, OrderStatus::Pending],
             [OrderStatus::Processing, OrderStatus::Processing],
+            [OrderStatus::Completed, OrderStatus::Draft],
             [OrderStatus::Completed, OrderStatus::Processing],
             [OrderStatus::Completed, OrderStatus::Cancelled],
+            [OrderStatus::Cancelled, OrderStatus::Draft],
             [OrderStatus::Cancelled, OrderStatus::Processing],
             [OrderStatus::Cancelled, OrderStatus::Completed],
+            [OrderStatus::Unpaid, OrderStatus::Draft],
         ];
 
         foreach ($blocked as [$from, $to]) {
             $this->assertFalse($machine->canTransition($from, $to), "{$from->value} -> {$to->value} should be blocked");
         }
 
+        $this->assertSame(
+            [OrderStatus::Pending, OrderStatus::Cancelled],
+            $machine->allowedTransitions(OrderStatus::Draft),
+        );
         $this->assertSame(
             [OrderStatus::Processing, OrderStatus::Cancelled],
             $machine->allowedTransitions(OrderStatus::Pending),

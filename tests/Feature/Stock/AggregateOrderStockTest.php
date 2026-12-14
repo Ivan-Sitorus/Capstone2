@@ -139,6 +139,10 @@ class AggregateOrderStockTest extends TestCase
         $accepted = 0;
 
         for ($i = 0; $i < 20; $i++) {
+            // Tiap percobaan adalah sesi pelanggan berbeda supaya draft lama
+            // tidak diganti oleh aturan duplicate checkout.
+            $this->flushSession();
+
             $menu = $i % 2 === 0 ? $latte : $cappuccino;
             $response = $this->postJson(
                 route('customer.order.store'),
