@@ -32,6 +32,24 @@ class QrTableTest extends TestCase
         $this->assertCount(25, array_unique($codes));
     }
 
+    public function test_create_retries_when_generated_short_code_collides(): void
+    {
+        CafeTable::create([
+            'table_number' => 1,
+            'short_code' => 'AAAAAAAA',
+        ]);
+
+        RetryableCafeTable::$generatedCodes = ['AAAAAAAA', 'BBBBBBBB'];
+
+        $table = RetryableCafeTable::create(['table_number' => 2]);
+
+        $this->assertSame('BBBBBBBB', $table->short_code);
+        $this->assertDatabaseHas('cafe_tables', [
+            'table_number' => 2,
+            'short_code' => 'BBBBBBBB',
+        ]);
+    }
+
     public function test_qr_url_is_derived_from_short_code(): void
     {
         $table = CafeTable::create(['table_number' => 2]);
@@ -70,5 +88,16 @@ class QrTableTest extends TestCase
         $table = CafeTable::create(['table_number' => 4]);
 
         $this->get('/order?table='.$table->short_code)->assertNotFound();
+    }
+}
+
+class RetryableCafeTable extends CafeTable
+{
+    /** @var list<string> */
+    public static array $generatedCodes = [];
+
+    public static function generateShortCode(): string
+    {
+        return array_shift(self::$generatedCodes) ?? parent::generateShortCode();
     }
 }

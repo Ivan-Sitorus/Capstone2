@@ -644,9 +644,6 @@ class DemoCafeSeeder extends Seeder
         for ($n = 1; $n <= 10; $n++) {
             $table = CafeTable::create([
                 'table_number' => $n,
-                // Deterministic demo short code; the model generator would
-                // otherwise use random_int() and make the seed irreproducible.
-                'short_code' => sprintf('MEJA%04d', $n),
             ]);
             $this->tableIds[] = $table->id;
         }

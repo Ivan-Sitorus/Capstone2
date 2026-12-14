@@ -3,6 +3,7 @@
 namespace Tests\Feature\Seeding;
 
 use App\Models\User;
+use App\Support\ShortCode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -97,6 +98,41 @@ class SeedCorrectnessTest extends TestCase
         );
     }
 
+    public function test_demo_seeder_generates_random_table_short_codes(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh(['--seed' => true]);
+
+        $codes = DB::table('cafe_tables')->orderBy('id')->pluck('short_code')->all();
+
+        $this->assertCount(10, $codes, 'Seed demo harus membuat sepuluh meja.');
+
+        $pattern = '/^['.preg_quote(ShortCode::ALPHABET, '/').']{'.ShortCode::LENGTH.'}$/';
+
+        foreach ($codes as $code) {
+            $this->assertIsString($code);
+            $this->assertSame(ShortCode::LENGTH, strlen($code));
+            $this->assertMatchesRegularExpression($pattern, $code);
+            $this->assertDoesNotMatchRegularExpression(
+                '/^MEJA\d+$/',
+                $code,
+                'Short code seed tidak boleh berurutan seperti MEJA0001.',
+            );
+        }
+    }
+
+    public function test_two_seeded_tables_have_different_short_codes(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh(['--seed' => true]);
+
+        $codes = DB::table('cafe_tables')->orderBy('id')->pluck('short_code')->all();
+
+        $this->assertGreaterThanOrEqual(2, count($codes));
+        $this->assertNotSame($codes[0], $codes[1]);
+        $this->assertCount(count($codes), array_unique($codes), 'Semua short code meja hasil seed harus unik.');
+    }
+
     public function test_database_seeder_is_idempotent_and_reproducible(): void
     {
         $this->useTemporarySeedDatabase();
@@ -121,9 +157,9 @@ class SeedCorrectnessTest extends TestCase
             'Receipt token seed harus reproducible.',
         );
         $this->assertSame(
-            $shortCodesBefore,
-            DB::table('cafe_tables')->orderBy('id')->pluck('short_code')->all(),
-            'Short code meja seed harus reproducible.',
+            count($shortCodesBefore),
+            DB::table('cafe_tables')->count(),
+            'Jumlah meja seed harus tetap sama setelah seed ulang.',
         );
 
         $this->assertSame(4, DB::table('users')->count());
