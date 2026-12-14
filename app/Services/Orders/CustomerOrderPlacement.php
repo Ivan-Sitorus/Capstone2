@@ -47,18 +47,23 @@ final class CustomerOrderPlacement
      *     has_discount_access?: bool,
      *     items: array<int, array{menu_id: int|string, quantity: int|string}>
      * }  $data
+     * @param  bool  $bindSession  Bind the anonymous customer identity/table to
+     *                             the current Laravel web session. HTTP callers
+     *                             keep the default (true). CLI seeders pass false
+     *                             because there is no request session, while all
+     *                             order/stock use-case behaviour stays identical.
      *
      * @throws ValidationException
      * @throws MenuUnavailableException
      */
-    public function place(array $data): Order
+    public function place(array $data, bool $bindSession = true): Order
     {
         // No scheduler on Vercel Hobby/Android: clear expired holds and stale
         // drafts before this order competes for availability. Idempotent.
         $this->expiredReservations->releaseOpportunistically();
         $this->draftReaper->reapOpportunistically();
 
-        $table = CustomerSession::table();
+        $table = $bindSession ? CustomerSession::table() : null;
         $tableCode = $data['table_code'] ?? null;
 
         if (! $table && is_string($tableCode)) {
@@ -71,11 +76,13 @@ final class CustomerOrderPlacement
             ]);
         }
 
-        CustomerSession::bindTable($table);
+        if ($bindSession) {
+            CustomerSession::bindTable($table);
+        }
 
         $removedDraftIds = [];
 
-        $order = DB::transaction(function () use ($data, $table, &$removedDraftIds) {
+        $order = DB::transaction(function () use ($data, $table, $bindSession, &$removedDraftIds) {
             $removedDraftIds = [];
             $hasDiscountAccess = (bool) ($data['has_discount_access'] ?? false);
 
@@ -83,7 +90,7 @@ final class CustomerOrderPlacement
             // service reservasi lalu hapus order draft di transaksi yang sama.
             // Non-draft tidak pernah disentuh dan rollback memulihkan draft
             // lama bila pesanan baru gagal disimpan.
-            $rememberedIds = CustomerSession::rememberedOrderIds();
+            $rememberedIds = $bindSession ? CustomerSession::rememberedOrderIds() : [];
 
             if ($rememberedIds !== []) {
                 $previousDrafts = Order::query()
@@ -151,15 +158,17 @@ final class CustomerOrderPlacement
             return $order;
         }, 3);
 
-        foreach ($removedDraftIds as $removedDraftId) {
-            CustomerSession::forgetOrder($removedDraftId);
-        }
+        if ($bindSession) {
+            foreach ($removedDraftIds as $removedDraftId) {
+                CustomerSession::forgetOrder($removedDraftId);
+            }
 
-        // Ikat identitas pelanggan anonim ke sesi browser ini agar
-        // permintaan riwayat/pembayaran/status berikutnya dapat diotorisasi
-        // terhadapnya, bukan terhadap identitas dari klien.
-        CustomerSession::bind($order->customer_name, $order->phone);
-        CustomerSession::rememberOrder($order);
+            // Ikat identitas pelanggan anonim ke sesi browser ini agar
+            // permintaan riwayat/pembayaran/status berikutnya dapat diotorisasi
+            // terhadapnya, bukan terhadap identitas dari klien.
+            CustomerSession::bind($order->customer_name, $order->phone);
+            CustomerSession::rememberOrder($order);
+        }
 
         return $order;
     }
