@@ -1,4 +1,4 @@
-import { WHITE, ORANGE, GRAY_50, INK_DARK, GRAY_600, GRAY_200 } from '@/theme';
+import { WHITE, GRAY_50, INK_DARK, GRAY_600, GRAY_200, GRAY_900 } from '@/theme';
 
 interface ErrorAction {
     label: string;
@@ -17,8 +17,9 @@ interface ErrorPageProps {
  * Halaman error web yang datanya berasal dari App\Support\ErrorPage.
  *
  * Komponen ini sengaja tidak memakai CustomerLayout/CashierLayout agar tetap
- * mandiri dan tidak berbenturan dengan area layout lain. Seluruh aksi datang
- * dari server (status, title, description, actions).
+ * mandiri dan tidak berbenturan dengan area layout lain. Tampilan selalu
+ * netral; area pengguna hanya memengaruhi aksi dari server (status, title,
+ * description, actions).
  */
 export default function ErrorPage({
     status = 500,
@@ -42,9 +43,22 @@ export default function ErrorPage({
         >
             <p
                 style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: GRAY_600,
+                    margin: '0 0 24px',
+                }}
+            >
+                MinePOS
+            </p>
+
+            <p
+                style={{
                     fontSize: 72,
                     fontWeight: 700,
-                    color: ORANGE,
+                    color: GRAY_900,
                     margin: 0,
                     lineHeight: 1,
                 }}
@@ -83,14 +97,14 @@ export default function ErrorPage({
                 >
                     {actions.map((action) => (
                         <a
-                            key={action.href}
+                            key={`${action.label}:${action.href}`}
                             href={action.href}
                             style={{
                                 fontSize: 14,
                                 fontWeight: 600,
                                 color: action.primary ? WHITE : INK_DARK,
-                                background: action.primary ? ORANGE : WHITE,
-                                border: action.primary ? 'none' : `1px solid ${GRAY_200}`,
+                                background: action.primary ? GRAY_900 : WHITE,
+                                border: `1px solid ${action.primary ? GRAY_900 : GRAY_200}`,
                                 borderRadius: 8,
                                 padding: '10px 20px',
                                 textDecoration: 'none',
