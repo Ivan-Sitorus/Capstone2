@@ -183,18 +183,20 @@ test.describe('customer menu group label', () => {
   });
 });
 
-test.describe('customer cart bar badge', () => {
-  test('caps the shared nav badge at 9+', async ({ page }) => {
+test.describe('customer cart bar', () => {
+  test('omits the cart-bar count badge and caps the bottom-nav badge at 9+', async ({ page }) => {
     await seedMenuCustomer(page);
     await seedLargeCart(page);
     await page.setViewportSize({ width: 360, height: 900 });
     await page.goto('/pelanggan/menu', { waitUntil: 'networkidle' });
 
-    const badge = page.locator('.cart-bar .nav-count-badge');
-    await expect(badge).toBeVisible();
-    await expect(badge).toHaveText('9+');
-    await expect(badge).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('.cart-bar .nav-count-badge')).toHaveCount(0);
     await expect(page.locator('.cart-bar__count')).toHaveText('89 item di keranjang');
+
+    const navBadge = page.locator('.bottom-nav .nav-count-badge');
+    await expect(navBadge).toBeVisible();
+    await expect(navBadge).toHaveText('9+');
+    await expect(navBadge).toHaveAttribute('aria-hidden', 'true');
 
     await screenshot(page, 'menu-cart-bar-360');
   });

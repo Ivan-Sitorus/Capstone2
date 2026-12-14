@@ -616,6 +616,12 @@
     pointer-events: none;
 }
 
+@media (width >= 768px) {
+    .ds-toast-region {
+        bottom: calc(var(--safe-bottom) + var(--space-4));
+    }
+}
+
 .ds-toast {
     display: flex;
     align-items: flex-start;

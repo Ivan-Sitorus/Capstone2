@@ -11,7 +11,6 @@ import CustomerLayout from '@/Layouts/CustomerLayout';
 import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
 import CafeLogo from '@/Components/Common/CafeLogo';
 import SearchBox from '@/Components/Common/SearchBox';
-import NavCountBadge from '@/Components/Common/NavCountBadge';
 import useCart from '@/features/customer/hooks/useCart';
 import { CUSTOMER_SESSION_KEY, parseCustomerSession } from '@/features/customer/lib/customerSession';
 import { normalizeMaxItemQuantity, maxQuantityForMenu, menuAvailability } from '@/features/customer/lib/cartRules';
@@ -393,7 +392,6 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
                         <div className="cart-bar__summary">
                             <span className="cart-bar__icon">
                                 <ShoppingBag size={22} aria-hidden="true" />
-                                <NavCountBadge count={count} max={9} className="cart-bar__badge" />
                             </span>
                             <span className="cart-bar__text">
                                 <span className="cart-bar__count">{count} item di keranjang</span>

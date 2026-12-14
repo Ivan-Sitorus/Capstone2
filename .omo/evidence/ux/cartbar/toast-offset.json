@@ -1,0 +1,26 @@
+{
+  "360": {
+    "bottom": "80px",
+    "bottomNavHeight": "64px",
+    "safeBottom": "0px",
+    "space4": "16px"
+  },
+  "767": {
+    "bottom": "80px",
+    "bottomNavHeight": "64px",
+    "safeBottom": "0px",
+    "space4": "16px"
+  },
+  "768": {
+    "bottom": "16px",
+    "bottomNavHeight": "64px",
+    "safeBottom": "0px",
+    "space4": "16px"
+  },
+  "1024": {
+    "bottom": "16px",
+    "bottomNavHeight": "64px",
+    "safeBottom": "0px",
+    "space4": "16px"
+  }
+}

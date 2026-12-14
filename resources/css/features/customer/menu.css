@@ -341,12 +341,6 @@
     color: var(--text-inverse);
 }
 
-.cart-bar__badge {
-    position: absolute;
-    top: -20px;
-    right: 0;
-}
-
 .cart-bar__text {
     display: flex;
     flex-direction: column;

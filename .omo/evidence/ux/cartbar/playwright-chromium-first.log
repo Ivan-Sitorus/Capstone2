@@ -1,0 +1,491 @@
+
+Running 105 tests using 1 worker
+
+[css-budget] total non-Filament: 20320 B gzip (19.84 KB / 122880 B budget) from assets/app-CsSQHPep.css
+[css-budget] /kasir/login: 20320 B gzip (19.84 KB / 61440 B budget) [assets/app-CsSQHPep.css]
+[css-budget] /kasir/dashboard: 20320 B gzip (19.84 KB / 61440 B budget) [assets/app-CsSQHPep.css]
+[css-budget] /kasir/pesanan-baru: 20320 B gzip (19.84 KB / 61440 B budget) [assets/app-CsSQHPep.css]
+[css-budget] /pelanggan?meja=MEJA0001: 20320 B gzip (19.84 KB / 61440 B budget) [assets/app-CsSQHPep.css]
+[css-budget] /pelanggan/menu: 20320 B gzip (19.84 KB / 61440 B budget) [assets/app-CsSQHPep.css]
+[css-budget] /pelanggan/keranjang: 20320 B gzip (19.84 KB / 61440 B budget) [assets/app-CsSQHPep.css]
+[css-budget] /struk-pesanan/<token>: 20320 B gzip (19.84 KB / 61440 B budget) [assets/app-CsSQHPep.css]
+[css-budget] /admin/login: 0 B gzip (0.00 KB / 61440 B budget) [Filament theme excluded from non-Filament budget] [shared CSS only]
+[css-budget] Filament theme (excluded by plan §11.6): 71340 B gzip (69.67 KB) [assets/theme-lo9KE5NF.css]
+  ✓    1 [chromium] › tests\playwright\css-budget.spec.ts:134:5 › P8-12 CSS budget › non-Filament CSS stays within 120 KB gzip total and 60 KB gzip per route (84ms)
+  ✓    2 [chromium] › tests\playwright\customer-menu-ux.spec.ts:60:5 › customer menu search › shared search box and brand focus ring @360 (2.7s)
+  ✓    3 [chromium] › tests\playwright\customer-menu-ux.spec.ts:60:5 › customer menu search › shared search box and brand focus ring @768 (1.9s)
+  ✓    4 [chromium] › tests\playwright\customer-menu-ux.spec.ts:60:5 › customer menu search › shared search box and brand focus ring @1024 (1.9s)
+  ✓    5 [chromium] › tests\playwright\customer-menu-ux.spec.ts:60:5 › customer menu search › shared search box and brand focus ring @1366 (2.9s)
+  ✓    6 [chromium] › tests\playwright\customer-menu-ux.spec.ts:101:5 › customer category chips › toggle appears only when chips overflow @360 (1.8s)
+  ✓    7 [chromium] › tests\playwright\customer-menu-ux.spec.ts:101:5 › customer category chips › toggle appears only when chips overflow @768 (1.7s)
+  ✓    8 [chromium] › tests\playwright\customer-menu-ux.spec.ts:101:5 › customer category chips › toggle appears only when chips overflow @1024 (2.0s)
+  ✓    9 [chromium] › tests\playwright\customer-menu-ux.spec.ts:101:5 › customer category chips › toggle appears only when chips overflow @1366 (1.6s)
+  ✓   10 [chromium] › tests\playwright\customer-menu-ux.spec.ts:149:3 › customer category chips › toggle collapses when the row stops overflowing on resize (1.9s)
+  ✓   11 [chromium] › tests\playwright\customer-menu-ux.spec.ts:168:3 › customer menu group label › shows one count label per category, including Semua (1.6s)
+  ✓   12 [chromium] › tests\playwright\customer-menu-ux.spec.ts:187:3 › customer cart bar › omits the cart-bar count badge and caps the bottom-nav badge at 9+ (1.6s)
+  ✓   13 [chromium] › tests\playwright\customer-menu-ux.spec.ts:211:5 › customer page titles › history title uses the eyebrow style @360 (2.3s)
+  ✓   14 [chromium] › tests\playwright\customer-menu-ux.spec.ts:211:5 › customer page titles › history title uses the eyebrow style @768 (2.0s)
+  ✓   15 [chromium] › tests\playwright\customer-menu-ux.spec.ts:211:5 › customer page titles › history title uses the eyebrow style @1024 (2.6s)
+  ✓   16 [chromium] › tests\playwright\customer-menu-ux.spec.ts:211:5 › customer page titles › history title uses the eyebrow style @1366 (2.5s)
+  ✓   17 [chromium] › tests\playwright\customer-menu-ux.spec.ts:225:3 › customer page titles › cart title uses the eyebrow style at 360 (1.5s)
+  ✓   18 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › menu typography @360 (1.8s)
+  ✓   19 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › cart typography @360 (824ms)
+  ✓   20 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › history typography @360 (852ms)
+  ✓   21 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › about typography @360 (858ms)
+  ✓   22 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › menu typography @768 (1.5s)
+  ✓   23 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › cart redirects to menu @768 (953ms)
+  ✓   24 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › history typography @768 (818ms)
+  ✓   25 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › about typography @768 (906ms)
+  ✓   26 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › menu typography @1024 (1.6s)
+  ✓   27 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › cart redirects to menu @1024 (1.3s)
+  ✓   28 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › history typography @1024 (985ms)
+  ✓   29 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › about typography @1024 (1.0s)
+  ✓   30 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › menu typography @1366 (1.9s)
+  ✓   31 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › cart redirects to menu @1366 (1.4s)
+  ✓   32 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › history typography @1366 (999ms)
+  ✓   33 [chromium] › tests\playwright\customer-typography.spec.ts:39:7 › customer semantic typography › about typography @1366 (1.2s)
+  ✘   34 [chromium] › tests\playwright\e2e-critical.spec.ts:140:5 › critical cashier and admin flows on the vps profile › cashier logs in with valid credentials (349ms)
+  ✘   35 [chromium] › tests\playwright\e2e-critical.spec.ts:149:5 › critical cashier and admin flows on the vps profile › invalid cashier credentials show an error and stay on the login page (433ms)
+  ✘   36 [chromium] › tests\playwright\e2e-critical.spec.ts:162:5 › critical cashier and admin flows on the vps profile › cash order with 2 items appears in Pesanan Aktif (476ms)
+  ✘   37 [chromium] › tests\playwright\e2e-critical.spec.ts:189:5 › critical cashier and admin flows on the vps profile › QRIS proof is uploaded, accepted, and the order reaches processing/completed (274ms)
+  ✘   38 [chromium] › tests\playwright\e2e-critical.spec.ts:275:5 › critical cashier and admin flows on the vps profile › pay-later order accepts a partial payment and updates the remaining balance (425ms)
+  ✘   39 [chromium] › tests\playwright\e2e-critical.spec.ts:327:5 › critical cashier and admin flows on the vps profile › sales export downloads a real XLSX attachment (377ms)
+  ✘   40 [chromium] › tests\playwright\e2e-critical.spec.ts:366:5 › critical cashier and admin flows on the vps profile › datamining resource index renders with its table on the vps profile (378ms)
+  ✘   41 [chromium] › tests\playwright\e2e-critical.spec.ts:385:5 › critical cashier and admin flows on the vps profile › snapshot data mining page is absent on the vps profile (android-only) (388ms)
+  ✓   42 [chromium] › tests\playwright\password-toggle.spec.ts:10:5 › cashier login password toggle › reveals and hides the password without submitting or shifting the input (1.4s)
+  ✓   43 [chromium] › tests\playwright\qa-evidence.spec.ts:106:5 › customer evidence › customer menu @360 (4.7s)
+  ✓   44 [chromium] › tests\playwright\qa-evidence.spec.ts:119:5 › customer evidence › customer cart @360 (3.4s)
+  ✓   45 [chromium] › tests\playwright\qa-evidence.spec.ts:106:5 › customer evidence › customer menu @768 (6.2s)
+  ✓   46 [chromium] › tests\playwright\qa-evidence.spec.ts:119:5 › customer evidence › customer cart @768 (6.7s)
+  ✓   47 [chromium] › tests\playwright\qa-evidence.spec.ts:106:5 › customer evidence › customer menu @1024 (4.5s)
+  ✓   48 [chromium] › tests\playwright\qa-evidence.spec.ts:119:5 › customer evidence › customer cart @1024 (4.1s)
+  ✓   49 [chromium] › tests\playwright\qa-evidence.spec.ts:138:5 › cashier evidence › cashier login @360 (2.5s)
+  ✓   50 [chromium] › tests\playwright\qa-evidence.spec.ts:147:5 › cashier evidence › cashier dashboard @360 (4.0s)
+  ✓   51 [chromium] › tests\playwright\qa-evidence.spec.ts:138:5 › cashier evidence › cashier login @768 (2.3s)
+  ✓   52 [chromium] › tests\playwright\qa-evidence.spec.ts:147:5 › cashier evidence › cashier dashboard @768 (4.5s)
+  ✓   53 [chromium] › tests\playwright\qa-evidence.spec.ts:138:5 › cashier evidence › cashier login @1024 (2.7s)
+  ✓   54 [chromium] › tests\playwright\qa-evidence.spec.ts:147:5 › cashier evidence › cashier dashboard @1024 (3.6s)
+  ✓   55 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @360 (2.1s)
+  ✓   56 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @768 (2.9s)
+  ✓   57 [chromium] › tests\playwright\qa-evidence.spec.ts:161:5 › admin evidence › admin login @1024 (2.2s)
+  ✓   58 [chromium] › tests\playwright\receivables.spec.ts:32:5 › receivables › search icon is flex-centered inside the field (3.0s)
+  ✓   59 [chromium] › tests\playwright\receivables.spec.ts:59:5 › receivables › removes the payment-date filter and keeps explicit order-date labels (2.1s)
+  ✓   60 [chromium] › tests\playwright\receivables.spec.ts:68:5 › receivables › receivables table typography matches the order history table (2.7s)
+  ✓   61 [chromium] › tests\playwright\receivables.spec.ts:86:9 › receivables › mobile card list and stacked filters fit 360px (2.1s)
+  ✓   62 [chromium] › tests\playwright\receivables.spec.ts:86:9 › receivables › mobile card list and stacked filters fit 390px (1.8s)
+  ✓   63 [chromium] › tests\playwright\smoke.spec.ts:35:3 › cashier › login page renders the credential form (765ms)
+  ✓   64 [chromium] › tests\playwright\smoke.spec.ts:45:5 › cashier › login form fits a 360px viewport (583ms)
+  ✓   65 [chromium] › tests\playwright\smoke.spec.ts:45:5 › cashier › login form fits a 768px viewport (660ms)
+  ✓   66 [chromium] › tests\playwright\smoke.spec.ts:62:3 › customer › identity entry point renders the QR scan state (768ms)
+  ✓   67 [chromium] › tests\playwright\smoke.spec.ts:68:3 › customer › menu page renders the catalogue shell (928ms)
+  ✓   68 [chromium] › tests\playwright\smoke.spec.ts:76:3 › customer › menu uses self-hosted Inter without external font requests (1.5s)
+  ✓   69 [chromium] › tests\playwright\smoke.spec.ts:99:3 › admin › Filament login page renders (735ms)
+  ✓   70 [chromium] › tests\playwright\typescript-cutover.spec.ts:86:5 › TypeScript cutover › login page resolves Pages/Auth/Login.tsx (976ms)
+  ✓   71 [chromium] › tests\playwright\typescript-cutover.spec.ts:99:5 › TypeScript cutover › cashier area resolves Pages/Cashier/*.tsx (3.7s)
+  ✓   72 [chromium] › tests\playwright\typescript-cutover.spec.ts:124:5 › TypeScript cutover › customer menu resolves Pages/Customer/Menu/Index.tsx (1.1s)
+  ✓   73 [chromium] › tests\playwright\typescript-cutover.spec.ts:147:5 › TypeScript cutover › public receipt resolves Pages/Receipt/Show.tsx (948ms)
+  ✓   74 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-login @360px (3.2s)
+  ✓   75 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-login @768px (3.9s)
+  ✓   76 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-login @1024px (4.2s)
+  ✓   77 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-login @1440px (3.3s)
+  ✓   78 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-dashboard @360px (3.7s)
+  ✓   79 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-dashboard @768px (4.8s)
+  ✓   80 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-dashboard @1024px (11.3s)
+  ✓   81 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-dashboard @1440px (5.0s)
+  ✓   82 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-create-order @360px (5.2s)
+  ✓   83 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-create-order @768px (4.8s)
+  ✓   84 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-create-order @1024px (6.6s)
+  ✓   85 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › kasir-create-order @1440px (11.2s)
+  ✓   86 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-identity @360px (3.7s)
+  ✓   87 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-identity @768px (3.5s)
+  ✓   88 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-identity @1024px (3.8s)
+  ✓   89 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-identity @1440px (4.6s)
+  ✓   90 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-menu @360px (11.6s)
+  ✓   91 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-menu @768px (4.2s)
+  ✓   92 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-menu @1024px (4.4s)
+  ✓   93 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-menu @1440px (4.7s)
+  ✓   94 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-cart @360px (3.3s)
+  ✓   95 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-cart @768px (4.4s)
+  ✓   96 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-cart @1024px (5.0s)
+  ✓   97 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › customer-cart @1440px (4.9s)
+  ✘   98 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @360px (3.1s)
+  ✘   99 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @768px (3.3s)
+  ✘  100 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @1024px (10.3s)
+  ✓  101 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @1440px (10.6s)
+  ✓  102 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › admin-login @360px (2.8s)
+  ✓  103 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › admin-login @768px (3.8s)
+  ✓  104 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › admin-login @1024px (2.9s)
+  ✓  105 [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › admin-login @1440px (3.1s)
+
+
+  1) [chromium] › tests\playwright\e2e-critical.spec.ts:140:5 › critical cashier and admin flows on the vps profile › cashier logs in with valid credentials 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/kasir/login
+    Call log:
+      - navigating to "http://127.0.0.1:8010/kasir/login", waiting until "domcontentloaded"
+
+
+      44 |
+      45 | async function loginCashier(page: Page): Promise<void> {
+    > 46 |     await page.goto(appUrl('/kasir/login'), { waitUntil: 'domcontentloaded' });
+         |                ^
+      47 |     await page.locator('#email').fill(CASHIER_EMAIL);
+      48 |     await page.locator('#password').fill(CASHIER_PASSWORD);
+      49 |     await page.getByRole('button', { name: /^masuk$/i }).click();
+        at loginCashier (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:46:16)
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:141:15
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-09f49-s-in-with-valid-credentials-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-09f49-s-in-with-valid-credentials-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-09f49-s-in-with-valid-credentials-chromium\error-context.md
+
+  2) [chromium] › tests\playwright\e2e-critical.spec.ts:149:5 › critical cashier and admin flows on the vps profile › invalid cashier credentials show an error and stay on the login page 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/kasir/login
+    Call log:
+      - navigating to "http://127.0.0.1:8010/kasir/login", waiting until "domcontentloaded"
+
+
+      148 |
+      149 |     test('invalid cashier credentials show an error and stay on the login page', async ({ page }) => {
+    > 150 |         await page.goto(appUrl('/kasir/login'), { waitUntil: 'domcontentloaded' });
+          |                    ^
+      151 |         await page.locator('#email').fill(CASHIER_EMAIL);
+      152 |         await page.locator('#password').fill(`definitely-wrong-${RUN_ID}`);
+      153 |         await page.getByRole('button', { name: /^masuk$/i }).click();
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:150:20
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-85b4c--and-stay-on-the-login-page-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-85b4c--and-stay-on-the-login-page-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-85b4c--and-stay-on-the-login-page-chromium\error-context.md
+
+  3) [chromium] › tests\playwright\e2e-critical.spec.ts:162:5 › critical cashier and admin flows on the vps profile › cash order with 2 items appears in Pesanan Aktif 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/kasir/login
+    Call log:
+      - navigating to "http://127.0.0.1:8010/kasir/login", waiting until "domcontentloaded"
+
+
+      44 |
+      45 | async function loginCashier(page: Page): Promise<void> {
+    > 46 |     await page.goto(appUrl('/kasir/login'), { waitUntil: 'domcontentloaded' });
+         |                ^
+      47 |     await page.locator('#email').fill(CASHIER_EMAIL);
+      48 |     await page.locator('#password').fill(CASHIER_PASSWORD);
+      49 |     await page.getByRole('button', { name: /^masuk$/i }).click();
+        at loginCashier (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:46:16)
+        at createCashierOrder (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:108:11)
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:164:33
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-ae588-ms-appears-in-Pesanan-Aktif-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-ae588-ms-appears-in-Pesanan-Aktif-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-ae588-ms-appears-in-Pesanan-Aktif-chromium\error-context.md
+
+  4) [chromium] › tests\playwright\e2e-critical.spec.ts:189:5 › critical cashier and admin flows on the vps profile › QRIS proof is uploaded, accepted, and the order reaches processing/completed 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/pelanggan?meja=MEJA0001
+    Call log:
+      - navigating to "http://127.0.0.1:8010/pelanggan?meja=MEJA0001", waiting until "domcontentloaded"
+
+
+      193 |
+      194 |         // Customer: bind identity to a seeded table and submit an order.
+    > 195 |         await customerPage.goto(appUrl(`/pelanggan?meja=${TABLE_CODE}`), { waitUntil: 'domcontentloaded' });
+          |                            ^
+      196 |         await expect(customerPage.getByRole('heading', { name: /^Meja \d+$/ })).toBeVisible();
+      197 |         await customerPage.locator('input[placeholder="Masukkan nama lengkap"]').fill(customerName);
+      198 |         await customerPage.locator('input[placeholder="0812 3456 7890"]').fill('081234567890');
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:195:28
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-587b2-eaches-processing-completed-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-587b2-eaches-processing-completed-chromium\error-context.md
+
+  5) [chromium] › tests\playwright\e2e-critical.spec.ts:275:5 › critical cashier and admin flows on the vps profile › pay-later order accepts a partial payment and updates the remaining balance 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/kasir/login
+    Call log:
+      - navigating to "http://127.0.0.1:8010/kasir/login", waiting until "domcontentloaded"
+
+
+      44 |
+      45 | async function loginCashier(page: Page): Promise<void> {
+    > 46 |     await page.goto(appUrl('/kasir/login'), { waitUntil: 'domcontentloaded' });
+         |                ^
+      47 |     await page.locator('#email').fill(CASHIER_EMAIL);
+      48 |     await page.locator('#password').fill(CASHIER_PASSWORD);
+      49 |     await page.getByRole('button', { name: /^masuk$/i }).click();
+        at loginCashier (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:46:16)
+        at createCashierOrder (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:108:11)
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:277:15
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-1ca59-dates-the-remaining-balance-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-1ca59-dates-the-remaining-balance-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-1ca59-dates-the-remaining-balance-chromium\error-context.md
+
+  6) [chromium] › tests\playwright\e2e-critical.spec.ts:327:5 › critical cashier and admin flows on the vps profile › sales export downloads a real XLSX attachment 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/admin/login
+    Call log:
+      - navigating to "http://127.0.0.1:8010/admin/login", waiting until "domcontentloaded"
+
+
+      52 |
+      53 | async function loginAdmin(page: Page): Promise<void> {
+    > 54 |     await page.goto(appUrl('/admin/login'), { waitUntil: 'domcontentloaded' });
+         |                ^
+      55 |     await page.locator('input[type="email"]').fill(ADMIN_EMAIL);
+      56 |     await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
+      57 |     await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+        at loginAdmin (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:54:16)
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:328:15
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-e6625-oads-a-real-XLSX-attachment-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-e6625-oads-a-real-XLSX-attachment-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-e6625-oads-a-real-XLSX-attachment-chromium\error-context.md
+
+  7) [chromium] › tests\playwright\e2e-critical.spec.ts:366:5 › critical cashier and admin flows on the vps profile › datamining resource index renders with its table on the vps profile 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/admin/login
+    Call log:
+      - navigating to "http://127.0.0.1:8010/admin/login", waiting until "domcontentloaded"
+
+
+      52 |
+      53 | async function loginAdmin(page: Page): Promise<void> {
+    > 54 |     await page.goto(appUrl('/admin/login'), { waitUntil: 'domcontentloaded' });
+         |                ^
+      55 |     await page.locator('input[type="email"]').fill(ADMIN_EMAIL);
+      56 |     await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
+      57 |     await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+        at loginAdmin (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:54:16)
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:367:15
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-d4d35-ts-table-on-the-vps-profile-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-d4d35-ts-table-on-the-vps-profile-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-d4d35-ts-table-on-the-vps-profile-chromium\error-context.md
+
+  8) [chromium] › tests\playwright\e2e-critical.spec.ts:385:5 › critical cashier and admin flows on the vps profile › snapshot data mining page is absent on the vps profile (android-only) 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8010/admin/login
+    Call log:
+      - navigating to "http://127.0.0.1:8010/admin/login", waiting until "domcontentloaded"
+
+
+      52 |
+      53 | async function loginAdmin(page: Page): Promise<void> {
+    > 54 |     await page.goto(appUrl('/admin/login'), { waitUntil: 'domcontentloaded' });
+         |                ^
+      55 |     await page.locator('input[type="email"]').fill(ADMIN_EMAIL);
+      56 |     await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
+      57 |     await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+        at loginAdmin (C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:54:16)
+        at C:\dev\apps\Capstone2\tests\playwright\e2e-critical.spec.ts:386:15
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-d0971-e-vps-profile-android-only--chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\e2e-critical-critical-cash-d0971-e-vps-profile-android-only--chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\e2e-critical-critical-cash-d0971-e-vps-profile-android-only--chromium\error-context.md
+
+  9) [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @360px 
+
+    Error: expect(page).toHaveScreenshot(expected) failed
+
+      12610 pixels (ratio 0.04 of all image pixels) are different.
+
+      Snapshot: public-receipt-360.png
+
+    Call log:
+      - Expect "toHaveScreenshot(public-receipt-360.png)" with timeout 5000ms
+        - verifying given screenshot expectation
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - 12610 pixels (ratio 0.04 of all image pixels) are different.
+      - waiting 100ms before taking screenshot
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - captured a stable screenshot
+      - 12610 pixels (ratio 0.04 of all image pixels) are different.
+
+
+      523 |                 });
+      524 |
+    > 525 |                 await expect(page).toHaveScreenshot(snapshotName);
+          |                                    ^
+      526 |
+      527 |                 const axeResults = await axeScan(page);
+      528 |                 const critical = summarizeAxeViolations(
+        at C:\dev\apps\Capstone2\tests\playwright\visual.spec.ts:525:36
+
+    attachment #1: public-receipt-360 (image/png) ──────────────────────────────────────────────────
+    Expected: tests\playwright\__screenshots__\chromium\visual.spec.ts\public-receipt-360.png
+    Received: tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-360px-chromium\public-receipt-360-actual.png
+    Diff:     tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-360px-chromium\public-receipt-360-diff.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-360px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-360px-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-360px-chromium\error-context.md
+
+  10) [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @768px 
+
+    Error: expect(page).toHaveScreenshot(expected) failed
+
+      12332 pixels (ratio 0.02 of all image pixels) are different.
+
+      Snapshot: public-receipt-768.png
+
+    Call log:
+      - Expect "toHaveScreenshot(public-receipt-768.png)" with timeout 5000ms
+        - verifying given screenshot expectation
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - 12332 pixels (ratio 0.02 of all image pixels) are different.
+      - waiting 100ms before taking screenshot
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - captured a stable screenshot
+      - 12332 pixels (ratio 0.02 of all image pixels) are different.
+
+
+      523 |                 });
+      524 |
+    > 525 |                 await expect(page).toHaveScreenshot(snapshotName);
+          |                                    ^
+      526 |
+      527 |                 const axeResults = await axeScan(page);
+      528 |                 const critical = summarizeAxeViolations(
+        at C:\dev\apps\Capstone2\tests\playwright\visual.spec.ts:525:36
+
+    attachment #1: public-receipt-768 (image/png) ──────────────────────────────────────────────────
+    Expected: tests\playwright\__screenshots__\chromium\visual.spec.ts\public-receipt-768.png
+    Received: tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-768px-chromium\public-receipt-768-actual.png
+    Diff:     tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-768px-chromium\public-receipt-768-diff.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-768px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-768px-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-768px-chromium\error-context.md
+
+  11) [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @1024px 
+
+    Error: expect(page).toHaveScreenshot(expected) failed
+
+    Timeout: 5000ms
+      Timeout 5000ms exceeded.
+
+      Snapshot: public-receipt-1024.png
+
+    Call log:
+      - Expect "toHaveScreenshot(public-receipt-1024.png)" with timeout 5000ms
+        - verifying given screenshot expectation
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - 12313 pixels (ratio 0.02 of all image pixels) are different.
+      - waiting 100ms before taking screenshot
+      - Timeout 5000ms exceeded.
+
+
+      523 |                 });
+      524 |
+    > 525 |                 await expect(page).toHaveScreenshot(snapshotName);
+          |                                    ^
+      526 |
+      527 |                 const axeResults = await axeScan(page);
+      528 |                 const critical = summarizeAxeViolations(
+        at C:\dev\apps\Capstone2\tests\playwright\visual.spec.ts:525:36
+
+    attachment #1: public-receipt-1024 (image/png) ─────────────────────────────────────────────────
+    Expected: tests\playwright\__screenshots__\chromium\visual.spec.ts\public-receipt-1024.png
+    Received: tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-1024px-chromium\public-receipt-1024-actual.png
+    Diff:     tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-1024px-chromium\public-receipt-1024-diff.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-1024px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+    tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-1024px-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: tests\playwright\report\results\visual-P8-12-visual-regression-public-receipt-1024px-chromium\error-context.md
+
+  11 failed
+    [chromium] › tests\playwright\e2e-critical.spec.ts:140:5 › critical cashier and admin flows on the vps profile › cashier logs in with valid credentials 
+    [chromium] › tests\playwright\e2e-critical.spec.ts:149:5 › critical cashier and admin flows on the vps profile › invalid cashier credentials show an error and stay on the login page 
+    [chromium] › tests\playwright\e2e-critical.spec.ts:162:5 › critical cashier and admin flows on the vps profile › cash order with 2 items appears in Pesanan Aktif 
+    [chromium] › tests\playwright\e2e-critical.spec.ts:189:5 › critical cashier and admin flows on the vps profile › QRIS proof is uploaded, accepted, and the order reaches processing/completed 
+    [chromium] › tests\playwright\e2e-critical.spec.ts:275:5 › critical cashier and admin flows on the vps profile › pay-later order accepts a partial payment and updates the remaining balance 
+    [chromium] › tests\playwright\e2e-critical.spec.ts:327:5 › critical cashier and admin flows on the vps profile › sales export downloads a real XLSX attachment 
+    [chromium] › tests\playwright\e2e-critical.spec.ts:366:5 › critical cashier and admin flows on the vps profile › datamining resource index renders with its table on the vps profile 
+    [chromium] › tests\playwright\e2e-critical.spec.ts:385:5 › critical cashier and admin flows on the vps profile › snapshot data mining page is absent on the vps profile (android-only) 
+    [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @360px 
+    [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @768px 
+    [chromium] › tests\playwright\visual.spec.ts:463:13 › P8-12 visual regression › public-receipt @1024px 
+  94 passed (5.4m)
