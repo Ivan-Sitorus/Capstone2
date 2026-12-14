@@ -2,46 +2,33 @@
 
 namespace App\Actions;
 
-use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\Setting;
+use App\Services\Orders\OrderPaymentChoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Use case: mengonfirmasi pesanan draft dengan pembayaran QRIS dan
- * mengembalikan gambar QR dari setting.
+ * HTTP adapter untuk konfirmasi draft dengan pembayaran QRIS.
  *
- * Transisi draft -> pending dan pemilihan metode terjadi dalam satu
- * conditional update sehingga dua konfirmasi bersamaan tidak bisa sama-sama
- * berhasil.
+ * Transisi draft -> pending ada di OrderPaymentChoice; action hanya memuat
+ * pengaturan QRIS dan memetakan hasil ke response JSON yang sama.
  *
- * Transaction: no (satu conditional update order).
- * Side effects: orders (status, payment_method); cache `qris_settings`.
  * Caller: CustomerPaymentController.
  */
 class ChooseQrisAction
 {
+    public function __construct(
+        protected OrderPaymentChoice $choice,
+    ) {}
+
     public function handle(Order $order): JsonResponse
     {
-        if ($order->status !== OrderStatus::Draft) {
+        $confirmed = $this->choice->chooseQris($order);
+
+        if ($confirmed === null) {
             return $this->invalidStatus();
         }
-
-        $affected = Order::query()
-            ->whereKey($order->getKey())
-            ->where('status', OrderStatus::Draft->value)
-            ->update([
-                'status' => OrderStatus::Pending->value,
-                'payment_method' => PaymentMethod::Qris->value,
-            ]);
-
-        if ($affected !== 1) {
-            return $this->invalidStatus();
-        }
-
-        $order->refresh();
 
         [$qrisImage, $qrisName] = Cache::remember('qris_settings', 600, fn () => [
             asset('storage/'.(Setting::get('qris_image') ?? '')),
@@ -51,7 +38,7 @@ class ChooseQrisAction
         return response()->json([
             'qris_image' => $qrisImage,
             'qris_name' => $qrisName,
-            'total_amount' => $order->total_amount,
+            'total_amount' => $confirmed->total_amount,
         ]);
     }
 

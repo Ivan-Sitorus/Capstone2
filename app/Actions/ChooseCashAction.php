@@ -2,57 +2,29 @@
 
 namespace App\Actions;
 
-use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Models\Order;
+use App\Services\Orders\OrderPaymentChoice;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Use case: mengonfirmasi pesanan draft dengan pembayaran tunai.
+ * HTTP adapter untuk konfirmasi draft dengan pembayaran tunai.
  *
- * Transisi draft -> pending dan pemilihan metode terjadi dalam satu
- * conditional update: dua konfirmasi bersamaan hanya menghasilkan satu
- * pemenang, yang kalah mendapat 409.
+ * Transisi draft -> pending dan pemilihan kode order ada di
+ * OrderPaymentChoice; action hanya memetakan hasil ke response JSON yang sama.
  *
- * Transaction: yes (update order di dalam retryOnCodeCollision).
- * Side effects: orders (status, payment_method, order_code).
  * Caller: CustomerPaymentController.
  */
 class ChooseCashAction
 {
+    public function __construct(
+        protected OrderPaymentChoice $choice,
+    ) {}
+
     public function handle(Order $order): JsonResponse
     {
-        if ($order->status !== OrderStatus::Draft) {
-            return $this->invalidStatus();
-        }
+        $orderCode = $this->choice->chooseCash($order);
 
-        $orderCode = null;
-        $confirmed = false;
-
-        Order::retryOnCodeCollision(function () use ($order, &$orderCode, &$confirmed): void {
-            $confirmed = false;
-
-            DB::transaction(function () use ($order, &$orderCode, &$confirmed): void {
-                $code = Order::generateCode();
-
-                $affected = Order::query()
-                    ->whereKey($order->getKey())
-                    ->where('status', OrderStatus::Draft->value)
-                    ->update([
-                        'status' => OrderStatus::Pending->value,
-                        'payment_method' => PaymentMethod::Cash->value,
-                        'order_code' => $code,
-                    ]);
-
-                if ($affected === 1) {
-                    $orderCode = $code;
-                    $confirmed = true;
-                }
-            });
-        });
-
-        if (! $confirmed) {
+        if ($orderCode === null) {
             return $this->invalidStatus();
         }
 
