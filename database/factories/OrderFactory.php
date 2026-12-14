@@ -7,14 +7,11 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 
 class OrderFactory extends Factory
 {
-    private static int $orderSequence = 1;
-
     public function definition(): array
     {
         $paymentMethod = fake()->randomElement(['cash', 'qris', 'pay_later']);
 
         return [
-            'order_code' => 'ORD-'.now()->format('Ymd').'-'.str_pad(self::$orderSequence++, 4, '0', STR_PAD_LEFT),
             'customer_name' => fake()->name(),
             'phone' => fake()->optional(0.7)->phoneNumber(),
             'table_id' => null,

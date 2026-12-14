@@ -12,8 +12,10 @@ use RuntimeException;
  * Production install path for `vps`/`vercel`: settings plus one owner/admin.
  *
  * The password must come from an environment variable or secret store. There
- * is deliberately no fallback password. Re-running is idempotent because the
- * owner is keyed by email and an unchanged password is not re-hashed.
+ * is deliberately no fallback password. Re-running is non-clobbering: an
+ * existing owner keeps its name/role/status, settings are only filled when
+ * missing or empty, and the password is only updated when an explicitly
+ * configured value changed.
  */
 class ProductionSeeder extends Seeder
 {
@@ -55,24 +57,30 @@ class ProductionSeeder extends Seeder
 
         $this->call(SettingSeeder::class);
 
-        $owner ??= new User(['email' => $email]);
-        $owner->name = $name;
-        $owner->role = 'admin';
-        $owner->status = 'active';
-        $owner->must_change_password = false;
-
-        if ($password !== null
-            && ($existingHash === null || $existingHash === '' || ! Hash::check($password, $existingHash))) {
+        if ($owner === null) {
+            $owner = new User(['email' => $email]);
+            $owner->name = $name;
+            $owner->role = 'admin';
+            $owner->status = 'active';
+            $owner->must_change_password = false;
             $owner->password = $password;
-        }
 
-        if ($owner->exists && ! $owner->isDirty()) {
-            $this->command?->info("Production owner already present: {$email}");
+            $owner->save();
+            $this->command?->info("Production owner ready: {$email}");
 
             return;
         }
 
-        $owner->save();
-        $this->command?->info("Production owner ready: {$email}");
+        // Existing owner: never reset name/role/status/must_change_password.
+        if ($password !== null
+            && ($existingHash === null || $existingHash === '' || ! Hash::check($password, $existingHash))) {
+            $owner->password = $password;
+            $owner->save();
+            $this->command?->info("Production owner password updated: {$email}");
+
+            return;
+        }
+
+        $this->command?->info("Production owner already present: {$email}");
     }
 }

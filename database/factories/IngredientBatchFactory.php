@@ -18,9 +18,11 @@ class IngredientBatchFactory extends Factory
         return [
             'ingredient_id' => Ingredient::factory(),
             'quantity' => $quantity,
+            'initial_quantity' => static fn (array $attributes) => $attributes['quantity'] ?? $quantity,
             'expiry_date' => fake()->optional(0.7)->dateTimeBetween('+1 week', '+6 months'),
             'received_at' => fake()->dateTimeBetween('-1 month', 'now'),
             'total_cost' => fake()->numberBetween(50000, 5000000),
+            'payment_status' => 'unpaid',
         ];
     }
 }
