@@ -187,13 +187,20 @@ class AggregateOrderStockTest extends TestCase
         $order = Order::query()->latest('id')->firstOrFail();
         $this->postJson(route('customer.payment.cash', $order))->assertOk();
 
+        $cashier = User::factory()->create(['role' => 'cashier']);
+
+        // Customer confirmation lands in submitted; the cashier accepts it
+        // into pending before it can be processed.
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.update-status', $order), ['status' => 'pending'])
+            ->assertOk();
+
         // Simulate a physical loss after the hold was created: the reservation
         // no longer matches reality, so confirmation must re-check the batches.
         IngredientBatch::query()
             ->where('ingredient_id', $ingredient->id)
             ->update(['quantity' => 1]);
 
-        $cashier = User::factory()->create(['role' => 'cashier']);
         $response = $this->actingAs($cashier)
             ->patchJson(route('kasir.order.confirm-cash', $order));
 

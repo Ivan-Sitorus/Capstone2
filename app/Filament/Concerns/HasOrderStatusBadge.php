@@ -11,6 +11,7 @@ trait HasOrderStatusBadge
     {
         return match (OrderStatus::tryFrom($state)) {
             OrderStatus::Draft => 'gray',
+            OrderStatus::Submitted => 'warning',
             OrderStatus::Pending => 'warning',
             OrderStatus::Processing => 'info',
             OrderStatus::Completed => 'success',

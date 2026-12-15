@@ -137,7 +137,7 @@ class OrderUseCaseServicesTest extends TestCase
         $this->assertIsString($orderCode);
 
         $fresh = $order->fresh();
-        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
         $this->assertSame(PaymentMethod::Cash, $fresh->payment_method);
         $this->assertSame($orderCode, $fresh->order_code);
 
@@ -152,7 +152,7 @@ class OrderUseCaseServicesTest extends TestCase
         $confirmed = $choice->chooseQris($order);
 
         $this->assertInstanceOf(Order::class, $confirmed);
-        $this->assertSame(OrderStatus::Pending, $confirmed->status);
+        $this->assertSame(OrderStatus::Submitted, $confirmed->status);
         $this->assertSame(PaymentMethod::Qris, $confirmed->payment_method);
         $this->assertNull($choice->chooseQris($confirmed));
     }

@@ -64,8 +64,10 @@ class OrderStateMachineTest extends TestCase
         $machine = $this->machine();
 
         $allowed = [
-            [OrderStatus::Draft, OrderStatus::Pending],
+            [OrderStatus::Draft, OrderStatus::Submitted],
             [OrderStatus::Draft, OrderStatus::Cancelled],
+            [OrderStatus::Submitted, OrderStatus::Pending],
+            [OrderStatus::Submitted, OrderStatus::Cancelled],
             [OrderStatus::Pending, OrderStatus::Processing],
             [OrderStatus::Pending, OrderStatus::Cancelled],
             [OrderStatus::Processing, OrderStatus::Completed],
@@ -79,11 +81,15 @@ class OrderStateMachineTest extends TestCase
         }
 
         $blocked = [
+            [OrderStatus::Draft, OrderStatus::Pending],
             [OrderStatus::Draft, OrderStatus::Processing],
             [OrderStatus::Draft, OrderStatus::Completed],
             [OrderStatus::Draft, OrderStatus::Unpaid],
             [OrderStatus::Draft, OrderStatus::Draft],
+            [OrderStatus::Submitted, OrderStatus::Processing],
+            [OrderStatus::Submitted, OrderStatus::Completed],
             [OrderStatus::Pending, OrderStatus::Draft],
+            [OrderStatus::Pending, OrderStatus::Submitted],
             [OrderStatus::Pending, OrderStatus::Completed],
             [OrderStatus::Pending, OrderStatus::Pending],
             [OrderStatus::Processing, OrderStatus::Draft],
@@ -103,14 +109,62 @@ class OrderStateMachineTest extends TestCase
         }
 
         $this->assertSame(
-            [OrderStatus::Pending, OrderStatus::Cancelled],
+            [OrderStatus::Submitted, OrderStatus::Cancelled],
             $machine->allowedTransitions(OrderStatus::Draft),
+        );
+        $this->assertSame(
+            [OrderStatus::Pending, OrderStatus::Cancelled],
+            $machine->allowedTransitions(OrderStatus::Submitted),
         );
         $this->assertSame(
             [OrderStatus::Processing, OrderStatus::Cancelled],
             $machine->allowedTransitions(OrderStatus::Pending),
         );
         $this->assertSame([], $machine->allowedTransitions(OrderStatus::Completed));
+    }
+
+    public function test_accept_submitted_moves_to_pending_and_records_cashier(): void
+    {
+        $cashier = $this->cashier();
+        $order = $this->makeOrder(['status' => OrderStatus::Submitted->value]);
+
+        $this->machine()->acceptSubmitted($order, $cashier->id);
+        $order->refresh();
+
+        $this->assertSame(OrderStatus::Pending, $order->status);
+        $this->assertSame($cashier->id, $order->cashier_id);
+        $this->assertNull($order->processed_at);
+    }
+
+    public function test_accept_submitted_rejects_a_lost_update_with_a_clear_exception(): void
+    {
+        $cashier = $this->cashier();
+        $order = $this->makeOrder(['status' => OrderStatus::Submitted->value]);
+        $stale = Order::findOrFail($order->id);
+
+        // Reaper/kasir lain lebih dulu membatalkan pesanan setelah model ini dibaca.
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => OrderStatus::Cancelled->value,
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->acceptSubmitted($stale, $cashier->id),
+            'Pesanan sudah diterima oleh kasir lain.',
+        );
+
+        $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
+    }
+
+    public function test_accept_submitted_requires_submitted_status(): void
+    {
+        $order = $this->makeOrder(['status' => OrderStatus::Pending->value]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->acceptSubmitted($order),
+            'Status pesanan tidak valid.',
+        );
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
     }
 
     public function test_start_processing_requires_pending_status(): void
@@ -442,13 +496,14 @@ class OrderStateMachineTest extends TestCase
         Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/old.png');
     }
 
-    public function test_qris_acceptance_with_proof_uses_the_shared_processing_sequence(): void
+    public function test_qris_acceptance_with_proof_moves_to_pending_and_can_then_be_processed(): void
     {
         Storage::fake(UploadQrisProofAction::DISK);
         Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
 
         $cashier = $this->cashier();
         $order = $this->makeOrder([
+            'status' => OrderStatus::Submitted->value,
             'payment_method' => PaymentMethod::Qris->value,
             'qris_status' => QrisStatus::ProofSubmitted->value,
             'payment_proof' => 'qris-proofs/proof.png',
@@ -457,17 +512,24 @@ class OrderStateMachineTest extends TestCase
         $this->machine()->acceptQris($order, $cashier->id);
         $order->refresh();
 
-        $this->assertSame(OrderStatus::Processing, $order->status);
+        $this->assertSame(OrderStatus::Pending, $order->status);
         $this->assertSame(QrisStatus::Accepted, $order->qris_status);
         $this->assertNull($order->payment_proof);
         $this->assertSame($cashier->id, $order->cashier_id);
-        $this->assertNotNull($order->processed_at);
+        $this->assertNull($order->processed_at);
         Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+
+        $this->machine()->startProcessing($order, null, $cashier->id);
+        $order->refresh();
+
+        $this->assertSame(OrderStatus::Processing, $order->status);
+        $this->assertNotNull($order->processed_at);
     }
 
-    public function test_qris_acceptance_without_proof_writes_the_audit_note(): void
+    public function test_qris_acceptance_without_proof_writes_the_audit_note_and_moves_to_pending(): void
     {
         $order = $this->makeOrder([
+            'status' => OrderStatus::Submitted->value,
             'payment_method' => PaymentMethod::Qris->value,
             'qris_status' => null,
             'payment_proof' => null,
@@ -476,7 +538,7 @@ class OrderStateMachineTest extends TestCase
         $this->machine()->acceptQris($order);
         $order->refresh();
 
-        $this->assertSame(OrderStatus::Processing, $order->status);
+        $this->assertSame(OrderStatus::Pending, $order->status);
         $this->assertSame(QrisStatus::Accepted, $order->qris_status);
         $this->assertSame('diterima tanpa bukti', $order->qris_note);
     }
@@ -497,19 +559,25 @@ class OrderStateMachineTest extends TestCase
             'Bukti QRIS tidak dalam status review.',
         );
 
-        $order = $this->makeOrder([
-            'payment_method' => PaymentMethod::Qris->value,
-            'qris_status' => QrisStatus::ProofSubmitted->value,
-            'payment_proof' => 'qris-proofs/proof.png',
-        ]);
+        foreach ([OrderStatus::Submitted, OrderStatus::Pending] as $status) {
+            Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
 
-        $machine->rejectQrisProof($order, 'Bukti buram.');
-        $order->refresh();
+            $order = $this->makeOrder([
+                'status' => $status->value,
+                'payment_method' => PaymentMethod::Qris->value,
+                'qris_status' => QrisStatus::ProofSubmitted->value,
+                'payment_proof' => 'qris-proofs/proof.png',
+            ]);
 
-        $this->assertSame(QrisStatus::Rejected, $order->qris_status);
-        $this->assertSame('Bukti buram.', $order->rejection_note);
-        $this->assertNull($order->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+            $machine->rejectQrisProof($order, 'Bukti buram.');
+            $order->refresh();
+
+            $this->assertSame($status, $order->status);
+            $this->assertSame(QrisStatus::Rejected, $order->qris_status);
+            $this->assertSame('Bukti buram.', $order->rejection_note);
+            $this->assertNull($order->payment_proof);
+            Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+        }
     }
 
     public function test_payment_status_projection_is_owned_by_the_state_machine(): void
@@ -582,6 +650,12 @@ class OrderStateMachineTest extends TestCase
         $qris->refresh();
         $this->assertSame(QrisStatus::Rejected, $qris->qris_status);
         Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+
+        $submitted = $this->makeOrder(['status' => OrderStatus::Submitted->value]);
+        $this->assertTransitionRetriesOnBusy(
+            fn () => $machine->acceptSubmitted($submitted, $cashier->id),
+        );
+        $this->assertSame(OrderStatus::Pending, $submitted->fresh()->status);
     }
 
     /**

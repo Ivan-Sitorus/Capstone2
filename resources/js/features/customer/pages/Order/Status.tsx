@@ -26,7 +26,8 @@ interface StatusPresentation {
 }
 
 const STATUS_CONFIG: Record<string, StatusPresentation> = {
-    pending: { icon: '⏳', label: 'Menunggu Pembayaran', tone: 'warning' },
+    submitted: { icon: '⏳', label: 'Menunggu Konfirmasi Kasir', tone: 'warning' },
+    pending: { icon: '✓', label: 'Pesanan Diterima Kasir', tone: 'info' },
     confirmed: { icon: '✓', label: 'Pesanan Dikonfirmasi', tone: 'success' },
     preparing: { icon: '👨‍🍳', label: 'Sedang Diproses', tone: 'info' },
     processing: { icon: '👨‍🍳', label: 'Sedang Diproses', tone: 'info' },

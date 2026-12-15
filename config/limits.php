@@ -71,6 +71,9 @@ return [
     // Hold yang dibuat pesanan QR sebelum dibayar/dikonfirmasi kasir.
     'stock_reservation_ttl_minutes' => (int) env('LIMIT_STOCK_RESERVATION_TTL_MINUTES', 30),
 
+    // Batas waktu kasir menerima pesanan submitted sebelum dibatalkan otomatis.
+    'customer_acceptance_ttl_minutes' => (int) env('LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES', 15),
+
     // Ambang "stok menipis" pada tabel menu admin, dalam porsi siap jual.
     // Sengaja terpisah dari `low_stock_threshold` bahan baku.
     'menu_low_stock_servings' => (int) env('LIMIT_MENU_LOW_STOCK_SERVINGS', 10),

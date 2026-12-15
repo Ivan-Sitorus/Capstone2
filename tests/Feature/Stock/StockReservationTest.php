@@ -355,6 +355,11 @@ class StockReservationTest extends TestCase
 
         $this->postJson(route('customer.payment.cash', $order))->assertOk();
 
+        // Submitted -> pending requires explicit cashier acceptance.
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.update-status', $order), ['status' => 'pending'])
+            ->assertOk();
+
         $this->actingAs($cashier)
             ->patchJson(route('kasir.order.confirm-cash', $order))
             ->assertOk();

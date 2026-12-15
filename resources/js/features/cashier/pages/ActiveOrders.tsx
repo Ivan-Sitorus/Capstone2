@@ -137,11 +137,14 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
         const publicId = qrisOrder.public_id;
         setProcessing(true);
 
-        // Optimistic: tutup modal + langsung tampilkan sebagai diproses
-        pendingStatusRef.current.set(orderId, 'processing');
+        // Optimistic: tutup modal + tampilkan sebagai pending (QRIS diterima
+        // kasir); proses ke dapur adalah langkah terpisah.
+        pendingStatusRef.current.set(orderId, 'pending');
         setLocalOrders((prev) =>
             prev.map((order) =>
-                order.id === orderId ? { ...order, status: 'processing', payment_proof_url: null } : order,
+                order.id === orderId
+                    ? { ...order, status: 'pending', qris_status: 'accepted', payment_proof_url: null }
+                    : order,
             ),
         );
         setQrisOrder(null);

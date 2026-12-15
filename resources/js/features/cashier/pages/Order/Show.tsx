@@ -33,8 +33,13 @@ export default function OrderShow({ order }: CashierOrderShowPageProps) {
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [rejectNote, setRejectNote] = useState('');
 
+    const isSubmittedCash = order.status === 'submitted' && order.payment_method === 'cash';
     const isCashPending = order.status === 'pending' && order.payment_method === 'cash';
-    const isQrisPending = order.status === 'pending' && order.payment_method === 'qris';
+    const isQrisAwaitingAcceptance =
+        order.payment_method === 'qris' &&
+        (order.status === 'submitted' || (order.status === 'pending' && order.qris_status !== 'accepted'));
+    const isQrisAcceptedPending =
+        order.status === 'pending' && order.payment_method === 'qris' && order.qris_status === 'accepted';
     const hasQrisProof = !!order.payment_proof_url;
     const canAdvance = order.status === 'processing';
 
@@ -69,6 +74,12 @@ export default function OrderShow({ order }: CashierOrderShowPageProps) {
 
     function handleAdvance() {
         void handleAction(route('kasir.order.update-status', { order: order.public_id }), { status: 'completed' });
+    }
+    function handleAcceptSubmitted() {
+        void handleAction(route('kasir.order.update-status', { order: order.public_id }), { status: 'pending' });
+    }
+    function handleStartProcessing() {
+        void handleAction(route('kasir.order.update-status', { order: order.public_id }), { status: 'processing' });
     }
     function handleConfirmCash() {
         void handleAction(route('kasir.order.confirm-cash', { order: order.public_id }));
@@ -114,9 +125,34 @@ export default function OrderShow({ order }: CashierOrderShowPageProps) {
                                 {processing ? 'Memproses...' : 'Tandai Selesai'}
                             </button>
                         )}
+                        {isQrisAcceptedPending && (
+                            <button
+                                type="button"
+                                onClick={handleStartProcessing}
+                                disabled={processing}
+                                className="cashier-btn"
+                                data-size="sm"
+                            >
+                                {processing ? 'Memproses...' : 'Proses Pesanan'}
+                            </button>
+                        )}
                         <OrderStatusText status={order.status} />
                     </div>
                 </div>
+
+                {/* ── Submitted Cash: accept before processing ── */}
+                {isSubmittedCash && (
+                    <div className="order-show__cash-row">
+                        <button
+                            type="button"
+                            onClick={handleAcceptSubmitted}
+                            disabled={processing}
+                            className="cashier-btn"
+                        >
+                            Terima
+                        </button>
+                    </div>
+                )}
 
                 {/* ── Cash Confirmation Button ── */}
                 {isCashPending && (
@@ -128,7 +164,7 @@ export default function OrderShow({ order }: CashierOrderShowPageProps) {
                 )}
 
                 {/* ── QRIS Proof Banner ── */}
-                {isQrisPending && (
+                {isQrisAwaitingAcceptance && (
                     <div className="order-show__qris-banner">
                         <div className="order-show__qris-text">
                             <span className="order-show__qris-title">

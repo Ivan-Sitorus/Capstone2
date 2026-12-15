@@ -79,7 +79,9 @@ class CashierOrderController extends Controller
 
     public function updateStatus(Request $request, Order $order): JsonResponse
     {
-        $validated = $request->validate(['status' => 'required|string|in:processing,completed']);
+        // `pending` hanya sah dari submitted (kasir menerima pesanan); peta
+        // transisi di OrderStateMachine yang menolak semua asal lain.
+        $validated = $request->validate(['status' => 'required|string|in:pending,processing,completed']);
 
         try {
             $this->orderProcessingService->transition(
@@ -162,7 +164,7 @@ class CashierOrderController extends Controller
         try {
             $this->orderProcessingService->acceptQris($order);
 
-            return response()->json(['message' => 'Pembayaran QRIS diterima. Pesanan diproses.']);
+            return response()->json(['message' => 'Pembayaran QRIS diterima. Pesanan menunggu diproses.']);
         } catch (InsufficientStockException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         } catch (OrderTransitionException $e) {

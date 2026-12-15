@@ -12,8 +12,10 @@ use Illuminate\Database\Eloquent\Builder;
  * Satu definisi pesanan aktif dan hitungannya untuk semua layar kasir.
  *
  * Aktif = belum selesai/dibatalkan dan terlihat oleh kasir (pesanan kasir
- * atau pesanan QR tunai/QRIS). Hitungan memakai satu query agregat, bukan
- * memuat koleksi pesanan.
+ * atau pesanan QR tunai/QRIS), termasuk submitted yang belum diterima kasir.
+ * Hitungan `pending` menggabungkan submitted + pending karena keduanya
+ * menunggu aksi kasir. Hitungan memakai satu query agregat, bukan memuat
+ * koleksi pesanan.
  *
  * Transaction: no (read-only).
  * Side effects: none (read-only).
@@ -41,7 +43,9 @@ final class ActiveOrderQuery
         $query = $this->applyFilters($this->query(), $filters);
 
         return match ($filters->status) {
-            'pending' => $query->where('status', OrderStatus::Pending->value),
+            // Tab `pending` mencakup submitted (belum diterima) + pending
+            // (sudah diterima, belum diproses): keduanya menunggu aksi kasir.
+            'pending' => $query->whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Pending->value]),
             'processing' => $query->where('status', OrderStatus::Processing->value),
             'unpaid' => $query
                 ->where('payment_method', PaymentMethod::PayLater->value)
@@ -81,10 +85,15 @@ final class ActiveOrderQuery
         $row = $this->applyFilters($this->query(), $filters ?? new ActiveOrderFilters)
             ->selectRaw(
                 'COUNT(*) AS aggregate_all, '
-                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS aggregate_pending, '
+                .'COALESCE(SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END), 0) AS aggregate_pending, '
                 .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS aggregate_processing, '
                 ."COALESCE(SUM(CASE WHEN payment_method = ? AND {$paidSubquery} < orders.total_amount THEN 1 ELSE 0 END), 0) AS aggregate_unpaid",
-                [OrderStatus::Pending->value, OrderStatus::Processing->value, PaymentMethod::PayLater->value],
+                [
+                    OrderStatus::Submitted->value,
+                    OrderStatus::Pending->value,
+                    OrderStatus::Processing->value,
+                    PaymentMethod::PayLater->value,
+                ],
             )
             ->first();
 

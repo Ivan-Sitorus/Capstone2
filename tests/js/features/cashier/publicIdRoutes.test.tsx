@@ -104,7 +104,7 @@ const activeRow: ActiveOrderRow = {
     id: 42,
     public_id: PUBLIC_ID,
     order_code: 'ORD-42',
-    status: 'pending',
+    status: 'submitted',
     payment_method: 'qris',
     customer_name: 'Budi',
     table_number: '1',
@@ -252,7 +252,7 @@ describe('cashier order route params', () => {
         const qris = render(
             <OrderShow
                 order={cashierOrder({
-                    status: 'pending',
+                    status: 'submitted',
                     payment_method: 'qris',
                     payment_proof_url: '/proofs/order.png',
                 })}
@@ -262,6 +262,28 @@ describe('cashier order route params', () => {
 
         expect(routeMock).toHaveBeenCalledWith('kasir.order.qris.accept', { order: PUBLIC_ID });
         qris.unmount();
+
+        const submittedCash = render(
+            <OrderShow order={cashierOrder({ status: 'submitted', payment_method: 'cash' })} />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Terima' }));
+
+        expect(routeMock).toHaveBeenCalledWith('kasir.order.update-status', { order: PUBLIC_ID });
+        submittedCash.unmount();
+
+        const qrisAccepted = render(
+            <OrderShow
+                order={cashierOrder({
+                    status: 'pending',
+                    payment_method: 'qris',
+                    qris_status: 'accepted',
+                })}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Proses Pesanan' }));
+
+        expect(routeMock).toHaveBeenCalledWith('kasir.order.update-status', { order: PUBLIC_ID });
+        qrisAccepted.unmount();
     });
 
     it('uses public_id when recording a receivable payment', () => {

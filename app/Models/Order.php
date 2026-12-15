@@ -220,20 +220,22 @@ class Order extends Model
     }
 
     /**
-     * Jumlah pesanan pending yang perlu perhatian kasir.
+     * Jumlah pesanan yang menunggu perhatian kasir: submitted (belum
+     * diterima) dan pending (sudah diterima, belum diproses).
      * Sumber kebenaran tunggal: dipakai badge sidebar dan endpoint hitung.
      */
     public static function cashierPendingCount(): int
     {
-        return static::where('status', OrderStatus::Pending)
+        return static::whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Pending->value])
             ->cashierVisible()
             ->count();
     }
 
     /**
      * Pesanan yang harus terlihat kasir: semua pesanan kasir ditambah pesanan
-     * QR tunai/QRIS (bukti QRIS opsional). Draft pelanggan yang belum
-     * dikonfirmasi tidak pernah terlihat kasir.
+     * QR tunai/QRIS (bukti QRIS opsional), termasuk submitted yang menunggu
+     * diterima kasir. Draft pelanggan yang belum dikonfirmasi tidak pernah
+     * terlihat kasir.
      */
     public function scopeCashierVisible(Builder $query): Builder
     {

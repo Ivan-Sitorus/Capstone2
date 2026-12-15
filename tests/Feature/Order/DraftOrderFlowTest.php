@@ -136,7 +136,7 @@ class DraftOrderFlowTest extends TestCase
         $this->assertSame(3, $this->availability($menu));
     }
 
-    public function test_choose_cash_confirms_draft_to_pending_and_assigns_code(): void
+    public function test_choose_cash_confirms_draft_to_submitted_and_assigns_code(): void
     {
         $order = $this->draftOrder();
 
@@ -146,13 +146,13 @@ class DraftOrderFlowTest extends TestCase
         $response->assertOk()->assertJsonPath('message', 'ok');
 
         $fresh = $order->fresh();
-        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
         $this->assertSame(PaymentMethod::Cash, $fresh->payment_method);
         $this->assertNotNull($fresh->order_code);
         $this->assertSame($fresh->order_code, $response->json('order_code'));
     }
 
-    public function test_choose_qris_confirms_draft_to_pending(): void
+    public function test_choose_qris_confirms_draft_to_submitted(): void
     {
         Cache::flush();
         $order = $this->draftOrder();
@@ -162,15 +162,17 @@ class DraftOrderFlowTest extends TestCase
             ->assertOk();
 
         $fresh = $order->fresh();
-        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
         $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
     }
 
     public function test_choose_actions_reject_non_draft_orders_with_409(): void
     {
         foreach ([
+            ['chooseCash', OrderStatus::Submitted],
             ['chooseCash', OrderStatus::Pending],
             ['chooseCash', OrderStatus::Processing],
+            ['chooseQris', OrderStatus::Submitted],
             ['chooseQris', OrderStatus::Pending],
             ['chooseQris', OrderStatus::Processing],
         ] as [$action, $status]) {
@@ -198,13 +200,13 @@ class DraftOrderFlowTest extends TestCase
         $first = app(ChooseCashAction::class)->handle($order);
         $this->assertSame(200, $first->getStatusCode());
 
-        // `$stale` was read as Draft before the first confirmation wrote Pending.
+        // `$stale` was read as Draft before the first confirmation wrote Submitted.
         $second = app(ChooseCashAction::class)->handle($stale);
         $this->assertSame(409, $second->getStatusCode());
         $this->assertSame('Status pesanan tidak valid.', $second->getData(true)['message']);
 
         $fresh = $order->fresh();
-        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
         $this->assertSame(PaymentMethod::Cash, $fresh->payment_method);
         $this->assertSame($first->getData(true)['order_code'], $fresh->order_code);
     }
@@ -277,6 +279,11 @@ class DraftOrderFlowTest extends TestCase
             'order_type' => 'qr',
             'payment_method' => PaymentMethod::Cash->value,
         ]);
+        $submitted = Order::factory()->create([
+            'order_type' => 'qr',
+            'status' => OrderStatus::Submitted->value,
+            'payment_method' => PaymentMethod::Cash->value,
+        ]);
         $pending = Order::factory()->create([
             'cashier_id' => $cashier->id,
             'order_type' => 'qr',
@@ -284,10 +291,14 @@ class DraftOrderFlowTest extends TestCase
             'payment_method' => PaymentMethod::Cash->value,
         ]);
 
-        $this->assertSame([$pending->id], Order::query()->cashierVisible()->pluck('id')->all());
-        $this->assertSame(1, Order::cashierPendingCount());
-        $this->assertSame([$pending->id], app(ActiveOrderQuery::class)->query()->pluck('id')->all());
-        $this->assertSame(1, app(DashboardService::class)->getActiveOrdersCount());
+        $visibleIds = Order::query()->cashierVisible()->orderBy('id')->pluck('id')->all();
+        $this->assertSame([$submitted->id, $pending->id], $visibleIds);
+        $this->assertSame(2, Order::cashierPendingCount());
+        $this->assertSame(
+            [$submitted->id, $pending->id],
+            app(ActiveOrderQuery::class)->query()->orderBy('id')->pluck('id')->all(),
+        );
+        $this->assertSame(2, app(DashboardService::class)->getActiveOrdersCount());
     }
 
     // ── Duplicate checkout ──────────────────────────────────────────────
@@ -565,8 +576,9 @@ class DraftOrderFlowTest extends TestCase
         $order = $this->draftOrder();
         $machine = app(OrderStateMachine::class);
 
-        $this->assertTrue($machine->canTransition(OrderStatus::Draft, OrderStatus::Pending));
+        $this->assertTrue($machine->canTransition(OrderStatus::Draft, OrderStatus::Submitted));
         $this->assertTrue($machine->canTransition(OrderStatus::Draft, OrderStatus::Cancelled));
+        $this->assertFalse($machine->canTransition(OrderStatus::Draft, OrderStatus::Pending));
         $this->assertFalse($machine->canTransition(OrderStatus::Draft, OrderStatus::Processing));
         $this->assertFalse($machine->canTransition(OrderStatus::Draft, OrderStatus::Completed));
 

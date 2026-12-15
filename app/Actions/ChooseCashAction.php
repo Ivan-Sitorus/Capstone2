@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 /**
  * HTTP adapter untuk konfirmasi draft dengan pembayaran tunai.
  *
- * Transisi draft -> pending dan pemilihan kode order ada di
+ * Transisi draft -> submitted dan pemilihan kode order ada di
  * OrderPaymentChoice; action hanya memetakan hasil ke response JSON yang sama.
  *
  * Caller: CustomerPaymentController.

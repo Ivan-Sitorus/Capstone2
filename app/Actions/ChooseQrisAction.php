@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 /**
  * HTTP adapter untuk konfirmasi draft dengan pembayaran QRIS.
  *
- * Transisi draft -> pending ada di OrderPaymentChoice; action hanya memuat
+ * Transisi draft -> submitted ada di OrderPaymentChoice; action hanya memuat
  * pengaturan QRIS dan memetakan hasil ke response JSON yang sama.
  *
  * Caller: CustomerPaymentController.

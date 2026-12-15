@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\Unit;
 use App\Models\Menu;
 use App\Services\Orders\DraftOrderReaper;
+use App\Services\Orders\SubmittedOrderReaper;
 use App\Services\UnitConversionService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ final class MenuStockService
         private readonly UnitConversionService $unitConversion = new UnitConversionService,
         private readonly ExpiredReservationReleaser $expiredReservations = new ExpiredReservationReleaser,
         private readonly DraftOrderReaper $draftReaper = new DraftOrderReaper,
+        private readonly SubmittedOrderReaper $submittedReaper = new SubmittedOrderReaper,
     ) {}
 
     /**
@@ -214,6 +216,7 @@ final class MenuStockService
         // must keep the reservation ledger current when no scheduler runs.
         $this->expiredReservations->releaseOpportunistically();
         $this->draftReaper->reapOpportunistically();
+        $this->submittedReaper->reapOpportunistically();
 
         $decorated = $categories->map(function ($category) {
             $copy = clone $category;

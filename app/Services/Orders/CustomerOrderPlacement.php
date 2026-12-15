@@ -37,6 +37,7 @@ final class CustomerOrderPlacement
         protected AggregateStockValidator $aggregateStock,
         protected ExpiredReservationReleaser $expiredReservations,
         protected DraftOrderReaper $draftReaper,
+        protected SubmittedOrderReaper $submittedReaper,
     ) {}
 
     /**
@@ -62,6 +63,7 @@ final class CustomerOrderPlacement
         // drafts before this order competes for availability. Idempotent.
         $this->expiredReservations->releaseOpportunistically();
         $this->draftReaper->reapOpportunistically();
+        $this->submittedReaper->reapOpportunistically();
 
         $table = $bindSession ? CustomerSession::table() : null;
         $tableCode = $data['table_code'] ?? null;

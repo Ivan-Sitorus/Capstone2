@@ -65,7 +65,10 @@ class OrderProcessingService
     }
 
     /**
-     * Transisi generik dari endpoint status kasir (processing/completed).
+     * Transisi generik dari endpoint status kasir (pending/processing/completed).
+     *
+     * `pending` hanya dapat dituju dari `submitted` dan berarti kasir menerima
+     * pesanan; `processing` tetap khusus pesanan pending.
      *
      * @throws OrderTransitionException
      */
@@ -74,6 +77,7 @@ class OrderProcessingService
         $this->stateMachine->assertTransition($order->status, $target);
 
         match ($target) {
+            OrderStatus::Pending => $this->stateMachine->acceptSubmitted($order, Auth::id()),
             OrderStatus::Processing => $this->stateMachine->startProcessing($order, null, Auth::id()),
             OrderStatus::Completed => $this->stateMachine->complete($order, Auth::id()),
             default => throw OrderTransitionException::invalidTransition(),

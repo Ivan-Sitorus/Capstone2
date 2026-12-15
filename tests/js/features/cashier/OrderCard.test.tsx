@@ -56,7 +56,7 @@ describe('OrderCard', () => {
         expect(screen.getByText('10.30 · 7 Des 2026')).toBeInTheDocument();
     });
 
-    it('opens the QRIS modal for a pending QRIS order and shows proof state', () => {
+    it('opens the QRIS modal for a legacy pending QRIS order awaiting acceptance and shows proof state', () => {
         const handlers = props(order());
         const { rerender } = render(<OrderCard {...handlers} />);
 
@@ -68,6 +68,55 @@ describe('OrderCard', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Lihat Bukti' }));
         expect(proofHandlers.onOpenQrisModal).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows Menunggu Kasir for submitted orders and accepts cash with Terima', () => {
+        const handlers = props(order({ status: 'submitted', payment_method: 'cash' }));
+
+        render(<OrderCard {...handlers} />);
+
+        expect(screen.getByText('Menunggu Kasir')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Terima QRIS' })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Terima' }));
+        expect(handlers.onMarkDone).toHaveBeenCalledWith(11, '01JORDERPUBLIC00000000011', 'pending');
+    });
+
+    it('opens the QRIS proof modal for submitted QRIS and hides it once pending is accepted', () => {
+        const submittedHandlers = props(order({ status: 'submitted', payment_method: 'qris' }));
+        const { rerender } = render(<OrderCard {...submittedHandlers} />);
+
+        expect(screen.getByText('Menunggu Kasir')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Terima QRIS' }));
+        expect(submittedHandlers.onOpenQrisModal).toHaveBeenCalledTimes(1);
+
+        rerender(
+            <OrderCard
+                {...props(
+                    order({
+                        status: 'submitted',
+                        payment_method: 'qris',
+                        payment_proof_url: '/proof.webp',
+                    }),
+                )}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'Lihat Bukti' })).toBeInTheDocument();
+
+        rerender(
+            <OrderCard
+                {...props(
+                    order({
+                        status: 'pending',
+                        payment_method: 'qris',
+                        qris_status: 'accepted',
+                        payment_proof_url: null,
+                    }),
+                )}
+            />,
+        );
+        expect(screen.queryByRole('button', { name: 'Lihat Bukti' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Terima QRIS' })).not.toBeInTheDocument();
     });
 
     it('omits the payment method chip for pay-later orders and flags unpaid', () => {

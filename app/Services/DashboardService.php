@@ -31,13 +31,15 @@ class DashboardService
             ->selectRaw('
                 SUM(CASE WHEN status = ? THEN total_amount ELSE 0 END) AS total_penjualan,
                 SUM(CASE WHEN status = ? THEN 1 ELSE 0 END)            AS jumlah_transaksi,
-                SUM(CASE WHEN status = ? AND payment_method = ? THEN 1 ELSE 0 END) AS cash_pending,
-                SUM(CASE WHEN status = ? AND payment_method = ? THEN 1 ELSE 0 END) AS qris_pending
+                SUM(CASE WHEN status IN (?, ?) AND payment_method = ? THEN 1 ELSE 0 END) AS cash_pending,
+                SUM(CASE WHEN status IN (?, ?) AND payment_method = ? THEN 1 ELSE 0 END) AS qris_pending
             ', [
                 OrderStatus::Completed->value,
                 OrderStatus::Completed->value,
+                OrderStatus::Submitted->value,
                 OrderStatus::Pending->value,
                 PaymentMethod::Cash->value,
+                OrderStatus::Submitted->value,
                 OrderStatus::Pending->value,
                 PaymentMethod::Qris->value,
             ])

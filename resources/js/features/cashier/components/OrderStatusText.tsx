@@ -11,6 +11,7 @@ interface StatusMeta {
 // Order status shown as plain text: the tone supplies an AA-readable color
 // while the label carries the state, so no badge or icon is needed.
 const STATUS_META: Record<OrderStatus, StatusMeta> = {
+    submitted: { tone: 'warning', label: 'Menunggu Kasir' },
     pending: { tone: 'warning', label: 'Pending' },
     processing: { tone: 'info', label: 'Diproses' },
     completed: { tone: 'success', label: 'Selesai' },

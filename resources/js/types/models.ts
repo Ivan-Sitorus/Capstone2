@@ -11,7 +11,7 @@
 export type ISODateString = string;
 
 /** `App\Enums\OrderStatus`. */
-export type OrderStatus = 'pending' | 'processing' | 'completed' | 'cancelled' | 'unpaid';
+export type OrderStatus = 'submitted' | 'pending' | 'processing' | 'completed' | 'cancelled' | 'unpaid';
 
 /** `App\Enums\PaymentMethod`. */
 export type PaymentMethod = 'cash' | 'qris' | 'transfer' | 'pay_later';

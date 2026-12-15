@@ -59,6 +59,7 @@ class OrderTable
                     ->label('Status')
                     ->options([
                         OrderStatus::Draft->value => OrderStatus::Draft->label(),
+                        OrderStatus::Submitted->value => OrderStatus::Submitted->label(),
                         OrderStatus::Pending->value => OrderStatus::Pending->label(),
                         OrderStatus::Processing->value => OrderStatus::Processing->label(),
                         OrderStatus::Completed->value => OrderStatus::Completed->label(),

@@ -102,7 +102,7 @@ class CafeTableTable
                             Notification::make()
                                 ->danger()
                                 ->title('Meja tidak dapat dihapus')
-                                ->body("Meja ini masih memiliki {$activeOrders} pesanan aktif (Pending/Diproses/Belum Lunas). Selesaikan atau batalkan pesanan tersebut terlebih dahulu.")
+                                ->body("Meja ini masih memiliki {$activeOrders} pesanan aktif (Menunggu Kasir/Pending/Diproses/Belum Lunas). Selesaikan atau batalkan pesanan tersebut terlebih dahulu.")
                                 ->send();
 
                             $action->halt();

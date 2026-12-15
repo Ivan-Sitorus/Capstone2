@@ -113,6 +113,32 @@ describe('Customer History page', () => {
         expect(screen.queryByText('ORD-TODAY')).not.toBeInTheDocument();
     });
 
+    it('shows submitted orders as Menunggu Kasir under the Pending tab', () => {
+        const paginator = {
+            data: [
+                order({ id: 1, order_code: 'ORD-SUBMITTED', status: 'submitted' }),
+                order({ id: 2, order_code: 'ORD-PENDING', status: 'pending' }),
+                order({ id: 3, order_code: 'ORD-DONE', status: 'completed' }),
+            ],
+            current_page: 1,
+            last_page: 1,
+            total: 3,
+        };
+
+        render(<CustomerHistory orders={paginator as never} />);
+
+        expect(screen.getByText('ORD-SUBMITTED')).toBeInTheDocument();
+        expect(screen.getAllByText('Menunggu Kasir').some((element) => element.classList.contains('ds-badge'))).toBe(
+            true,
+        );
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Pending' }));
+
+        expect(screen.getByText('ORD-SUBMITTED')).toBeInTheDocument();
+        expect(screen.getByText('ORD-PENDING')).toBeInTheDocument();
+        expect(screen.queryByText('ORD-DONE')).not.toBeInTheDocument();
+    });
+
     it('opens a receipt modal with order, customer, payment, and item details', () => {
         window.sessionStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify({ name: 'Sesi Budi' }));
 

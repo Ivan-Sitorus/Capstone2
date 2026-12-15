@@ -23,9 +23,10 @@ class CustomerPaymentController extends Controller
     public function showChoose(Order $order): Response
     {
         // Draft adalah state halaman ini (pelanggan belum mengonfirmasi).
-        // Pending tetap diterima agar tautan lama/refresh setelah konfirmasi
-        // tidak berubah menjadi 404; aksi konfirmasi sendiri hanya untuk Draft.
-        if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Pending], true)) {
+        // Submitted (menunggu kasir) dan Pending tetap diterima agar tautan
+        // lama/refresh setelah konfirmasi tidak berubah menjadi 404; aksi
+        // konfirmasi sendiri hanya untuk Draft.
+        if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Submitted, OrderStatus::Pending], true)) {
             return Inertia::location('/pelanggan/riwayat');
         }
 
@@ -62,6 +63,8 @@ class CustomerPaymentController extends Controller
             return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
         }
 
+        // Submitted/pending tetap dapat mengunggah bukti atau melihat status
+        // menunggu kasir; processing/completed langsung ke halaman status.
         if (in_array($order->status, [OrderStatus::Processing, OrderStatus::Completed])) {
             return Inertia::render('Customer/Payment/QrisStatus', ['order' => $this->orderData($order)]);
         }

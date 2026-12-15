@@ -44,11 +44,13 @@ class DashboardStatsWidget extends StatsOverviewWidget
         // Penjualan & Transaksi memakai filter rentang
         $fromDate = $this->rangeFrom();
         $untilDate = Carbon::parse($this->rangeUntil())->endOfDay();
+        // Submitted belum diterima kasir sehingga belum dihitung sebagai
+        // penjualan/transaksi.
         $totalRange = (float) Order::whereBetween('created_at', [$fromDate, $untilDate])
-            ->where('status', '!=', OrderStatus::Draft->value)
+            ->whereNotIn('status', [OrderStatus::Draft->value, OrderStatus::Submitted->value])
             ->sum('total_amount');
         $countRange = Order::whereBetween('created_at', [$fromDate, $untilDate])
-            ->where('status', '!=', OrderStatus::Draft->value)
+            ->whereNotIn('status', [OrderStatus::Draft->value, OrderStatus::Submitted->value])
             ->count();
 
         $stokMenipis = Ingredient::query()

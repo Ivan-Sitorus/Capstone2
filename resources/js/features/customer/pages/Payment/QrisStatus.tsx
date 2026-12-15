@@ -13,7 +13,8 @@ import { BodyText, Button, Card, MoneyText, PageTitle, Subtitle } from '@/Compon
 import type { CustomerQrisStatusPageProps } from '@/types/pages';
 
 export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
-    const isRejected = order.status === 'pending' && !!order.rejection_note;
+    const isAwaitingAcceptance = order.status === 'submitted' || order.status === 'pending';
+    const isRejected = isAwaitingAcceptance && !!order.rejection_note;
     const isDone = order.status === 'completed';
     const { clearCart } = useCart();
 
@@ -29,7 +30,8 @@ export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
         else stop();
     }, [shouldPoll, start, stop]);
 
-    const isWaiting = order.status === 'pending' && !order.rejection_note;
+    const isWaiting = isAwaitingAcceptance && !order.rejection_note;
+    const isSubmitted = order.status === 'submitted';
     const isConfirmed = order.status === 'processing';
 
     return (
@@ -41,10 +43,12 @@ export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
                             ⏳
                         </div>
                         <PageTitle as="h1" className="qris-status__title">
-                            Menunggu Verifikasi
+                            {isSubmitted ? 'Menunggu Konfirmasi Kasir' : 'Menunggu Diproses'}
                         </PageTitle>
                         <BodyText className="qris-status__desc">
-                            Bukti pembayaran QRIS sedang diverifikasi kasir.
+                            {isSubmitted
+                                ? 'Pesanan Anda sedang menunggu konfirmasi kasir.'
+                                : 'Pembayaran QRIS telah diterima kasir. Pesanan Anda segera diproses.'}
                             <br />
                             Mohon tunggu beberapa saat.
                         </BodyText>

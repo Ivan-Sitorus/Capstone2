@@ -10,9 +10,11 @@ use Illuminate\Support\Facades\DB;
 /**
  * Use case: pelanggan memilih metode pembayaran untuk draft order.
  *
- * Transisi draft -> pending dan pemilihan metode terjadi dalam conditional
+ * Transisi draft -> submitted dan pemilihan metode terjadi dalam conditional
  * update `WHERE status = draft` sehingga dua konfirmasi bersamaan hanya
- * menghasilkan satu pemenang; pemanggil yang kalah menerima null.
+ * menghasilkan satu pemenang; pemanggil yang kalah menerima null. Status
+ * `submitted` berarti pesanan sudah dikonfirmasi pelanggan tetapi belum
+ * diterima kasir.
  *
  * Transaction: yes (chooseCash di dalam retryOnCodeCollision; chooseQris satu
  * conditional update).
@@ -46,7 +48,7 @@ final class OrderPaymentChoice
                     ->whereKey($order->getKey())
                     ->where('status', OrderStatus::Draft->value)
                     ->update([
-                        'status' => OrderStatus::Pending->value,
+                        'status' => OrderStatus::Submitted->value,
                         'payment_method' => PaymentMethod::Cash->value,
                         'order_code' => $code,
                     ]);
@@ -77,7 +79,7 @@ final class OrderPaymentChoice
             ->whereKey($order->getKey())
             ->where('status', OrderStatus::Draft->value)
             ->update([
-                'status' => OrderStatus::Pending->value,
+                'status' => OrderStatus::Submitted->value,
                 'payment_method' => PaymentMethod::Qris->value,
             ]);
 

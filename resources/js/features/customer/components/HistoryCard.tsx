@@ -9,6 +9,7 @@ interface StatusBadge {
 }
 
 const STATUS_MAP: Record<string, StatusBadge> = {
+    submitted: { label: 'Menunggu Kasir', tone: 'warning' },
     pending: { label: 'Pending', tone: 'warning' },
     diproses: { label: 'Diproses', tone: 'info' },
     processing: { label: 'Diproses', tone: 'info' },

@@ -34,6 +34,7 @@ const METHOD_META: Partial<Record<PaymentMethod, MethodMeta>> = {
 };
 
 const STATUS_META: Record<OrderStatus, StatusMeta> = {
+    submitted: { tone: 'warning', label: 'Menunggu Kasir' },
     pending: { tone: 'warning', label: 'Pending' },
     processing: { tone: 'info', label: 'Diproses' },
     completed: { tone: 'success', label: 'Selesai' },
@@ -41,7 +42,7 @@ const STATUS_META: Record<OrderStatus, StatusMeta> = {
     unpaid: { tone: 'danger', label: 'Belum Lunas' },
 };
 
-const ALL_STATUSES: OrderStatus[] = ['pending', 'processing', 'completed'];
+const ALL_STATUSES: OrderStatus[] = ['submitted', 'pending', 'processing', 'completed'];
 
 const PAY_METHODS: readonly { method: ConfirmPaymentMethod; label: string; Icon: LucideIcon }[] = [
     { method: 'cash', label: 'Tunai', Icon: Banknote },
@@ -95,7 +96,11 @@ export default function OrderCard({
         return () => document.removeEventListener('mousedown', handler);
     }, [payPopover]);
 
-    const isQrisPending = order.status === 'pending' && order.payment_method === 'qris';
+    // QRIS submitted menunggu penerimaan kasir; pending QRIS yang sudah
+    // accepted berlanjut lewat langkah Diproses biasa.
+    const isQrisAwaitingAcceptance =
+        order.payment_method === 'qris' &&
+        (order.status === 'submitted' || (order.status === 'pending' && order.qris_status !== 'accepted'));
     const hasProof = !!order.payment_proof_url;
     const notPaid = order.is_paid === false;
     const statusIndex = ALL_STATUSES.indexOf(order.status);
@@ -214,7 +219,7 @@ export default function OrderCard({
                 <span className="order-card__total">{formatRupiah(order.total_amount)}</span>
 
                 <div className="order-card__actions">
-                    {isQrisPending && (
+                    {isQrisAwaitingAcceptance && (
                         <button
                             type="button"
                             className="order-card__action"
@@ -222,6 +227,17 @@ export default function OrderCard({
                             onClick={() => onOpenQrisModal(order)}
                         >
                             {hasProof ? 'Lihat Bukti' : 'Terima QRIS'}
+                        </button>
+                    )}
+
+                    {order.status === 'submitted' && !isQrisAwaitingAcceptance && (
+                        <button
+                            type="button"
+                            className="order-card__action"
+                            data-variant="primary"
+                            onClick={() => onMarkDone(order.id, order.public_id, 'pending')}
+                        >
+                            Terima
                         </button>
                     )}
 

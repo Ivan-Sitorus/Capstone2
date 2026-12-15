@@ -46,7 +46,8 @@ final class OrderStateMachine
      * @var array<string, list<string>>
      */
     private const TRANSITIONS = [
-        'draft' => ['pending', 'cancelled'],
+        'draft' => ['submitted', 'cancelled'],
+        'submitted' => ['pending', 'cancelled'],
         'pending' => ['processing', 'cancelled'],
         'processing' => ['completed', 'cancelled'],
         'unpaid' => ['cancelled', 'completed'],
@@ -86,6 +87,38 @@ final class OrderStateMachine
     }
 
     /**
+     * Submitted -> Pending: kasir menerima pesanan pelanggan.
+     *
+     * Conditional update `WHERE status = submitted` menjaga lost update: bila
+     * kasir lain atau reaper kedaluwarsa lebih dulu mengubah baris, pemanggil
+     * yang kalah mendapat conflict dan tidak menimpa status pemenang.
+     *
+     * @throws OrderTransitionException
+     */
+    public function acceptSubmitted(Order $order, ?int $cashierId = null): void
+    {
+        if ($order->status !== OrderStatus::Submitted) {
+            throw OrderTransitionException::invalidStatus();
+        }
+
+        $this->assertTransition($order->status, OrderStatus::Pending);
+
+        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $cashierId): void {
+            $affected = Order::query()
+                ->whereKey($order->id)
+                ->where('status', OrderStatus::Submitted->value)
+                ->update([
+                    'status' => OrderStatus::Pending->value,
+                    'cashier_id' => $cashierId,
+                ]);
+
+            if ($affected === 0) {
+                throw OrderTransitionException::alreadyAccepted();
+            }
+        }, 1));
+    }
+
+    /**
      * Pending -> Processing: potong stok dan konsumsi reservation sekali.
      *
      * @throws OrderTransitionException
@@ -100,9 +133,12 @@ final class OrderStateMachine
         }
 
         // Pemanggil generik (endpoint status kasir) tidak menyebut metode.
-        // Default ke tunai supaya pesanan QRIS yang masih pending tidak bisa
-        // melewati acceptQris()/rejectQrisProof() lewat jalur ini.
-        $expectedMethod ??= PaymentMethod::Cash;
+        // QRIS hanya boleh masuk processing setelah diterima (qris_status
+        // accepted); selain itu default tunai tetap menolak jalur pintas.
+        $expectedMethod ??= ($order->payment_method === PaymentMethod::Qris
+            && $order->qris_status === QrisStatus::Accepted)
+                ? PaymentMethod::Qris
+                : PaymentMethod::Cash;
 
         if ($order->payment_method !== $expectedMethod) {
             throw OrderTransitionException::paymentMethodMismatch();
@@ -110,10 +146,16 @@ final class OrderStateMachine
 
         $this->assertTransition($order->status, OrderStatus::Processing);
 
+        $conditions = ['payment_method' => $expectedMethod->value];
+
+        if ($expectedMethod === PaymentMethod::Qris) {
+            $conditions['qris_status'] = QrisStatus::Accepted->value;
+        }
+
         $this->moveToProcessing(
             $order,
             $cashierId,
-            ['payment_method' => $expectedMethod->value],
+            $conditions,
             [],
             OrderTransitionException::alreadyProcessed(),
         );
@@ -191,11 +233,15 @@ final class OrderStateMachine
     /**
      * Satu pintu penerimaan QRIS: bukti terkirim atau diterima tanpa bukti.
      *
+     * Menerima QRIS membawa pesanan submitted/pending ke status Pending
+     * dengan qris_status Accepted. Pemrosesan ke dapur tetap lewat langkah
+     * terpisah startProcessing().
+     *
      * @throws OrderTransitionException
      */
     public function acceptQris(Order $order, ?int $cashierId = null): void
     {
-        $this->assertPendingQris($order);
+        $this->assertAcceptableQris($order);
 
         if ($order->qris_status === QrisStatus::ProofSubmitted) {
             $this->acceptQrisProof($order, $cashierId);
@@ -213,13 +259,13 @@ final class OrderStateMachine
     }
 
     /**
-     * Terima bukti QRIS yang sudah diunggah, lalu lanjutkan ke dapur.
+     * Terima bukti QRIS yang sudah diunggah dan tandai pembayaran diterima.
      *
      * @throws OrderTransitionException
      */
     public function acceptQrisProof(Order $order, ?int $cashierId = null): void
     {
-        $this->assertPendingQris($order);
+        $this->assertAcceptableQris($order);
 
         if ($order->qris_status !== QrisStatus::ProofSubmitted) {
             throw OrderTransitionException::qrisNotInReview();
@@ -227,7 +273,7 @@ final class OrderStateMachine
 
         $proofPath = $order->payment_proof;
 
-        $this->moveToProcessing(
+        $this->moveToPendingAfterQrisAcceptance(
             $order,
             $cashierId,
             [
@@ -253,13 +299,13 @@ final class OrderStateMachine
      */
     public function acceptQrisWithoutProof(Order $order, ?int $cashierId = null): void
     {
-        $this->assertPendingQris($order);
+        $this->assertAcceptableQris($order);
 
         if ($order->qris_status !== null || $order->payment_proof !== null) {
             throw OrderTransitionException::qrisNotInReview();
         }
 
-        $this->moveToProcessing(
+        $this->moveToPendingAfterQrisAcceptance(
             $order,
             $cashierId,
             [
@@ -278,12 +324,14 @@ final class OrderStateMachine
     /**
      * Tolak bukti QRIS. Status berakhir di Rejected; pelanggan boleh
      * mengunggah ulang sampai batas percobaan, lalu kasir memutuskan lagi.
+     * Berlaku untuk pesanan submitted maupun pending.
      *
      * @throws OrderTransitionException
      */
     public function rejectQrisProof(Order $order, ?string $reason): void
     {
-        if ($order->qris_status !== QrisStatus::ProofSubmitted) {
+        if ($order->qris_status !== QrisStatus::ProofSubmitted
+            || ! in_array($order->status, [OrderStatus::Submitted, OrderStatus::Pending], true)) {
             throw OrderTransitionException::qrisNotInReview();
         }
 
@@ -292,13 +340,15 @@ final class OrderStateMachine
         SqliteRetry::run(fn () => DB::transaction(function () use ($order, $reason, $proofPath): void {
             $affected = Order::query()
                 ->whereKey($order->id)
-                ->where('status', OrderStatus::Pending->value)
+                ->whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Pending->value])
                 ->where('qris_status', QrisStatus::ProofSubmitted->value)
                 ->where('payment_proof', $proofPath)
                 ->update([
                     'qris_status' => QrisStatus::Rejected->value,
                     'payment_proof' => null,
                     'rejection_note' => $reason,
+                    // Penolakan bukti tidak memulai ulang TTL penerimaan kasir.
+                    'updated_at' => DB::raw('updated_at'),
                 ]);
 
             if ($affected === 0) {
@@ -355,6 +405,41 @@ final class OrderStateMachine
         return $totalPaid >= (float) $totalAmount
             ? OrderStatus::Completed
             : OrderStatus::Unpaid;
+    }
+
+    /**
+     * Submitted/Pending -> Pending dengan pembayaran QRIS diterima.
+     *
+     * @param  array<string, scalar|null>  $conditions
+     * @param  array<string, scalar|null>  $attributes
+     *
+     * @throws OrderTransitionException
+     */
+    private function moveToPendingAfterQrisAcceptance(
+        Order $order,
+        ?int $cashierId,
+        array $conditions,
+        array $attributes,
+        OrderTransitionException $conflict,
+    ): void {
+        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $cashierId, $conditions, $attributes, $conflict): void {
+            $query = Order::query()
+                ->whereKey($order->id)
+                ->whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Pending->value]);
+
+            foreach ($conditions as $column => $value) {
+                $query->where($column, $value);
+            }
+
+            $affected = $query->update(array_merge([
+                'status' => OrderStatus::Pending->value,
+                'cashier_id' => $cashierId,
+            ], $attributes));
+
+            if ($affected === 0) {
+                throw $conflict;
+            }
+        }, 1));
     }
 
     /**
@@ -438,9 +523,10 @@ final class OrderStateMachine
     /**
      * @throws OrderTransitionException
      */
-    private function assertPendingQris(Order $order): void
+    private function assertAcceptableQris(Order $order): void
     {
-        if ($order->status !== OrderStatus::Pending || $order->payment_method !== PaymentMethod::Qris) {
+        if ($order->payment_method !== PaymentMethod::Qris
+            || ! in_array($order->status, [OrderStatus::Submitted, OrderStatus::Pending], true)) {
             throw OrderTransitionException::invalidStatus();
         }
     }

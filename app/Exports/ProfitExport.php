@@ -36,6 +36,7 @@ class ProfitExport extends AbstractXlsxExport
             ->whereNotIn('orders.status', [
                 OrderStatus::Cancelled->value,
                 OrderStatus::Draft->value,
+                OrderStatus::Submitted->value,
             ])
             ->selectRaw($reportDate.' AS report_date')
             ->groupByRaw($reportDate);
@@ -60,6 +61,7 @@ class ProfitExport extends AbstractXlsxExport
             ->whereNotIn('orders.status', [
                 OrderStatus::Cancelled->value,
                 OrderStatus::Draft->value,
+                OrderStatus::Submitted->value,
             ])
             ->selectRaw($reportDate.' AS report_date')
             ->selectRaw('COUNT(*) AS orders_count')

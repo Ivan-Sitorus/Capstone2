@@ -61,13 +61,22 @@ class UploadQrisProofAction
         return StorageUrl::temporary($path, $ttlMinutes);
     }
 
+    /**
+     * Bukti boleh diunggah selama pesanan sudah dikonfirmasi pelanggan
+     * (submitted) atau sudah diterima kasir (pending).
+     */
+    private function isUploadableStatus(OrderStatus $status): bool
+    {
+        return in_array($status, [OrderStatus::Submitted, OrderStatus::Pending], true);
+    }
+
     public function handle(Request $request, Order $order): JsonResponse
     {
         $request->validate([
             'proof' => 'required|file|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
-        if ($order->status !== OrderStatus::Pending) {
+        if (! $this->isUploadableStatus($order->status)) {
             return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
         }
 
@@ -90,7 +99,7 @@ class UploadQrisProofAction
             $result = SqliteRetry::run(fn (): array => DB::transaction(function () use ($order, $path): array {
                 $fresh = Order::query()->find($order->id);
 
-                if ($fresh === null || $fresh->status !== OrderStatus::Pending) {
+                if ($fresh === null || ! $this->isUploadableStatus($fresh->status)) {
                     return [
                         'outcome' => 'conflict',
                         'message' => 'Status pesanan sudah berubah.',
@@ -119,6 +128,8 @@ class UploadQrisProofAction
                     'rejection_note' => null,
                     'qris_note' => null,
                     'qris_status' => QrisStatus::ProofSubmitted->value,
+                    // Unggah/resubmit bukti tidak memulai ulang TTL penerimaan kasir.
+                    'updated_at' => DB::raw('updated_at'),
                 ];
 
                 if ($isResubmit) {
@@ -127,7 +138,7 @@ class UploadQrisProofAction
 
                 $affected = Order::query()
                     ->whereKey($order->id)
-                    ->where('status', OrderStatus::Pending->value)
+                    ->whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Pending->value])
                     ->where('qris_resubmit_attempts', $attempts)
                     ->update($updates);
 

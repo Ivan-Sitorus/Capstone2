@@ -262,6 +262,7 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         await customerPage.goto(appUrl('/pelanggan/riwayat'), { waitUntil: 'domcontentloaded' });
         const historyCard = customerPage.locator('.history-card').first();
         await expect(historyCard).toBeVisible();
+        await expect(historyCard.locator('.ds-badge')).toHaveText('Menunggu Kasir');
         const orderCode = (await historyCard.locator('.history-card__code').innerText()).trim();
         expect(orderCode.length).toBeGreaterThan(3);
 
@@ -276,6 +277,8 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         await cashierPage.getByPlaceholder('Cari ID pesanan').fill(orderCode);
         const qrisCard = orderCardByCode(cashierPage, orderCode);
         await expect(qrisCard).toBeVisible({ timeout: 20_000 });
+        await expect(qrisCard).toHaveAttribute('data-status', 'submitted');
+        await expect(qrisCard).toContainText('Menunggu Kasir');
         await expect(qrisCard.getByRole('button', { name: 'Lihat Bukti' })).toBeVisible();
 
         const proofResponsePromise = cashierPage.waitForResponse((response) => response.url().includes('/qris/proof'), {
@@ -293,6 +296,15 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         await expect(proofImage).toHaveJSProperty('naturalWidth', 1, { timeout: 20_000 });
 
         await modal.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
+        await expect(orderCardByCode(cashierPage, orderCode)).toHaveAttribute('data-status', 'pending', {
+            timeout: 20_000,
+        });
+
+        // Accepting QRIS yields pending; the cashier must still press Diproses
+        // before the order enters processing.
+        const pendingQrisCard = orderCardByCode(cashierPage, orderCode);
+        await pendingQrisCard.getByRole('button', { name: 'Opsi pesanan' }).click();
+        await pendingQrisCard.getByRole('button', { name: 'Diproses' }).click();
         await expect(orderCardByCode(cashierPage, orderCode)).toHaveAttribute('data-status', 'processing', {
             timeout: 20_000,
         });

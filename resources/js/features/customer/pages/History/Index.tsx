@@ -82,7 +82,13 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
         else stop();
     }, [shouldPoll, start, stop]);
 
-    const filteredOrders = orders.filter((order) => (activeTab === 'all' ? true : order.status === activeTab));
+    const filteredOrders = orders.filter((order) => {
+        if (activeTab === 'all') return true;
+        // Tab Pending mencakup pesanan yang belum diterima kasir (submitted)
+        // maupun yang sudah diterima dan menunggu diproses (pending).
+        if (activeTab === 'pending') return order.status === 'submitted' || order.status === 'pending';
+        return order.status === activeTab;
+    });
 
     const grouped = groupByDate(filteredOrders, formatDate);
 

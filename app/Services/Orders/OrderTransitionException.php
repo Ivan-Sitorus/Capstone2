@@ -40,6 +40,11 @@ final class OrderTransitionException extends RuntimeException
         return new self('Pesanan sudah diproses oleh kasir lain.');
     }
 
+    public static function alreadyAccepted(): self
+    {
+        return new self('Pesanan sudah diterima oleh kasir lain.');
+    }
+
     public static function cannotCancel(): self
     {
         return new self('Pesanan ini tidak dapat dibatalkan.');

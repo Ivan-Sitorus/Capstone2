@@ -31,6 +31,7 @@ final class CashierOrderPlacement
         protected AggregateStockValidator $aggregateStock,
         protected ExpiredReservationReleaser $expiredReservations,
         protected DraftOrderReaper $draftReaper,
+        protected SubmittedOrderReaper $submittedReaper,
     ) {}
 
     /**
@@ -51,6 +52,7 @@ final class CashierOrderPlacement
         // drafts before this sale reads availability. Idempotent.
         $this->expiredReservations->releaseOpportunistically();
         $this->draftReaper->reapOpportunistically();
+        $this->submittedReaper->reapOpportunistically();
 
         return DB::transaction(function () use ($data, $cashierId): Order {
             $order = Order::create([

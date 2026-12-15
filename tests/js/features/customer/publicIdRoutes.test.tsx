@@ -72,15 +72,15 @@ function qrisUploadOrder() {
     };
 }
 
-function qrisStatusOrder() {
+function qrisStatusOrder(status: 'pending' | 'submitted' = 'pending', rejectionNote: string | null = 'Bukti tidak jelas') {
     return {
         id: 42,
         public_id: PUBLIC_ID,
         order_code: 'ORD-42',
-        status: 'pending' as const,
+        status,
         total_amount: 25000,
         payment_method: 'qris' as const,
-        rejection_note: 'Bukti tidak jelas',
+        rejection_note: rejectionNote,
     };
 }
 
@@ -144,6 +144,14 @@ describe('customer order route params', () => {
 
         expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
         expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
+    });
+
+    it('renders a submitted QRIS order as waiting for cashier confirmation', () => {
+        render(<QrisStatus order={qrisStatusOrder('submitted', null)} />);
+
+        expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
+        expect(screen.getByText(/Pesanan Anda sedang menunggu konfirmasi kasir/i)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
     });
 
     it('redirects after checkout with the route-safe public_id', async () => {
