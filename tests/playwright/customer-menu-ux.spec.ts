@@ -118,6 +118,9 @@ test.describe('customer menu search', () => {
     await expect(search).toBeVisible();
     const initialTotal = await menuTotal(page);
     expect(initialTotal).toBeGreaterThan(0);
+    const initialCards = await page.locator('.menu-card').count();
+    expect(initialCards).toBeGreaterThan(0);
+    expect(initialCards).toBeLessThan(initialTotal);
 
     const searchResponsePromise = page.waitForResponse(
       (response) =>
@@ -145,20 +148,20 @@ test.describe('customer menu search', () => {
     expect(names).toHaveLength(searchPayload.pagination.total);
     expect(names.every((name) => name.toLowerCase().includes('teh'))).toBe(true);
 
-    const clearResponsePromise = page.waitForResponse(
-      (response) =>
-        isMenuDataResponse(response) &&
-        !new URL(response.url()).searchParams.has('search'),
-    );
+    // Clearing the search restores the cached Semua first page locally; no
+    // /menu/data request without `search` should fire.
+    const clearRequests: string[] = [];
+    page.on('request', (request) => {
+      if (isMenuDataResponse(request) && !new URL(request.url()).searchParams.has('search')) {
+        clearRequests.push(request.url());
+      }
+    });
     await page.getByRole('button', { name: 'Hapus pencarian' }).click();
-    const clearResponse = await clearResponsePromise;
-    expect(clearResponse.ok()).toBe(true);
-    const clearPayload = (await clearResponse.json()) as MenuDataResponse;
-    expect(clearPayload.pagination.total).toBe(initialTotal);
 
     await expect(search).toHaveValue('');
     await expect(page.locator('.menu-group__label').first()).toHaveText(`${initialTotal} Menu`);
-    await expect(cards).toHaveCount(Math.min(initialTotal, clearPayload.pagination.per_page));
+    await expect(cards).toHaveCount(initialCards);
+    expect(clearRequests).toEqual([]);
   });
 });
 
@@ -248,53 +251,75 @@ test.describe('customer menu group label', () => {
     const initialTotal = await menuTotal(page);
     expect(initialTotal).toBeGreaterThan(0);
 
+    const cards = page.locator('.menu-card');
+    const initialCardNames = await cards.locator('.menu-card__name').allInnerTexts();
+    expect(initialCardNames.length).toBeGreaterThan(0);
+    expect(initialCardNames.length).toBeLessThan(initialTotal);
+
+    const menuDataRequests: string[] = [];
+    page.on('request', (request) => {
+      if (isMenuDataResponse(request)) menuDataRequests.push(request.url());
+    });
+
     const kopiChip = page.getByRole('button', { name: 'Kopi', exact: true });
+    const semuaChip = page.getByRole('button', { name: 'Semua', exact: true });
     await expect(kopiChip).toHaveAttribute('aria-pressed', 'false');
 
-    const kopiResponsePromise = page.waitForResponse(
+    // Kopi is complete in the initial 30-menu page, so the fast path filters
+    // the in-memory pool locally without issuing a /menu/data request.
+    await kopiChip.click();
+    await expect(kopiChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(semuaChip).toHaveAttribute('aria-pressed', 'false');
+    await expect
+      .poll(async () => {
+        const text = await label.innerText();
+        return Number.parseInt(text.replace(/[^\d]/g, ''), 10) || 0;
+      })
+      .toBeLessThan(initialTotal);
+    const kopiTotal = await menuTotal(page);
+    expect(kopiTotal).toBeGreaterThan(0);
+    expect(kopiTotal).toBeLessThan(initialTotal);
+    await expect(cards).toHaveCount(kopiTotal);
+    const kopiNames = await cards.locator('.menu-card__name').allInnerTexts();
+    expect(kopiNames.every((name) => initialCardNames.includes(name))).toBe(true);
+    expect(menuDataRequests).toEqual([]);
+
+    // Returning to Semua reuses the cached initial result as well.
+    await semuaChip.click();
+    await expect(semuaChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(kopiChip).toHaveAttribute('aria-pressed', 'false');
+    await expect(label).toHaveText(`${initialTotal} Menu`);
+    await expect(cards).toHaveCount(initialCardNames.length);
+    expect(menuDataRequests).toEqual([]);
+
+    // Teh is only partially loaded (2 of 6 menus in the initial page), so
+    // selecting it still exercises server-side category filtering.
+    const tehChip = page.getByRole('button', { name: 'Teh', exact: true });
+    const tehResponsePromise = page.waitForResponse(
       (response) =>
         isMenuDataResponse(response) &&
         new URL(response.url()).searchParams.has('category'),
     );
-    await kopiChip.click();
-    const kopiResponse = await kopiResponsePromise;
-    expect(kopiResponse.ok()).toBe(true);
-    const kopiPayload = (await kopiResponse.json()) as MenuDataResponse;
-
-    expect(kopiPayload.filters.category).toEqual(expect.any(Number));
-    expect(kopiPayload.filters.search).toBe('');
-    expect(kopiPayload.pagination.total).toBeGreaterThan(0);
-    expect(kopiPayload.pagination.total).toBeLessThan(initialTotal);
-    await expect(kopiChip).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Semua', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    await expect(label).toHaveText(`${kopiPayload.pagination.total} Menu`);
-    await expect(page.locator('.menu-card')).toHaveCount(
-      Math.min(kopiPayload.pagination.total, kopiPayload.pagination.per_page),
+    await tehChip.click();
+    const tehResponse = await tehResponsePromise;
+    expect(tehResponse.ok()).toBe(true);
+    const tehPayload = (await tehResponse.json()) as MenuDataResponse;
+    const tehRequestCategory = Number(
+      new URL(tehResponse.url()).searchParams.get('category'),
     );
 
-    const semuaChip = page.getByRole('button', { name: 'Semua', exact: true });
-    const semuaResponsePromise = page.waitForResponse((response) => {
-      if (!isMenuDataResponse(response)) return false;
-      const url = new URL(response.url());
-      return !url.searchParams.has('category') && url.searchParams.get('page') === '1';
-    });
-    await semuaChip.click();
-    const semuaResponse = await semuaResponsePromise;
-    expect(semuaResponse.ok()).toBe(true);
-    const semuaPayload = (await semuaResponse.json()) as MenuDataResponse;
-
-    expect(semuaPayload.filters.category).toBeNull();
-    expect(semuaPayload.filters.search).toBe('');
-    expect(semuaPayload.pagination.total).toBe(initialTotal);
-    await expect(semuaChip).toHaveAttribute('aria-pressed', 'true');
+    expect(tehPayload.filters.category).toBe(tehRequestCategory);
+    expect(tehPayload.filters.search).toBe('');
+    expect(tehPayload.pagination.total).toBeGreaterThan(0);
+    expect(tehPayload.pagination.total).toBeLessThan(initialTotal);
+    await expect(tehChip).toHaveAttribute('aria-pressed', 'true');
     await expect(kopiChip).toHaveAttribute('aria-pressed', 'false');
-    await expect(label).toHaveText(`${initialTotal} Menu`);
-    await expect(page.locator('.menu-card')).toHaveCount(
-      Math.min(initialTotal, semuaPayload.pagination.per_page),
+    await expect(label).toHaveText(`${tehPayload.pagination.total} Menu`);
+    await expect(cards).toHaveCount(
+      Math.min(tehPayload.pagination.total, tehPayload.pagination.per_page),
     );
+    expect(menuDataRequests).toHaveLength(1);
+    expect(menuDataRequests[0]).toContain(`category=${tehRequestCategory}`);
   });
 
   test('loads page 2 from the server when Muat lebih banyak is clicked', async ({ page }) => {
@@ -335,6 +360,27 @@ test.describe('customer menu group label', () => {
       `Semua ${total} menu ditampilkan`,
     );
     await expect(page.getByRole('button', { name: 'Muat lebih banyak' })).toHaveCount(0);
+
+    // Once all menus are pooled the catalog is complete, so category switches
+    // filter locally without another server request.
+    const localRequests: string[] = [];
+    page.on('request', (request) => {
+      if (isMenuDataResponse(request)) localRequests.push(request.url());
+    });
+    const kopiChip = page.getByRole('button', { name: 'Kopi', exact: true });
+    await kopiChip.click();
+    await expect(kopiChip).toHaveAttribute('aria-pressed', 'true');
+    await expect
+      .poll(async () => {
+        const text = await page.locator('.menu-group__label').first().innerText();
+        return Number.parseInt(text.replace(/[^\d]/g, ''), 10) || 0;
+      })
+      .toBeLessThan(total);
+    const kopiTotal = await menuTotal(page);
+    expect(kopiTotal).toBeGreaterThan(0);
+    expect(kopiTotal).toBeLessThan(total);
+    await expect(cards).toHaveCount(kopiTotal);
+    expect(localRequests).toEqual([]);
   });
 });
 
