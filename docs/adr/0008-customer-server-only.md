@@ -67,8 +67,8 @@ Negatif/risiko:
 - Android tidak dapat melayani pelanggan secara offline.
 - Dua flag (`customer_web`, `customer_api`) harus dijaga konsisten saat
   menambah route baru.
-- Pelanggan tetap membutuhkan koneksi ke server `vps`/`vercel`; profil Vercel
-  masih **BLOCKED**.
+- Pelanggan tetap membutuhkan koneksi ke server `vps`/`vercel`; status Vercel
+  saat ini **WAIVED — Hobby smoke only** (acceptance).
 
 ## Konfirmasi
 

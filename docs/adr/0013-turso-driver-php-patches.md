@@ -8,6 +8,13 @@ informed: Product Owner, Orchestrator
 
 # Patch driver Turso di lapisan PHP dan kendali transaksi manual
 
+> **Status update 2026-12-15.** Driver sudah di-vendor + patch (CharBox,
+> predikat UTF-8, JSON decode, transaction handling, FFI autoload guard) dan
+> terpasang; `tools/turso/check-install.sh` exit 0 dan G1 PASS dengan residual
+> risk RK-01. Status deployment `vercel` mengikuti acceptance: **WAIVED — Hobby
+> smoke only** (bukan BLOCKED). `phpunit.turso.xml` ada tetapi butuh secret
+> Turso; tanpa itu bukan PASS.
+
 ## Konteks dan masalah
 
 Profil `vercel` membutuhkan driver libSQL/Turso untuk Laravel 13. Empat
@@ -65,8 +72,8 @@ bundle FFI terukur sekitar 231 MB terhadap batas 250 MB.
    `SQLITE_BUSY` yang setara `BEGIN IMMEDIATE`.
 3. **Pindah Vercel ke RDBMS terkelola (Neon)**: ditolak; melanggar syarat
    semua-SQLite.
-4. **Biarkan Vercel BLOCKED (status quo)**: tidak menyelesaikan driver; hanya
-   dipertahankan sebagai fallback bila gate di bawah gagal.
+4. **Biarkan Vercel belum diaktifkan (status quo)**: tidak menyelesaikan
+   driver; hanya dipertahankan sebagai fallback bila gate di bawah gagal.
 5. **Vendor fork + tiga patch PHP + kendali transaksi manual** (dipilih).
 
 ## Keputusan
@@ -92,7 +99,8 @@ bundle FFI terukur sekitar 231 MB terhadap batas 250 MB.
    sama dengan transaksi aktif. Tidak ada rebuild Rust/C.
 4. `DB::statement()` dan affected rows tidak dipatch karena sudah benar
    (terukur `true` dan hitungan 0/2).
-5. Tidak ada klaim Vercel, dan tidak ada klaim driver sudah diimplementasikan.
+5. Pada saat keputusan ditulis, tidak ada klaim Vercel atau implementasi
+   driver; status implementasi 2026-12-15 ada di catatan atas.
 
 ## Konsekuensi
 
@@ -122,11 +130,13 @@ Negatif/risiko:
   suite aplikasi.
 
 **Exit criteria:** matriks 8 kontrak driver dan uji konkurensi 2 worker × 100
-order harus lulus sebelum Vercel boleh disebut unblocked. Kedua gate itu belum
-ada dan belum dijalankan.
+order harus lulus sebelum Vercel boleh disebut unblocked. Status 2026-12-15:
+driver sudah divalidasi (G1 PASS, residual risk RK-01); status deployment
+`vercel` **WAIVED — Hobby smoke only** dan `phpunit.turso.xml` tetap butuh
+secret Turso.
 
-**Status keputusan: Accepted, validation in progress.** Tidak ada klaim Vercel
-maupun klaim implementasi driver sampai gate lulus.
+**Status keputusan: Accepted; driver terpasang dan tervalidasi.** Tidak ada
+klaim Vercel production-ready.
 
 ## Konfirmasi
 
@@ -136,8 +146,9 @@ Verifikasi dokumen:
 bash tools/check-docs.sh
 ```
 
-Gate driver dan konkurensi belum tersedia; perintahnya akan ditambahkan bersama
-implementasi. Bukti yang sudah ada:
+Gate driver dan konkurensi sudah dijalankan setelah ADR ini (G1 PASS; lihat
+catatan status dan `docs/acceptance.md`); verifikasi install: `bash
+tools/turso/check-install.sh`. Bukti yang sudah ada:
 
 - `.omo/evidence/P6-02b/comparison.md` — perbandingan kandidat dan analisis
   supply chain.

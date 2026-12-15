@@ -196,8 +196,10 @@ BACKUP_DIR=/srv/minepos/backups \
 
 ## Vercel (Turso/libSQL)
 
-Status: **BELUM DIVERIFIKASI — profil Vercel masih BLOCKED.** Jangan mengklaim
-backup Turso berjalan sebelum ada instance dan kredensial.
+Status: **BELUM DIVERIFIKASI — Vercel hanya Hobby smoke (WAIVED — Hobby smoke
+only).** Database Turso sudah dipakai smoke deployment, tetapi backup/PITR/
+branch restore belum diuji. Jangan mengklaim backup Turso berjalan sebelum
+drill dan kredensial diverifikasi.
 
 Target prosedur setelah gate:
 
@@ -240,7 +242,7 @@ dengan backup database.
 | Profil | Path | Isi |
 |---|---|---|
 | `vps` | volume `minepos-vps_minepos-storage` (`storage/app`) | `media` (gambar menu/kafe), `private` (bukti QRIS), `exports` |
-| `vercel` | bucket S3/R2 `media`, `private`, `exports` | gambar, bukti QRIS, XLSX |
+| `vercel` | bucket S3/R2 `media`, `private` (kredensial wajib) | gambar, bukti QRIS; export streaming tidak menyimpan file |
 | `android` | app storage | gambar lokal (jika ada), backup, file sementara |
 
 Contoh arsip volume VPS:
@@ -300,7 +302,7 @@ Jika salah satu gagal, backup dianggap tidak valid. Perbaiki sebelum go-live.
 | `scripts/restore-sqlite.sh` | Tersedia | verifikasi checksum + manifest |
 | `php artisan backup:verify` | Tersedia | read-only, default max-age 26 jam |
 | Backup/restore VPS live | **UNVERIFIED LIVE** | butuh host |
-| Turso PITR/dump | **BLOCKED** | belum ada instance/driver |
-| Android backup terenkripsi | **BELUM** | APK belum ada |
+| Turso PITR/dump | **BELUM** | Hobby smoke punya Turso DB; PITR/branch restore drill belum dijalankan (driver terpasang) |
+| Android backup terenkripsi | **BELUM** | implementasi/tes ada; export/restore di perangkat belum diuji (APK release terverifikasi) |
 | Drill restore | **BELUM** | dijadwalkan |
 | Litestream/WAL archiving | **BELUM** | RPO masih 24 jam |

@@ -648,7 +648,8 @@ tersedia):
 vendor/bin/phpunit -c phpunit.turso.xml
 ```
 
-Tanpa `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`, suite itu **BLOCKED**, bukan
+Driver libSQL vendor + patch sudah terpasang. Tanpa
+`TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`, suite itu tidak dijalankan dan bukan
 PASS.
 
 ## 8. Known failure modes driver dan patch

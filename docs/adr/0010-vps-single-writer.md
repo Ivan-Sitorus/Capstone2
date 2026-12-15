@@ -27,7 +27,7 @@ bersamaan dan menyulitkan rekonsiliasi.
 - Konflik tulis harus ditangani dengan retry terbatas, bukan row lock.
 - Hanya satu terminal yang boleh menjadi penulis aktif.
 - Scale-out horizontal bukan tujuan v1; jalur scale-out adalah profil
-  Vercel/Turso yang masih **BLOCKED**.
+  Vercel/Turso yang berstatus **WAIVED — Hobby smoke only** (acceptance).
 - Backup dan restore harus tetap mungkin tanpa menghentikan konsistensi.
 
 ## Opsi yang dipertimbangkan

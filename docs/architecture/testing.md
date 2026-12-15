@@ -13,8 +13,8 @@ dijalankan dan artefak yang disimpan.
 | Feature PHP | PHPUnit `tests/Feature` | HTTP, auth, order, stok, piutang, export | Setiap PR |
 | SQLite file | `phpunit.xml` | PRAGMA, WAL, transaksi, migrasi pada file nyata | Setiap PR |
 | SQLite memory | `phpunit.memory.xml` | Suite yang sama tanpa file/WAL | PR PHP 8.4 |
-| Migration contract | PHPUnit `tests/Feature/Migrations` | 23 create-only + additive, portability | Setiap PR |
-| Turso/libSQL | `phpunit.turso.xml` | Transaksi/order/stok/pembayaran di libSQL | Nightly/manual, **BLOCKED** |
+| Migration contract | PHPUnit `tests/Feature/Migrations` | 29 migrasi = 23 create-only + 6 additive, portability | Setiap PR |
+| Turso/libSQL | `phpunit.turso.xml` | Transaksi/order/stok/pembayaran di libSQL | Nightly/manual; driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS |
 | Unit/component JS | Vitest + Testing Library | Design system, layout, halaman, helper, store | Lokal/PR target |
 | Browser E2E | Playwright | Smoke, visual, CSS budget, cutover TS, alur kasir/customer | PR Chromium; nightly semua browser |
 | Python mining | pytest | Kontrak stateless, payload v2 parity, keamanan API | Setiap PR |
@@ -62,7 +62,8 @@ Tidak ada matrix database lain. Runtime hanya keluarga SQLite
 - `phpunit.memory.xml` memakai `:memory:` dan menjalankan testsuite Unit +
   Feature yang sama; ini bukan subset selektif.
 - `phpunit.turso.xml` menjalankan feature order/stok/pembayaran terhadap
-  `libsql`. Tanpa driver + secret, hasilnya **BLOCKED**, bukan PASS.
+  `libsql`. Driver vendor + patch sudah terpasang; tanpa
+  `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` suite tidak dijalankan dan bukan PASS.
 - Migration test harus menolak data-writing migration, SQL driver lama, dan
   schema drift.
 - Test SQLite tidak boleh dipakai sebagai bukti perilaku libSQL.
@@ -81,41 +82,46 @@ Tidak ada matrix database lain. Runtime hanya keluarga SQLite
 - Visual regression memakai `maxDiffPixelRatio` 1%; baseline harus direview.
 - CSS budget test menjaga ukuran CSS tetap terkendali.
 
-## 6. Kondisi terukur per 2026-12-08
+## 6. Kondisi terukur per 2026-12-15
 
-Angka berikut berasal dari evidence task, bukan dari run baru dokumen ini.
+Angka berikut berasal dari evidence lokal di operator machine (gitignored),
+bukan dari run baru dokumen ini.
 
 | Item | Hasil | Sumber |
 |---|---|---|
-| Vitest | 26 file / 231 test; lines 79.83%, branches 70.22% | A5a |
+| Vitest | 239 test di 27 file; lines 79.83%, design system 100% | acceptance §4.1; coverage terakhir `b7bb07b9` |
 | Vitest threshold | Aktif (total 60, DS 80, lib 90, store 90) | A5a |
-| Export perf test | 16.4 s (dari 142.2 s) | A6 |
-| Full suite PHP | **TIDAK DIKLAIM**; snapshot A4 belum punya JUnit current | A4 |
-| Runtime budget | 900 s; baseline A4 1.051,7 s melewati budget | A4 |
-| Turso contract | **BLOCKED** | A4/CI |
-| Backend coverage | Tidak terukur (tanpa PCOV/Xdebug) | A4 |
+| Export perf test | 16.4 s (dari 142.2 s) | A6 (riwayat) |
+| Full suite PHP | 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 | `a19552f0`; acceptance §4.1 |
+| Playwright | 105/105 Chromium; axe 0 critical/0 serious | `a19552f0`; e2e-critical 8/8 isolated port 8010 |
+| Runtime budget | 900 s; suite final 764,708 s | acceptance §4.1 |
+| Turso contract | Driver vendor + patch terpasang; belum ada bukti PASS kontrak remote | `phpunit.turso.xml`; butuh secret Turso |
+| Backend coverage | Gate CI tersedia (PCOV, 80% critical path); angka aktual lihat artefak CI | `.github/workflows/ci.yml`; `tools/coverage/README.md` |
 | Architecture test | Belum menjadi gate CI | A1/A4 |
-| `tools/check-tests.sh` | Gagal: 6 pelanggaran (placeholder/skip tanpa issue) | pemeriksaan 2026-12-08 |
-| `tools/check-legacy-names.sh` | Gagal: exit 1, ratusan hit nama legacy | pemeriksaan 2026-12-08 |
-| Android device test | **BLOCKED** (belum ada APK) | deployment |
-| Playwright run | Tersedia; bukan bukti run terbaru | konfigurasi |
+| Guards (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) | OK (exit 0) | pemeriksaan 2026-12-15 |
+| `tools/check-legacy-names.sh` | Gagal: exit 1, masih ada hit nama legacy | pemeriksaan 2026-12-15 |
+| Android device test | Release APK terverifikasi di SM-T225; status **WAIVED — testing only** | deployment/android.md; acceptance |
+| Demo seeder | 90 hari × 12 order/hari (default), lewat use case aplikasi; audit 0 High / 1 Medium (M11 factory-only) | `a3548832`; acceptance §12 |
 
 ## 7. Gap yang diketahui
 
-- Tidak ada full-suite JUnit pada HEAD saat A4; jangan memakai baseline lama
-  sebagai gate current.
-- Runtime suite masih berisiko melewati budget 900 s; A6 hanya memperbaiki
-  test export, bukan seluruh suite.
+- Full-suite JUnit terakhir (`a19552f0`) ada di operator machine dan gitignored;
+  clean clone hanya bisa menjalankan ulang perintahnya, bukan membaca log asli.
+- Full suite final 12:44.708 berada di bawah budget 900 s, tetapi durasi bisa
+  berubah; ukur ulang setelah perubahan besar.
 - `phpunit.memory.xml` menjalankan suite yang sama, sehingga CI menjalankan
   dua suite penuh pada PHP 8.4.
 - Belum ada job Vitest/coverage di CI; threshold hanya berlaku saat perintah
   dijalankan lokal.
 - Belum ada architecture test yang menjadi gate CI untuk menolak pelanggaran
   layering.
-- Coverage backend belum dapat diukur; target critical-path belum diverifikasi.
-- Turso contract dan Android device test belum berjalan.
-- Guard test dan legacy name masih merah; perbaikan test bukan bagian task
-  dokumentasi ini.
+- Coverage backend diukur oleh job CI `backend-coverage` (PCOV, 80% untuk
+  Actions/Services/Support/Controllers); angka aktual tidak diclaim di dokumen
+  ini.
+- Kontrak Turso remote belum punya bukti PASS; Android device test sudah
+  dijalankan untuk release APK tetapi kiosk/DPC, production keystore, dan
+  lost-device procedure belum ada (WAIVED — testing only).
+- Empat guard (`check-tests`, `check-docs`, `check-migrations`, `turso/check-install`) sudah hijau; `check-legacy-names` masih exit 1.
 - Playwright flake belum diukur dengan retries 0 selama beberapa run.
 - k6 dan race test belum menjadi job CI; keduanya masih dijalankan manual.
 - Duplikasi test dan shared SQLite isolation masih menjadi risiko (lihat

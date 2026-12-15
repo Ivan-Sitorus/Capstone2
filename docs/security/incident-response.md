@@ -8,9 +8,10 @@ tiga profil MinePOS. Ini bukan jaminan respons 24/7, bukan laporan insiden, dan
 bukan klaim bahwa prosedur sudah diuji. Kontak dan drill masih
 `[PERLU VERIFIKASI]`.
 
-Profil `vps` belum live, `vercel` **BLOCKED**, dan `android` **BLOCKED**.
-Beberapa langkah di bawah adalah prosedur target untuk saat profil tersebut
-diaktifkan.
+Profil `vps` belum live dan `UNVERIFIED LIVE`, `vercel` **WAIVED — Hobby
+smoke only**, dan `android` **WAIVED — testing only**. Beberapa langkah di
+bawah adalah prosedur target untuk saat profil tersebut diaktifkan (lihat
+[`../acceptance.md`](../acceptance.md)).
 
 ## 1. Tujuan dan prinsip
 
@@ -71,8 +72,9 @@ Jika ragu antara SEV1/SEV2, pilih **SEV1** sampai bukti menunjukkan sebaliknya.
 
 ## 5. Playbook: token Turso bocor / environment Vercel compromise
 
-Status Vercel: **BLOCKED** — belum ada instance/token. Playbook ini target
-setelah P1-10/P6 selesai. Jangan mengklaim rotasi pernah dilakukan.
+Status Vercel: **WAIVED — Hobby smoke only** — smoke deployment memakai Turso,
+tetapi rotasi token live belum pernah dilakukan. Playbook ini tetap target;
+jangan mengklaim rotasi pernah dilakukan.
 
 ### 5.1 Cabut token
 
@@ -191,7 +193,8 @@ Android tidak memakai key server. Jika key Android bocor:
 
 ## 7. Playbook: tablet Android hilang/dicuri
 
-Status Android: **BLOCKED** — belum ada APK/perangkat/MDM. Langkah ini target.
+Status Android: **WAIVED — testing only** — release APK terpasang di SM-T225,
+tetapi MDM/DPC dan tested lost-device procedure belum ada. Langkah ini target.
 
 1. **Klasifikasikan sebagai SEV1 jika tablet mungkin unlocked atau berisi PII.**
 2. Lock/erase melalui MDM/DPC. Jika tidak ada MDM, tidak ada remote wipe;
@@ -239,8 +242,8 @@ Status VPS: **UNVERIFIED LIVE**.
    - VPS: `scripts/restore-sqlite.sh` (lihat
      [`../backup-restore.md`](../backup-restore.md));
    - Android: `VACUUM INTO`/backup terenkripsi, restore di perangkat uji;
-   - Vercel: branch/PITR/dump baru, smoke, baru promote (**BLOCKED** sampai
-     instance tersedia).
+   - Vercel: branch/PITR/dump baru, smoke, baru promote (**BELUM** — smoke
+     Hobby punya Turso; PITR/branch restore belum diuji).
 5. Jalankan `php artisan migrate:status`, `php artisan db:doctor`, dan smoke
    login/order/QRIS/export.
 6. Catat data loss window (RPO aktual) dan komunikasikan.
@@ -352,12 +355,13 @@ Jangan menutup insiden hanya karena layanan sudah “up”.
 |---|---|
 | Tabletop token Turso bocor | **BELUM** |
 | Rotasi `APP_KEY` VPS | **BELUM** (belum ada host) |
-| Hilangnya tablet Android | **BELUM** (belum ada perangkat/MDM) |
+| Hilangnya tablet Android | **BELUM** (APK/tablet uji ada; MDM/DPC belum) |
 | Restore VPS dari backup | **BELUM** (drill belum live) |
-| Restore Turso/PITR | **BLOCKED** (belum ada instance) |
+| Restore Turso/PITR | **BELUM** (smoke Hobby punya Turso; PITR/branch restore belum diuji) |
 | Komunikasi breach | **BELUM** |
 
-Status kontak: **placeholder**, belum diverifikasi. Status Vercel: **BLOCKED**.
-Status Android: **BLOCKED**. Dokumen ini tidak mengklaim kesiapan insiden live;
+Status kontak: **placeholder**, belum diverifikasi. Status Vercel: **WAIVED —
+Hobby smoke only**. Status Android: **WAIVED — testing only**. Dokumen ini
+tidak mengklaim kesiapan insiden live;
 setiap drill harus menghasilkan bukti di `.omo/evidence/` sebelum dianggap
 lulus.

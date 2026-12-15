@@ -59,7 +59,7 @@ Body di atas hanya contoh bentuk; dataset nyata dikirim oleh
 - Hanya `app`/worker/scheduler di network yang sama dapat menjangkau service.
 - Untuk debugging, gunakan `docker compose exec app ...` atau SSH port-forward
   sementara; jangan menambah `ports:` tanpa secret dan firewall.
-- Vercel: `mining` adalah service internal yang di-bind ke `web`/daemon lewat
+- Vercel: `mining` adalah service internal yang di-bind ke service `web` lewat
   `DATAMINING_URL`; tidak diekspos publik.
 
 ## 4. Container non-root
@@ -96,8 +96,10 @@ vendor/bin/phpunit --filter=DataminingRunnerTest
 ## 6. Batasan
 
 - Service mining hanya aktif dengan profile `mining` di VPS.
-- Di Vercel, run mining masih **BLOCKED** oleh capability `datamining_run=false`
-  dan daemon/binding yang belum diverifikasi.
-- Jangan mengklaim mining Vercel berjalan sebelum gate G6 lulus.
+- Di Vercel, `datamining_run=true` dan run mining berjalan **sinkron** lewat
+  HTTP ke service `mining` (`DATAMINING_URL`); smoke Hobby membuktikan E2E
+  (P6-15/P6-16). Status produksi tetap **WAIVED — Hobby smoke only**.
+- Jangan mengklaim produksi Vercel disetujui: rate limit 10/menit masih per
+  instance tanpa WAF global (RK-06).
 - Jangan menambahkan koneksi database ke Python; itu melanggar kontrak
   stateless dan membuat Vercel/Android tidak portabel.

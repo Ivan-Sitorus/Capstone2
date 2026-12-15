@@ -22,9 +22,13 @@ Both paths use Laravel's password broker (`config/auth.php` → `passwords.users
   `must_change_password` because the user chose the new password themselves.
 
 Cashier reset notifications are `App\Notifications\CashierPasswordReset`, which
-implements `ShouldQueue`. Filament's own reset notification is also queued. The
-request endpoints are rate-limited (`throttle:5,1` for cashier routes, Filament's
-Livewire limiter for the panel), and both ignore whether the email exists.
+implements `ShouldQueue`. On VPS the queue worker sends it; on Vercel/Android
+(`queue=false`) `PasswordResetService::deliver()` calls `notifyNow()` so no job
+is dispatched. Filament's own reset notification is also queued. The request
+endpoints are rate-limited by identity (named limiter: normalized email for
+password recovery/reset, Filament Livewire limiter for the panel), and both
+ignore whether the email exists. A mail failure still records the audit row and
+returns the same generic response (no 500).
 
 ## Offline paths
 
@@ -74,8 +78,8 @@ invalidates the user's other sessions.
 ## VPS / Vercel mail and queue
 
 `MAIL_MAILER=log` is fine for LAN/offline use because those deployments use the
-admin reset action or recovery codes. An internet-facing VPS/Vercel deployment
-needs a real mailer and a running queue worker:
+admin reset action or recovery codes. An internet-facing deployment needs a
+real mailer; only VPS has a queue worker (`vercel.queue=false` on Vercel):
 
 ```dotenv
 MAIL_MAILER=smtp
@@ -89,9 +93,12 @@ MAIL_FROM_NAME=MinePOS
 QUEUE_CONNECTION=database
 ```
 
-Run `php artisan queue:work --tries=1` (or the compose worker service) or reset
-emails stay in the `jobs` table. Do not switch to SMTP without also configuring
-SPF/DKIM and HTTPS, since reset links contain bearer tokens.
+On VPS run `php artisan queue:work --tries=1` (or the compose worker service).
+On Vercel, `PasswordResetService::deliver()` uses `notifyNow()` because
+`vercel.queue=false`; no job is queued, and a transport failure is logged with
+the recipient redacted while the user still receives the generic response. Do
+not switch to SMTP without also configuring SPF/DKIM and HTTPS, since reset
+links contain bearer tokens.
 
 ## Audit logging
 

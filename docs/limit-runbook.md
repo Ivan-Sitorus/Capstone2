@@ -44,7 +44,8 @@ php artisan tinker --execute="echo App\\Support\\LimitGuard::label();"
 1. Set `LIMIT_MODE=CONSERVE` atau isi `LIMIT_RU_PERCENT` sesuai monitoring.
 2. Matikan data mining berat: `FEATURE_DATAMINING=false` bila perlu; hentikan
    run baru.
-3. Tunda export besar; biarkan queue export selesai atau hentikan sementara.
+3. Tunda export besar; export berjalan sinkron di request sehingga request baru
+   langsung ditolak/ditunda, bukan menunggu queue.
 4. Pastikan dashboard memakai cache dan query bertanggal terbatas.
 5. Cari query > `LIMIT_MAX_QUERY_SECONDS` (default 5 detik).
 
@@ -71,8 +72,6 @@ docker compose -f docker-compose.vps.yml ps
 docker compose -f docker-compose.vps.yml logs --tail=200 app worker scheduler
 docker compose -f docker-compose.vps.yml exec -u www-data app php artisan db:doctor
 docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor default --max=100
-docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor exports --max=10
-docker compose -f docker-compose.vps.yml exec -u www-data app php artisan queue:monitor datamining --max=10
 df -h
 ```
 
@@ -84,33 +83,33 @@ df -h
   (`qris:prune`), dan arsipkan backup lama. Jangan hapus database.
 - Queue macet: pastikan `worker`, `mining-worker`, dan `scheduler` berjalan;
   cek `failed_jobs`; restart worker dengan `php artisan queue:restart`.
-- Worker export timeout 1800 detik; `DB_QUEUE_RETRY_AFTER=1900` harus lebih
-  besar agar job tidak diambil ulang saat masih berjalan.
+- Export sinkron tidak memakai worker; batas 100.000 baris dan 3 ekspor/menit
+  per admin ada di `config/exports.php`. Mining web juga sinkron, tanpa job.
 
 Alert terkait: `MineposDiskSpaceLow/Critical`, `MineposSqliteWalLarge/Critical`,
 `MineposSqliteBusySpike`, `MineposSqliteErrors`,
 `MineposQueueBacklogHigh/Critical`. Aksi per alert ada di
 [`operations/runbook.md#alert-dan-aksi`](operations/runbook.md#alert-dan-aksi).
 
-## 4. Vercel: Turso, daemon, dan durasi
+## 4. Vercel: Turso dan durasi
 
-Status Vercel masih **BLOCKED**; runbook ini target setelah gate.
+Status Vercel **WAIVED — Hobby smoke only**; produksi belum disetujui.
 
 - Kuota Turso (storage/reads/writes) dipantau; isi `LIMIT_RU_PERCENT` dari
-  dashboard. Target alert 70/85/95% setelah instance ada; belum live.
+  dashboard. Smoke Hobby berjalan, tetapi angka kuota live belum dipantau.
 - Turso lambat/timeout: kurangi concurrency, persempit rentang tanggal,
   pastikan query memakai index, dan jangan retry agresif.
-- Durasi function: pekerjaan > 5 detik masuk queue; export/mining berat butuh
-  daemon. Tanpa daemon, job tertahan dan UI menampilkan pending.
+- Durasi function: `vercel.queue=false` dan `vercel.scheduler=false`; export
+  dan mining berjalan **sinkron** di request (batas platform 300 s) dan tidak
+  ada worker/daemon yang menampung job. Run yang melewati timeout dicatat
+  `failed`, bukan pending.
+- Scheduler jobs (`exports:cleanup`, `datamining:prune`, `ops:prune`,
+  `qris:prune`, `backup:verify`) tidak berjalan di Vercel (RK-07); stale export
+  dan mining row disapu oportunistik dari request path.
 - Cold start: jangan menyimpan state di filesystem container; session cookie,
-  cache array, data di Turso/S3.
-- Daemon Vercel adalah public beta: fixed instances, ephemeral storage, tanpa
-  autoscale. Cek status daemon di dashboard dan log.
-- Hobby: kuota 420 GB-hours + 5 Active CPU-hours/bulan; daemon berhenti saat
-  kuota habis. Untuk selalu-on gunakan Pro.
-- Bila daemon tidak layak: worker eksternal (Fly/Railway/VPS kecil) dengan
-  `QUEUE_CONNECTION=database` dan Turso/S3 yang sama; atau VPS-only untuk
-  export/mining berat.
+  cache array, data di Turso/S3 (bucket butuh kredensial).
+- Hobby non-komersial; produksi membutuhkan Pro, kredensial S3/R2, cron
+  eksternal/worker, dan drill failover/PITR.
 
 ## 5. Android: storage dan crash
 
@@ -126,15 +125,14 @@ Status Vercel masih **BLOCKED**; runbook ini target setelah gate.
 
 ```bash
 php artisan queue:monitor default --max=100
-php artisan queue:monitor exports --max=10
-php artisan queue:monitor datamining --max=10
 php artisan tinker --execute="echo DB::table('jobs')->count();"
 php artisan tinker --execute="echo DB::table('failed_jobs')->count();"
 ```
 
-1. Pastikan worker yang benar-benar berjalan (VPS container; Vercel daemon;
-   Android tidak ada).
-2. Queue `datamining` tetap concurrency 1 agar model tidak paralel.
+1. Pastikan worker yang benar-benar berjalan (VPS container; Vercel
+   `queue=false`; Android tidak ada).
+2. Export dan mining tidak menambah job queue (keduanya sinkron); queue default
+   tetap dipakai untuk notifikasi yang membutuhkan worker di VPS.
 3. Job gagal: periksa `failed_jobs`, simpan exception, perbaiki penyebab, lalu
    retry satu per satu (`queue:retry <id>`). `queue:retry all` hanya setelah
    penyebab pasti dan tidak saat `MAINTENANCE`.

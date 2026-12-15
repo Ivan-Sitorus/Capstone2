@@ -102,11 +102,11 @@ Detail ada di [`docs/backup-restore.md`](../backup-restore.md) dan
 | Target | Config | Status |
 |---|---|---|
 | SQLite file | `phpunit.xml` | default PR |
-| SQLite memory | `phpunit.memory.xml` | subset PR PHP 8.4 |
-| Turso/libSQL | `phpunit.turso.xml` | nightly/manual, **BLOCKED** |
-| Android SQLite | test SQLite yang sama | APK/device belum ada |
+| SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite Unit + Feature yang sama |
+| Turso/libSQL | `phpunit.turso.xml` | nightly/manual; driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS kontrak remote |
+| Android SQLite | test SQLite yang sama | release APK terverifikasi; status **WAIVED — testing only** |
 
-Migrasi diuji sebagai 23 create-only + additive. Test harus menolak
+Migrasi diuji sebagai 29 total = 23 create-only + 6 additive. Test harus menolak
 data-writing migration, schema drift, dan driver di luar keluarga SQLite.
 
 ## 8. Siklus status order dan draft
@@ -139,13 +139,21 @@ yang sudah ada menerima nilai baru.
 
 ## 9. Gap yang diketahui
 
-- Driver Turso/libSQL belum terpasang; `phpunit.turso.xml` belum pernah PASS.
-- Adapter object storage S3/R2 belum menjadi dependency; profil Vercel
-  **BLOCKED**.
+- Driver Turso/libSQL di-vendor + patch (CharBox, predikat UTF-8, JSON
+  decode, transaction handling, FFI autoload guard) dan terpasang;
+  `phpunit.turso.xml` ada di repo. Tanpa `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`
+  suite kontrak remote tidak dijalankan dan tidak diklaim PASS; smoke Turso
+  Vercel Hobby bukan bukti kontrak penuh.
+- Disk S3/R2 (`media-s3`/`private-s3`/`exports-s3`) sudah dipetakan di
+  `config/filesystems.php`, tetapi kredensial bucket belum dikonfigurasi dan
+  diverifikasi di Vercel; tanpa kredensial upload gagal (RK-08). Profil Vercel
+  **WAIVED — Hobby smoke only**. Export streaming tidak menulis file.
 - SQLite tidak terenkripsi. Enkripsi volume/host dan backup adalah kontrol
   pengganti; jangan mengklaim database terenkripsi.
 - Backup/restore drill VPS belum dijalankan; status **UNVERIFIED LIVE**.
-- Belum ada bukti latency/konkurensi Turso dari jaringan nyata.
+- Bukti latency Turso dari jaringan nyata ada (p99 11,49 s P6-06; read load p99
+  5,05 s P10-03) tetapi tanpa SLA tail latency; transaksi tulis >~5 s dapat
+  di-rollback paksa oleh Turso (RK-01).
 - `db:doctor` memeriksa kesehatan lokal, bukan menggantikan load test.
 
 ## 10. Verifikasi
@@ -155,7 +163,7 @@ php artisan db:doctor
 touch database/testing.sqlite
 php artisan test
 vendor/bin/phpunit -c phpunit.memory.xml
-vendor/bin/phpunit -c phpunit.turso.xml   # BLOCKED tanpa driver + secret
+vendor/bin/phpunit -c phpunit.turso.xml   # driver terpasang; butuh secret Turso; tanpa secret bukan PASS
 ```
 
 ## 11. Referensi

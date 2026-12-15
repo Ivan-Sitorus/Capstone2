@@ -55,10 +55,12 @@ kontrol keamanan.
 - Android 10–12 tidak didukung. Dukungan versi lebih rendah membutuhkan
   keputusan produk baru.
 - Tidak ada sinkronisasi multi-tablet, outbox, atau login server di perangkat.
-- Status build tetap **BLOCKED** sampai APK dan uji perangkat tersedia.
-- Dokumen risk acceptance Android saat ini masih **draft dan belum
-  ditandatangani**; ADR ini mencatat keputusan arsitektur, bukan menggantikan
-  sign-off keamanan.
+- Status 2026-12-15: release APK sudah terverifikasi di SM-T225, tetapi
+  kiosk/DPC, production keystore, dan tested lost-device procedure belum ada;
+  Android tetap **WAIVED — testing only**.
+- Risk acceptance berstatus accepted-with-conditions (owner, 2026-12-09;
+  §13.3 tetap kosong/tidak ditandatangani); ADR ini mencatat keputusan
+  arsitektur, bukan menggantikan sign-off keamanan.
 
 ## Konsekuensi
 

@@ -24,11 +24,12 @@ bersama dalam satu commit.
 | Profil | Status | Observability | Runbook |
 |---|---|---|---|
 | `vps` | **UNVERIFIED LIVE** — belum ada host | Baseline Prometheus/blackbox/node_exporter ada di repo, belum dijalankan | [`deployment/vps.md`](../deployment/vps.md) |
-| `vercel` | **BLOCKED** — driver, storage, daemon, token belum | Tidak ada dashboard/Turso/daemon untuk dipantau | [`deployment/vercel.md`](../deployment/vercel.md) |
-| `android` | **BLOCKED** — belum ada APK/perangkat | Tidak ada MDM/telemetry; backup masih manual | [`deployment/android.md`](../deployment/android.md) |
+| `vercel` | **WAIVED — Hobby smoke only** — Turso smoke berjalan; S3/R2, produksi, dan scheduler belum | Smoke tidak dimonitor; tidak ada dashboard/alert Vercel; scheduler jobs tidak berjalan (RK-07) | [`deployment/vercel.md`](../deployment/vercel.md) |
+| `android` | **WAIVED — testing only** — release APK terverifikasi di SM-T225; kiosk/DPC dan production keystore belum | Tidak ada MDM/telemetry; backup masih manual | [`deployment/android.md`](../deployment/android.md) |
 
-Jangan menyalin langkah Vercel/Android menjadi klaim PASS. Keduanya adalah
-prosedur target setelah blocker ditutup.
+Jangan menyalin langkah Vercel/Android menjadi klaim PASS. Keduanya berstatus
+WAIVED dengan alasan di [`acceptance.md`](../acceptance.md); langkah di sini
+adalah prosedur target.
 
 ## Mulai dari sini
 
@@ -72,7 +73,7 @@ Target respons di atas adalah target internal best-effort, bukan SLA.
 | Profil | RPO target | RTO target | Catatan |
 |---|---|---|---|
 | `vps` | 24 jam | 30–60 menit | Backup harian + sebelum deploy; belum ada PITR/WAL archiving |
-| `vercel` | Mengikuti PITR/plan Turso | 30–60 menit | **BLOCKED**; belum ada instance |
+| `vercel` | Mengikuti PITR/plan Turso | 30–60 menit | **BELUM DIVERIFIKASI**; smoke Hobby punya Turso, PITR/branch restore belum diuji |
 | `android` | 7 hari | 15 menit | Backup manual mingguan + sebelum update APK |
 
 Angka ini target, bukan jaminan. Tanpa WAL archiving/Litestream, RPO aktual
@@ -102,7 +103,7 @@ lulus tanpa bukti di `.omo/evidence/`.
 | Backup harian VPS | Tersedia script | Cron/timer host belum live; drill restore belum |
 | Rollback VPS | Tersedia script | Belum diuji di host nyata |
 | Monitoring VPS live | **UNVERIFIED LIVE** | Butuh host, Docker, Prometheus |
-| Vercel observability | **BLOCKED** | Belum ada project/token/daemon |
-| Android observability | **BLOCKED** | Belum ada APK/MDM |
+| Vercel observability | **BELUM** | Smoke Hobby belum dimonitor; tidak ada dashboard/alert/daemon |
+| Android observability | **BELUM** | Release APK ada; belum ada MDM/telemetry |
 
 Tidak ada klaim "live ops PASS" di dokumen ini.

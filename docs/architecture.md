@@ -6,8 +6,10 @@ database keluarga SQLite, frontend TypeScript, panel Filament, dan layanan
 data mining stateless.
 
 **Status:** dokumen ini tidak menyatakan deployment live. `vps`
-**UNVERIFIED LIVE**, `vercel` **BLOCKED**, `android` **BLOCKED**. Bukti dan
-runbook ada di [`docs/deployment/README.md`](deployment/README.md).
+**UNVERIFIED LIVE**, `vercel` **WAIVED — Hobby smoke only**, `android`
+**WAIVED — testing only**. Bukti dan runbook ada di
+[`docs/deployment/README.md`](deployment/README.md); verdict kanonik di
+[`docs/acceptance.md`](acceptance.md).
 
 ## 1. Satu codebase, tiga profil
 
@@ -33,7 +35,7 @@ runbook ada di [`docs/deployment/README.md`](deployment/README.md).
 │ NGINX + FPM    │   │ FrankenPHP       │   │ NativePHP v4       │
 │ SQLite file    │   │ Turso/libSQL     │   │ SQLite app storage │
 │ local disk     │   │ S3/R2            │   │ local app storage  │
-│ database queue │   │ daemon + cron    │   │ sync queue         │
+│ database queue │   │ no worker/cron   │   │ sync queue         │
 │ full Filament  │   │ full Filament    │   │ Filament whitelist │
 └────────────────┘   └──────────────────┘   └────────────────────┘
 ```
@@ -95,8 +97,8 @@ masih HTTP-coupled, belum ada policy layer, `Order` masih besar) ada di
 | Profil | Runtime | Database | Status |
 |---|---|---|---|
 | `vps` | NGINX + PHP-FPM | SQLite file | **UNVERIFIED LIVE** |
-| `vercel` | FrankenPHP container | Turso/libSQL | **BLOCKED** |
-| `android` | NativePHP 4.9.0 + PHP 8.4.28 | SQLite app storage | **BLOCKED** |
+| `vercel` | FrankenPHP container | Turso/libSQL | **WAIVED — Hobby smoke only** |
+| `android` | NativePHP 4.9.0 + PHP 8.4.28 | SQLite app storage | **WAIVED — testing only** |
 
 - `config/profiles.php` memuat 13 capability boolean per profil.
 - `config/features.php` memuat enam kill switch: `customer_web`,
@@ -157,6 +159,9 @@ resources/js/
   Tailwind hanya untuk theme Filament.
 - State cart memakai Zustand + `sessionStorage`; tidak ada offline store
   browser.
+- Navigasi pelanggan: bottom nav <768px, top nav ≥768px; satu sumber tab
+  `resources/js/features/customer/components/customerNav.ts` (`f6f57a8a`).
+  Badge jumlah di cart bar dihapus (`f33d2132`).
 - Chart data mining adalah spec JSON yang dirender widget Filament, bukan file
   gambar dan bukan surface React terpisah.
 
@@ -181,11 +186,10 @@ dan [`docs/deployment/android.md`](deployment/android.md).
 ```text
 Filament action
   → DataMiningRunner (flag, capability, LimitGuard, QueryGuard)
-  → RunDataMiningJob (queue datamining)
-  → dataset bounded via HTTP
+  → dataset bounded via HTTP sinkron (POST /run, X-API-Key)
   → FastAPI stateless
   → payload v2 {summary, tables, charts spec, warnings}
-  → datamining_runs.payload
+  → datamining_runs.payload (completed/failed)
   → widget Filament
 ```
 
@@ -194,6 +198,7 @@ Filament action
   base64/path/file.
 - Batas: summary + tables + charts < 256 KB; hard row < 1 MiB; 500 baris/tabel,
   100 rules, 365 titik/seri, 20 series/chart; `all_items` 44 subplot dipecah.
+- Mining berjalan sinkron tanpa queue worker; kegagalan/timeout dicatat `failed`.
 - Retensi 90 hari atau 3 run/tipe; `datamining:prune` hanya menghapus baris.
 - Android hanya snapshot read-only `summary`/`tables`.
 
@@ -219,15 +224,16 @@ Detail: [`docs/architecture/security.md`](architecture/security.md),
 
 | Lapisan | Tool | Status |
 |---|---|---|
-| PHPUnit SQLite file | `phpunit.xml` | Default PR |
+| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
 | PHPUnit SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite sama |
-| Vitest/RTL | `npm run test:unit` | 231 test, threshold aktif; belum job CI |
-| Playwright | `npm run test:e2e` | Tersedia; PR Chromium, nightly semua browser |
-| Turso contract | `phpunit.turso.xml` | **BLOCKED** |
+| Vitest/RTL | `npm run test:unit` | 239 test di 27 file; threshold aktif; belum job CI |
+| Playwright | `npm run test:e2e` | 105/105 Chromium di `a19552f0`; axe 0 critical/0 serious; e2e-critical 8/8 isolated; PR Chromium, nightly semua browser |
+| Turso contract | `phpunit.turso.xml` | Driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS kontrak remote |
 | Python mining | pytest | Stateless + parity |
 
-Tidak ada klaim full-suite PASS. Runtime budget 900 s masih berisiko; backend
-coverage belum terukur. Detail strategi dan gap ada di
+Suite final `a19552f0` berada di bawah budget 900 s; evidence JUnit ada di
+operator machine (gitignored). Backend coverage gate berjalan di CI (PCOV, 80%
+critical path). Detail strategi dan gap ada di
 [`docs/architecture/testing.md`](architecture/testing.md) dan perintah/gate
 di [`docs/testing.md`](testing.md).
 
@@ -245,23 +251,29 @@ di [`docs/testing.md`](testing.md).
 | [0008](adr/0008-customer-server-only.md) | Fitur pelanggan server-only |
 | [0009](adr/0009-filament-whitelist-admin-lite.md) | Filament whitelist/admin-lite |
 | [0010](adr/0010-vps-single-writer.md) | VPS single-writer |
-| [0011](adr/0011-vercel-daemons-turso-blocked.md) | Vercel Daemons/Turso blocked |
+| [0011](adr/0011-vercel-daemons-turso-blocked.md) | Vercel Daemons + Turso (status kini WAIVED — Hobby smoke only) |
 | [0012](adr/0012-retention.md) | Retensi data |
 
 Indeks ADR dan aturan penulisan ada di [`docs/adr/README.md`](adr/README.md).
 
 ## 11. Gap utama
 
-- `vercel` belum memiliki driver Turso, adapter S3/R2, daemon, atau project.
-- `android` belum memiliki paket NativePHP, APK, atau uji perangkat.
-- `vps` belum diprovision; belum ada bukti live.
+- `vercel` hanya Hobby smoke: driver Turso/libSQL vendor + patch terpasang dan
+  smoke deployment berjalan, tetapi kredensial S3/R2 belum diverifikasi,
+  `queue=false`/`scheduler=false`, tanpa failover/PITR drill; status **WAIVED —
+  Hobby smoke only**, bukan production-ready.
+- `android` release APK sudah terverifikasi di SM-T225 (16 KB aligned), tetapi
+  kiosk/DPC, production keystore, dan lost-device procedure belum ada; status
+  **WAIVED — testing only**.
+- `vps` belum diprovision; belum ada bukti live (`UNVERIFIED LIVE`).
 - FormRequest belum menyeluruh; belum ada policy layer.
-- Backend coverage belum terukur; architecture test belum menjadi gate CI.
+- Architecture test belum menjadi gate CI; backend coverage gate ada di CI
+  tetapi angka aktualnya ada di artefak CI.
 - Vitest belum menjadi job CI.
-- Turso contract, Android device test, dan Playwright flake audit belum
-  dijalankan sebagai gate.
-- Guard test (`tools/check-tests.sh`, `tools/check-legacy-names.sh`) masih
-  merah per 2026-12-08.
+- Kontrak Turso remote belum punya bukti PASS, dan flake Playwright belum
+  diaudit dengan retries 0.
+- `tools/check-tests.sh` sudah exit 0 (2026-12-15);
+  `tools/check-legacy-names.sh` masih exit 1.
 
 ## 12. Referensi
 
@@ -274,3 +286,4 @@ Indeks ADR dan aturan penulisan ada di [`docs/adr/README.md`](adr/README.md).
 - [`docs/deployment/README.md`](deployment/README.md) — 3 profil.
 - [`docs/testing.md`](testing.md) — perintah dan gate.
 - [`docs/comment-style.md`](comment-style.md) — konvensi komentar.
+- [`docs/acceptance.md`](acceptance.md) — sumber kebenaran verdict dan waiver.

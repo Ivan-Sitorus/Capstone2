@@ -193,8 +193,9 @@ Semua variabel `VITE_*` di-inline ke JavaScript publik saat build. Aturan:
 ## 10. Status dan non-claims
 
 - **Tidak ada rotasi secret live yang dijalankan** untuk dokumen ini.
-- **Tidak ada instance Turso/R2/Vercel** yang diverifikasi; profil Vercel
-  masih **BLOCKED**.
+- **Tidak ada rotasi secret live** yang dijalankan; Vercel Hobby smoke
+  memakai Turso, tetapi bucket/kredensial S3/R2 belum diverifikasi dan
+  produksi belum disetujui. Status Vercel **WAIVED — Hobby smoke only**.
 - **Tidak ada klaim `gitleaks`/scanner PASS**; pemindaian repo tetap tugas
   gate keamanan.
 - **Tidak ada klaim Android aman**; `APP_KEY` Android dapat diekstrak dan

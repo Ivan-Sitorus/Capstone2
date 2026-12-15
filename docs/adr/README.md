@@ -6,9 +6,11 @@ keputusan, konteks, driver keputusan, opsi yang dipertimbangkan, keputusan,
 konsekuensi, dan cara konfirmasi.
 
 ADR mencatat **keputusan**, bukan status deployment. Status deployment tetap
-mengikuti [`docs/deployment/README.md`](../deployment/README.md): `vps`
-**UNVERIFIED LIVE**, `vercel` **BLOCKED**, `android` **BLOCKED**. ADR tidak
-boleh dipakai sebagai klaim live, audit PASS, atau hasil uji.
+mengikuti [`docs/acceptance.md`](../acceptance.md) dan
+[`docs/deployment/README.md`](../deployment/README.md): `vps`
+**UNVERIFIED LIVE**, `vercel` **WAIVED — Hobby smoke only**, `android`
+**WAIVED — testing only**. ADR tidak boleh dipakai sebagai klaim live, audit
+PASS, atau hasil uji.
 
 ## Siklus status
 
@@ -36,7 +38,7 @@ yang men-supersede, lalu perbarui indeks ini.
 | [0008](0008-customer-server-only.md) | Fitur pelanggan hanya di profil server | accepted | 2026-12-08 |
 | [0009](0009-filament-whitelist-admin-lite.md) | Filament whitelist Android dan fallback admin-lite | accepted | 2026-12-08 |
 | [0010](0010-vps-single-writer.md) | VPS SQLite single-writer dan satu terminal aktif | accepted | 2026-12-08 |
-| [0011](0011-vercel-daemons-turso-blocked.md) | Vercel Daemons + Turso, deployment masih BLOCKED | accepted | 2026-12-08 |
+| [0011](0011-vercel-daemons-turso-blocked.md) | Vercel Daemons + Turso (status kini WAIVED — Hobby smoke only) | accepted | 2026-12-08 |
 | [0012](0012-retention.md) | Kebijakan retensi data dan pruning | accepted | 2026-12-08 |
 | [0013](0013-turso-driver-php-patches.md) | Patch driver Turso di lapisan PHP dan kendali transaksi manual | accepted | 2026-12-08 |
 

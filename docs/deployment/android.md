@@ -1,9 +1,11 @@
 # Deployment Android (`android`)
 
-Status: **release APK terpasang, terukur, dan lulus performance gate yang
-diuji; sign-off no-login dan signing produksi BELUM.** Dokumen ini **tidak**
-mengklaim aplikasi aman, tidak mengklaim SQLite terenkripsi, dan tidak
-menggantikan tanda tangan risk acceptance di
+Status: **WAIVED — testing only.** Release APK terpasang, terukur, dan lulus
+performance gate yang diuji; kiosk/DPC, production keystore, dan tested
+lost-device procedure BELUM (lihat
+[`../acceptance.md`](../acceptance.md)). Dokumen ini **tidak** mengklaim
+aplikasi aman, tidak mengklaim SQLite terenkripsi, dan tidak menggantikan
+tanda tangan risk acceptance di
 [`../security/risk-acceptance-android.md`](../security/risk-acceptance-android.md).
 
 Target: satu tablet **Samsung Galaxy Tab A7 Lite** (SM-T220/SM-T225), arm64,
@@ -513,7 +515,7 @@ Catatan:
 | Struk digital publik dan WhatsApp | route/print/PDF cut; `receipt_token` tetap dibuat untuk import ke VPS |
 | Upload gambar menu/logo/hero | bundle Android tanpa `gd`/`imagick`/`exif`; image processing tidak dipanggil |
 | Upload bukti QRIS | tidak ada object storage; QRIS manual accept tetap ada |
-| Export XLSX dan queue export | tanpa worker/queue; export di VPS/Vercel |
+| Export XLSX | tanpa worker/queue; export streaming sinkron di VPS/Vercel |
 | Data mining run | tanpa FastAPI/queue; hanya snapshot read-only |
 | QR meja | `CafeTableResource` cut |
 | User management | `UserResource` cut |

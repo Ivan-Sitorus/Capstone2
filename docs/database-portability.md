@@ -105,7 +105,7 @@ vendor/bin/phpunit -c phpunit.memory.xml
 touch database/testing.sqlite
 php artisan test
 
-# Kontrak Turso (nightly/manual; BLOCKED bila driver/secret belum ada)
+# Kontrak Turso (nightly/manual; driver vendor + patch terpasang; butuh secret Turso)
 vendor/bin/phpunit -c phpunit.turso.xml
 
 # Kesehatan database
@@ -116,7 +116,9 @@ php artisan db:doctor
 
 - SQLite tidak terenkripsi. Enkripsi volume/host dan backup; jangan
   mengklaim database terenkripsi.
-- Turso/libSQL belum terpasang sebagai driver; `phpunit.turso.xml` berstatus
-  **BLOCKED**, bukan PASS.
+- Turso/libSQL sudah di-vendor + patch (CharBox, predikat UTF-8, JSON decode,
+  transaction handling, FFI autoload guard) dan terpasang; `phpunit.turso.xml`
+  ada, tetapi tanpa `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` suite kontrak remote
+  tidak dijalankan dan tidak diklaim PASS.
 - Backup dan restore SQLite ada di [`docs/backup-restore.md`](backup-restore.md).
 - Deployment per profil ada di [`docs/deployment/`](deployment/README.md).

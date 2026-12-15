@@ -10,8 +10,8 @@ Status deployment tidak sama dengan status dokumen:
 | Profil | Runtime | Database | Status |
 |---|---|---|---|
 | `vps` | NGINX + PHP-FPM 8.5.12 | SQLite file | **UNVERIFIED LIVE** |
-| `vercel` | FrankenPHP container | Turso/libSQL remote | **BLOCKED** |
-| `android` | NativePHP 4.9.0 + PHP 8.4.28 | SQLite app storage | **BLOCKED** |
+| `vercel` | FrankenPHP container + mining service | Turso/libSQL remote | **WAIVED — Hobby smoke only** |
+| `android` | NativePHP 4.9.0 + PHP 8.4.28 | SQLite app storage | **WAIVED — testing only** |
 
 Detail gate dan runbook ada di
 [`docs/deployment/README.md`](../deployment/README.md). Jangan menulis
@@ -48,17 +48,18 @@ Setiap profil wajib memuat seluruh 13 key di bawah secara eksplisit.
 | `receipt` | true | true | false | Struk publik/server |
 | `qris_proof` | true | true | false | Unggah bukti QRIS |
 | `image_upload` | true | true | false | Upload gambar menu/cafe |
-| `exports` | true | false | false | Export menunggu daemon/storage |
-| `datamining_run` | true | false | false | Mining menunggu gate Vercel |
+| `exports` | true | true | false | Export streaming sinkron; tanpa worker/S3 |
+| `datamining_run` | true | true | false | Mining sinkron lewat HTTP ke service mining |
 | `datamining_snapshot` | true | true | true | Snapshot read-only |
 | `filament` | true | true | true | Panel admin |
-| `queue` | true | true | false | Queue worker |
-| `scheduler` | true | true | false | Scheduler |
+| `queue` | true | false | false | Vercel tanpa queue worker (`vercel.queue=false`) |
+| `scheduler` | true | false | false | Vercel tanpa scheduler (`vercel.scheduler=false`) |
 | `auth` | true | true | false | Login server |
 | `admin_lite` | false | false | false | Fallback belum diimplementasikan |
 
 `filament` dan `admin_lite` saling eksklusif. Nilai `true` untuk keduanya
-menggagalkan validasi.
+menggagalkan validasi. Profil `vercel` memakai `queue=false` dan
+`scheduler=false`; export dan mining berjalan sinkron di request path.
 
 ## 3. Enam kill switch
 
@@ -110,12 +111,12 @@ Request
 | Database | SQLite file | Turso/libSQL | SQLite app storage |
 | Session | database | cookie | database |
 | Cache | database | array | database |
-| Queue | database | database + daemon | sync |
-| Scheduler | cron/worker | daemon scheduler | tidak ada |
-| Storage | local | S3/R2 | local |
+| Queue | database | tidak ada (`queue=false`; sync) | sync |
+| Scheduler | cron/worker | tidak ada (`scheduler=false`) | tidak ada |
+| Storage | local | S3/R2 (butuh kredensial bucket) | local |
 | Filament | auto-discovery | auto-discovery | whitelist 7/4/5 |
 | Customer | aktif | aktif | 404 |
-| Data mining | run + snapshot | snapshot (run off) | snapshot |
+| Data mining | run + snapshot | run sinkron + snapshot | snapshot |
 | Auth | login | login | auto-login owner |
 
 ### Draft order pelanggan
@@ -149,20 +150,26 @@ terpisah diperlukan karena `APP_PROFILE` tidak boleh berubah di tengah request.
 
 ## 7. Gap yang diketahui
 
-- `vercel` belum memiliki driver Turso, adapter S3/R2, daemon di
-  `vercel.json`, atau project Vercel. Statusnya **BLOCKED**.
-- `android` belum memiliki paket NativePHP, APK, atau uji perangkat.
-  Statusnya **BLOCKED**.
+- `vercel` berjalan sebagai Hobby smoke dengan Turso/libSQL; driver vendor +
+  patch sudah terpasang, tetapi kredensial S3/R2 belum dikonfigurasi/diverifikasi,
+  `queue=false`, `scheduler=false`, dan tidak ada failover/PITR drill. Status
+  **WAIVED — Hobby smoke only**, bukan production-ready.
+- `android` sudah memiliki release APK yang terverifikasi di SM-T225 (16 KB
+  aligned), tetapi kiosk/DPC, production keystore, dan lost-device procedure
+  belum ada. Status **WAIVED — testing only**.
 - `vps` belum diprovision; statusnya **UNVERIFIED LIVE**.
 - `admin-lite` baru berupa capability/rencana, belum ada implementasi.
-- Profil `vercel` mematikan `exports` dan `datamining_run` sampai gate G6.
+- Profil `vercel` tidak menjalankan queue worker/scheduler; command retensi
+  (`exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`,
+  `backup:verify`) tidak berjalan di Vercel (RK-07). Export dan mining tetap
+  sinkron.
 - Tidak ada klaim bahwa ketiga profil sudah diuji end-to-end di lingkungan
-  nyata.
+  nyata; verdict dan waiver ada di [`docs/acceptance.md`](../acceptance.md).
 
 ## 8. Referensi
 
 - [ADR-0001: satu codebase, tiga profil](../adr/0001-one-codebase-three-profiles.md)
 - [ADR-0008: fitur pelanggan server-only](../adr/0008-customer-server-only.md)
 - [ADR-0009: Filament whitelist/admin-lite](../adr/0009-filament-whitelist-admin-lite.md)
-- [ADR-0011: Vercel Daemons/Turso blocked](../adr/0011-vercel-daemons-turso-blocked.md)
+- [ADR-0011: Vercel Daemons + Turso (status kini WAIVED)](../adr/0011-vercel-daemons-turso-blocked.md)
 - [`docs/deployment/README.md`](../deployment/README.md)

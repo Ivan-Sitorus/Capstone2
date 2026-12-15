@@ -14,7 +14,7 @@ disimpan.**
 | Feature/integration | PHPUnit `tests/Feature` | HTTP, database SQLite, auth, stok, order, piutang | setiap PR |
 | SQLite contract | `phpunit.xml` (file, WAL) | PRAGMA, transaksi, migrasi, perilaku file nyata | setiap PR |
 | SQLite memory | `phpunit.memory.xml` | testsuite Unit + Feature yang sama tanpa WAL | setiap PR (PHP 8.4) |
-| Turso/libSQL contract | `phpunit.turso.xml` | transaksi order/stok/pembayaran di libSQL | nightly/manual; **BLOCKED** bila driver/secret belum ada |
+| Turso/libSQL contract | `phpunit.turso.xml` | transaksi order/stok/pembayaran di libSQL | nightly/manual; driver libSQL vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS |
 | Unit/component JS | Vitest + Testing Library | design system, layout, halaman, helper, store | lokal/PR target |
 | Browser E2E | Playwright | smoke, visual, CSS budget, cutover TS, alur kasir/customer | PR Chromium; nightly semua browser |
 | Load | k6 | latency/error budget | manual/terpisah; belum job CI |
@@ -35,7 +35,7 @@ php artisan test --filter=Order
 # PHP — runner in-memory (testsuite Unit + Feature yang sama)
 vendor/bin/phpunit -c phpunit.memory.xml
 
-# PHP — kontrak Turso (nightly/manual; BLOCKED tanpa secret + driver)
+# PHP — kontrak Turso (nightly/manual; driver vendor terpasang; butuh secret Turso)
 vendor/bin/phpunit -c phpunit.turso.xml
 
 # Composer scripts
@@ -68,6 +68,8 @@ k6 run -e BASE_URL=http://localhost:8080 k6/customer/smoke.js
 bash tools/check-legacy-names.sh
 bash tools/check-tests.sh
 bash tools/check-docs.sh
+bash tools/check-migrations.sh
+bash tools/turso/check-install.sh
 ```
 
 Test default `phpunit.xml` memakai `database/testing.sqlite` dan PRAGMA WAL,
@@ -86,15 +88,17 @@ baru memakai `phpunit.memory.xml`.
 | `php-sqlite` | PHP 8.4 dan 8.5, file-backed SQLite + suite memory, JUnit artifact |
 | `static` | legacy-name guard, stale-test guard, `composer validate`, Pint, PHPStan core |
 | `docs` | `bash tools/check-docs.sh` |
+| `backend-coverage` | PCOV, `phpunit.coverage.xml`, gate 80% critical path |
 | `node` | Node 24, `npm ci`, lint, build (**belum** Vitest/coverage) |
 | `e2e` | Playwright; PR Chromium, nightly Chromium + Firefox + WebKit |
 | `python` | Python 3.15.1, import check, pydocstyle D100, pytest parity |
 | `security` | Composer audit, npm audit high+, pip-audit, Gitleaks, Semgrep |
-| `turso` | nightly/manual; hanya berjalan bila secret + extension + driver tersedia; jika tidak, **BLOCKED** |
+| `turso` | nightly/manual; driver libSQL vendor + patch terpasang; berjalan bila `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` tersedia; tanpa itu bukan PASS |
 | `container-scan` | manual; build image + Trivy |
 
-Gate merge: job non-nightly harus hijau. Job Turso yang BLOCKED tidak boleh
-dilaporkan sebagai PASS. Container scan manual bukan pengganti scan rilis.
+Gate merge: job non-nightly harus hijau. Job Turso yang tidak menjalankan
+kontrak (tanpa secret) bukan PASS dan tidak boleh dilaporkan sebagai PASS.
+Container scan manual bukan pengganti scan rilis.
 
 Gap CI saat ini:
 
@@ -111,10 +115,10 @@ Gap CI saat ini:
 |---|---|---|
 | SQLite file | `phpunit.xml` | default, PR |
 | SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite sama |
-| Turso/libSQL | `phpunit.turso.xml` | nightly/manual, **BLOCKED** saat ini |
-| Android SQLite | test yang sama dengan SQLite; device test terpisah | APK belum ada |
+| Turso/libSQL | `phpunit.turso.xml` | nightly/manual; driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS |
+| Android SQLite | test yang sama dengan SQLite; device test terpisah | release APK terverifikasi di SM-T225; status **WAIVED — testing only** |
 
-Migrasi diuji sebagai **23 create-only + additive**. Test migrasi harus
+Migrasi diuji sebagai **29 total = 23 create-only + 6 additive**. Test migrasi harus
 menolak data-writing migration, SQL driver lama, dan schema drift. Detail:
 [`docs/migrations-baseline.md`](migrations-baseline.md).
 
@@ -131,22 +135,26 @@ Threshold aktif di `vitest.config.ts`:
 | `lib` | 90% |
 | Customer store | 90% |
 
-Hasil A5a: 26 file / 231 test, total lines **79,83%**, branches **70,22%**.
-Ini evidence task A5a, bukan klaim suite penuh atau CI.
+Suite Vitest saat ini: **239 test di 27 file**; total lines **79,83%** dan
+design-system lines **100%** (coverage terakhir diukur di `b7bb07b9`).
+Angka ini evidence lokal di operator machine (gitignored), bukan job CI.
 
 ### Backend
 
-Belum ada PCOV/Xdebug di lingkungan audit dan belum ada `<coverage>` threshold
-di konfigurasi PHPUnit. Target coverage critical-path backend **belum
-terverifikasi**; jangan mengklaim persentase backend sampai alat dan artifact
-tersedia.
+Gate coverage backend ada di `phpunit.coverage.xml` dan
+`tools/coverage/check-coverage.php` (job CI `backend-coverage` memakai PCOV):
+line coverage minimal **80%** untuk `app/Actions`, `app/Services`,
+`app/Support`, dan `app/Http/Controllers`. Dokumen ini tidak mengklaim
+persentase aktual; lihat artefak CI/evidence A5b.
 
 ## 6. Runtime dan performa
 
-- Budget suite penuh: **900 detik**.
-- Baseline A4 (1.051,7 s) melewati budget; angka itu bukan hasil suite current.
-- A6 menurunkan test export 590k → 50k baris dan wall time 142,2 s → 16,4 s
-  untuk single test, tetapi **full suite tidak dijalankan ulang**.
+- Budget suite penuh: **900 detik**. Suite final `a19552f0` selesai **12:44.708**
+  (764,708 s) untuk 1614 test / 18999 assertion / 0 failure / 0 error / 19
+  skipped; evidence lokal di `.omo/evidence/final-suite/` (gitignored).
+- Baseline A4 (1.051,7 s) dan A6 (test export 590k → 50k baris, 142,2 s →
+  16,4 s) adalah riwayat; full suite sudah dijalankan ulang setelah hardening
+  di `a19552f0`.
 - Test tunggal tidak boleh >60 s tanpa waiver/perf group.
 - `SeedCorrectnessTest` pernah menggantung; watchdog/time limit belum menjadi
   jaminan.
@@ -193,10 +201,10 @@ Evidence task arsitektur/test terbaru:
 - `tools/check-tests.sh` menegakkan aturan placeholder/skip.
 - `tools/check-legacy-names.sh` menolak nama versi/temporal di path aplikasi.
 
-Status guard per 2026-12-08: `tools/check-tests.sh` masih melaporkan 6
-pelanggaran (1 placeholder, 5 skip tanpa issue) dan
-`tools/check-legacy-names.sh` masih exit 1. Keduanya harus hijau sebelum gate
-G9; dokumentasi ini tidak memperbaikinya.
+Status guard per 2026-12-15: `tools/check-tests.sh`, `tools/check-docs.sh`,
+`tools/check-migrations.sh`, dan `tools/turso/check-install.sh` exit 0.
+`tools/check-legacy-names.sh` masih exit 1 (masih ada hit nama legacy); ini
+pekerjaan terpisah dan tidak diklaim hijau.
 
 ## 9. Gate rilis
 
@@ -216,17 +224,18 @@ G9.
 
 | Item | Status | Catatan |
 |---|---|---|
-| Suite PHP penuh | **TIDAK DIKLAIM** | A4 tidak memiliki JUnit current; A6 tidak menjalankan full suite |
+| Suite PHP penuh | **TERUKUR (lokal)** | `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708; evidence `.omo/evidence/final-suite/` (lokal operator, gitignored); bukan klaim rilis |
 | `phpunit.xml` SQLite file | Tersedia | butuh `database/testing.sqlite` |
 | `phpunit.memory.xml` | Tersedia | testsuite Unit + Feature yang sama |
-| Turso contract | **BLOCKED** | driver/secret belum ada |
-| Vitest/RTL | 231 test, 79,83% lines | A5a; threshold aktif; belum job CI |
-| Playwright | Tersedia | butuh app berjalan + data uji; bukan bukti run terbaru |
+| Turso contract | Belum ada bukti PASS kontrak remote | `phpunit.turso.xml` ada; driver libSQL vendor + patch terpasang; butuh `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` |
+| Vitest/RTL | 239 test di 27 file; 79,83% lines; design system 100% | diukur `a19552f0` (test) / `b7bb07b9` (coverage); threshold aktif; belum job CI |
+| Playwright | 105/105 Chromium; axe 0 critical/0 serious | `a19552f0`; e2e-critical 8/8 terisolasi di `127.0.0.1:8010` dengan `database/playwright-critical.sqlite` |
 | k6 | Tersedia | manual/terpisah; belum job CI |
 | Security scans | Tersedia di CI | hasil terbaru lihat artefak CI |
-| `check-tests` / `check-legacy-names` | **GAGAL** | 6 stale-test + ratusan nama legacy per 2026-12-08 |
-| `check-docs` | OK | dijalankan 2026-12-08 untuk docs A7 |
-| APK/device test | **BLOCKED** | belum ada build Android |
+| `check-tests` / `check-docs` / `check-migrations` | OK (exit 0) | dijalankan 2026-12-15; `tools/turso/check-install.sh` juga exit 0 |
+| `check-legacy-names` | **GAGAL** (exit 1) | masih ada hit nama legacy per 2026-12-15 |
+| APK/device test | **WAIVED — testing only** | release APK terverifikasi di SM-T225 (16 KB aligned); kiosk/DPC, production keystore, lost-device procedure belum ada |
+| Demo seeder | 90 hari × 12 order/hari (default) | dijalankan lewat use case aplikasi (`a3548832`); audit **0 High / 1 Medium** (M11 factory-only); evidence lokal `.omo/evidence/ux/seed-audit/report.md` |
 
 Untuk deployment, lihat [`docs/deployment/`](deployment/README.md). Untuk
 database, lihat [`docs/database-portability.md`](database-portability.md).

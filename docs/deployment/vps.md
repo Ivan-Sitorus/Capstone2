@@ -39,7 +39,7 @@ Port `8080` hanya dipublikasikan ke loopback. TLS tidak ditangani container
 | Service | Peran | Catatan |
 |---|---|---|
 | `app` | NGINX + PHP-FPM + Supervisor | `127.0.0.1:8080:80`, healthcheck `/up` |
-| `worker` | `queue:work --queue=default,exports` | timeout 1800 detik, `tries=1` |
+| `worker` | `queue:work --queue=default,exports` | timeout 1800 detik, `tries=1`; queue `exports` dipertahankan untuk kompatibilitas worker, export baru sinkron |
 | `mining-worker` | `queue:work --queue=datamining` | satu proses, timeout 900 detik |
 | `scheduler` | `schedule:work` | satu-satunya scheduler |
 | `datamining` | FastAPI stateless | opsional, profile `mining`, `expose: 8001` |

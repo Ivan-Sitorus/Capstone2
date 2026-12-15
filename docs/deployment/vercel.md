@@ -1,7 +1,8 @@
 # Deployment Vercel (`vercel`)
 
-Status: **POST-REVIEW FIXES TERVERIFIKASI DI VERCEL (2026-12-10, P6-16) —
-smoke deployment, belum production-ready.** Deployment
+Status: **WAIVED — Hobby smoke only** (post-review fixes terverifikasi di
+Vercel 2026-12-10, P6-16; smoke deployment, belum production-ready; verdict
+kanonik di [`../acceptance.md`](../acceptance.md)). Deployment
 `dpl_9SY5cvXjwcwpm8RB466xTHk1t979` READY di production. Container FrankenPHP
 berjalan sebagai Vercel Service dengan Turso; `/kasir/login` 200, login admin
 sementara dan login kasir berhasil, dan satu order baru bertahan setelah cold
@@ -316,7 +317,7 @@ produksi.
 | Batas body + rate limit mining | **LULUS (live, P6-16)** | 10 request pertama 400, request ke-11/12 **429 + `Retry-After: 59`** dalam 1,78 s; body 4 MiB sampai aplikasi (422), 4,5 MiB dan 21 MiB ditolak **413** oleh ingress Vercel. Guard 20 MiB aplikasi diuji unit, tidak dapat dijangkau live karena batas edge lebih rendah |
 | Web → mining via `DATAMINING_URL` | **LULUS (E2E, P6-15)** | Filament → `DataMiningRunner` → `POST {DATAMINING_URL}/run`; association `completed` 6 s dingin / 0–1 s hangat, Prophet `completed` 2 s; payload v2 data-only; `jobs`/`failed_jobs` 0; tanpa 500 |
 | Worker/scheduler | **BELUM** | `vercel.json` hanya service `web` dan `mining`; ekspor dan mining web sama-sama tidak bergantung pada worker (keduanya sinkron) |
-| Storage S3/R2 | **BELUM** | Filesystem container ephemeral; upload hilang saat restart |
+| Storage S3/R2 | **BELUM** | Disk logis `media`/`private`/`exports` dipetakan ke `media-s3`/`private-s3`/`exports-s3`; tanpa kredensial upload gagal, dengan kredensial objek persist (RK-08) |
 | QRIS proof live (S3/R2) | **BELUM** | Tidak ada kredensial S3/R2 di project P6-16; upload/proof tidak dapat dijalankan di Vercel sampai storage dikonfigurasi. `QrisProofDeliveryTest` menutup jalur signature, bukan bukti live |
 | Single-writer vs multi-instance | **BELUM** | Belum diuji dengan beban tulis nyata |
 | Upload < 100 MB | **LULUS** | Deploy P6-08 berhasil; `.vercelignore` ~11,9 MB |
@@ -324,9 +325,11 @@ produksi.
 
 ### 7.1 Batasan yang diketahui (P6-08, diperbarui P6-15)
 
-- **Tidak ada queue worker daemon.** `QUEUE_CONNECTION=database` tetapi tidak
-  ada worker; job menumpuk di tabel `jobs` dan tidak pernah diproses.
-  Notifikasi dan job yang mengandalkan queue tidak akan jalan; mining web
+- **Tidak ada queue worker daemon.** `vercel.queue=false`; `QUEUE_CONNECTION`
+  tetap ada tetapi tidak ada worker. `CashierPasswordReset` masih
+  `ShouldQueue`, namun `PasswordResetService::deliver()` memakai `notifyNow()`
+  saat capability queue false sehingga tidak ada job yang di-dispatch di
+  Vercel (`jobs`/`failed_jobs`=0 setelah run). Mining web
   **tidak** memakai queue sejak P6-13 (lihat butir berikut). Ekspor
   laporan **tidak memakai queue**: route unduhan menghasilkan XLSX secara
   sinkron dengan query berchunk (`config/exports.php`, batas **100.000 baris**
@@ -365,8 +368,11 @@ produksi.
   wildcard proxy demi IP klien; itu membuat `X-Forwarded-For` dapat dipalsukan.
   Rate limit aplikasi **tidak** memakai IP untuk aksi beridentitas; lihat
   §7.1.1.
-- **Filesystem ephemeral.** `FILESYSTEM_DISK=local`; gambar/foto yang diunggah
-  ke container hilang saat scale-to-zero atau redeploy. Belum ada S3/R2.
+- **Storage membutuhkan kredensial S3/R2.** `config/filesystems.php` memetakan
+  disk logis Vercel `media`/`private`/`exports` ke `media-s3`/`private-s3`/
+  `exports-s3`. Tanpa kredensial bucket upload (gambar, bukti QRIS) **gagal**;
+  dengan kredensial objek persist. Ini bukan “hilang di filesystem ephemeral”
+  (RK-08). Export streaming tidak menulis objek.
 - **Satu region database, tanpa failover.** Turso dipakai sebagai satu database
   primer; PITR/restore belum diuji pada deployment ini.
 - **FFI/teardown.** Satu run `public_ids:verify` mencetak hasil OK lalu

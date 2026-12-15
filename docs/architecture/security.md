@@ -3,7 +3,8 @@
 Dokumen ini merangkum batas kepercayaan, kontrol yang ada, dan gap keamanan
 yang masih terbuka. Ini bukan laporan audit dan bukan klaim bahwa deployment
 sudah aman. Status deployment tetap: `vps` **UNVERIFIED LIVE**, `vercel`
-**BLOCKED**, `android` **BLOCKED**.
+**WAIVED — Hobby smoke only**, `android` **WAIVED — testing only** (lihat
+[`docs/acceptance.md`](../acceptance.md)).
 
 ## 1. Batas kepercayaan
 
@@ -100,7 +101,8 @@ mendapat akses kasir dan admin. Mitigasi yang wajib:
 
 Lihat [ADR-0007](../adr/0007-android-13-no-login-risk.md) dan
 [`docs/security/risk-acceptance-android.md`](../security/risk-acceptance-android.md).
-Dokumen risk acceptance saat ini berstatus draft dan belum ditandatangani.
+Risk acceptance berstatus accepted-with-conditions (owner, 2026-12-09;
+§13.3 belum ditandatangani) dan Android tetap **testing only**.
 
 ## 8. Operasional dan insiden
 
@@ -119,8 +121,11 @@ Dokumen risk acceptance saat ini berstatus draft dan belum ditandatangani.
 - Tidak ada audit keamanan eksternal atau penetration test.
 - Belum ada 2FA admin; keputusan ADR diperlukan sebelum panel publik luas.
 - Belum ada policy layer terpusat.
-- Android belum dibangun/diuji di perangkat.
-- Turso/R2/Vercel belum dikonfigurasi; profil Vercel **BLOCKED**.
+- Release APK Android sudah terverifikasi di SM-T225 (16 KB aligned), tetapi
+  kiosk/DPC, production keystore, dan lost-device procedure belum ada.
+- Vercel Hobby smoke berjalan dengan Turso, tetapi kredensial S3/R2 belum
+  diverifikasi dan produksi belum disetujui; status **WAIVED — Hobby smoke
+  only**.
 - SQLite tidak terenkripsi; jangan menulis "database terenkripsi".
 - Temuan scanner, rotasi secret, dan drill insiden harus dicatat dengan
   tanggal dan hasil aktual.

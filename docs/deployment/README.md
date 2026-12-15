@@ -12,8 +12,8 @@ adalah status dokumen dan gate, bukan status produksi.
 | Profil | Runtime | Database | Status | Runbook |
 |---|---|---|---|---|
 | `vps` | NGINX + PHP-FPM 8.5.12 di Docker Compose | SQLite file `/data/database.sqlite` | **UNVERIFIED LIVE** — runbook siap, host belum ada | [vps.md](vps.md) |
-| `vercel` | Container FrankenPHP + daemon (Container runtime masih Beta) | Turso/libSQL remote | **BLOCKED** — tidak ada runtime PHP resmi (`vercel-php` arsip); semua kandidat driver Turso gagal pada integritas data/transaksi; app single-writer vs serverless multi-instance | [vercel.md](vercel.md) |
-| `android` | NativePHP 4.9.0 + PHP 8.4.28 | SQLite app storage | **DRAFT — PENDING DEVICE** — toolchain siap; APK debug terverifikasi statis dan terpasang di SM-T225; acceptance on-device (seed/start URL, performance, cut-list, signing) pending | [android.md](android.md) |
+| `vercel` | Container FrankenPHP + service mining | Turso/libSQL remote | **WAIVED — Hobby smoke only** — smoke deployment berjalan dengan Turso dan export/mining sinkron; Hobby non-komersial, `queue=false`/`scheduler=false`, kredensial S3/R2 belum diverifikasi, tanpa failover/PITR drill | [vercel.md](vercel.md) |
+| `android` | NativePHP 4.9.0 + PHP 8.4.28 | SQLite app storage | **WAIVED — testing only** — release APK terverifikasi di SM-T225 (16 KB aligned); kiosk/DPC, production keystore, dan lost-device procedure belum ada | [android.md](android.md) |
 
 ## Aturan profil
 

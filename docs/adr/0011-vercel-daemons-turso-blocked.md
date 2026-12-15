@@ -6,7 +6,15 @@ consulted: Backend Lead, Security, QA
 informed: Product Owner
 ---
 
-# Vercel Daemons + Turso, deployment masih BLOCKED
+# Vercel Daemons + Turso (keputusan 2026-12-08; status kini WAIVED)
+
+> **Status update 2026-12-15.** Sejak ADR ini ditulis, driver Turso/libSQL
+> di-vendor + patch dan terpasang, export dan mining dibuat sinkron, dan smoke
+> Vercel Hobby berjalan dengan Turso. Status deployment mengikuti
+> [`docs/acceptance.md`](../acceptance.md): **WAIVED — Hobby smoke only**
+> (bukan BLOCKED, bukan production-ready). `vercel.queue=false` dan
+> `vercel.scheduler=false`; daemon worker/scheduler tidak ada dan kredensial
+> S3/R2 belum diverifikasi.
 
 ## Konteks dan masalah
 
@@ -21,10 +29,11 @@ fixed, storage ephemeral, dan tunduk pada kuota plan. Hobby dan Pro memiliki
 batas berbeda; pilot Hobby hanya layak dengan satu daemon kecil dan Supervisor,
 sedangkan deployment selalu-on membutuhkan Pro dengan dua daemon.
 
-Saat ini profil `vercel` belum dapat diaktifkan: driver Turso belum terpasang,
-adapter object storage belum ada, `Dockerfile.vercel` masih membawa driver
-database lama, `vercel.json` belum mendefinisikan daemon, dan belum ada project
-atau kredensial Vercel.
+Pada saat ADR ditulis (2026-12-08), profil `vercel` belum dapat diaktifkan:
+driver Turso belum terpasang, adapter object storage belum ada,
+`Dockerfile.vercel` masih membawa driver database lama, `vercel.json` belum
+mendefinisikan daemon, dan belum ada project atau kredensial Vercel. Status
+terkini ada di catatan atas.
 
 ## Driver keputusan
 
@@ -42,7 +51,7 @@ atau kredensial Vercel.
 2. **Worker eksternal/VPS-only untuk queue Vercel**: dipertahankan sebagai
    fallback operasional, bukan arsitektur default.
 3. **Vercel container + Turso + S3 + Daemons worker/scheduler** (dipilih,
-   dengan status deployment **BLOCKED** sampai gate lulus).
+   dengan gate deployment yang statusnya kini dicatat di acceptance).
 
 ## Keputusan
 
@@ -59,11 +68,12 @@ atau kredensial Vercel.
 - Daemons adalah public beta. Pro dua daemon adalah default deployment
   selalu-on; Hobby hanya pilot satu daemon 1 GiB + Supervisor dengan batas
   hari konservatif.
-- Profil `vercel` tetap **BLOCKED** sampai: driver Turso lulus contract test,
-  adapter S3/R2 terpasang, image hanya memuat driver SQLite/libSQL, daemon
-  terdefinisi, env template dapat dipakai, dan secret tersedia.
-- Data mining di Vercel dimatikan (`datamining_run=false`) sampai gate G6
-  lulus; snapshot read-only tetap boleh.
+- Profil `vercel` tidak boleh disebut live/production-ready sampai driver
+  Turso, storage S3/R2, daemon/cron, env, dan secret terverifikasi. Status
+  2026-12-15: **WAIVED — Hobby smoke only**; driver sudah terpasang, export
+  dan mining sinkron, sedangkan S3/R2, queue/scheduler, dan PITR belum.
+- Data mining di Vercel berjalan sinkron (`datamining_run=true`) di smoke
+  Hobby; snapshot read-only tetap boleh.
 
 ## Konsekuensi
 
@@ -85,7 +95,7 @@ Negatif/risiko:
 ```bash
 php artisan profile:check --profile=vercel
 php artisan test --filter=Vercel
-vendor/bin/phpunit -c phpunit.turso.xml   # BLOCKED tanpa driver + secret
+vendor/bin/phpunit -c phpunit.turso.xml   # driver terpasang; butuh secret Turso; tanpa secret bukan PASS
 ```
 
 Status dan blocker terbaru ada di

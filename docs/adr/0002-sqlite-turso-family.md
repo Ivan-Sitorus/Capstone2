@@ -66,8 +66,9 @@ Negatif/risiko:
 
 - SQLite tidak punya row lock; conditional update, unique index, transaksi
   pendek, dan retry `SQLITE_BUSY` menggantikan `lockForUpdate()`.
-- Turso membutuhkan driver, kredensial, dan latency network. Sampai driver
-  terpasang dan contract test berjalan, profil `vercel` tetap **BLOCKED**.
+- Turso membutuhkan driver, kredensial, dan latency network. Driver
+  Turso/libSQL kini di-vendor + patch dan terpasang; status deployment `vercel`
+  mengikuti acceptance: **WAIVED — Hobby smoke only** (bukan production-ready).
 - SQLite tidak terenkripsi; enkripsi volume/host dan backup menjadi kontrol
   pengganti.
 - Perbedaan perilaku libSQL tidak boleh disimpulkan dari test SQLite; nightly
@@ -80,7 +81,7 @@ php artisan db:doctor
 touch database/testing.sqlite
 php artisan test
 vendor/bin/phpunit -c phpunit.memory.xml
-vendor/bin/phpunit -c phpunit.turso.xml   # BLOCKED tanpa driver + secret
+vendor/bin/phpunit -c phpunit.turso.xml   # driver terpasang; butuh secret Turso; tanpa secret bukan PASS
 ```
 
 Test dialek ada di `tests/Unit/Support/DbDialectTest.php`. Detail operasional

@@ -7,10 +7,11 @@ Dokumen ini adalah threat model berbasis kode, config, dan dokumen repo pada
 `modernization/integration`. Ini **bukan** hasil pentest, bukan audit keamanan
 live, dan bukan klaim bahwa MinePOS “secure”. Temuan yang belum diuji live
 ditandai `[PERLU VERIFIKASI]`; profil yang belum bisa dipakai ditandai
-**BLOCKED**.
+**WAIVED** dengan alasan (lihat [`../acceptance.md`](../acceptance.md)).
 
-Basis commit dan perintah pemeriksaan dicatat di
-`.omo/evidence/P9-04/summary.md`.
+Basis commit dan perintah pemeriksaan awal dicatat di
+`.omo/evidence/P9-04/summary.md`; status deployment diperbarui 2026-12-15
+mengikuti [`../acceptance.md`](../acceptance.md).
 
 ## 1. Ruang lingkup, metode, dan non-klaim
 
@@ -21,9 +22,9 @@ Yang diperiksa:
   bukti QRIS, export, audit, dan token struk;
 - kontrol yang benar-benar ada di repo: middleware, route, config, command,
   scheduler, dan script operasional;
-- gap yang masih terbuka dari laporan gate sebelumnya: P1-10 (driver Turso),
-  P3-04c (fallback auth Android), P3-05 (auto-login Android), P7-01 (preflight
-  Android), dan P6 (Vercel).
+- status fitur yang sebelumnya menjadi gap: driver Turso (terpasang + patch),
+  auth Android (teknis), APK Android (release terverifikasi), dan smoke Vercel
+  (berjalan dengan Turso); sisa gap produksi dicatat di acceptance.
 
 Yang **tidak** diklaim:
 
@@ -46,7 +47,7 @@ Yang **tidak** diklaim:
 
 [Browser staff] --HTTPS--> [Vercel router/WAF] --> [container web] --> [Turso/libSQL]
                                                       |--> [S3/R2 private]
-                                                      |--> [worker/scheduler daemon]
+                                                      |--> (queue/scheduler false)
 
 [Laravel] --shared secret--> [FastAPI data mining stateless]
 ```
@@ -59,8 +60,8 @@ Android tidak memakai sinkronisasi dua arah dan tidak memanggil API pelanggan.
 | Profil | Status | Sumber |
 |---|---|---|
 | `vps` | **UNVERIFIED LIVE** — runbook ada, host/TLS/restore drill belum | [`../deployment/vps.md`](../deployment/vps.md) |
-| `vercel` | **BLOCKED** — driver libSQL/Turso, storage S3/R2, daemon, project/token, dan env template belum | [`../deployment/vercel.md`](../deployment/vercel.md) |
-| `android` | **BLOCKED** — NativePHP belum terpasang, belum ada APK/perangkat; sign-off no-login belum ada | [`../deployment/android.md`](../deployment/android.md), [`risk-acceptance-android.md`](risk-acceptance-android.md) |
+| `vercel` | **WAIVED — Hobby smoke only** — smoke dengan Turso berjalan; driver+patch terpasang, export/mining sinkron; S3/R2 belum diverifikasi, `queue=false`/`scheduler=false`, tanpa failover/PITR | [`../deployment/vercel.md`](../deployment/vercel.md) |
+| `android` | **WAIVED — testing only** — release APK terverifikasi di SM-T225; kiosk/DPC, production keystore, dan lost-device procedure belum; risk acceptance accepted-with-conditions | [`../deployment/android.md`](../deployment/android.md), [`risk-acceptance-android.md`](risk-acceptance-android.md) |
 
 ## 2. Aset
 
@@ -73,7 +74,7 @@ Android tidak memakai sinkronisasi dua arah dan tidak memanggil API pelanggan.
 | A5 | Sesi staff/owner | session store | Kredensial sesi | Cookie atau tabel `sessions` tergantung profil |
 | A6 | Panel admin | Filament | Kontrol administratif | Android memakai whitelist eksplisit |
 | A7 | Bukti QRIS | disk `private` | PII/finansial | Signed URL; retensi 90 hari setelah order selesai |
-| A8 | Export laporan | disk `exports`/S3 | Rahasia bisnis + PII | Metadata 30 hari, file 7 hari |
+| A8 | Export laporan | streaming ke browser (`path=null`) | Rahasia bisnis + PII | Tidak ada file tersimpan; audit 7 hari; legacy file dihapus `exports:cleanup` |
 | A9 | Backup database/file | host/offsite | Rahasia bisnis + PII | Wajib terenkripsi dan diuji restore |
 | A10 | `audit_events` | database | Audit | Append-only; retensi 365 hari |
 | A11 | Log aplikasi | file/stream | Operasional | 30 hari; tidak boleh memuat PII/secret |
@@ -97,22 +98,24 @@ Android tidak memakai sinkronisasi dua arah dan tidak memanggil API pelanggan.
 
 ## 4. Threat model per profil
 
-### 4.1 Tablet (`android`) — **BLOCKED**
+### 4.1 Tablet (`android`) — **WAIVED — testing only**
 
 Asumsi: satu tablet Android 13+ (API 33+), satu writer SQLite, panel admin
-whitelist, tanpa login/PIN aplikasi (D8). NativePHP belum terpasang dan belum
-ada APK, jadi seluruh kontrol perangkat masih target, bukan bukti.
+whitelist, tanpa login/PIN aplikasi (D8). Release APK sudah terverifikasi di
+SM-T225 (16 KB aligned, performance gate terukur), tetapi kiosk/DPC,
+production keystore, dan tested lost-device procedure belum ada; aplikasi
+**testing only**.
 
 | ID | Ancaman | Dampak | Kontrol yang ada/target | Gap / status |
 |---|---|---|---|---|
-| T-AND-01 | Tablet hilang/dicuri | Data lokal, sesi owner, panel admin | Lock OS, MDM remote wipe, FBE, backup terenkripsi | MDM/perangkat belum ada; remote wipe belum diuji; **BLOCKED** |
+| T-AND-01 | Tablet hilang/dicuri | Data lokal, sesi owner, panel admin | Lock OS, MDM remote wipe, FBE, backup terenkripsi | MDM/DPC belum ada; remote wipe belum diuji; **WAIVED — testing only** |
 | T-AND-02 | Tablet ditemukan dalam keadaan unlocked | Akses penuh kasir + admin sebagai owner | Lock OS timeout ≤5 menit, kiosk/DPC, pengawasan fisik | Tanpa login aplikasi; logout bukan boundary; sign-off belum ada |
 | T-AND-03 | ADB/backup/root menyalin SQLite | Baca/ubah pesanan, PII, piutang | USB debugging off, `allowBackup=false`, no root, FBE | Belum diuji di perangkat; SQLite plaintext; `[PERLU VERIFIKASI]` |
 | T-AND-04 | Ekstraksi `APP_KEY` dari APK | Dekripsi session/cookie lokal; tidak memberi akses server | Key lokal/non-secret; generate per-install bila feasible; jangan pakai key server | Key dapat diekstrak; per-install belum dibuktikan; risiko diterima bersama D8 |
-| T-AND-05 | Backup lokal bocor | PII/finansial historis | Backup manual terenkripsi, key offline, checksum, restore drill | Backup Android belum ada/diuji; `[PERLU VERIFIKASI]` |
-| T-AND-06 | Repackaging/malware/overlay | Pencurian input, data lokal | APK signing, instalasi terkontrol, kiosk | APK belum dibangun/ditandatangani; `[PERLU VERIFIKASI]` |
+| T-AND-05 | Backup lokal bocor | PII/finansial historis | Backup manual terenkripsi, key offline, checksum, restore drill | Implementasi/tes ada; export/restore di perangkat belum diuji; `[PERLU VERIFIKASI]` |
+| T-AND-06 | Repackaging/malware/overlay | Pencurian input, data lokal | APK signing, instalasi terkontrol, kiosk | Release APK terverifikasi dengan development keystore; production keystore belum; `[PERLU VERIFIKASI]` |
 | T-AND-07 | Penyalahgunaan panel admin auto-login | Ubah stok/piutang, lihat PII | Whitelist 7 resource/2 read-only, `AndroidOwnerLogin`, audit `device.auto_login` | Siapa pun yang memegang tablet unlocked = owner; sign-off wajib |
-| T-AND-08 | Route pelanggan/API bocor ke perangkat | Akses data pelanggan dari tablet | Capability Android mematikan customer web/API; route tidak didaftarkan | Perlu bukti route/HTTP di APK final; P3-04c sudah menguji fallback auth server-side |
+| T-AND-08 | Route pelanggan/API bocor ke perangkat | Akses data pelanggan dari tablet | Capability Android mematikan customer web/API; route tidak didaftarkan | Cut list 404 terverifikasi di perangkat SM-T225 |
 
 Kontrol Android yang sudah terlihat di repo:
 
@@ -129,9 +132,9 @@ Kontrol Android yang sudah terlihat di repo:
 - `config/session.php`: Android `database`, lifetime 720 menit, `encrypt=true`,
   `secure=false`.
 
-Kontrol yang **belum** bisa diklaim: lock OS, kiosk/DPC, FBE, `allowBackup=false`,
-remote wipe, signing APK, dan performa panel. Semua **BLOCKED** sampai P7 dan
-sign-off selesai.
+Kontrol yang **belum** bisa diklaim: lock OS, kiosk/DPC, FBE,
+`allowBackup=false`, remote wipe, dan production signing. Status tetap
+**WAIVED — testing only** sampai prasyarat waiver Android terpenuhi.
 
 ### 4.2 VPS (`vps`) — **UNVERIFIED LIVE**
 
@@ -181,29 +184,31 @@ Gap VPS yang eksplisit:
 - secret matrix dan rotasi operasional dimiliki P9-06
   (`docs/security/secrets.md`), belum dibuat oleh P9-04.
 
-### 4.3 Vercel (`vercel`) — **BLOCKED**
+### 4.3 Vercel (`vercel`) — **WAIVED — Hobby smoke only**
 
-Asumsi target: container web + dua daemon (worker/scheduler) + Turso/libSQL
-remote + S3/R2 + cookie session + cache array + rate limit database. Saat ini
-tidak ada project, token, instance Turso, bucket, driver, atau deployment.
+Smoke Hobby berjalan dengan container web + service mining + Turso/libSQL,
+tanpa worker/scheduler daemon (`queue=false`, `scheduler=false`), cookie
+session, cache array, dan rate limit database. Export dan mining berjalan
+sinkron. Bucket S3/R2/kredensial belum diverifikasi; target produksi tetap
+memerlukan Pro, cron/worker, storage, dan drill failover/PITR.
 
 | ID | Ancaman | Dampak | Kontrol yang ada/target | Gap / status |
 |---|---|---|---|---|
-| T-VER-01 | Token Turso bocor/over-scope | Akses penuh database remote | Token scoped satu database, env terenkripsi, rotasi 90 hari, audit | Belum ada instance/token; rotasi per-token tidak tersedia di CLI Turso (invalidate semua token database); **BLOCKED** |
-| T-VER-02 | Env salah/kurang | Session/cache/disk salah, data tidak persisten | Template env P6-09; config profile-aware | `.env.vercel.example` masih dalam pengerjaan lane P6; **BLOCKED** |
-| T-VER-03 | Cookie session dicuri/dipalsukan | Akses staff/admin | HTTPS Vercel, cookie `secure`+`httpOnly`+`SameSite`, `SESSION_ENCRYPT=true`, `APP_KEY` stabil | Belum deploy; cookie besar Filament/Livewire belum diuji |
-| T-VER-04 | Bucket S3/R2 publik/salah IAM | Baca bukti QRIS/export/PII | Disk `private`/`exports` privat, signed URL, IAM terpisah per environment | Adapter S3/R2 belum terpasang; **BLOCKED** |
-| T-VER-05 | Filesystem ephemeral | Kehilangan file bisnis | S3/R2 untuk media/private/exports; tanpa disk lokal | Belum ada bucket; upload lokal mungkin masih ada; **BLOCKED** |
-| T-VER-06 | Daemon beta/kuota habis | Queue/scheduler berhenti, job hilang | Pro default dua daemon; monitor kuota; fallback worker eksternal | `vercel.json` belum punya daemon; kuota belum diuji |
+| T-VER-01 | Token Turso bocor/over-scope | Akses penuh database remote | Token scoped satu database, env terenkripsi, rotasi 90 hari, audit | Smoke Hobby memakai Turso; rotasi token live belum diuji; rotasi per-token tidak tersedia di CLI Turso (invalidate semua token database) |
+| T-VER-02 | Env salah/kurang | Session/cache/disk salah, data tidak persisten | Template env P6-09; config profile-aware | Env smoke berjalan (`APP_URL` tervalidasi); paritas env produksi belum diverifikasi penuh |
+| T-VER-03 | Cookie session dicuri/dipalsukan | Akses staff/admin | HTTPS Vercel, cookie `secure`+`httpOnly`+`SameSite`, `SESSION_ENCRYPT=true`, `APP_KEY` stabil | Smoke login admin/kasir berhasil; produksi/beban tulis belum diuji |
+| T-VER-04 | Bucket S3/R2 publik/salah IAM | Baca bukti QRIS/export/PII | Disk `private`/`exports` privat, signed URL, IAM terpisah per environment | Disk logis dipetakan ke S3/R2, tetapi kredensial bucket belum ada/diverifikasi (RK-08) |
+| T-VER-05 | Filesystem ephemeral | Kehilangan file bisnis | S3/R2 untuk media/private (export streaming tanpa file) | Tanpa kredensial upload gagal; dengan kredensial objek persist; bucket belum diverifikasi (RK-08) |
+| T-VER-06 | Daemon beta/kuota habis | Queue/scheduler berhenti, job hilang | Pro default; monitor kuota; cron/worker eksternal | Tidak ada daemon; `queue=false`/`scheduler=false`; job retensi tidak berjalan (RK-07) |
 | T-VER-07 | Preview deployment terekspos | Akses data/admin dari preview | Deployment Protection/SSO preview target | Belum diaktifkan/diuji |
 | T-VER-08 | Log platform memuat PII | Kebocoran PII ke vendor | Larangan log PII; redaksi; retensi log | Kebijakan retensi Vercel belum diverifikasi |
-| T-VER-09 | Supply chain image/package | RCE/data theft | Pin dependency, audit CI, image rebuild | Driver/extension belum ada; scan image belum |
-| T-VER-10 | Platform lock-in/vendor outage | Downtime, data tidak dapat diakses | Backup/PITR + dump terenkripsi + restore ke branch baru | PITR/dump **BLOCKED** tanpa instance |
+| T-VER-09 | Supply chain image/package | RCE/data theft | Pin dependency, audit CI, image rebuild | Driver Turso vendor + patch terpasang; scan image belum |
+| T-VER-10 | Platform lock-in/vendor outage | Downtime, data tidak dapat diakses | Backup/PITR + dump terenkripsi + restore ke branch baru | Smoke punya Turso DB; PITR/branch restore **BELUM** diuji |
 
 Kontrol target yang belum bisa dinilai: enkripsi env Vercel, scoped token,
 Deployment Protection, WAF/rate limit platform, PITR, signed URL S3, dan
-isolasi bucket. Semua **BLOCKED**; jangan mengaktifkan profil ini di produksi
-sampai gate P1-10/P6 selesai.
+isolasi bucket. Status **WAIVED — Hobby smoke only**; jangan gunakan profil ini
+untuk produksi sampai syarat waiver 5 di acceptance terpenuhi.
 
 ### 4.4 Ancaman lintas profil
 
@@ -212,7 +217,7 @@ sampai gate P1-10/P6 selesai.
 | T-X-01 | Credential reuse staff | Satu kebocoran membuka beberapa profil | Password hash, rate limit, reset/recovery | Tidak ada 2FA; tidak ada deteksi credential leak |
 | T-X-02 | Secret di repo/CI | Akses DB/storage | Gitleaks CI, `.gitignore`, env terpisah | Belum ada hasil scan P9-04; riwayat secret harus dianggap bocor jika pernah commit |
 | T-X-03 | Backup tidak terenkripsi | PII/finansial bocor | age/gpg, key offline, checksum | Android/Vercel belum ada; VPS drill belum |
-| T-X-04 | Retensi PII tidak dijalankan | Data pelanggan tersimpan terlalu lama | `ops:prune` untuk audit/operasional; Q11 mask 12 bulan | `ops:mask-pii` belum ada; Android tanpa scheduler; Vercel BLOCKED |
+| T-X-04 | Retensi PII tidak dijalankan | Data pelanggan tersimpan terlalu lama | `ops:prune` untuk audit/operasional; Q11 mask 12 bulan | `ops:mask-pii` belum ada; Android tanpa scheduler; Vercel `scheduler=false` (RK-07) |
 | T-X-05 | Audit dimanipulasi/dihapus | Tidak ada bukti insiden | `audit_events`, retensi 365 hari, log fallback | Operator DB bisa hapus; belum ada WORM/offsite audit |
 | T-X-06 | Data mining memuat PII | PII keluar ke layanan Python/log | Payload bounded, tanpa kredensial DB, larangan log PII | Belum ada review PII payload live |
 | T-X-07 | Dependency high/critical | RCE/data theft | `composer audit`, `npm audit`, `pip-audit`, Semgrep | Hasil audit belum diverifikasi; P10-04 pemilik |
@@ -227,8 +232,8 @@ untuk threat model:
 |---|---|---|---|---|
 | `APP_KEY` | VPS, Vercel | env/secret store | Saat insiden; key lama tidak dipertahankan untuk sesi | Target; P9-03/P9-06 |
 | `APP_KEY` | Android | dibangun/di-generate per install | Regenerate/reinstall | Lokal/non-secret, dapat diekstrak dari APK; risiko D8 |
-| `TURSO_AUTH_TOKEN` | Vercel | env terenkripsi | 90 hari atau insiden; invalidate semua token database | **BLOCKED** (belum ada instance) |
-| Kredensial S3/R2 | Vercel | env/secret store | 90 hari atau insiden; per environment | **BLOCKED** (adapter belum ada) |
+| `TURSO_AUTH_TOKEN` | Vercel | env terenkripsi | 90 hari atau insiden; invalidate semua token database | Dipakai smoke Hobby; rotasi live belum diuji |
+| Kredensial S3/R2 | Vercel | env/secret store | 90 hari atau insiden; per environment | Belum dikonfigurasi/diverifikasi (RK-08) |
 | `CRON_SECRET` | VPS, Vercel | env proses | Insiden; jangan commit | Dipakai `VerifyCronSecret`; konsistensi template P9-06 |
 | `DATAMINING_API_KEY` | VPS, Vercel | env/secret store | 90 hari atau insiden | Target; service Python stateless |
 | Kredensial mail | VPS, Vercel | env/secret store | Insiden/provider | Tidak ada nilai di repo |
@@ -288,8 +293,9 @@ menandai implementasinya sebagai gap.
   server. Jadwal ini baru berlaku di profil dengan capability `scheduler=true`
   (VPS, Vercel target). Android `scheduler=false`, jadi retensi otomatis
   **tidak berjalan di tablet**; prosedur prune manual Android belum ada.
-- Vercel **BLOCKED**; scheduler/daemon belum ada, jadi retensi Vercel belum
-  dapat dijalankan.
+- Vercel `scheduler=false` dan tidak ada cron/daemon; command retensi
+  (`exports:cleanup`, `datamining:prune`, `ops:prune`, `qris:prune`,
+  `backup:verify`) tidak berjalan di Vercel (RK-07).
 - Q11 (mask PII setelah 12 bulan) belum punya command `ops:mask-pii` di repo.
   Sampai command itu ada dan dijadwalkan, retensi PII jangka panjang **belum
   dapat ditegakkan**; ini gap terbuka, bukan risiko yang diterima permanen.
@@ -309,7 +315,7 @@ menandai implementasinya sebagai gap.
 
 | ID | Risiko | Profil | Keputusan | Kondisi/kedaluwarsa | Owner |
 |---|---|---|---|---|---|
-| R-A-01 | Tanpa login/PIN aplikasi; auto-login owner | Android | **DITERIMA bersyarat** (D8) | Sign-off produk/operator/teknis; lock OS/DPC diuji; review ≤6 bulan; Android **BLOCKED** sampai itu ada | Security + Tech Lead |
+| R-A-01 | Tanpa login/PIN aplikasi; auto-login owner | Android | **DITERIMA bersyarat** (D8) | Risk acceptance 2026-12-09; lock OS/DPC dan production keystore wajib; review ≤6 bulan; Android **WAIVED — testing only** sampai itu ada | Security + Tech Lead |
 | R-A-02 | SQLite plaintext; `APP_KEY` dapat diekstrak dari APK | Android | **DITERIMA bersyarat** (D8/Q12) | Hanya bersama R-A-01; FBE aktif; backup terenkripsi; tidak ada klaim enkripsi aplikasi; review ≤6 bulan | Security + Tech Lead |
 | R-A-03 | 2FA admin belum ada di v1 | VPS, Vercel | **DITERIMA untuk v1** (Q14) | ADR sebelum panel publik; review sebelum go-live; rate limit/audit wajib lulus | Security + Product |
 | R-A-04 | Log retensi 30 hari, audit 365 hari | Semua | **DITERIMA** (D9) | Audit kredensial di `audit_events`, bukan file log; compliance review belum | Security |
@@ -323,24 +329,24 @@ menandai implementasinya sebagai gap.
 | R-R-03 | Satu token Turso tanpa scope untuk CI + produksi | **DITOLAK**; scope satu database, pisahkan CI/produksi |
 | R-R-04 | Logout sebagai security boundary di Android | **DITOLAK**; auto-login langsung membuka sesi kembali |
 | R-R-05 | Klaim SQLite terenkripsi atau FBE = enkripsi aplikasi | **DITOLAK**; SQLite v1 plaintext, FBE hanya saat perangkat terkunci |
-| R-R-06 | Go-live Vercel sebelum driver/storage/token/daemon siap | **DITOLAK**; profil tetap **BLOCKED** |
+| R-R-06 | Go-live Vercel sebelum storage/cron/PITR siap | **DITOLAK**; profil tetap **WAIVED — Hobby smoke only** |
 | R-R-07 | Pruning operasional menghapus data bisnis | **DITOLAK**; `OpsPrune` hanya allowlist operasional |
 | R-R-08 | Bucket/private disk publik tanpa signed URL | **DITOLAK**; `private`/`exports` hanya signed URL |
-| R-R-09 | Menyebut Android “secure” tanpa sign-off dan uji perangkat | **DITOLAK**; dokumentasi harus menyebut risiko dan **BLOCKED** |
+| R-R-09 | Menyebut Android “secure” tanpa sign-off dan uji perangkat | **DITOLAK**; dokumentasi harus menyebut risiko dan status **testing only** |
 
 ### 7.3 Risiko terbuka / terblokir
 
 | ID | Risiko | Status | Pemilik tindakan |
 |---|---|---|---|
-| R-O-01 | Android no-login belum ditandatangani; perangkat/APK belum ada | **BLOCKED** | P7-09/G7 |
-| R-O-02 | SQLite plaintext dan `APP_KEY` Android dapat diekstrak | **DITERIMA bersyarat**; bukti perangkat belum | P7-09/P10-04 |
-| R-O-03 | Vercel driver libSQL/Turso belum GO | **BLOCKED** | P1-10/P1-14/G1 |
-| R-O-04 | Vercel storage/daemon/project belum ada | **BLOCKED** | P6/G6 |
-| R-O-05 | Backup/restore VPS belum drill; Turso PITR belum ada | **UNVERIFIED/BLOCKED** | P5/P6 |
+| R-O-01 | Android no-login risk acceptance elektronik 2026-12-09 (§13.3 unsigned); release APK ada; kiosk/DPC, production keystore, lost-device procedure belum | **WAIVED — testing only** | P7-09/G7 |
+| R-O-02 | SQLite plaintext dan `APP_KEY` Android dapat diekstrak | **DITERIMA bersyarat**; bukti perangkat terbatas | P7-09/P10-04 |
+| R-O-03 | Kontrak Turso remote belum punya bukti PASS (driver terpasang + patch, G1 PASS) | **BELUM** | P1-10/P1-14/G1 |
+| R-O-04 | Vercel storage S3/R2, scheduler jobs, dan produksi belum | **WAIVED — Hobby smoke only** | P6/G6 |
+| R-O-05 | Backup/restore VPS belum drill; Turso PITR belum diuji | **UNVERIFIED** | P5/P6 |
 | R-O-06 | PII masking 12 bulan belum diimplementasikan | **OPEN** | Product/Legal + Backend |
 | R-O-07 | Retensi otomatis tidak berjalan di Android | **OPEN** | Android + Ops |
 | R-O-08 | Baris recovery legacy tanpa expiry | **OPEN** | Auth/Security |
-| R-O-09 | Secret matrix dan rotasi belum terdokumentasi penuh | **OPEN** (P9-06) | Security Engineer |
+| R-O-09 | Rotasi secret live belum diuji; matriks ada di `docs/security/secrets.md` | **OPEN** | Security Engineer |
 | R-O-10 | Audit/semgrep/gitleaks hasil run belum diverifikasi | **OPEN** (P10-04) | QA/Security |
 | R-O-11 | 2FA admin belum ada; ADR belum | **OPEN** (Q14) | Security + Product |
 | R-O-12 | VPS live/TLS/ZAP belum ada | **UNVERIFIED LIVE** | DevOps + Security |

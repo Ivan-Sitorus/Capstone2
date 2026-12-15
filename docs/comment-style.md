@@ -89,13 +89,13 @@ class ReceivableService
 
 ```php
 /**
- * Menulis XLSX ekspor ke disk dan memperbarui status catatan ekspor.
+ * Menjalankan pipeline Python stateless untuk satu datamining run.
  *
  * Transaction: no.
- * Side effects: report_exports, file on the export disk, temporary file.
- * Caller: ReportExportService (queue `exports`).
+ * Side effects: HTTP POST ke service Python, datamining_runs, cache payload.
+ * Caller: legacy drain only; run baru dieksekusi sinkron oleh DataMiningRunner.
  */
-class GenerateReportExportJob implements ShouldQueue
+class RunDataMiningJob implements ShouldBeUnique, ShouldQueue
 {
     // ...
 }

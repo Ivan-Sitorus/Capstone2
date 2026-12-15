@@ -11,8 +11,8 @@ ambang ada di [`docker/monitoring/alerts.yml`](../../docker/monitoring/alerts.ym
 
 **Bukan klaim live.** Baseline monitoring belum dijalankan di VPS, belum ada
 Alertmanager/receiver, dan belum ada drill restore/rollback. Profil `vercel`
-dan `android` **BLOCKED**; langkah profil tersebut tidak boleh dipakai sebagai
-klaim PASS.
+**WAIVED — Hobby smoke only** dan `android` **WAIVED — testing only**; langkah
+profil tersebut tidak boleh dipakai sebagai klaim PASS.
 
 Perintah dijalankan dari host VPS pada checkout aplikasi (contoh
 `/opt/minepos`; sesuaikan dengan lokasi sebenarnya):
@@ -332,8 +332,6 @@ $COMPOSE ps worker mining-worker scheduler
 
 # Monitor per queue (satu --max per command; queue:monitor tidak memakai nama:max)
 $COMPOSE exec -u www-data app php artisan queue:monitor default --max=100
-$COMPOSE exec -u www-data app php artisan queue:monitor exports --max=10
-$COMPOSE exec -u www-data app php artisan queue:monitor datamining --max=10
 
 # Jumlah mentah dan job gagal
 $COMPOSE exec -u www-data app php artisan tinker --execute="echo DB::table('jobs')->count();"
@@ -346,8 +344,8 @@ Aksi:
 1. Jika worker mati/crash-loop: simpan log, lalu
    `$COMPOSE restart worker` (atau `mining-worker`) dan pantau drain.
 2. Jika worker hidup tetapi lambat: cari job lambat di log sebelum mengubah
-   timeout. Export timeout 1800 detik; `DB_QUEUE_RETRY_AFTER=1900` harus lebih
-   besar.
+   timeout. Export dan mining web sinkron dan tidak memakai queue worker;
+   batas export ada di `config/exports.php` (100.000 baris, 3/menit).
 3. Job gagal: baca exception, perbaiki penyebab, retry satu per satu
    (`queue:retry <id>`). Jangan `queue:flush` sebelum bukti disimpan.
 4. Setelah perbaikan massal, `queue:retry all` boleh dipakai hanya bila
@@ -515,7 +513,7 @@ Jangan menulis "semua aman" atau "tidak ada data hilang" tanpa bukti.
 | Restore VPS dari backup | **BELUM** — butuh host + backup nyata |
 | Rollback deploy VPS | **BELUM** — script ada, host belum |
 | Tabletop insiden operasional | **BELUM** |
-| Rotasi `APP_KEY`/token (keamanan) | **BELUM/BLOCKED** — lihat security runbook |
+| Rotasi `APP_KEY`/token (keamanan) | **BELUM** — lihat security runbook |
 
 Drill hanya lulus jika bukti tersimpan di `.omo/evidence/` dan hasilnya
 diverifikasi reviewer. Tidak ada klaim live ops PASS.

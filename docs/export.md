@@ -3,21 +3,25 @@
 Admin panel: **Keuangan → Ekspor Laporan** (`/admin/ekspor-laporan`).
 
 Each report card accepts only a start and end date. The default range is the
-current month (first day through today). Files are generated as plain XLSX:
-one header row followed by data rows, with no bold text, colors, borders,
-merged cells, or other formatting.
+current month (first day through today) in the business timezone
+(`Asia/Jakarta`, UTC+7). Files are generated as plain XLSX: one header row
+followed by data rows, with no bold text, colors, borders, merged cells, or
+other formatting.
 
 ## Profile scope
 
 | Profile | Export | Catatan |
 |---|---|---|
-| `vps` | Ya | worker `default,exports`; disk `exports` di volume `minepos-storage` |
-| `vercel` | **Belum** | capability `exports=false` sampai daemon + S3/R2 adapter diverifikasi |
-| `android` | **Cut** | tanpa queue/worker; export di VPS/Vercel |
+| `vps` | Ya | streaming sinkron; tanpa queue worker atau berkas S3 |
+| `vercel` | Ya | streaming sinkron; Hobby smoke membuktikan XLSX 200 dan audit `path=null`; status produksi **WAIVED — Hobby smoke only** |
+| `android` | **Cut** | tanpa route/tombol; export tidak didaftarkan |
 
-Export membutuhkan queue async. Di Android tidak ada tombol export dan route
-tidak didaftarkan. Di Vercel, jangan mengaktifkan `FEATURE_EXPORTS` selama
-capability `exports` masih false.
+Export berjalan sinkron dan streaming: tidak ada queue async, job worker, file
+sementara aplikasi, atau objek S3. `config/profiles.php` menetapkan capability
+`exports=true` untuk `vps`/`vercel` dan `false` untuk `android`; kill switch
+`FEATURE_EXPORTS` menutup halaman dan route unduhan bertanda tangan. Di Vercel,
+`vercel.queue=false` dan `vercel.scheduler=false`, jadi jangan mengandalkan
+worker atau scheduler untuk export.
 
 ## Reports
 
@@ -56,7 +60,8 @@ a 13-month range still produces three sheets, never one sheet per month.
 
 ### Pendapatan & Laba
 
-Aggregated per calendar day. Cancelled and draft orders are excluded.
+Aggregated per business calendar day (`BusinessTime`, `Asia/Jakarta` UTC+7).
+Cancelled and draft orders are excluded.
 
 - Pendapatan = `SUM(order_items.unit_price × order_items.quantity)`
 - HPP = `SUM(order_items.cost_price × order_items.quantity)`
@@ -88,48 +93,52 @@ movement reference, falling back to the order code.
 - Maximum range is **366 days**.
 - Rows are streamed: sales and usage use `lazyById`, profit is grouped by day,
   and stock uses an aggregate query. No report loads the full table into memory.
-- Large ranges are never blocked by a row-count threshold; generation is
-  chunked and runs inside a queued job.
+- Each export is capped at **`EXPORT_MAX_ROWS`** rows (default **100,000**,
+  `config/exports.php`). The row count is checked before streaming begins; an
+  over-limit request fails with HTTP 422 and a visible message.
+- Export requests are rate-limited to **3 per minute per admin**
+  (`EXPORT_RATE_LIMIT_PER_MINUTE`, default 3); excess requests return HTTP 429
+  with `Retry-After`.
+- Heavy exports only run in `LimitGuard` Normal mode; the page and the signed
+  download route both reject other modes (503 on the download route).
 
-## Queue behavior
+## Streaming behavior
 
-Each request creates a `report_exports` record (`pending`) and dispatches
-`GenerateReportExportJob` on the **`exports`** queue. The job moves the record
-through `processing` to `completed` (or `failed`), writes the XLSX to the
-private `exports` disk, and stores the row count plus a 7-day expiry. The page
-never calls `handle()` inline; it shows the recent exports and polls their
-status every 5 seconds.
+Each export request creates a `report_exports` record (`pending`), then
+redirects the admin to a short-lived **signed URL**
+(`/admin/exports/{id}/download`, relative URL valid 30 minutes). The download
+route:
 
-The filename is `{prefix}_{start}_{end}_{random}.xlsx`, built only from
-whitelisted report prefixes, validated ISO dates, and alphanumeric random
-characters. Set `QUEUE_CONNECTION=database` (or another async driver) so the
-export runs on a worker:
+1. verifies the signature and that the row belongs to the requesting admin
+   (another admin gets 403; a missing record gets 404);
+2. checks `Feature::enabled('exports')`, `LimitGuard`, the per-admin rate
+   limit, the 366-day range, and the row cap;
+3. marks the record `processing`;
+4. streams the XLSX directly to `php://output` and marks the record `completed`
+   with `disk=sync`, **`path=null`**, the row count, and `finished_at`.
 
-```bash
-# VPS: worker dan scheduler sudah termasuk di compose
-docker compose -f docker-compose.vps.yml up -d
+No export file is written to disk or object storage: no `exports` disk write,
+no S3/R2 object, no queue job, and no worker is needed. The raised PHP time
+limit (300 s during the stream) is restored on every path, including failures.
+A stream failure marks the row `failed`; re-downloading an already completed
+export re-streams the report without overwriting its `completed` status.
+Legacy rows that still have a stored `path` remain downloadable from their
+disk until `exports:cleanup` removes them.
 
-# Cek worker export
-docker compose -f docker-compose.vps.yml exec -u www-data app \
-    php artisan queue:monitor exports:10,default:100
-```
-
-The worker consumes `--queue=default,exports` (VPS `worker`) and writes to the
-private `exports` logical disk. In VPS, `minepos-storage` is mounted into both
-`app` and `worker`, so the download sees the same file. Set `EXPORT_DISK` to
-`s3` only after the S3/R2 adapter and bucket are verified.
-
-Downloads use a short-lived **signed URL** (`/admin/exports/{id}/download`)
-issued only to the admin who created the record; another admin gets 403 and a
-missing, failed, or expired record gets 404. Files are never served from
+The filename is `{prefix}_{from}_{to}.xlsx`, built only from whitelisted report
+prefixes and validated ISO dates (no random suffix). Downloads use a signed
+URL issued to the admin who created the record; files are never served from
 `storage_path()` directly and never from the public disk.
 
 ## Retention
 
-Generated files are kept for **7 days** (`LIMIT_EXPORT_RETENTION_DAYS`). The
-scheduled command `exports:cleanup` runs daily and deletes expired
-`report_exports` records and their files from the record's disk. Run it
-manually with:
+Audit rows are kept for **7 days** (`LIMIT_EXPORT_RETENTION_DAYS`). No export
+files are generated, so there is nothing to expire on disk. `exports:cleanup`
+deletes expired `report_exports` rows (and any legacy stored file) and marks
+stale `processing` rows older than 600 s as `failed`. Stale `processing` rows
+are also reaped opportunistically on the download request path (60 s throttle,
+max 100 rows). On Vercel `scheduler=false`, so the scheduled command does not
+run there (RK-07); run it manually on VPS:
 
 ```bash
 php artisan exports:cleanup

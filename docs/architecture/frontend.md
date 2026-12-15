@@ -80,6 +80,11 @@ Aturan:
   dan dihentikan saat komponen unmount.
 - Route helper memakai Ziggy; URL memakai `public_id`, bukan primary key
   numerik.
+- Navigasi pelanggan responsif: bottom nav di <768px, top nav di ≥768px,
+  dengan satu sumber tab di
+  `resources/js/features/customer/components/customerNav.ts` (`f6f57a8a`).
+  Badge jumlah pada cart bar sudah dihapus (`f33d2132`); toast desktop
+  dinaikkan agar tidak menutupi bottom nav.
 
 ## 5. Test frontend
 
@@ -100,8 +105,14 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Hasil pengukuran A5a: 26 file / 231 test, total lines 79.83%, branches
-  70.22%. Angka itu adalah evidence task A5a, bukan klaim suite penuh.
+- Suite Vitest saat ini: **239 test di 27 file** (diukur di `a19552f0`);
+  total lines **79.83%** dan design-system lines **100%** (coverage terakhir
+  diukur di `b7bb07b9`). Angka ini evidence lokal di operator machine
+  (gitignored), bukan job CI.
+- Playwright Chromium **105/105** di `a19552f0`, termasuk 4 baseline
+  `public-receipt` yang disegarkan; e2e-critical **8/8** terisolasi di
+  `127.0.0.1:8010` dengan `database/playwright-critical.sqlite`; axe **0
+  critical / 0 serious**.
 
 ## 6. Gap yang diketahui
 
@@ -111,8 +122,8 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
   customer, komponen piutang kasir, halaman error, dan halaman struk.
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
-- Visual regression memerlukan baseline yang direview; belum ada bukti run
-  visual terbaru di dokumen ini.
+- Visual regression memerlukan baseline yang direview; run Chromium terakhir
+  (`a19552f0`) lulus 105/105 dengan 4 baseline `public-receipt` disegarkan.
 - `theme.ts` masih ada untuk kompatibilitas; migrasi penuh ke token CSS belum
   diverifikasi seluruhnya.
 - Tidak ada offline store browser; Android tetap memakai SQLite lokal, bukan
