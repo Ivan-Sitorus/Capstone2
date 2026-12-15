@@ -248,6 +248,7 @@ export default function CustomerMenu({
     const isMobile = useIsMobile();
 
     const requestIdRef = useRef(0);
+    const menuGenerationRef = useRef(0);
     const controllerRef = useRef<AbortController | null>(null);
     const loadedFilterKeyRef = useRef(menuFilterKey(filters.category, filters.search));
     const menuListRef = useRef<Menu[]>(initialMenus);
@@ -306,6 +307,7 @@ export default function CustomerMenu({
     const fetchMenus = useCallback(async (request: MenuLoadRequest): Promise<void> => {
         const requestId = requestIdRef.current + 1;
         requestIdRef.current = requestId;
+        menuGenerationRef.current += 1;
         controllerRef.current?.abort();
         const controller = typeof AbortController === 'undefined' ? null : new AbortController();
         controllerRef.current = controller;
@@ -350,6 +352,7 @@ export default function CustomerMenu({
                     return merged;
                 });
             } else {
+                menuGenerationRef.current += 1;
                 setMenuList(payload.menus);
                 loadedFilterKeyRef.current = menuFilterKey(payload.filters.category, payload.filters.search);
             }
@@ -404,13 +407,16 @@ export default function CustomerMenu({
             if (ids.length === 0) return;
 
             const requestedIds = new Set(ids);
+            const generation = menuGenerationRef.current;
             busy = true;
             controller = typeof AbortController === 'undefined' ? null : new AbortController();
 
             try {
                 const fresh = await fetchMenuSnapshot(ids, controller?.signal ?? undefined);
 
-                if (disposed) return;
+                // Abaikan snapshot jika daftar/filter berubah selagi request
+                // berjalan agar data lama tidak menimpa hasil filter baru.
+                if (disposed || generation !== menuGenerationRef.current) return;
 
                 setMenuList((previous) => mergeSnapshotMenus(previous, fresh, requestedIds));
             } catch (snapshotError) {
@@ -485,6 +491,8 @@ export default function CustomerMenu({
     }, [ready, categories, activeCategory, searchInput]);
 
     if (!ready) return null;
+
+    const showGroupLabel = !loading && pagination.total > 0;
 
     function renderCard(menu: Menu, index: number) {
         return (
@@ -569,13 +577,15 @@ export default function CustomerMenu({
                     )}
                 </div>
 
-                {pagination.total > 0 && !loading && (
-                    <div className="menu-page__group-head">
-                        <SectionLabel as="h2" className="menu-group__label">
-                            {pagination.total} Menu
-                        </SectionLabel>
-                    </div>
-                )}
+                <div className="menu-page__group-head">
+                    <SectionLabel
+                        as="h2"
+                        className="menu-group__label"
+                        aria-hidden={showGroupLabel ? undefined : true}
+                    >
+                        {showGroupLabel ? `${pagination.total} Menu` : '\u00A0'}
+                    </SectionLabel>
+                </div>
 
                 <div className="menu-page__layout">
                     <div className="menu-page__main">

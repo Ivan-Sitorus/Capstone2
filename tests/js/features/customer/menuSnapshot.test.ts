@@ -15,6 +15,19 @@ import {
     normalizeSnapshotIds,
 } from '@/features/customer/lib/menuSnapshot';
 
+const fullMenu = {
+    id: 1,
+    category_id: 1,
+    name: 'Kopi Susu',
+    price: 18000,
+    discounted_price: 15000,
+    image: '/images/kopi-susu.webp',
+    status: 'active',
+    available_servings: 5,
+    is_available: true,
+    availability_status: 'remaining',
+};
+
 describe('menuSnapshot helper', () => {
     beforeEach(() => {
         axiosMock.get.mockReset();
@@ -24,6 +37,12 @@ describe('menuSnapshot helper', () => {
     it('deduplicates and validates positive integer ids', () => {
         expect(normalizeSnapshotIds([3, 1, 3, 0, -2, 2.5, 2])).toEqual([3, 1, 2]);
         expect(chunkMenuIds([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    });
+
+    it('accepts full menu objects from the snapshot endpoint', async () => {
+        axiosMock.get.mockResolvedValue({ data: { menus: [fullMenu] } });
+
+        await expect(fetchMenuSnapshot([1])).resolves.toEqual([fullMenu]);
     });
 
     it('chunks snapshot requests at 200 ids', async () => {
@@ -49,6 +68,24 @@ describe('menuSnapshot helper', () => {
         axiosMock.get.mockResolvedValue({ data: { unexpected: true } });
 
         await expect(fetchMenuSnapshot([1])).rejects.toThrow('Respons snapshot menu tidak valid.');
+    });
+
+    it.each([
+        ['missing id', { ...fullMenu, id: undefined }],
+        ['zero id', { ...fullMenu, id: 0 }],
+        ['string category_id', { ...fullMenu, category_id: '1' }],
+        ['non-string name', { ...fullMenu, name: null }],
+        ['string price', { ...fullMenu, price: '18000' }],
+        ['undefined discounted_price', { ...fullMenu, discounted_price: undefined }],
+        ['number image', { ...fullMenu, image: 123 }],
+        ['non-string status', { ...fullMenu, status: 1 }],
+        ['string available_servings', { ...fullMenu, available_servings: '5' }],
+        ['non-boolean is_available', { ...fullMenu, is_available: 'true' }],
+        ['null availability_status', { ...fullMenu, availability_status: null }],
+    ])('rejects a snapshot entry with %s instead of filtering it out', async (_label, entry) => {
+        axiosMock.get.mockResolvedValue({ data: { menus: [fullMenu, entry] } });
+
+        await expect(fetchMenuSnapshot([1, 2])).rejects.toThrow('Respons snapshot menu tidak valid.');
     });
 
     it('recognizes aborted or canceled requests', () => {

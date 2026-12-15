@@ -141,6 +141,10 @@
 .menu-page__group-head {
     display: flex;
     align-items: center;
+
+    /* Reserve one SectionLabel line (11px * 1.2 ≈ 13.2px) so the layout and
+       sticky cart aside keep the same top offset while loading/empty. */
+    min-height: 14px;
     padding: 0 var(--shell-gutter);
     margin-bottom: var(--space-3);
 }

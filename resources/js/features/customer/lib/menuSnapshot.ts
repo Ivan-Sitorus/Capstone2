@@ -34,14 +34,52 @@ export function normalizeSnapshotIds(ids: readonly number[]): number[] {
     return Array.from(unique);
 }
 
+function isFiniteNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isNumberOrNull(value: unknown): value is number | null {
+    return value === null || isFiniteNumber(value);
+}
+
+function isStringOrNull(value: unknown): value is string | null {
+    return value === null || typeof value === 'string';
+}
+
+function isSnapshotMenu(item: unknown): item is Menu {
+    if (!isRecord(item)) return false;
+
+    return (
+        isFiniteNumber(item.id) &&
+        item.id > 0 &&
+        isFiniteNumber(item.category_id) &&
+        typeof item.name === 'string' &&
+        isFiniteNumber(item.price) &&
+        isNumberOrNull(item.discounted_price) &&
+        isStringOrNull(item.image) &&
+        typeof item.status === 'string' &&
+        isNumberOrNull(item.available_servings) &&
+        typeof item.is_available === 'boolean' &&
+        typeof item.availability_status === 'string'
+    );
+}
+
 function parseSnapshotMenus(data: unknown): Menu[] {
     if (!isRecord(data) || !Array.isArray(data.menus)) {
         throw new Error('Respons snapshot menu tidak valid.');
     }
 
-    return data.menus.filter(
-        (item): item is Menu => isRecord(item) && typeof item.id === 'number' && typeof item.name === 'string',
-    );
+    const menus: Menu[] = [];
+
+    for (const item of data.menus) {
+        if (!isSnapshotMenu(item)) {
+            throw new Error('Respons snapshot menu tidak valid.');
+        }
+
+        menus.push(item);
+    }
+
+    return menus;
 }
 
 export function isRequestCanceled(error: unknown): boolean {

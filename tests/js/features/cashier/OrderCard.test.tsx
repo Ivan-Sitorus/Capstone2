@@ -82,6 +82,32 @@ describe('OrderCard', () => {
         expect(handlers.onMarkDone).toHaveBeenCalledWith(11, '01JORDERPUBLIC00000000011', 'pending');
     });
 
+    it('keeps generic pending available as the next menu status for submitted cash orders', () => {
+        const handlers = props(order({ status: 'submitted', payment_method: 'cash' }));
+
+        render(<OrderCard {...handlers} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Opsi pesanan' }));
+
+        const pending = screen.getByRole('button', { name: 'Pending' });
+        expect(pending).not.toBeDisabled();
+
+        fireEvent.click(pending);
+        expect(handlers.onMarkDone).toHaveBeenCalledWith(11, '01JORDERPUBLIC00000000011', 'pending');
+    });
+
+    it('does not offer generic pending in the status menu for submitted QRIS orders', () => {
+        const handlers = props(order({ status: 'submitted', payment_method: 'qris' }));
+
+        render(<OrderCard {...handlers} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Opsi pesanan' }));
+
+        expect(screen.queryByRole('button', { name: 'Pending' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Menunggu Kasir' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Diproses' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Selesai' })).toBeDisabled();
+        expect(handlers.onMarkDone).not.toHaveBeenCalled();
+    });
+
     it('opens the QRIS proof modal for submitted QRIS and hides it once pending is accepted', () => {
         const submittedHandlers = props(order({ status: 'submitted', payment_method: 'qris' }));
         const { rerender } = render(<OrderCard {...submittedHandlers} />);

@@ -101,6 +101,9 @@ export default function OrderCard({
     const isQrisAwaitingAcceptance =
         order.payment_method === 'qris' &&
         (order.status === 'submitted' || (order.status === 'pending' && order.qris_status !== 'accepted'));
+    // QRIS submitted wajib diterima lewat aksi Terima QRIS/Lihat Bukti, bukan
+    // transisi generik submitted → pending yang ditolak backend.
+    const isSubmittedQris = order.payment_method === 'qris' && order.status === 'submitted';
     const hasProof = !!order.payment_proof_url;
     const notPaid = order.is_paid === false;
     const statusIndex = ALL_STATUSES.indexOf(order.status);
@@ -149,6 +152,8 @@ export default function OrderCard({
                                     <div className="order-card__menu-title">Ubah Status</div>
 
                                     {ALL_STATUSES.map((status, index) => {
+                                        if (isSubmittedQris && status === 'pending') return null;
+
                                         const meta = STATUS_META[status];
                                         const isCurrent = status === order.status;
                                         const isNext = index === statusIndex + 1;

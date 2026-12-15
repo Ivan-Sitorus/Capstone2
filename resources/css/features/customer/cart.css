@@ -166,7 +166,11 @@
 }
 
 .cart-item__pricing {
+    display: flex;
     min-width: 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--space-2);
 }
 
 .cart-item__original {
@@ -179,9 +183,10 @@
 }
 
 .cart-item__meta {
-    margin: 0 0 var(--space-1);
+    margin: 0;
     font-size: var(--text-xs);
     color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
 .cart-item__subtotal {
@@ -208,6 +213,39 @@
 .cart-item__hint[data-tone='danger'] {
     color: var(--status-danger-fg);
     font-weight: var(--weight-medium);
+}
+
+/* Phones: two-row card, 48px thumb + info on top, full-width actions below. */
+@media (width < 480px) {
+    .cart-item {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-3);
+        padding: var(--space-3);
+    }
+
+    .cart-item__thumb {
+        width: 48px;
+        height: 48px;
+    }
+
+    .cart-item__actions {
+        grid-column: 1 / -1;
+        flex-flow: row wrap;
+        align-items: center;
+        justify-content: flex-end;
+        width: 100%;
+        gap: var(--space-2) var(--space-3);
+    }
+
+    .cart-item__hint {
+        order: -1;
+        flex: 1 1 120px;
+        max-width: none;
+        margin: 0;
+        text-align: left;
+    }
 }
 
 .cart-qty .ds-stepper__btn[aria-disabled='true'] {

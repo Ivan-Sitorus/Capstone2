@@ -182,8 +182,3 @@ export interface CustomerMenuDataResponse {
     filters: CustomerMenuFilters;
     pagination: CustomerMenuPagination;
 }
-
-/** Response `GET /pelanggan/menu/snapshot` (`customer.menu.snapshot`). */
-export interface CustomerMenuSnapshotResponse {
-    menus: Menu[];
-}

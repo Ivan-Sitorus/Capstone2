@@ -75,7 +75,10 @@ function qrisUploadOrder() {
     };
 }
 
-function qrisStatusOrder(status: 'pending' | 'submitted' = 'pending', rejectionNote: string | null = 'Bukti tidak jelas') {
+function qrisStatusOrder(
+    status: 'pending' | 'submitted' | 'processing' | 'completed' | 'cancelled' = 'pending',
+    rejectionNote: string | null = 'Bukti tidak jelas',
+) {
     return {
         id: 42,
         public_id: PUBLIC_ID,
@@ -162,6 +165,10 @@ describe('customer order route params', () => {
     it('uses public_id for the rejected QRIS status re-upload link', () => {
         render(<QrisStatus order={qrisStatusOrder()} />);
 
+        expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+
         fireEvent.click(screen.getByRole('button', { name: 'Upload Ulang Bukti' }));
 
         expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
@@ -174,6 +181,64 @@ describe('customer order route params', () => {
         expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
         expect(screen.getByText(/Pesanan Anda sedang menunggu konfirmasi kasir/i)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
+        expect(poll.start).toHaveBeenCalledTimes(1);
+        expect(poll.stop).not.toHaveBeenCalled();
+    });
+
+    it('renders a cancelled QRIS order with its rejection note, CTA, and no polling', () => {
+        render(<QrisStatus order={qrisStatusOrder('cancelled', 'Pembayaran tidak ditemukan')} />);
+
+        expect(screen.getByRole('heading', { name: 'Pesanan Dibatalkan' })).toBeInTheDocument();
+        expect(screen.getByText('Alasan:')).toBeInTheDocument();
+        expect(screen.getByText('Pembayaran tidak ditemukan')).toBeInTheDocument();
+        expect(screen.getByText(/Pesanan ini telah dibatalkan/i)).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Riwayat' }));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.history');
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
+    });
+
+    it('renders a cancelled QRIS order without a note and still stops polling', () => {
+        render(<QrisStatus order={qrisStatusOrder('cancelled', null)} />);
+
+        expect(screen.getByRole('heading', { name: 'Pesanan Dibatalkan' })).toBeInTheDocument();
+        expect(screen.queryByText('Alasan:')).not.toBeInTheDocument();
+        expect(screen.getByText(/Pesanan ini telah dibatalkan/i)).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+    });
+
+    it('stops polling for completed and rejected orders while keeping their branches intact', () => {
+        const { rerender } = render(<QrisStatus order={qrisStatusOrder('submitted', null)} />);
+        expect(poll.start).toHaveBeenCalledTimes(1);
+
+        poll.start.mockClear();
+        poll.stop.mockClear();
+
+        rerender(<QrisStatus order={qrisStatusOrder('completed', null)} />);
+        expect(screen.getByRole('heading', { name: 'Pesanan Selesai!' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Pesan Lagi' })).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+
+        poll.start.mockClear();
+
+        rerender(<QrisStatus order={qrisStatusOrder('pending', 'Bukti tidak jelas')} />);
+        expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Upload Ulang Bukti' })).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+    });
+
+    it('keeps the confirmed processing branch and its copy unchanged', () => {
+        render(<QrisStatus order={qrisStatusOrder('processing', null)} />);
+
+        expect(screen.getByRole('heading', { name: 'Pembayaran Dikonfirmasi!' })).toBeInTheDocument();
+        expect(screen.getByText(/Rp25\.000/)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Pesanan Dibatalkan' })).not.toBeInTheDocument();
     });
 
     it('redirects after checkout with the route-safe public_id', async () => {

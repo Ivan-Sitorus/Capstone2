@@ -48,9 +48,11 @@ export default function CartItemRow({
                             <MoneyText value={item.price} />
                         </p>
                     )}
-                    <p className="cart-item__meta">
-                        <MoneyText value={unitPrice} /> × {item.quantity}
-                    </p>
+                    {item.quantity > 1 && (
+                        <p className="cart-item__meta">
+                            <MoneyText value={unitPrice} /> × {item.quantity}
+                        </p>
+                    )}
                     <p className="type-price type-price--strong cart-item__subtotal">
                         <MoneyText className="type-price--strong" value={unitPrice * item.quantity} />
                     </p>

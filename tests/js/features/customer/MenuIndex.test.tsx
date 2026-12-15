@@ -349,6 +349,9 @@ describe('CustomerMenu', () => {
             { timeout: 1500 },
         );
         expect(screen.queryByText('3 Menu')).not.toBeInTheDocument();
+        expect(document.querySelector('.menu-page__group-head')).not.toBeNull();
+        expect(document.querySelector('.menu-group__label')).toHaveAttribute('aria-hidden', 'true');
+        expect(document.querySelector('.menu-page__layout .cart-aside')).not.toBeNull();
     });
 
     it('shows a loading state and disables category chips while a filter request is pending', async () => {
@@ -369,6 +372,13 @@ describe('CustomerMenu', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Memuat menu...');
         expect(screen.queryByText('Tidak ada menu ditemukan')).not.toBeInTheDocument();
 
+        const groupHead = document.querySelector('.menu-page__group-head') as HTMLElement | null;
+        expect(groupHead).not.toBeNull();
+        const placeholder = groupHead?.querySelector('.menu-group__label') as HTMLElement;
+        expect(placeholder).toHaveAttribute('aria-hidden', 'true');
+        expect(placeholder.textContent).toBe('\u00A0');
+        expect(document.querySelector('.menu-page__layout .cart-aside')).not.toBeNull();
+
         await act(async () => {
             resolveData(
                 dataPayload([baseMenus[2]], {
@@ -382,6 +392,9 @@ describe('CustomerMenu', () => {
             expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
         });
         expect(screen.getByRole('button', { name: 'Teh' })).not.toBeDisabled();
+        expect(screen.getByText('1 Menu')).toBeInTheDocument();
+        expect(document.querySelector('.menu-group__label')).not.toHaveAttribute('aria-hidden');
+        expect(document.querySelector('.menu-page__layout .cart-aside')).not.toBeNull();
     });
 
     it('shows a retryable inline notice when menu data fails', async () => {
@@ -403,6 +416,9 @@ describe('CustomerMenu', () => {
         const alert = await screen.findByRole('alert');
         expect(alert).toHaveTextContent('Gagal memuat menu');
         expect(screen.queryByText('Tidak ada menu ditemukan')).not.toBeInTheDocument();
+        expect(document.querySelector('.menu-page__group-head')).not.toBeNull();
+        expect(document.querySelector('.menu-group__label')).toHaveAttribute('aria-hidden', 'true');
+        expect(document.querySelector('.menu-page__layout .cart-aside')).not.toBeNull();
 
         fireEvent.click(within(alert).getByRole('button', { name: 'Coba lagi' }));
 
@@ -600,6 +616,75 @@ describe('CustomerMenu', () => {
                 params: { ids: '1,2,3' },
             }),
         );
+    });
+
+    it('ignores a stale snapshot response that resolves after a filter switch', async () => {
+        const intervalCallbacks: Array<() => void> = [];
+        vi.spyOn(window, 'setInterval').mockImplementation((handler, timeout) => {
+            if (timeout === 60_000) intervalCallbacks.push(handler as () => void);
+            return 1 as unknown as number;
+        });
+
+        let resolveSnapshot!: (menus: Menu[]) => void;
+        const delayedSnapshot = new Promise<Menu[]>((resolve) => {
+            resolveSnapshot = resolve;
+        });
+        const staleTeh = menu({
+            id: 3,
+            category_id: 2,
+            name: 'Teh Melati',
+            price: 8000,
+            available_servings: 0,
+            is_available: false,
+            availability_status: 'sold_out',
+            image: null,
+        });
+
+        mockApi(
+            (params) => {
+                if (Number(params.category) === 2) {
+                    return dataPayload([baseMenus[2]], {
+                        filters: { category: 2, search: '' },
+                        pagination: { total: 1 },
+                    });
+                }
+                return dataPayload(baseMenus, { pagination: { total: 3 } });
+            },
+            () => delayedSnapshot,
+        );
+
+        renderMenu();
+
+        await waitFor(() => {
+            expect(intervalCallbacks.length).toBeGreaterThan(0);
+        });
+
+        act(() => {
+            intervalCallbacks[0]();
+        });
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalledWith(
+                '/route/customer.menu.snapshot',
+                expect.objectContaining({ params: { ids: '1,2,3' } }),
+            );
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        });
+        expect(within(cardFor('Teh Melati')).getByRole('button', { name: '+ Tambah' })).toBeInTheDocument();
+
+        await act(async () => {
+            resolveSnapshot([staleTeh]);
+            await Promise.resolve();
+        });
+
+        expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        expect(within(cardFor('Teh Melati')).getByRole('button', { name: '+ Tambah' })).toBeInTheDocument();
+        expect(within(cardFor('Teh Melati')).queryByRole('button', { name: 'Habis' })).not.toBeInTheDocument();
     });
 
     it('re-measures overflowing chips and toggles the expanded state', async () => {

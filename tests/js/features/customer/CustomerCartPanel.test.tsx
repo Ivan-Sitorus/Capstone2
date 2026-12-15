@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 
 const axiosMock = vi.hoisted(() => ({
     get: vi.fn(),
@@ -127,6 +127,39 @@ describe('CustomerCartPanel snapshot refresh', () => {
         expect(useCartStore.getState().items).toHaveLength(1);
         expect(screen.getByText(/Menu tidak tersedia/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Lanjut Pembayaran/ })).toBeDisabled();
+    });
+
+    it('renders the same simplified price hierarchy in the aside variant', () => {
+        useCartStore.setState({
+            items: [
+                {
+                    menuId: 1,
+                    name: 'Kopi Susu',
+                    price: 18000,
+                    discountedPrice: 15000,
+                    quantity: 1,
+                    image: '/images/kopi-susu.webp',
+                    availableServings: 5,
+                    isAvailable: true,
+                },
+            ],
+            tableCode: 'T01',
+            hydrated: true,
+        });
+        axiosMock.get.mockResolvedValue({ data: { menus: [menu({ discounted_price: 15000 })] } });
+
+        const { container } = render(
+            <div className="cart-aside">
+                <CustomerCartPanel variant="aside" maxItemQuantity={10} hasDiscountAccess />
+            </div>,
+        );
+
+        const aside = container.querySelector('.cart-aside') as HTMLElement;
+        expect(within(aside).getByRole('heading', { name: 'Keranjang' })).toBeInTheDocument();
+        expect(aside.querySelector('.cart-item__original')).toHaveTextContent('Rp18.000');
+        expect(aside.querySelector('.cart-item__meta')).toBeNull();
+        expect(aside.querySelectorAll('.cart-item__subtotal')).toHaveLength(1);
+        expect(aside.querySelector('.cart-item__subtotal')).toHaveTextContent('Rp15.000');
     });
 
     it('polls while items exist, refetches when item IDs change, and aborts on unmount', async () => {

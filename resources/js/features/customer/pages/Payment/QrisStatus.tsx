@@ -16,13 +16,14 @@ export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
     const isAwaitingAcceptance = order.status === 'submitted' || order.status === 'pending';
     const isRejected = isAwaitingAcceptance && !!order.rejection_note;
     const isDone = order.status === 'completed';
+    const isCancelled = order.status === 'cancelled';
     const { clearCart } = useCart();
 
     useEffect(() => {
         reconcilePendingOrder([order], clearCart);
     }, [order, clearCart]);
 
-    const shouldPoll = !isDone && !isRejected;
+    const shouldPoll = !isDone && !isRejected && !isCancelled;
     const { start, stop } = usePoll(15_000, { only: ['order'] }, { autoStart: false, keepAlive: false });
 
     useEffect(() => {
@@ -100,6 +101,33 @@ export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
                         <div className="qris-status__actions">
                             <Button size="lg" block onClick={() => router.visit(route('customer.menu'))}>
                                 Pesan Lagi
+                            </Button>
+                        </div>
+                    </>
+                )}
+
+                {isCancelled && (
+                    <>
+                        <div className="qris-status__emoji" aria-hidden="true">
+                            ✕
+                        </div>
+                        <PageTitle as="h1" className="qris-status__title">
+                            Pesanan Dibatalkan
+                        </PageTitle>
+
+                        {order.rejection_note && (
+                            <div className="notice qris-status__reject" data-tone="danger">
+                                <p className="notice__title">Alasan:</p>
+                                <p>{order.rejection_note}</p>
+                            </div>
+                        )}
+
+                        <BodyText className="qris-status__desc">
+                            Pesanan ini telah dibatalkan. Silakan buat pesanan baru atau periksa riwayat pesanan Anda.
+                        </BodyText>
+                        <div className="qris-status__actions">
+                            <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
+                                Kembali ke Riwayat
                             </Button>
                         </div>
                     </>

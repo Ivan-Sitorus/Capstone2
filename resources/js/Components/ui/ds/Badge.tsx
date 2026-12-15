@@ -5,6 +5,7 @@ import { cx } from './utils';
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'brand' | 'neutral';
 
 export type BadgeStatus =
+    | 'submitted'
     | 'pending'
     | 'processing'
     | 'confirmed'
@@ -19,6 +20,7 @@ export type BadgeStatus =
 export type BadgeVariant = 'soft' | 'solid';
 
 const TONE_BY_STATUS: Record<BadgeStatus, BadgeTone> = {
+    submitted: 'warning',
     pending: 'warning',
     processing: 'info',
     confirmed: 'info',

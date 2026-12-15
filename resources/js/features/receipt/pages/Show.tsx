@@ -22,6 +22,7 @@ type StatusTone = 'warning' | 'info' | 'success' | 'danger' | 'neutral';
 type ReceiptStatus = OrderStatus | 'confirmed';
 
 const STATUS_TONE: Partial<Record<ReceiptStatus, StatusTone>> = {
+    submitted: 'warning',
     pending: 'warning',
     processing: 'info',
     confirmed: 'info',

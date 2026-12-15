@@ -107,6 +107,12 @@ describe('Badge', () => {
         expect(container.querySelector('.ds-badge__dot')).toBeInTheDocument();
     });
 
+    it('maps submitted to warning', () => {
+        render(<Badge status="submitted">Menunggu Kasir</Badge>);
+
+        expect(screen.getByText('Menunggu Kasir')).toHaveAttribute('data-tone', 'warning');
+    });
+
     it('lets an explicit tone override the status mapping', () => {
         render(
             <Badge status="cancelled" tone="brand" variant="solid" dot={false}>
