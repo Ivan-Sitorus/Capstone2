@@ -132,18 +132,20 @@
     }
 }
 
-/* ── Tabs tidak boleh memicu scroll horizontal halaman ─────── */
-.ds-tabs {
+/* ── Filter chips tidak boleh memicu scroll horizontal halaman ─ */
+.ds-filter-chips--equal {
     overflow-x: auto;
     scrollbar-width: none;
 }
 
-.ds-tabs::-webkit-scrollbar {
+.ds-filter-chips--equal::-webkit-scrollbar {
     display: none;
 }
 
-.ds-tabs__tab {
-    flex: 1 0 auto;
+@media (width < 480px), (pointer: coarse) {
+    .ds-filter-chips--equal .ds-filter-chips__item {
+        flex: 1 0 auto;
+    }
 }
 
 /* ── Target sentuh 44px pada perangkat sentuh ──────────────── */
@@ -162,12 +164,8 @@
         min-height: 44px;
     }
 
-    .chip,
+    .ds-filter-chips__item,
     .history-card__detail {
-        min-height: 44px;
-    }
-
-    .ds-tabs__tab {
         min-height: 44px;
     }
 }

@@ -73,11 +73,15 @@ describe('Customer History page', () => {
         expect(screen.getByRole('heading', { name: 'Riwayat' })).toBeInTheDocument();
         expect(screen.getByText('Total Pesanan: 0')).toBeInTheDocument();
         expect(screen.getByText('Belum ada pesanan')).toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: 'Semua' })).toHaveAttribute('aria-selected', 'true');
+        const filterGroup = screen.getByRole('group', { name: 'Filter status pesanan' });
+        expect(filterGroup).toHaveClass('ds-filter-chips', 'ds-filter-chips--equal', 'history-tabs');
+        const semua = screen.getByRole('button', { name: 'Semua' });
+        expect(semua).toHaveAttribute('aria-pressed', 'true');
+        expect(semua).toHaveClass('ds-filter-chips__item');
         expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
     });
 
-    it('renders orders grouped by today/yesterday and filters them by tab', () => {
+    it('renders orders grouped by today/yesterday and filters them by status', () => {
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
 
@@ -107,8 +111,10 @@ describe('Customer History page', () => {
         expect(screen.getAllByText('Pending').some((element) => element.classList.contains('ds-badge'))).toBe(true);
         expect(screen.getByRole('navigation', { name: 'Pagination' })).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('tab', { name: 'Pending' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Pending' }));
 
+        expect(screen.getByRole('button', { name: 'Pending' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('button', { name: 'Semua' })).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByText('ORD-YESTERDAY')).toBeInTheDocument();
         expect(screen.queryByText('ORD-TODAY')).not.toBeInTheDocument();
     });
@@ -132,7 +138,7 @@ describe('Customer History page', () => {
             true,
         );
 
-        fireEvent.click(screen.getByRole('tab', { name: 'Pending' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Pending' }));
 
         expect(screen.getByText('ORD-SUBMITTED')).toBeInTheDocument();
         expect(screen.getByText('ORD-PENDING')).toBeInTheDocument();

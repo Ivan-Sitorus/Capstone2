@@ -110,7 +110,7 @@ Lokasi: `resources/js/Components/ui/ds/`. Semua diekspor dari `index.js`.
 | `MoneyText` | — | Rupiah id-ID via `formatRupiah` |
 | `DateText` | `mode`: date, time | tanggal id-ID zona Asia/Jakarta |
 | `QuantityStepper` | `size`: sm, md · `min`, `max` | `role="group"`, label per tombol |
-| `Tabs` | `tone`: surface | `role="tablist"`, panah kiri/kanan/Home/End |
+| `FilterChips` | `layout`: equal, scroll · `disabled` | `role="group"` + `aria-pressed`; panah kiri/kanan/Home/End memindahkan seleksi dan fokus |
 
 ### Aturan pemakaian
 
@@ -144,7 +144,7 @@ Shell: `.app-shell` → `.app-shell__backdrop` → `.app-shell__inner` → `.app
 
 ### Kelas halaman utama
 
-`menu-page`, `chips`/`chip`, `menu-grid`/`menu-card`, `cart-bar`, `cart-aside`,
+`menu-page`, `chips`/`ds-filter-chips__item`, `menu-grid`/`menu-card`, `cart-bar`, `cart-aside`,
 `cart-page`/`cart-item`/`summary`, `history-page`/`history-card`, `identity-page`/
 `identity-hero`/`identity-card`, `about-page`, `payment-page`/`method`,
 `qris-page`/`qris-card`, `receipt-page`/`receipt`, `order-status`, `qris-status`.

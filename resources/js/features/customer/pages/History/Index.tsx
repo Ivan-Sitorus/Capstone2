@@ -12,14 +12,23 @@ import useCart from '@/features/customer/hooks/useCart';
 import { readCustomerSession } from '@/features/customer/lib/customerSession';
 import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { formatDate, formatTime } from '@/helpers';
-import { Button, EmptyState, MoneyText, PageHeader, PageTitle, SectionLabel, Subtitle, Tabs } from '@/Components/ui/ds';
-import type { TabItem } from '@/Components/ui/ds';
+import {
+    Button,
+    EmptyState,
+    FilterChips,
+    MoneyText,
+    PageHeader,
+    PageTitle,
+    SectionLabel,
+    Subtitle,
+} from '@/Components/ui/ds';
+import type { FilterChipItem } from '@/Components/ui/ds';
 import Modal from '@/Components/ui/ds/Modal';
 import Pagination from '@/Components/Common/Pagination';
 import type { PaginatedResponse } from '@/types/api';
 import type { CustomerHistoryPageProps, CustomerHistoryRow } from '@/types/pages';
 
-const TABS: readonly TabItem[] = [
+const STATUS_FILTERS: readonly FilterChipItem[] = [
     { key: 'all', label: 'Semua' },
     { key: 'pending', label: 'Pending' },
     { key: 'processing', label: 'Diproses' },
@@ -107,10 +116,11 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
                     subtitle={`Total Pesanan: ${totalOrders}`}
                 />
 
-                <Tabs
-                    items={TABS}
+                <FilterChips
+                    items={STATUS_FILTERS}
                     value={activeTab}
                     onChange={setActiveTab}
+                    layout="equal"
                     className="history-tabs"
                     label="Filter status pesanan"
                 />

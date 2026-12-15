@@ -26,11 +26,13 @@ import {
     Card,
     CardTitle,
     EmptyState,
+    FilterChips,
     MoneyText,
     PageTitle,
     QuantityStepper,
     SectionLabel,
 } from '@/Components/ui/ds';
+import type { FilterChipItem } from '@/Components/ui/ds';
 import type { CustomerSession } from '@/features/customer/lib/customerSession';
 import type { CartItem } from '@/features/customer/types';
 import type {
@@ -438,9 +440,9 @@ export default function CustomerMenu({
         return map;
     }, [items]);
 
-    const categoryOptions: Array<{ id: number | null; name: string }> = [
-        { id: null, name: 'Semua' },
-        ...categories.map((category) => ({ id: category.id, name: category.name })),
+    const categoryOptions: readonly FilterChipItem[] = [
+        { key: 'all', label: 'Semua' },
+        ...categories.map((category) => ({ key: String(category.id), label: category.name })),
     ];
 
     const chipsRef = useRef<HTMLDivElement>(null);
@@ -536,27 +538,22 @@ export default function CustomerMenu({
                 </header>
 
                 <div className="chips-wrap" data-expanded={chipsExpanded}>
-                    <div ref={chipsRef} id={chipsId} className="chips" role="group" aria-label="Kategori menu">
-                        {categoryOptions.map((category) => {
-                            const active = activeCategory === category.id;
-                            return (
-                                <button
-                                    key={category.id ?? 'all'}
-                                    type="button"
-                                    className="chip"
-                                    aria-pressed={active}
-                                    disabled={loading}
-                                    onClick={() => {
-                                        if (!loading && category.id !== activeCategory) {
-                                            setActiveCategory(category.id);
-                                        }
-                                    }}
-                                >
-                                    {category.name}
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <FilterChips
+                        items={categoryOptions}
+                        value={activeCategory === null ? 'all' : String(activeCategory)}
+                        onChange={(key) => {
+                            if (loading) return;
+                            const nextCategory = key === 'all' ? null : Number(key);
+                            if (nextCategory === activeCategory) return;
+                            setActiveCategory(nextCategory);
+                        }}
+                        layout="scroll"
+                        className="chips"
+                        id={chipsId}
+                        rowRef={chipsRef}
+                        label="Kategori menu"
+                        disabled={loading}
+                    />
 
                     {chipsOverflow && (
                         <button

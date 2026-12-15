@@ -29,7 +29,7 @@ resources/js/
 │   ├── customer/{components,hooks,lib,pages,store,types}
 │   └── receipt/pages
 ├── Components/
-│   ├── ui/ds/             # design system .ds-* (Button, Modal, Tabs, ...)
+│   ├── ui/ds/             # design system .ds-* (Button, Modal, FilterChips, ...)
 │   ├── Common/            # Money, CurrencyInput, Pagination, ...
 │   └── Shared/            # LoginPage, PasswordField
 ├── Layouts/               # CashierLayout, CustomerLayout

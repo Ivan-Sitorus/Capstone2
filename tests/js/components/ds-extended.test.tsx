@@ -5,8 +5,8 @@ import DateText from '@/Components/ui/ds/DateText';
 import EmptyState from '@/Components/ui/ds/EmptyState';
 import Modal from '@/Components/ui/ds/Modal';
 import Select from '@/Components/ui/ds/Select';
+import FilterChips from '@/Components/ui/ds/FilterChips';
 import Skeleton from '@/Components/ui/ds/Skeleton';
-import Tabs from '@/Components/ui/ds/Tabs';
 import Textarea from '@/Components/ui/ds/Textarea';
 import Toast, { ToastRegion } from '@/Components/ui/ds/Toast';
 
@@ -82,72 +82,120 @@ describe('Modal', () => {
     });
 });
 
-describe('Tabs', () => {
+describe('FilterChips', () => {
     const items = [
         { key: 'all', label: 'Semua' },
         { key: 'pending', label: 'Pending' },
         { key: 'done', label: 'Selesai' },
     ];
 
-    it('exposes tab semantics and selects a tab on click', () => {
+    it('exposes group semantics, pressed states, and calls onChange on click', () => {
         const onChange = vi.fn();
-        render(<Tabs items={items} value="pending" onChange={onChange} label="Filter status" />);
+        render(<FilterChips items={items} value="pending" onChange={onChange} label="Filter status" />);
 
-        const tablist = screen.getByRole('tablist', { name: 'Filter status' });
-        expect(tablist).toHaveAttribute('data-tone', 'surface');
+        const group = screen.getByRole('group', { name: 'Filter status' });
+        expect(group).toHaveClass('ds-filter-chips', 'ds-filter-chips--equal');
 
-        const tabs = screen.getAllByRole('tab');
-        expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
-        expect(tabs.map((tab) => tab.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
+        const buttons = screen.getAllByRole('button');
+        expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+        expect(buttons.map((button) => button.className)).toEqual([
+            'ds-filter-chips__item',
+            'ds-filter-chips__item',
+            'ds-filter-chips__item',
+        ]);
 
-        fireEvent.click(screen.getByRole('tab', { name: 'Selesai' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
         expect(onChange).toHaveBeenCalledWith('done');
+    });
+
+    it('supports the scroll layout and forwards caller className, id, and rowRef', () => {
+        const rowRef = createRef<HTMLDivElement>();
+        render(
+            <FilterChips
+                items={items}
+                value="all"
+                onChange={vi.fn()}
+                layout="scroll"
+                className="chips"
+                id="category-chips"
+                rowRef={rowRef}
+            />,
+        );
+
+        const group = screen.getByRole('group', { name: 'Filter' });
+        expect(group).toHaveClass('ds-filter-chips', 'ds-filter-chips--scroll', 'chips');
+        expect(group).toHaveAttribute('id', 'category-chips');
+        expect(rowRef.current).toBe(group);
+    });
+
+    it('disables every item and ignores clicks and keyboard navigation when disabled', () => {
+        const onChange = vi.fn();
+        render(<FilterChips items={items} value="pending" onChange={onChange} label="Filter status" disabled />);
+
+        const group = screen.getByRole('group', { name: 'Filter status' });
+        const buttons = screen.getAllByRole('button');
+        buttons.forEach((button) => expect(button).toBeDisabled());
+
+        fireEvent.click(buttons[2]);
+        fireEvent.keyDown(group, { key: 'ArrowRight' });
+        fireEvent.keyDown(group, { key: 'Home' });
+
+        expect(onChange).not.toHaveBeenCalled();
     });
 
     it('moves selection and focus with ArrowRight, ArrowLeft, Home, and End', () => {
         const onChange = vi.fn();
-        render(<Tabs items={items} value="pending" onChange={onChange} tone="default" />);
+        render(<FilterChips items={items} value="pending" onChange={onChange} />);
 
-        const tablist = screen.getByRole('tablist', { name: 'Filter' });
-        const [all, pending, done] = screen.getAllByRole('tab');
+        const group = screen.getByRole('group', { name: 'Filter' });
+        const [all, pending, done] = screen.getAllByRole('button');
 
-        fireEvent.keyDown(tablist, { key: 'ArrowRight' });
+        fireEvent.keyDown(group, { key: 'ArrowRight' });
         expect(onChange).toHaveBeenLastCalledWith('done');
         expect(done).toHaveFocus();
 
-        fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
+        fireEvent.keyDown(group, { key: 'ArrowLeft' });
         expect(onChange).toHaveBeenLastCalledWith('all');
         expect(all).toHaveFocus();
 
-        fireEvent.keyDown(tablist, { key: 'Home' });
+        fireEvent.keyDown(group, { key: 'Home' });
         expect(onChange).toHaveBeenLastCalledWith('all');
+        expect(all).toHaveFocus();
 
-        fireEvent.keyDown(tablist, { key: 'End' });
+        fireEvent.keyDown(group, { key: 'End' });
         expect(onChange).toHaveBeenLastCalledWith('done');
+        expect(done).toHaveFocus();
         expect(pending).toBeInTheDocument();
     });
 
-    it('wraps arrow navigation and ignores unrelated keys or unknown values', () => {
+    it('wraps arrow navigation and ignores unrelated keys, Enter/Space, and unknown values', () => {
         const onChange = vi.fn();
-        const { rerender } = render(<Tabs items={items} value="all" onChange={onChange} />);
-        const tablist = screen.getByRole('tablist');
+        const { rerender } = render(<FilterChips items={items} value="all" onChange={onChange} />);
+        const group = screen.getByRole('group');
 
-        fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
+        fireEvent.keyDown(group, { key: 'ArrowLeft' });
         expect(onChange).toHaveBeenLastCalledWith('done');
+        expect(screen.getByRole('button', { name: 'Selesai' })).toHaveFocus();
 
         onChange.mockClear();
-        fireEvent.keyDown(tablist, { key: 'Enter' });
+        rerender(<FilterChips items={items} value="done" onChange={onChange} />);
+        fireEvent.keyDown(screen.getByRole('group'), { key: 'ArrowRight' });
+        expect(onChange).toHaveBeenLastCalledWith('all');
+        expect(screen.getByRole('button', { name: 'Semua' })).toHaveFocus();
+
+        onChange.mockClear();
+        const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        group.dispatchEvent(enterEvent);
+        expect(enterEvent.defaultPrevented).toBe(false);
+
+        const spaceEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+        group.dispatchEvent(spaceEvent);
+        expect(spaceEvent.defaultPrevented).toBe(false);
         expect(onChange).not.toHaveBeenCalled();
 
-        rerender(<Tabs items={items} value="missing" onChange={onChange} />);
-        fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' });
+        rerender(<FilterChips items={items} value="missing" onChange={onChange} />);
+        fireEvent.keyDown(screen.getByRole('group'), { key: 'ArrowRight' });
         expect(onChange).not.toHaveBeenCalled();
-    });
-
-    it('renders a caller className alongside the ds-tabs block', () => {
-        render(<Tabs items={items} value="all" onChange={vi.fn()} className="history-tabs" />);
-
-        expect(screen.getByRole('tablist')).toHaveClass('ds-tabs', 'history-tabs');
     });
 });
 

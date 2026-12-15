@@ -73,55 +73,9 @@
     padding: var(--space-1) var(--shell-gutter) var(--space-3);
 }
 
-.chips {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    gap: var(--space-2);
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
 .chips-wrap[data-expanded='true'] .chips {
     flex-wrap: wrap;
     overflow-x: visible;
-}
-
-.chips::-webkit-scrollbar {
-    display: none;
-}
-
-.chip {
-    flex-shrink: 0;
-    min-height: 40px;
-    padding: 0 var(--space-5);
-    border: 1px solid transparent;
-    border-radius: var(--radius-lg);
-    background: var(--surface-glass);
-    box-shadow: var(--shadow-sm);
-    color: var(--text-muted);
-    font-family: var(--font-sans);
-    font-size: var(--text-base);
-    font-weight: var(--weight-medium);
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-        background var(--duration-fast) var(--ease-out),
-        color var(--duration-fast) var(--ease-out);
-    -webkit-tap-highlight-color: transparent;
-}
-
-.chip[aria-pressed='true'] {
-    background: var(--action-primary-bg);
-    box-shadow: 0 2px 8px rgba(68, 64, 60, 0.24);
-    color: var(--action-primary-fg);
-    font-weight: var(--weight-semibold);
-}
-
-.chip:focus-visible,
-.chips-toggle:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring-neutral);
 }
 
 .chips-toggle {
@@ -159,8 +113,12 @@
     }
 }
 
+.chips-toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring-neutral);
+}
+
 @media (hover: hover) and (pointer: fine) {
-    .chip:hover:not([aria-pressed='true']),
     .chips-toggle:hover {
         background: var(--state-hover-bg);
         border-color: var(--state-hover-border);

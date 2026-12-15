@@ -245,7 +245,11 @@ describe('CustomerMenu', () => {
         expect(screen.getByRole('heading', { name: /Budi/ })).toHaveTextContent('Budi');
         expect(document.querySelector('.menu-hero__table')).toHaveTextContent('Meja 5');
 
-        expect(screen.getByRole('button', { name: 'Semua' })).toHaveAttribute('aria-pressed', 'true');
+        const filterGroup = screen.getByRole('group', { name: 'Kategori menu' });
+        expect(filterGroup).toHaveClass('ds-filter-chips', 'ds-filter-chips--scroll', 'chips');
+        const semua = screen.getByRole('button', { name: 'Semua' });
+        expect(semua).toHaveAttribute('aria-pressed', 'true');
+        expect(semua).toHaveClass('ds-filter-chips__item');
         expect(screen.getByRole('button', { name: 'Kopi' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Teh' })).toBeInTheDocument();
         expect(screen.getByText('3 Menu')).toBeInTheDocument();

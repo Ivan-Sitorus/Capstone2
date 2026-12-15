@@ -26,8 +26,8 @@ export { default as DateText } from './DateText';
 export type { DateTextMode, DateTextProps } from './DateText';
 export { default as QuantityStepper } from './QuantityStepper';
 export type { QuantityStepperProps, QuantityStepperSize } from './QuantityStepper';
-export { default as Tabs } from './Tabs';
-export type { TabItem, TabsProps, TabsTone } from './Tabs';
+export { default as FilterChips } from './FilterChips';
+export type { FilterChipItem, FilterChipsLayout, FilterChipsProps } from './FilterChips';
 export { PageTitle, PageHeader, CardTitle, SectionLabel, Subtitle, BodyText } from './Typography';
 export type {
     BodyTextOwnProps,

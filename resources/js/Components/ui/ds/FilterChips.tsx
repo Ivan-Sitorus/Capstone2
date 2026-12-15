@@ -1,36 +1,48 @@
-import type { KeyboardEvent, ReactNode } from 'react';
-import { useRef } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 import { cx } from './utils';
 
-export type TabsTone = 'surface' | 'default';
+export type FilterChipsLayout = 'equal' | 'scroll';
 
-export interface TabItem {
+export interface FilterChipItem {
     key: string;
     label: ReactNode;
 }
 
-export interface TabsProps {
-    items: readonly TabItem[];
+export interface FilterChipsProps {
+    items: readonly FilterChipItem[];
     value: string;
     onChange: (key: string) => void;
-    tone?: TabsTone;
     label?: string;
+    layout?: FilterChipsLayout;
     className?: string;
+    id?: string;
+    rowRef?: Ref<HTMLDivElement>;
+    disabled?: boolean;
 }
 
 /**
- * Tabs aksesibel (role=tablist). Navigasi panah kiri/kanan memindahkan fokus.
- * Panel dikelola pemanggil; komponen ini hanya kontrol tab.
+ * Filter chips aksesibel (role=group + aria-pressed). Navigasi panah
+ * kiri/kanan/Home/End memindahkan seleksi dan fokus.
  */
-export default function Tabs({ items, value, onChange, tone = 'surface', label = 'Filter', className }: TabsProps) {
-    const listRef = useRef<HTMLDivElement>(null);
-
+export default function FilterChips({
+    items,
+    value,
+    onChange,
+    label = 'Filter',
+    layout = 'equal',
+    className,
+    id,
+    rowRef,
+    disabled = false,
+}: FilterChipsProps) {
     function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+        if (disabled) return;
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-        event.preventDefault();
 
         const currentIndex = items.findIndex((item) => item.key === value);
         if (currentIndex < 0) return;
+
+        event.preventDefault();
 
         let nextIndex = currentIndex;
         if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % items.length;
@@ -40,16 +52,17 @@ export default function Tabs({ items, value, onChange, tone = 'surface', label =
 
         const nextKey = items[nextIndex]?.key;
         if (nextKey == null) return;
+
         onChange(nextKey);
-        listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
+        event.currentTarget.querySelectorAll<HTMLButtonElement>('.ds-filter-chips__item')[nextIndex]?.focus();
     }
 
     return (
         <div
-            ref={listRef}
-            className={cx('ds-tabs', className)}
-            data-tone={tone}
-            role="tablist"
+            ref={rowRef}
+            id={id}
+            className={cx('ds-filter-chips', `ds-filter-chips--${layout}`, className)}
+            role="group"
             aria-label={label}
             onKeyDown={handleKeyDown}
         >
@@ -59,11 +72,12 @@ export default function Tabs({ items, value, onChange, tone = 'surface', label =
                     <button
                         key={item.key}
                         type="button"
-                        role="tab"
-                        className="ds-tabs__tab"
-                        aria-selected={active}
-                        tabIndex={active ? 0 : -1}
-                        onClick={() => onChange(item.key)}
+                        className="ds-filter-chips__item"
+                        aria-pressed={active}
+                        disabled={disabled}
+                        onClick={() => {
+                            if (!disabled) onChange(item.key);
+                        }}
                     >
                         {item.label}
                     </button>
