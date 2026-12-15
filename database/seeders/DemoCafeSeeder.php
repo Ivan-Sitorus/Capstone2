@@ -50,6 +50,14 @@ use RuntimeException;
  * the simulated history. Request-path opportunistic reapers are paused during
  * replay so historical submitted/pending states survive until the explicit
  * final expired-reservation cleanup at runNow.
+ *
+ * Fresh coverage: the guaranteed recent QR submitted/pending plans (cash and
+ * QRIS) are pinned to `runNow - 8 minutes` (clamped to the first seeded day)
+ * through their normal events. Their submitted `updated_at` lands inside the
+ * 15-minute cashier acceptance TTL and their 30-minute stock reservations stay
+ * active after seeding, so the first real request that runs
+ * SubmittedOrderReaper at runNow still shows submitted QR cash/QRIS demo
+ * orders without raw-forcing any status.
  */
 class DemoCafeSeeder extends Seeder
 {
@@ -132,6 +140,8 @@ class DemoCafeSeeder extends Seeder
     ];
 
     private const RECENT_WINDOW_DAYS = 30;
+
+    private const FRESH_QR_LEAD_MINUTES = 8;
 
     private const PAYABLE_UNPAID_RATIO = 0.30;
 
@@ -1157,6 +1167,59 @@ class DemoCafeSeeder extends Seeder
 
             $used[] = $found;
         }
+
+        $this->pinFreshQrCoverage($plans, $recent);
+    }
+
+    /**
+     * Pin the guaranteed QR submitted/pending coverage plans near runNow so
+     * a real reaper pass at seed completion keeps at least one submitted QR
+     * cash and one submitted QRIS order (and their active reservations).
+     *
+     * @param  array<int, array<string, mixed>>  $plans
+     * @param  list<int>  $recent
+     */
+    private function pinFreshQrCoverage(array &$plans, array $recent): void
+    {
+        $targets = [
+            ['payment_method' => 'cash', 'outcome' => 'submitted'],
+            ['payment_method' => 'qris', 'outcome' => 'submitted'],
+            ['payment_method' => 'cash', 'outcome' => 'pending'],
+            ['payment_method' => 'qris', 'outcome' => 'pending'],
+        ];
+
+        $freshAt = $this->freshQrPlanTime();
+
+        foreach ($targets as $target) {
+            foreach ($recent as $index) {
+                $plan = $plans[$index];
+
+                if ($plan['kind'] !== 'qr'
+                    || $plan['payment_method'] !== $target['payment_method']
+                    || $plan['outcome'] !== $target['outcome']) {
+                    continue;
+                }
+
+                $plans[$index]['time'] = $freshAt->copy();
+                break;
+            }
+        }
+    }
+
+    private function freshQrPlanTime(): Carbon
+    {
+        $at = $this->runNow->copy()->subMinutes(self::FRESH_QR_LEAD_MINUTES);
+        $floor = $this->start->copy()->startOfDay();
+
+        if ($at->lessThan($floor)) {
+            $at = $floor->copy();
+        }
+
+        if ($at->greaterThan($this->runNow)) {
+            $at = $this->runNow->copy();
+        }
+
+        return $at;
     }
 
     private function buildAdjustmentPlans(): array

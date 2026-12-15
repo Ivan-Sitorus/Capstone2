@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\Orders\ActiveOrderFilters;
 use App\Services\Orders\ActiveOrderQuery;
+use App\Services\Orders\SubmittedOrderReaper;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,10 +15,15 @@ class CashierActiveOrdersController extends Controller
 {
     public function __construct(
         private readonly ActiveOrderQuery $activeOrders,
+        private readonly SubmittedOrderReaper $submittedReaper,
     ) {}
 
     public function index(Request $request): Response
     {
+        // Tanpa scheduler (Vercel Hobby/Android), daftar aktif juga menjadi
+        // titik reaper oportunistik agar submitted kedaluwarsa tidak tampil.
+        $this->submittedReaper->reapOpportunistically();
+
         // `date` masuk ke whereDate() dan `method`/`status` ke klausa SQL,
         // jadi validasi dulu agar nilai liar tidak pernah sampai ke database.
         $validated = $request->validate([

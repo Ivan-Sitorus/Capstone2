@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\OrderProcessingService;
 use App\Services\Orders\OrderStateMachine;
 use App\Services\Orders\OrderTransitionException;
+use App\Services\Orders\SubmittedOrderReaper;
 use App\Services\ReceivableService;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
@@ -165,6 +166,78 @@ class OrderStateMachineTest extends TestCase
         );
 
         $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+    }
+
+    public function test_accept_submitted_rejects_qris_orders(): void
+    {
+        $cashier = $this->cashier();
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Submitted->value,
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => null,
+            'payment_proof' => null,
+            'cashier_id' => null,
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->acceptSubmitted($order, $cashier->id),
+            'Pesanan QRIS harus diterima melalui konfirmasi QRIS.',
+        );
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertNull($fresh->cashier_id);
+        $this->assertNull($fresh->qris_status);
+    }
+
+    public function test_accept_submitted_rejects_an_expired_submitted_order(): void
+    {
+        $cashier = $this->cashier();
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Submitted->value,
+            'cashier_id' => null,
+        ]);
+        $staleAt = now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'updated_at' => $staleAt->toDateTimeString(),
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->acceptSubmitted($order, $cashier->id),
+            'Pesanan sudah kedaluwarsa.',
+        );
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertNull($fresh->cashier_id);
+        $this->assertSame($staleAt->toDateTimeString(), $fresh->updated_at->toDateTimeString());
+    }
+
+    public function test_qris_acceptance_rejects_an_expired_submitted_order(): void
+    {
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Submitted->value,
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => null,
+            'payment_proof' => null,
+            'cashier_id' => null,
+        ]);
+        $staleAt = now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'updated_at' => $staleAt->toDateTimeString(),
+        ]);
+
+        $this->assertTransitionFailure(
+            fn () => $this->machine()->acceptQris($order),
+            'Pesanan sudah kedaluwarsa.',
+        );
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertNull($fresh->cashier_id);
+        $this->assertNull($fresh->qris_status);
     }
 
     public function test_start_processing_requires_pending_status(): void

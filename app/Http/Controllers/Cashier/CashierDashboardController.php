@@ -4,17 +4,21 @@ namespace App\Http\Controllers\Cashier;
 
 use App\Http\Controllers\Controller;
 use App\Services\DashboardService;
+use App\Services\Orders\SubmittedOrderReaper;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class CashierDashboardController extends Controller
 {
     public function __construct(
-        protected DashboardService $dashboardService
+        protected DashboardService $dashboardService,
+        private readonly SubmittedOrderReaper $submittedReaper,
     ) {}
 
     public function index(): Response
     {
+        $this->submittedReaper->reapOpportunistically();
+
         $stats = $this->dashboardService->getTodayStats();
         $activeOrders = $this->dashboardService->getActiveOrdersCount();
         $recentTransactions = $this->dashboardService->getRecentTransactions();

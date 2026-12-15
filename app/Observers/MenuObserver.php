@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Menu;
+use App\Services\Customer\CustomerMenuCatalog;
 use Illuminate\Support\Facades\Cache;
 
 class MenuObserver
@@ -21,6 +22,7 @@ class MenuObserver
 
     private function forgetCachedMenu(Menu $menu): void
     {
+        Cache::forget(CustomerMenuCatalog::CACHE_KEY);
         Cache::forget('customer_menu');
         Cache::forget('menu_categories_cashier');
         Cache::forget("menu_{$menu->id}");

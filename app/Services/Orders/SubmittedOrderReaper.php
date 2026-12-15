@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Services\Stock\ExpiredReservationReleaser;
 use App\Services\Stock\StockReservationService;
 use App\Support\Database\SqliteRetry;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -49,6 +50,16 @@ final class SubmittedOrderReaper
     }
 
     /**
+     * Batas bawah `updated_at` untuk submitted order yang masih boleh
+     * diterima: order dengan `updated_at <= cutoff` sudah kedaluwarsa meski
+     * reaper belum sempat berjalan.
+     */
+    public static function cutoff(): Carbon
+    {
+        return now()->subMinutes(self::ttlMinutes());
+    }
+
+    /**
      * Cancel stale submitted orders on the request path, bounded per call.
      * Maintenance must never break a sale; failures are reported and the next
      * request retries.
@@ -77,7 +88,7 @@ final class SubmittedOrderReaper
     public function reapDue(int $limit = 200): int
     {
         $limit = max(1, $limit);
-        $cutoff = now()->subMinutes(self::ttlMinutes());
+        $cutoff = self::cutoff();
 
         if (! Order::query()
             ->where('status', OrderStatus::Submitted->value)

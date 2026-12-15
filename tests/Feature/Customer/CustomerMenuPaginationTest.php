@@ -5,6 +5,7 @@ namespace Tests\Feature\Customer;
 use App\Models\CafeTable;
 use App\Models\Category;
 use App\Models\Menu;
+use App\Services\Customer\CustomerMenuCatalog;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -99,7 +100,7 @@ class CustomerMenuPaginationTest extends TestCase
                 ->where('pagination.total', 35)
                 ->where('pagination.has_more', true));
 
-        $cached = Cache::get('customer_menu');
+        $cached = Cache::get(CustomerMenuCatalog::CACHE_KEY);
         $this->assertSame([
             ['id' => $category->id, 'name' => 'Kopi', 'menu_count' => 35],
         ], $cached);
@@ -333,13 +334,13 @@ class CustomerMenuPaginationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('categories.0.menu_count', 1));
 
-        $cached = Cache::get('customer_menu');
+        $cached = Cache::get(CustomerMenuCatalog::CACHE_KEY);
         $this->assertIsArray($cached);
         $this->assertArrayNotHasKey('menus', $cached[0]);
 
         $this->makeMenu($category, 'Kopi Hitam');
 
-        $this->assertFalse(Cache::has('customer_menu'));
+        $this->assertFalse(Cache::has(CustomerMenuCatalog::CACHE_KEY));
 
         $this->get(route('customer.menu'))
             ->assertOk()

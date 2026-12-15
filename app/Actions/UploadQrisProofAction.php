@@ -70,14 +70,29 @@ class UploadQrisProofAction
         return in_array($status, [OrderStatus::Submitted, OrderStatus::Pending], true);
     }
 
+    /**
+     * Hanya pesanan QRIS yang belum diterima yang boleh mengunggah bukti.
+     */
+    private function isUploadable(Order $order): bool
+    {
+        return $order->payment_method === PaymentMethod::Qris
+            && $this->isUploadableStatus($order->status)
+            && $order->qris_status !== QrisStatus::Accepted;
+    }
+
     public function handle(Request $request, Order $order): JsonResponse
     {
         $request->validate([
             'proof' => 'required|file|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
-        if (! $this->isUploadableStatus($order->status)) {
-            return response()->json(['message' => 'Status pesanan tidak valid.'], 409);
+        if (! $this->isUploadable($order)) {
+            $message = $order->payment_method === PaymentMethod::Qris
+                && $this->isUploadableStatus($order->status)
+                ? 'Pembayaran QRIS sudah diterima.'
+                : 'Status pesanan tidak valid.';
+
+            return response()->json(['message' => $message], 409);
         }
 
         // Jalur cepat memakai model yang di-bind request; pemeriksaan yang
@@ -99,10 +114,12 @@ class UploadQrisProofAction
             $result = SqliteRetry::run(fn (): array => DB::transaction(function () use ($order, $path): array {
                 $fresh = Order::query()->find($order->id);
 
-                if ($fresh === null || ! $this->isUploadableStatus($fresh->status)) {
+                if ($fresh === null || ! $this->isUploadable($fresh)) {
                     return [
                         'outcome' => 'conflict',
-                        'message' => 'Status pesanan sudah berubah.',
+                        'message' => $fresh !== null && $fresh->qris_status === QrisStatus::Accepted
+                            ? 'Pembayaran QRIS sudah diterima.'
+                            : 'Status pesanan sudah berubah.',
                         'old_proof' => null,
                         'order_code' => null,
                     ];
@@ -124,7 +141,6 @@ class UploadQrisProofAction
 
                 $updates = [
                     'payment_proof' => $path,
-                    'payment_method' => PaymentMethod::Qris->value,
                     'rejection_note' => null,
                     'qris_note' => null,
                     'qris_status' => QrisStatus::ProofSubmitted->value,
@@ -138,7 +154,12 @@ class UploadQrisProofAction
 
                 $affected = Order::query()
                     ->whereKey($order->id)
+                    ->where('payment_method', PaymentMethod::Qris->value)
                     ->whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Pending->value])
+                    ->where(function ($query): void {
+                        $query->whereNull('qris_status')
+                            ->orWhere('qris_status', '!=', QrisStatus::Accepted->value);
+                    })
                     ->where('qris_resubmit_attempts', $attempts)
                     ->update($updates);
 

@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -106,5 +107,73 @@ class QrisProofUploadTest extends TestCase
             ->assertUnprocessable();
 
         $this->assertNull($order->fresh()->payment_proof);
+    }
+
+    public function test_accepted_qris_order_cannot_upload_and_stays_unchanged(): void
+    {
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/existing.png', 'old');
+
+        $order = $this->makeOrder([
+            'status' => 'pending',
+            'qris_status' => QrisStatus::Accepted->value,
+            'payment_proof' => 'qris-proofs/existing.png',
+        ]);
+
+        $response = $this->upload($order);
+
+        $response->assertStatus(409);
+        $this->assertStringContainsString('sudah diterima', (string) $response->json('message'));
+
+        $fresh = $order->fresh();
+        $this->assertSame('pending', $fresh->status->value);
+        $this->assertSame('qris', $fresh->payment_method->value);
+        $this->assertSame(QrisStatus::Accepted, $fresh->qris_status);
+        $this->assertSame('qris-proofs/existing.png', $fresh->payment_proof);
+        $this->assertSame(
+            ['qris-proofs/existing.png'],
+            Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY),
+        );
+    }
+
+    public function test_transaction_guard_rejects_an_order_accepted_after_the_request_model_was_bound(): void
+    {
+        $order = $this->makeOrder();
+        $stale = Order::query()->findOrFail($order->id);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'qris_status' => QrisStatus::Accepted->value,
+            'payment_proof' => null,
+        ]);
+
+        $response = $this->upload($stale);
+
+        $response->assertStatus(409);
+        $this->assertStringContainsString('sudah diterima', (string) $response->json('message'));
+
+        $fresh = $order->fresh();
+        $this->assertSame('pending', $fresh->status->value);
+        $this->assertSame(QrisStatus::Accepted, $fresh->qris_status);
+        $this->assertNull($fresh->payment_proof);
+        $this->assertSame([], Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY));
+    }
+
+    public function test_non_qris_order_cannot_upload_proof_and_stays_unchanged(): void
+    {
+        $order = $this->makeOrder([
+            'status' => 'pending',
+            'payment_method' => 'cash',
+        ]);
+
+        $response = $this->upload($order);
+
+        $response->assertStatus(409);
+        $response->assertJson(['message' => 'Status pesanan tidak valid.']);
+
+        $fresh = $order->fresh();
+        $this->assertSame('pending', $fresh->status->value);
+        $this->assertSame('cash', $fresh->payment_method->value);
+        $this->assertNull($fresh->qris_status);
+        $this->assertNull($fresh->payment_proof);
+        $this->assertSame([], Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY));
     }
 }

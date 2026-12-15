@@ -141,6 +141,52 @@ class OrderStatusTransitionTest extends TestCase
         Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/proof.png');
     }
 
+    public function test_generic_pending_transition_rejects_submitted_qris_orders(): void
+    {
+        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Submitted->value,
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'payment_proof' => 'qris-proofs/proof.png',
+            'cashier_id' => null,
+        ]);
+
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.update-status', $order), ['status' => 'pending'])
+            ->assertStatus(409)
+            ->assertJson(['message' => 'Pesanan QRIS harus diterima melalui konfirmasi QRIS.']);
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertNull($fresh->cashier_id);
+        $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertSame('qris-proofs/proof.png', $fresh->payment_proof);
+        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/proof.png');
+    }
+
+    public function test_generic_pending_transition_accepts_submitted_cash_orders(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Submitted->value,
+            'payment_method' => PaymentMethod::Cash->value,
+            'cashier_id' => null,
+        ]);
+
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.update-status', $order), ['status' => 'pending'])
+            ->assertOk();
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame($cashier->id, $fresh->cashier_id);
+    }
+
     public function test_pending_order_cannot_jump_directly_to_completed(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);

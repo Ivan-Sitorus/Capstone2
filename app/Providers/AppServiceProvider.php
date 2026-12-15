@@ -4,10 +4,12 @@ namespace App\Providers;
 
 use App\Listeners\InvalidateSessionsOnPasswordReset;
 use App\Models\BatchPayment;
+use App\Models\Category;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Observers\BatchPaymentObserver;
+use App\Observers\CategoryObserver;
 use App\Observers\MenuObserver;
 use App\Observers\OrderPaymentObserver;
 use App\Profiles\ProfileManager;
@@ -93,6 +95,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PasswordReset::class, InvalidateSessionsOnPasswordReset::class);
 
         Menu::observe(MenuObserver::class);
+        Category::observe(CategoryObserver::class);
         OrderPayment::observe(OrderPaymentObserver::class);
         BatchPayment::observe(BatchPaymentObserver::class);
 

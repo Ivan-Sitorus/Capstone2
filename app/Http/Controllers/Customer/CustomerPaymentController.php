@@ -7,6 +7,7 @@ use App\Actions\ChooseQrisAction;
 use App\Actions\UploadQrisProofAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\QrisStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Setting;
@@ -63,9 +64,19 @@ class CustomerPaymentController extends Controller
             return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
         }
 
-        // Submitted/pending tetap dapat mengunggah bukti atau melihat status
-        // menunggu kasir; processing/completed langsung ke halaman status.
-        if (in_array($order->status, [OrderStatus::Processing, OrderStatus::Completed])) {
+        // Submitted/pending yang belum diterima tetap dapat mengunggah bukti
+        // (termasuk unggah ulang setelah ditolak). Pesanan yang sudah diterima,
+        // diproses, selesai, atau dibatalkan menampilkan halaman status.
+        $isTerminal = in_array($order->status, [
+            OrderStatus::Processing,
+            OrderStatus::Completed,
+            OrderStatus::Cancelled,
+        ], true);
+
+        $isAcceptedPending = $order->status === OrderStatus::Pending
+            && $order->qris_status === QrisStatus::Accepted;
+
+        if ($isTerminal || $isAcceptedPending) {
             return Inertia::render('Customer/Payment/QrisStatus', ['order' => $this->orderData($order)]);
         }
 

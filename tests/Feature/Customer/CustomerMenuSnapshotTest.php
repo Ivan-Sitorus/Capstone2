@@ -9,6 +9,7 @@ use App\Models\Menu;
 use App\Models\MenuIngredient;
 use App\Models\Order;
 use App\Models\StockReservation;
+use App\Services\Customer\CustomerMenuCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -110,6 +111,7 @@ class CustomerMenuSnapshotTest extends TestCase
         ], $keys);
 
         // Snapshot tidak boleh menyentuh cache/query katalog kategori.
+        $this->assertFalse(Cache::has(CustomerMenuCatalog::CACHE_KEY));
         $this->assertFalse(Cache::has('customer_menu'));
     }
 

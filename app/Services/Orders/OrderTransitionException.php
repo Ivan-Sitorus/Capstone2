@@ -45,6 +45,16 @@ final class OrderTransitionException extends RuntimeException
         return new self('Pesanan sudah diterima oleh kasir lain.');
     }
 
+    public static function qrisAcceptanceRequired(): self
+    {
+        return new self('Pesanan QRIS harus diterima melalui konfirmasi QRIS.');
+    }
+
+    public static function expired(): self
+    {
+        return new self('Pesanan sudah kedaluwarsa.');
+    }
+
     public static function cannotCancel(): self
     {
         return new self('Pesanan ini tidak dapat dibatalkan.');

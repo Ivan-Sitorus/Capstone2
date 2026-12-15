@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Order;
 use App\Services\AboutService;
 use App\Services\CafeProfileService;
+use App\Services\Orders\SubmittedOrderReaper;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -67,10 +68,18 @@ class HandleInertiaRequests extends Middleware
                 'customer_max_item_quantity' => (int) config('limits.customer_max_item_quantity'),
             ],
             // Lazy closure: dihitung langsung tanpa cache agar badge selalu
-            // akurat setiap navigasi (query COUNT ringan, satu sumber kebenaran)
-            'pendingOrderCount' => fn () => $user && in_array($user->role, [UserRole::Cashier, UserRole::Admin])
-                ? Order::cashierPendingCount()
-                : 0,
+            // akurat setiap navigasi (query COUNT ringan, satu sumber kebenaran).
+            // Reaper oportunistik menjaga submitted kedaluwarsa ikut hilang
+            // dari badge meski halaman yang dibuka bukan daftar pesanan aktif.
+            'pendingOrderCount' => function () use ($user): int {
+                if (! $user || ! in_array($user->role, [UserRole::Cashier, UserRole::Admin], true)) {
+                    return 0;
+                }
+
+                app(SubmittedOrderReaper::class)->reapOpportunistically();
+
+                return Order::cashierPendingCount();
+            },
         ]);
     }
 }

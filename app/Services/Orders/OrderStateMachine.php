@@ -87,11 +87,13 @@ final class OrderStateMachine
     }
 
     /**
-     * Submitted -> Pending: kasir menerima pesanan pelanggan.
+     * Submitted -> Pending: kasir menerima pesanan pelanggan tunai.
      *
-     * Conditional update `WHERE status = submitted` menjaga lost update: bila
-     * kasir lain atau reaper kedaluwarsa lebih dulu mengubah baris, pemanggil
-     * yang kalah mendapat conflict dan tidak menimpa status pemenang.
+     * Hanya pesanan tunai yang boleh melalui penerimaan generik; QRIS wajib
+     * memakai acceptQris() agar status QRIS tidak dapat dilewati. Conditional
+     * update `WHERE status = submitted AND payment_method = cash AND updated_at
+     * > cutoff` menjaga lost update dan menolak order yang sudah melewati TTL
+     * penerimaan meski reaper belum berjalan.
      *
      * @throws OrderTransitionException
      */
@@ -101,18 +103,36 @@ final class OrderStateMachine
             throw OrderTransitionException::invalidStatus();
         }
 
+        if ($order->payment_method !== PaymentMethod::Cash) {
+            throw OrderTransitionException::qrisAcceptanceRequired();
+        }
+
         $this->assertTransition($order->status, OrderStatus::Pending);
 
-        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $cashierId): void {
+        $cutoff = SubmittedOrderReaper::cutoff();
+
+        SqliteRetry::run(fn () => DB::transaction(function () use ($order, $cashierId, $cutoff): void {
             $affected = Order::query()
                 ->whereKey($order->id)
                 ->where('status', OrderStatus::Submitted->value)
+                ->where('payment_method', PaymentMethod::Cash->value)
+                ->where('updated_at', '>', $cutoff)
                 ->update([
                     'status' => OrderStatus::Pending->value,
                     'cashier_id' => $cashierId,
                 ]);
 
             if ($affected === 0) {
+                $current = Order::query()->whereKey($order->getKey())->first();
+
+                if ($current !== null
+                    && $current->status === OrderStatus::Submitted
+                    && $current->payment_method === PaymentMethod::Cash
+                    && $current->updated_at !== null
+                    && $current->updated_at->lessThanOrEqualTo($cutoff)) {
+                    throw OrderTransitionException::expired();
+                }
+
                 throw OrderTransitionException::alreadyAccepted();
             }
         }, 1));
@@ -423,9 +443,17 @@ final class OrderStateMachine
         OrderTransitionException $conflict,
     ): void {
         SqliteRetry::run(fn () => DB::transaction(function () use ($order, $cashierId, $conditions, $attributes, $conflict): void {
+            $cutoff = SubmittedOrderReaper::cutoff();
+
             $query = Order::query()
                 ->whereKey($order->id)
-                ->whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Pending->value]);
+                ->where(function ($query) use ($cutoff): void {
+                    $query->where('status', OrderStatus::Pending->value)
+                        ->orWhere(function ($submitted) use ($cutoff): void {
+                            $submitted->where('status', OrderStatus::Submitted->value)
+                                ->where('updated_at', '>', $cutoff);
+                        });
+                });
 
             foreach ($conditions as $column => $value) {
                 $query->where($column, $value);
@@ -437,6 +465,14 @@ final class OrderStateMachine
             ], $attributes));
 
             if ($affected === 0) {
+                $current = Order::query()->whereKey($order->getKey())->first();
+
+                if ($current !== null
+                    && $current->status === OrderStatus::Submitted
+                    && ($current->updated_at === null || $current->updated_at->lessThanOrEqualTo($cutoff))) {
+                    throw OrderTransitionException::expired();
+                }
+
                 throw $conflict;
             }
         }, 1));

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Order;
 
+use App\Actions\UploadQrisProofAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\QrisStatus;
 use App\Enums\ReservationStatus;
 use App\Exports\ProfitExport;
 use App\Exports\SalesExport;
@@ -23,6 +25,7 @@ use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
@@ -165,6 +168,137 @@ class SubmittedOrderLifecycleTest extends TestCase
             ->get(route('customer.payment.qris', $submitted))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Customer/Payment/QrisUpload'));
+    }
+
+    public function test_expired_submitted_cash_order_cannot_be_accepted_over_http(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $menu = $this->menu();
+        $order = $this->submittedOrder();
+
+        $reservation = StockReservation::create([
+            'order_id' => $order->id,
+            'menu_id' => $menu->id,
+            'quantity' => 1,
+            'status' => ReservationStatus::Active->value,
+            'expires_at' => now()->addMinutes(30),
+        ]);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'updated_at' => now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1)->toDateTimeString(),
+        ]);
+
+        $this->actingAs($cashier)
+            ->patchJson(route('kasir.order.update-status', $order), ['status' => 'pending'])
+            ->assertStatus(409)
+            ->assertJson(['message' => 'Pesanan sudah kedaluwarsa.']);
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertNull($fresh->cashier_id);
+        $this->assertSame(ReservationStatus::Active, $reservation->fresh()->status);
+    }
+
+    public function test_expired_submitted_qris_order_cannot_be_accepted_over_http(): void
+    {
+        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $menu = $this->menu();
+        $order = $this->submittedOrder([
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'payment_proof' => 'qris-proofs/proof.png',
+        ]);
+
+        $reservation = StockReservation::create([
+            'order_id' => $order->id,
+            'menu_id' => $menu->id,
+            'quantity' => 1,
+            'status' => ReservationStatus::Active->value,
+            'expires_at' => now()->addMinutes(30),
+        ]);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'updated_at' => now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1)->toDateTimeString(),
+        ]);
+
+        $this->actingAs($cashier)
+            ->postJson(route('kasir.order.qris.accept', $order))
+            ->assertStatus(409)
+            ->assertJson(['message' => 'Pesanan sudah kedaluwarsa.']);
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertNull($fresh->cashier_id);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertSame('qris-proofs/proof.png', $fresh->payment_proof);
+        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/proof.png');
+        $this->assertSame(ReservationStatus::Active, $reservation->fresh()->status);
+    }
+
+    public function test_cashier_reads_reap_stale_submitted_orders_without_a_scheduler(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $menu = $this->menu();
+
+        $stale = $this->submittedOrder();
+        $staleReservation = StockReservation::create([
+            'order_id' => $stale->id,
+            'menu_id' => $menu->id,
+            'quantity' => 1,
+            'status' => ReservationStatus::Active->value,
+            'expires_at' => now()->addMinutes(30),
+        ]);
+
+        $fresh = $this->submittedOrder();
+        $freshReservation = StockReservation::create([
+            'order_id' => $fresh->id,
+            'menu_id' => $menu->id,
+            'quantity' => 1,
+            'status' => ReservationStatus::Active->value,
+            'expires_at' => now()->addMinutes(30),
+        ]);
+
+        DB::table('orders')->where('id', $stale->id)->update([
+            'updated_at' => now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1)->toDateTimeString(),
+        ]);
+
+        $this->actingAs($cashier)
+            ->get(route('kasir.active-orders'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Cashier/ActiveOrders')
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', $fresh->id)
+                ->where('counts.all', 1)
+                ->where('counts.pending', 1)
+            );
+
+        $cancelled = $stale->fresh();
+        $this->assertSame(OrderStatus::Cancelled, $cancelled->status);
+        $this->assertSame(SubmittedOrderReaper::REJECTION_NOTE, $cancelled->rejection_note);
+        $this->assertNotNull($cancelled->cancelled_at);
+        $this->assertSame(ReservationStatus::Released, $staleReservation->fresh()->status);
+        $this->assertSame('expired', $staleReservation->fresh()->release_reason);
+
+        $this->assertSame(OrderStatus::Submitted, $fresh->fresh()->status);
+        $this->assertSame(ReservationStatus::Active, $freshReservation->fresh()->status);
+
+        // Endpoint hitung badge juga menjalankan reaper yang sama.
+        $staleViaCount = $this->submittedOrder();
+        DB::table('orders')->where('id', $staleViaCount->id)->update([
+            'updated_at' => now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1)->toDateTimeString(),
+        ]);
+
+        $this->actingAs($cashier)
+            ->getJson(route('kasir.pending-count'))
+            ->assertOk()
+            ->assertJson(['count' => 1]);
+
+        $this->assertSame(OrderStatus::Cancelled, $staleViaCount->fresh()->status);
+        $this->assertSame(OrderStatus::Submitted, $fresh->fresh()->status);
     }
 
     public function test_submitted_reaper_cancels_stale_orders_and_releases_reservations(): void

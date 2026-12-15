@@ -17,19 +17,19 @@ use Illuminate\Support\Facades\Cache;
  * pemasok tidak pernah ikut. Ketersediaan selalu dihitung segar per halaman
  * atau per snapshot, bukan disimpan di cache.
  * Side effects: query baca; ketersediaan memicu reaper oportunistik lewat
- * MenuStockService. Metadata kategori disimpan di cache `customer_menu` yang
- * sudah diinvalidasi MenuObserver/CreateMenu.
+ * MenuStockService. Metadata kategori disimpan di cache berversi
+ * `customer_menu_meta_v2` (kunci lama `customer_menu` tetap dibersihkan saat
+ * invalidasi agar entri lama tidak pernah dilayani setelah deploy) yang
+ * diinvalidasi MenuObserver, CategoryObserver, dan CreateMenu.
  * Caller: CustomerMenuController.
  */
 final class CustomerMenuCatalog
 {
-    public const CACHE_KEY = 'customer_menu';
+    public const CACHE_KEY = 'customer_menu_meta_v2';
 
     public const CACHE_TTL_SECONDS = 300;
 
     public const PER_PAGE = 30;
-
-    public const MAX_SNAPSHOT_IDS = 200;
 
     /** @var list<string> */
     private const MENU_FIELDS = [

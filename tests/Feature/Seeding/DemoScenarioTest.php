@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Seeding;
 
+use App\Services\Orders\SubmittedOrderReaper;
 use Carbon\Carbon;
 use Database\Seeders\DemoCafeSeeder;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +66,7 @@ class DemoScenarioTest extends TestCase
         $this->assertPaymentsAreConsistent($assertNow);
         $this->assertAdjustmentsAreConsistent($assertNow);
         $this->assertScenarioMixIsCovered();
+        $this->assertFreshQrOrdersSurviveReaperAndMenuRead();
     }
 
     public function test_demo_seeder_refuses_production_environment(): void
@@ -664,6 +666,95 @@ class DemoScenarioTest extends TestCase
         $this->assertGreaterThan(0, DB::table('stock_adjustments')->where('adjustment_type', 'decrease')->count(), 'Harus ada penyesuaian stok decrease.');
         $this->assertGreaterThan(0, DB::table('stock_reservations')->count(), 'Harus ada riwayat reservasi QR.');
         $this->assertGreaterThan(0, DB::table('batch_payments')->count(), 'Harus ada pembayaran batch supplier.');
+    }
+
+    private function assertFreshQrOrdersSurviveReaperAndMenuRead(): void
+    {
+        $freshSubmittedIds = [];
+
+        foreach (['cash', 'qris'] as $method) {
+            $ids = DB::table('orders')
+                ->where('order_type', 'qr')
+                ->where('payment_method', $method)
+                ->where('status', 'submitted')
+                ->where('updated_at', '>', SubmittedOrderReaper::cutoff()->toDateTimeString())
+                ->pluck('id')
+                ->all();
+
+            $this->assertNotEmpty(
+                $ids,
+                'Seed harus menyisakan QR submitted '.$method.' yang masih dalam TTL penerimaan.',
+            );
+
+            $this->assertGreaterThan(
+                0,
+                DB::table('stock_reservations')
+                    ->whereIn('order_id', $ids)
+                    ->where('status', 'active')
+                    ->where('expires_at', '>', now()->toDateTimeString())
+                    ->count(),
+                'Reservasi QR submitted fresh '.$method.' harus aktif dan belum kedaluwarsa.',
+            );
+
+            $freshSubmittedIds[$method] = $ids;
+        }
+
+        app(SubmittedOrderReaper::class)->reapDue();
+
+        // Request pelanggan nyata memicu jalur reaper oportunistik yang sama.
+        $this->get(route('customer.menu'))->assertOk();
+
+        foreach (['cash', 'qris'] as $method) {
+            $this->assertGreaterThan(
+                0,
+                DB::table('orders')
+                    ->where('order_type', 'qr')
+                    ->where('payment_method', $method)
+                    ->where('status', 'submitted')
+                    ->where('updated_at', '>', SubmittedOrderReaper::cutoff()->toDateTimeString())
+                    ->count(),
+                'QR submitted '.$method.' harus tetap ada setelah reaper dan GET menu pelanggan.',
+            );
+
+            $this->assertSame(
+                count($freshSubmittedIds[$method]),
+                DB::table('orders')
+                    ->whereIn('id', $freshSubmittedIds[$method])
+                    ->where('status', 'submitted')
+                    ->count(),
+                'QR submitted fresh '.$method.' tidak boleh dibatalkan reaper.',
+            );
+
+            $this->assertGreaterThan(
+                0,
+                DB::table('stock_reservations')
+                    ->whereIn('order_id', $freshSubmittedIds[$method])
+                    ->where('status', 'active')
+                    ->where('expires_at', '>', now()->toDateTimeString())
+                    ->count(),
+                'Reservasi QR submitted fresh '.$method.' harus tetap valid setelah reaper.',
+            );
+        }
+
+        $freshPendingIds = DB::table('orders')
+            ->where('order_type', 'qr')
+            ->whereIn('payment_method', ['cash', 'qris'])
+            ->where('status', 'pending')
+            ->where('updated_at', '>', SubmittedOrderReaper::cutoff()->toDateTimeString())
+            ->pluck('id')
+            ->all();
+
+        $this->assertNotEmpty($freshPendingIds, 'Seed harus memiliki QR pending fresh.');
+
+        $this->assertGreaterThan(
+            0,
+            DB::table('stock_reservations')
+                ->whereIn('order_id', $freshPendingIds)
+                ->where('status', 'active')
+                ->where('expires_at', '>', now()->toDateTimeString())
+                ->count(),
+            'Reservasi QR pending fresh harus tetap aktif dan belum kedaluwarsa.',
+        );
     }
 
     private function withSeedEnvironment(string $start, string $end, string $ordersPerDay, callable $callback): void
