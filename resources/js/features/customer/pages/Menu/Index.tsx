@@ -3,8 +3,9 @@
  * terbatas, ketersediaan stok segar, dan keranjang.
  *
  * Data: props Inertia (halaman pertama + metadata kategori) + endpoint
- * `customer.menu.data` untuk filter/halaman berikutnya + snapshot 60 detik
- * untuk ID menu yang sedang tampil + sessionStorage.
+ * `customer.menu.data` untuk filter/halaman berikutnya + pool/cache hasil
+ * filter in-memory (fast path scope lengkap) + snapshot 60 detik untuk ID
+ * menu yang sedang tampil + sessionStorage.
  * Side effects: request data/snapshot, update cart store, Inertia navigation.
  */
 import { useState, useEffect, useMemo, useRef, useId, useCallback } from 'react';
@@ -19,6 +20,22 @@ import useCart from '@/features/customer/hooks/useCart';
 import { CUSTOMER_SESSION_KEY, parseCustomerSession } from '@/features/customer/lib/customerSession';
 import { normalizeMaxItemQuantity, maxQuantityForMenu, menuAvailability } from '@/features/customer/lib/cartRules';
 import { isRecord } from '@/features/customer/lib/guards';
+import {
+    appendUniqueMenus,
+    applySnapshotToCache,
+    applySnapshotToPool,
+    buildMenuResult,
+    countPoolMenusForScope,
+    createMenuCache,
+    createMenuPool,
+    emptyMenuResult,
+    getMenuScopeCompleteness,
+    menuFilterKey,
+    menuScopeKey,
+    mergeSnapshotMenus,
+    refreshCachedResult,
+    upsertPoolMenus,
+} from '@/features/customer/lib/menuCache';
 import { fetchMenuSnapshot, isRequestCanceled, MENU_POLL_INTERVAL_MS } from '@/features/customer/lib/menuSnapshot';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import {
@@ -34,6 +51,7 @@ import {
 } from '@/Components/ui/ds';
 import type { FilterChipItem } from '@/Components/ui/ds';
 import type { CustomerSession } from '@/features/customer/lib/customerSession';
+import type { MenuPool, MenuResultCache } from '@/features/customer/lib/menuCache';
 import type { CartItem } from '@/features/customer/types';
 import type {
     CustomerMenuDataResponse,
@@ -53,10 +71,6 @@ type MenuLoadRequest = {
     page: number;
     append: boolean;
 };
-
-function menuFilterKey(category: number | null, search: string): string {
-    return `${category ?? 'all'}|${search}`;
-}
 
 function parseMenuDataResponse(data: unknown): CustomerMenuDataResponse {
     if (!isRecord(data) || !Array.isArray(data.menus) || !isRecord(data.filters) || !isRecord(data.pagination)) {
@@ -83,56 +97,6 @@ function parseMenuDataResponse(data: unknown): CustomerMenuDataResponse {
     };
 
     return { menus, filters, pagination };
-}
-
-const SNAPSHOT_MENU_FIELDS: Array<keyof Menu> = [
-    'category_id',
-    'name',
-    'price',
-    'discounted_price',
-    'image',
-    'status',
-    'available_servings',
-    'is_available',
-    'availability_status',
-];
-
-function menuSnapshotDiffers(before: Menu, after: Menu): boolean {
-    return SNAPSHOT_MENU_FIELDS.some((field) => before[field] !== after[field]);
-}
-
-function mergeSnapshotMenus(previous: Menu[], fresh: Menu[], requestedIds: Set<number>): Menu[] {
-    if (previous.length === 0) return previous;
-
-    const freshById = new Map(fresh.map((menu) => [menu.id, menu]));
-    let changed = false;
-
-    const next = previous.map((menu) => {
-        if (!requestedIds.has(menu.id)) return menu;
-
-        const updated = freshById.get(menu.id);
-
-        if (!updated) {
-            if (menu.is_available === false && menu.availability_status === 'sold_out') return menu;
-
-            changed = true;
-            return {
-                ...menu,
-                available_servings: 0,
-                is_available: false,
-                availability_status: 'sold_out' as const,
-            };
-        }
-
-        const merged = { ...menu, ...updated };
-
-        if (!menuSnapshotDiffers(menu, merged)) return menu;
-
-        changed = true;
-        return merged;
-    });
-
-    return changed ? next : previous;
 }
 
 /* ── Menu card ─────────────────────────────────────────────────── */
@@ -254,6 +218,26 @@ export default function CustomerMenu({
     const menuListRef = useRef<Menu[]>(initialMenus);
     const loadingRef = useRef(false);
 
+    const [menuPool] = useState<MenuPool>(() => createMenuPool(initialMenus));
+    const [menuCache] = useState<MenuResultCache>(() =>
+        createMenuCache(initialMenus, filters, initialPagination),
+    );
+    const [exhaustedScopes] = useState<Set<string>>(() => {
+        const scopes = new Set<string>();
+        if (
+            filters.search.trim() === '' &&
+            !initialPagination.has_more &&
+            initialMenus.length >= initialPagination.total
+        ) {
+            scopes.add(menuScopeKey(filters.category));
+        }
+        return scopes;
+    });
+    const catalogTotalRef = useRef<number | null>(
+        filters.category === null && filters.search.trim() === '' ? initialPagination.total : null,
+    );
+    const perPageRef = useRef(initialPagination.per_page);
+
     useEffect(() => {
         menuListRef.current = menuList;
     }, [menuList]);
@@ -304,85 +288,169 @@ export default function CustomerMenu({
         return () => window.clearTimeout(timer);
     }, [searchInput]);
 
-    const fetchMenus = useCallback(async (request: MenuLoadRequest): Promise<void> => {
-        const requestId = requestIdRef.current + 1;
-        requestIdRef.current = requestId;
-        menuGenerationRef.current += 1;
-        controllerRef.current?.abort();
-        const controller = typeof AbortController === 'undefined' ? null : new AbortController();
-        controllerRef.current = controller;
+    const applyLocalResult = useCallback(
+        (result: CustomerMenuDataResponse): void => {
+            const key = menuFilterKey(result.filters.category, result.filters.search);
 
-        setLoadError('');
-        setFailedRequest(null);
+            requestIdRef.current += 1;
+            controllerRef.current?.abort();
+            controllerRef.current = null;
+            menuGenerationRef.current += 1;
 
-        if (request.append) {
-            setLoadingMore(true);
-        } else {
-            setLoading(true);
+            menuCache.set(key, result);
+            loadedFilterKeyRef.current = key;
+            perPageRef.current = result.pagination.per_page;
+            menuListRef.current = result.menus;
+
+            setLoading(false);
             setLoadingMore(false);
-            setMenuList([]);
-            setPagination((previous) => ({ ...previous, page: 1, total: 0, has_more: false }));
-            loadedFilterKeyRef.current = menuFilterKey(request.category, request.search);
-        }
+            setLoadError('');
+            setFailedRequest(null);
+            setMenuList(result.menus);
+            setPagination(result.pagination);
+        },
+        [menuCache],
+    );
 
-        try {
-            const params: Record<string, string | number> = { page: request.page };
-            if (request.category !== null) params.category = request.category;
-            if (request.search !== '') params.search = request.search;
+    const fetchMenus = useCallback(
+        async (request: MenuLoadRequest): Promise<void> => {
+            const requestId = requestIdRef.current + 1;
+            requestIdRef.current = requestId;
+            menuGenerationRef.current += 1;
+            controllerRef.current?.abort();
+            const controller = typeof AbortController === 'undefined' ? null : new AbortController();
+            controllerRef.current = controller;
 
-            const response = await axios.get<unknown>(route('customer.menu.data'), {
-                params,
-                ...(controller ? { signal: controller.signal } : {}),
-            });
-
-            if (requestId !== requestIdRef.current) return;
-
-            const payload = parseMenuDataResponse(response.data);
+            setLoadError('');
+            setFailedRequest(null);
 
             if (request.append) {
-                setMenuList((previous) => {
-                    const seen = new Set(previous.map((menu) => menu.id));
-                    const merged = [...previous];
-                    payload.menus.forEach((menu) => {
-                        if (!seen.has(menu.id)) {
-                            seen.add(menu.id);
-                            merged.push(menu);
-                        }
-                    });
-                    return merged;
-                });
+                setLoadingMore(true);
             } else {
-                menuGenerationRef.current += 1;
-                setMenuList(payload.menus);
-                loadedFilterKeyRef.current = menuFilterKey(payload.filters.category, payload.filters.search);
-            }
-
-            setPagination(payload.pagination);
-        } catch (error) {
-            if (requestId !== requestIdRef.current || isRequestCanceled(error)) return;
-
-            setLoadError('Gagal memuat menu. Periksa koneksi lalu coba lagi.');
-            setFailedRequest(request);
-        } finally {
-            if (requestId === requestIdRef.current) {
-                setLoading(false);
+                setLoading(true);
                 setLoadingMore(false);
+                setMenuList([]);
+                setPagination((previous) => ({ ...previous, page: 1, total: 0, has_more: false }));
+                loadedFilterKeyRef.current = menuFilterKey(request.category, request.search);
             }
-        }
-    }, []);
+
+            try {
+                const params: Record<string, string | number> = { page: request.page };
+                if (request.category !== null) params.category = request.category;
+                if (request.search !== '') params.search = request.search;
+
+                const response = await axios.get<unknown>(route('customer.menu.data'), {
+                    params,
+                    ...(controller ? { signal: controller.signal } : {}),
+                });
+
+                if (requestId !== requestIdRef.current) return;
+
+                const payload = parseMenuDataResponse(response.data);
+                const serverSearch = payload.filters.search.trim();
+                const serverKey = menuFilterKey(payload.filters.category, serverSearch);
+
+                upsertPoolMenus(menuPool, payload.menus);
+
+                if (payload.filters.category === null && serverSearch === '') {
+                    catalogTotalRef.current = payload.pagination.total;
+                }
+                if (
+                    serverSearch === '' &&
+                    !payload.pagination.has_more &&
+                    countPoolMenusForScope(menuPool, payload.filters.category) >= payload.pagination.total
+                ) {
+                    exhaustedScopes.add(menuScopeKey(payload.filters.category));
+                }
+
+                if (request.append) {
+                    const cached = menuCache.get(serverKey);
+                    const baseMenus = cached ? cached.menus : menuListRef.current;
+                    const mergedMenus = appendUniqueMenus(baseMenus, payload.menus);
+
+                    menuCache.set(serverKey, {
+                        menus: mergedMenus,
+                        filters: { category: payload.filters.category, search: serverSearch },
+                        pagination: payload.pagination,
+                    });
+                    menuListRef.current = mergedMenus;
+                    setMenuList(mergedMenus);
+                } else {
+                    menuGenerationRef.current += 1;
+                    menuCache.set(serverKey, {
+                        menus: payload.menus,
+                        filters: { category: payload.filters.category, search: serverSearch },
+                        pagination: payload.pagination,
+                    });
+                    menuListRef.current = payload.menus;
+                    setMenuList(payload.menus);
+                }
+
+                loadedFilterKeyRef.current = serverKey;
+                perPageRef.current = payload.pagination.per_page;
+                setPagination(payload.pagination);
+            } catch (error) {
+                if (requestId !== requestIdRef.current || isRequestCanceled(error)) return;
+
+                setLoadError('Gagal memuat menu. Periksa koneksi lalu coba lagi.');
+                setFailedRequest(request);
+            } finally {
+                if (requestId === requestIdRef.current) {
+                    setLoading(false);
+                    setLoadingMore(false);
+                }
+            }
+        },
+        [exhaustedScopes, menuCache, menuPool],
+    );
+
+    const resolveMenuFilter = useCallback(
+        (category: number | null, search: string): void => {
+            const normalizedSearch = search.trim();
+            const key = menuFilterKey(category, normalizedSearch);
+
+            if (key === loadedFilterKeyRef.current) return;
+
+            const completeness = getMenuScopeCompleteness(category, {
+                pool: menuPool,
+                catalogTotal: catalogTotalRef.current,
+                categories,
+                exhaustedScopes,
+            });
+
+            if (completeness.complete) {
+                const perPage = perPageRef.current;
+                const result =
+                    completeness.expected === 0
+                        ? emptyMenuResult(category, normalizedSearch, perPage)
+                        : buildMenuResult(menuPool, category, normalizedSearch, perPage);
+                applyLocalResult(result);
+                return;
+            }
+
+            const cached = menuCache.get(key);
+            if (cached) {
+                applyLocalResult(refreshCachedResult(cached, menuPool));
+                return;
+            }
+
+            void fetchMenus({
+                category,
+                search: normalizedSearch,
+                page: 1,
+                append: false,
+            });
+        },
+        [applyLocalResult, categories, exhaustedScopes, fetchMenus, menuCache, menuPool],
+    );
 
     useEffect(() => {
         const key = menuFilterKey(activeCategory, debouncedSearch);
 
         if (key === loadedFilterKeyRef.current) return;
 
-        void fetchMenus({
-            category: activeCategory,
-            search: debouncedSearch,
-            page: 1,
-            append: false,
-        });
-    }, [activeCategory, debouncedSearch, fetchMenus]);
+        resolveMenuFilter(activeCategory, debouncedSearch);
+    }, [activeCategory, debouncedSearch, resolveMenuFilter]);
 
     useEffect(
         () => () => {
@@ -418,6 +486,8 @@ export default function CustomerMenu({
                 // berjalan agar data lama tidak menimpa hasil filter baru.
                 if (disposed || generation !== menuGenerationRef.current) return;
 
+                applySnapshotToPool(menuPool, fresh, requestedIds);
+                applySnapshotToCache(menuCache, fresh, requestedIds);
                 setMenuList((previous) => mergeSnapshotMenus(previous, fresh, requestedIds));
             } catch (snapshotError) {
                 if (isRequestCanceled(snapshotError)) return;
@@ -436,7 +506,7 @@ export default function CustomerMenu({
             controller?.abort();
             window.clearInterval(timer);
         };
-    }, [ready]);
+    }, [menuCache, menuPool, ready]);
 
     const cartMap = useMemo(() => {
         const map = new Map<number, CartItem>();

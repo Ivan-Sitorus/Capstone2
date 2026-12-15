@@ -217,6 +217,15 @@ function cardFor(name: string): HTMLElement {
     return heading.closest('article') as HTMLElement;
 }
 
+function menuDataCallCount(): number {
+    return (axiosMock.get.mock.calls as unknown[][]).filter((call) => call[0] === '/route/customer.menu.data').length;
+}
+
+const incompleteCategories: MenuCategorySummary[] = [
+    { id: 1, name: 'Kopi', menu_count: 2 },
+    { id: 2, name: 'Teh', menu_count: 2 },
+];
+
 describe('CustomerMenu', () => {
     beforeEach(() => {
         window.sessionStorage.clear();
@@ -278,6 +287,55 @@ describe('CustomerMenu', () => {
         expect(axiosMock.get).not.toHaveBeenCalled();
     });
 
+    it('filters a complete scope locally with no menu data request', async () => {
+        renderMenu();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Kopi' }));
+
+        await waitFor(() => {
+            expect(screen.queryByRole('heading', { name: 'Teh Melati' })).not.toBeInTheDocument();
+        });
+        expect(
+            Array.from(document.querySelectorAll('.menu-card__name')).map((node) => node.textContent),
+        ).toEqual(['Espresso', 'Kopi Susu']);
+        expect(screen.getByText('2 Menu')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+        await waitFor(() => {
+            expect(screen.queryByRole('heading', { name: 'Kopi Susu' })).not.toBeInTheDocument();
+        });
+        expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        expect(screen.getByText('1 Menu')).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText('Cari menu'), { target: { value: 'tidak-ada' } });
+        await waitFor(
+            () => {
+                expect(screen.getByText('Tidak ada menu ditemukan')).toBeInTheDocument();
+            },
+            { timeout: 1500 },
+        );
+        expect(screen.queryByText('2 Menu')).not.toBeInTheDocument();
+        expect(menuDataCallCount()).toBe(0);
+        expect(axiosMock.get).not.toHaveBeenCalled();
+    });
+
+    it('applies a trimmed case-insensitive search on a complete scope without a request', async () => {
+        renderMenu();
+
+        fireEvent.change(screen.getByLabelText('Cari menu'), { target: { value: '  TEH  ' } });
+
+        await waitFor(
+            () => {
+                expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+                expect(screen.queryByRole('heading', { name: 'Kopi Susu' })).not.toBeInTheDocument();
+            },
+            { timeout: 1500 },
+        );
+        expect(screen.getByText('1 Menu')).toBeInTheDocument();
+        expect(menuDataCallCount()).toBe(0);
+        expect(axiosMock.get).not.toHaveBeenCalled();
+    });
+
     it('filters by category and debounced search through the server and shows the empty state', async () => {
         mockApi((params) => {
             if (Number(params.category) === 2) {
@@ -301,7 +359,14 @@ describe('CustomerMenu', () => {
             return dataPayload(baseMenus, { pagination: { total: 3 } });
         });
 
-        renderMenu();
+        renderMenu({
+            menus: [baseMenus[0], baseMenus[1]],
+            categories: [
+                { id: 1, name: 'Kopi', menu_count: 3 },
+                { id: 2, name: 'Teh', menu_count: 2 },
+            ],
+            pagination: { page: 1, per_page: 2, total: 5, has_more: true },
+        });
 
         fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
 
@@ -354,6 +419,40 @@ describe('CustomerMenu', () => {
         expect(document.querySelector('.menu-page__layout .cart-aside')).not.toBeNull();
     });
 
+    it('reuses a cached result when revisiting an incomplete scope', async () => {
+        mockApi((params) => {
+            if (Number(params.category) === 2) {
+                return dataPayload([baseMenus[2]], {
+                    filters: { category: 2, search: '' },
+                    pagination: { page: 1, per_page: 30, total: 2, has_more: true },
+                });
+            }
+            return dataPayload(baseMenus, { pagination: { total: 3 } });
+        });
+
+        renderMenu({ categories: incompleteCategories });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        });
+        expect(menuDataCallCount()).toBe(1);
+        expect(screen.getByText('2 Menu')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Semua' }));
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Kopi Susu' })).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+        await waitFor(() => {
+            expect(screen.queryByRole('heading', { name: 'Kopi Susu' })).not.toBeInTheDocument();
+        });
+        expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        expect(screen.getByText('2 Menu')).toBeInTheDocument();
+        expect(menuDataCallCount()).toBe(1);
+    });
+
     it('shows a loading state and disables category chips while a filter request is pending', async () => {
         let resolveData!: (value: CustomerMenuDataResponse) => void;
         const pending = new Promise<CustomerMenuDataResponse>((resolve) => {
@@ -362,7 +461,7 @@ describe('CustomerMenu', () => {
 
         mockApi(() => pending);
 
-        renderMenu();
+        renderMenu({ categories: incompleteCategories });
 
         fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
 
@@ -409,7 +508,7 @@ describe('CustomerMenu', () => {
             });
         });
 
-        renderMenu();
+        renderMenu({ categories: incompleteCategories });
 
         fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
 
@@ -447,7 +546,7 @@ describe('CustomerMenu', () => {
             return Promise.reject(new Error(`Unexpected GET ${url}`));
         });
 
-        renderMenu();
+        renderMenu({ categories: incompleteCategories });
 
         fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
         await waitFor(() => {
@@ -571,6 +670,70 @@ describe('CustomerMenu', () => {
         );
         expect(screen.getByRole('heading', { name: 'Menu 35' })).toBeInTheDocument();
         expect(document.querySelectorAll('.menu-card')).toHaveLength(35);
+        expect(menuDataCallCount()).toBe(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Banyak' }));
+        await waitFor(() => {
+            expect(screen.getByText('Menampilkan 30 dari 35 menu')).toBeInTheDocument();
+        });
+        expect(screen.getByText('35 Menu')).toBeInTheDocument();
+        expect(document.querySelectorAll('.menu-card')).toHaveLength(30);
+        expect(menuDataCallCount()).toBe(1);
+    });
+
+    it('keeps a load-more result in the filter cache for revisits while the scope is incomplete', async () => {
+        const pageOne = Array.from({ length: 30 }, (_, index) =>
+            menu({ id: 100 + index, category_id: 1, name: `Menu ${index + 1}`, image: null }),
+        );
+        const pageTwo = Array.from({ length: 5 }, (_, index) =>
+            menu({ id: 130 + index, category_id: 1, name: `Menu ${index + 31}`, image: null }),
+        );
+
+        mockApi((params) => {
+            if (Number(params.page) === 2) {
+                return dataPayload([pageOne[0], ...pageTwo], {
+                    filters: { category: null, search: 'menu' },
+                    pagination: { page: 2, per_page: 30, total: 35, has_more: false },
+                });
+            }
+            if (params.category !== undefined) {
+                return dataPayload(pageOne, {
+                    filters: { category: 1, search: 'menu' },
+                    pagination: { page: 1, per_page: 30, total: 35, has_more: true },
+                });
+            }
+            return dataPayload(pageOne, {
+                filters: { category: null, search: 'menu' },
+                pagination: { page: 1, per_page: 30, total: 35, has_more: true },
+            });
+        });
+
+        renderMenu({
+            menus: pageOne,
+            filters: { category: null, search: 'menu' },
+            pagination: { page: 1, per_page: 30, total: 35, has_more: true },
+            categories: [{ id: 1, name: 'Banyak', menu_count: 40 }],
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Muat lebih banyak' }));
+        await waitFor(() => {
+            expect(screen.getByText('Semua 35 menu ditampilkan')).toBeInTheDocument();
+        });
+        expect(document.querySelectorAll('.menu-card')).toHaveLength(35);
+        expect(menuDataCallCount()).toBe(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Banyak' }));
+        await waitFor(() => {
+            expect(screen.getByText('Menampilkan 30 dari 35 menu')).toBeInTheDocument();
+        });
+        expect(menuDataCallCount()).toBe(2);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Semua' }));
+        await waitFor(() => {
+            expect(screen.getByText('Semua 35 menu ditampilkan')).toBeInTheDocument();
+        });
+        expect(document.querySelectorAll('.menu-card')).toHaveLength(35);
+        expect(menuDataCallCount()).toBe(2);
     });
 
     it('polls a bounded snapshot for loaded menu IDs and merges availability', async () => {
@@ -685,6 +848,78 @@ describe('CustomerMenu', () => {
         expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
         expect(within(cardFor('Teh Melati')).getByRole('button', { name: '+ Tambah' })).toBeInTheDocument();
         expect(within(cardFor('Teh Melati')).queryByRole('button', { name: 'Habis' })).not.toBeInTheDocument();
+    });
+
+    it('updates the menu pool and cached results on snapshot refresh', async () => {
+        const intervalCallbacks: Array<() => void> = [];
+        vi.spyOn(window, 'setInterval').mockImplementation((handler, timeout) => {
+            if (timeout === 60_000) intervalCallbacks.push(handler as () => void);
+            return 1 as unknown as number;
+        });
+
+        mockApi(
+            (params) => {
+                if (Number(params.category) === 2) {
+                    return dataPayload([baseMenus[2]], {
+                        filters: { category: 2, search: '' },
+                        pagination: { page: 1, per_page: 30, total: 2, has_more: true },
+                    });
+                }
+                return dataPayload(baseMenus, { pagination: { total: 3 } });
+            },
+            () => [
+                menu({
+                    id: 3,
+                    category_id: 2,
+                    name: 'Teh Melati',
+                    price: 9000,
+                    available_servings: 0,
+                    is_available: false,
+                    availability_status: 'sold_out',
+                    image: null,
+                }),
+            ],
+        );
+
+        renderMenu({ categories: incompleteCategories });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        });
+        expect(within(cardFor('Teh Melati')).getByRole('button', { name: '+ Tambah' })).toBeInTheDocument();
+        await waitFor(() => {
+            expect(intervalCallbacks.length).toBeGreaterThan(0);
+        });
+
+        act(() => {
+            intervalCallbacks[0]();
+        });
+
+        await waitFor(() => {
+            expect(within(cardFor('Teh Melati')).getByRole('button', { name: 'Habis' })).toBeDisabled();
+        });
+        expect(within(cardFor('Teh Melati')).getByText('Rp9.000')).toBeInTheDocument();
+        expect(axiosMock.get).toHaveBeenCalledWith(
+            '/route/customer.menu.snapshot',
+            expect.objectContaining({ params: { ids: '3' } }),
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Semua' }));
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Kopi Susu' })).toBeInTheDocument();
+        });
+        expect(within(cardFor('Teh Melati')).getByRole('button', { name: 'Habis' })).toBeDisabled();
+        expect(within(cardFor('Teh Melati')).getByText('Rp9.000')).toBeInTheDocument();
+        expect(menuDataCallCount()).toBe(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        });
+        expect(within(cardFor('Teh Melati')).getByRole('button', { name: 'Habis' })).toBeDisabled();
+        expect(within(cardFor('Teh Melati')).getByText('Rp9.000')).toBeInTheDocument();
+        expect(menuDataCallCount()).toBe(1);
     });
 
     it('re-measures overflowing chips and toggles the expanded state', async () => {
