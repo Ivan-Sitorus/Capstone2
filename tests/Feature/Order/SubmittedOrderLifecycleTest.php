@@ -23,7 +23,6 @@ use App\Services\Orders\SubmittedOrderReaper;
 use App\Services\Stock\MenuStockService;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -357,10 +356,11 @@ class SubmittedOrderLifecycleTest extends TestCase
         $this->assertSame(OrderStatus::Cancelled, $viaCommand->fresh()->status);
     }
 
-    public function test_opportunistic_reaper_runs_at_most_once_per_request(): void
+    public function test_cashier_request_reaps_at_most_once_per_request(): void
     {
         config(['stock.opportunistic_release.limit' => 1]);
 
+        $cashier = User::factory()->create(['role' => 'cashier']);
         $first = $this->submittedOrder();
         $second = $this->submittedOrder();
 
@@ -374,45 +374,57 @@ class SubmittedOrderLifecycleTest extends TestCase
             ->pluck('id')
             ->all();
 
-        app()->instance('request', Request::create('/kasir/active-orders'));
-
-        $reaper = app(SubmittedOrderReaper::class);
-
-        $this->assertSame(1, $reaper->reapOpportunistically());
-        $this->assertSame(0, $reaper->reapOpportunistically());
+        // Satu request (termasuk render Inertia + shared pendingOrderCount)
+        // hanya menjalankan reaper sekali (limit 1), jadi order kedua tetap
+        // submitted sampai request berikutnya.
+        $this->actingAs($cashier)
+            ->get(route('kasir.active-orders'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Cashier/ActiveOrders')
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', $dueIds[1])
+            );
 
         $this->assertSame(OrderStatus::Cancelled, Order::findOrFail($dueIds[0])->status);
         $this->assertSame(OrderStatus::Submitted, Order::findOrFail($dueIds[1])->status);
 
-        // Request berikutnya mendapat guard baru dan memproses sisa antrean.
-        app()->instance('request', Request::create('/kasir/pending-count'));
+        // Request berikutnya menjalankan reaper lagi dan memproses sisa antrean.
+        $this->actingAs($cashier)
+            ->getJson(route('kasir.pending-count'))
+            ->assertOk()
+            ->assertJson(['count' => 0]);
 
-        $this->assertSame(1, $reaper->reapOpportunistically());
         $this->assertSame(OrderStatus::Cancelled, Order::findOrFail($dueIds[1])->status);
     }
 
-    public function test_disabled_opportunistic_reaper_does_not_consume_the_request_guard(): void
+    public function test_disabled_opportunistic_reaper_leaves_orders_for_a_later_request(): void
     {
         config([
             'stock.opportunistic_release.enabled' => false,
             'stock.opportunistic_release.limit' => 1,
         ]);
 
+        $cashier = User::factory()->create(['role' => 'cashier']);
         $order = $this->submittedOrder();
         DB::table('orders')->where('id', $order->id)->update([
             'updated_at' => now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1)->toDateTimeString(),
         ]);
 
-        app()->instance('request', Request::create('/kasir/pending-count'));
+        $this->actingAs($cashier)
+            ->getJson(route('kasir.pending-count'))
+            ->assertOk()
+            ->assertJson(['count' => 1]);
 
-        $reaper = app(SubmittedOrderReaper::class);
-
-        $this->assertSame(0, $reaper->reapOpportunistically());
         $this->assertSame(OrderStatus::Submitted, $order->fresh()->status);
 
         config(['stock.opportunistic_release.enabled' => true]);
 
-        $this->assertSame(1, $reaper->reapOpportunistically());
+        $this->actingAs($cashier)
+            ->getJson(route('kasir.pending-count'))
+            ->assertOk()
+            ->assertJson(['count' => 0]);
+
         $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
     }
 
