@@ -502,9 +502,9 @@ class OrderStateMachineTest extends TestCase
 
     public function test_qris_acceptance_rejects_a_resubmitted_proof_and_keeps_files(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/old.png', 'old');
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/new.png', 'new');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/old.png', 'old');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/new.png', 'new');
 
         $order = $this->makeOrder([
             'payment_method' => PaymentMethod::Qris->value,
@@ -531,15 +531,15 @@ class OrderStateMachineTest extends TestCase
         $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
         $this->assertSame('qris-proofs/new.png', $fresh->payment_proof);
 
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/new.png');
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/old.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertExists('qris-proofs/new.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertExists('qris-proofs/old.png');
     }
 
     public function test_qris_rejection_rejects_a_resubmitted_proof_and_keeps_files(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/old.png', 'old');
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/new.png', 'new');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/old.png', 'old');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/new.png', 'new');
 
         $order = $this->makeOrder([
             'payment_method' => PaymentMethod::Qris->value,
@@ -565,14 +565,14 @@ class OrderStateMachineTest extends TestCase
         $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
         $this->assertSame('qris-proofs/new.png', $fresh->payment_proof);
 
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/new.png');
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/old.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertExists('qris-proofs/new.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertExists('qris-proofs/old.png');
     }
 
     public function test_qris_acceptance_with_proof_moves_to_pending_and_can_then_be_processed(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $cashier = $this->cashier();
         $order = $this->makeOrder([
@@ -590,7 +590,7 @@ class OrderStateMachineTest extends TestCase
         $this->assertNull($order->payment_proof);
         $this->assertSame($cashier->id, $order->cashier_id);
         $this->assertNull($order->processed_at);
-        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/proof.png');
 
         $this->machine()->startProcessing($order, null, $cashier->id);
         $order->refresh();
@@ -618,8 +618,8 @@ class OrderStateMachineTest extends TestCase
 
     public function test_qris_rejection_requires_review_state_and_removes_the_proof(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $machine = $this->machine();
         $notInReview = $this->makeOrder([
@@ -633,7 +633,7 @@ class OrderStateMachineTest extends TestCase
         );
 
         foreach ([OrderStatus::Submitted, OrderStatus::Pending] as $status) {
-            Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+            Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
             $order = $this->makeOrder([
                 'status' => $status->value,
@@ -649,7 +649,7 @@ class OrderStateMachineTest extends TestCase
             $this->assertSame(QrisStatus::Rejected, $order->qris_status);
             $this->assertSame('Bukti buram.', $order->rejection_note);
             $this->assertNull($order->payment_proof);
-            Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+            Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/proof.png');
         }
     }
 
@@ -707,8 +707,8 @@ class OrderStateMachineTest extends TestCase
         );
         $this->assertSame(OrderStatus::Cancelled, $cancellable->fresh()->status);
 
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $qris = $this->makeOrder([
             'payment_method' => PaymentMethod::Qris->value,
@@ -722,7 +722,7 @@ class OrderStateMachineTest extends TestCase
 
         $qris->refresh();
         $this->assertSame(QrisStatus::Rejected, $qris->qris_status);
-        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/proof.png');
 
         $submitted = $this->makeOrder(['status' => OrderStatus::Submitted->value]);
         $this->assertTransitionRetriesOnBusy(

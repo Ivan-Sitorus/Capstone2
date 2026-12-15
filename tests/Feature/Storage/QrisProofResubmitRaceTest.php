@@ -34,12 +34,12 @@ class QrisProofResubmitRaceTest extends TestCase
         }
 
         config(['filesystems.disks.private.root' => $this->storageRoot]);
-        Storage::forgetDisk(UploadQrisProofAction::DISK);
+        Storage::forgetDisk(UploadQrisProofAction::disk());
     }
 
     protected function tearDown(): void
     {
-        Storage::forgetDisk(UploadQrisProofAction::DISK);
+        Storage::forgetDisk(UploadQrisProofAction::disk());
 
         $this->shutdownRaceDatabase();
 
@@ -71,7 +71,7 @@ class QrisProofResubmitRaceTest extends TestCase
 
         // The rejected worker must delete its own upload; only the winning
         // proof remains on the private disk.
-        $files = Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY);
+        $files = Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY);
 
         $this->assertSame([(string) $order->payment_proof], $files);
     }

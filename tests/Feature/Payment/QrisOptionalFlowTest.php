@@ -19,7 +19,7 @@ class QrisOptionalFlowTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::fake(UploadQrisProofAction::disk());
     }
 
     private function cashier(): User
@@ -55,7 +55,7 @@ class QrisOptionalFlowTest extends TestCase
 
     public function test_cashier_can_accept_a_submitted_proof_and_the_file_is_removed(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $order = $this->qrisOrder([
             'payment_proof' => 'qris-proofs/proof.png',
@@ -71,12 +71,12 @@ class QrisOptionalFlowTest extends TestCase
         $this->assertSame(OrderStatus::Pending, $fresh->status);
         $this->assertSame(QrisStatus::Accepted, $fresh->qris_status);
         $this->assertNull($fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/proof.png');
     }
 
     public function test_submitted_qris_order_is_accepted_into_pending_and_then_processed(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $order = $this->qrisOrder([
             'status' => OrderStatus::Submitted->value,
@@ -105,7 +105,7 @@ class QrisOptionalFlowTest extends TestCase
 
     public function test_submitted_qris_order_can_be_rejected_without_losing_submitted_state(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $order = $this->qrisOrder([
             'status' => OrderStatus::Submitted->value,
@@ -121,12 +121,12 @@ class QrisOptionalFlowTest extends TestCase
         $this->assertSame(OrderStatus::Submitted, $fresh->status);
         $this->assertSame(QrisStatus::Rejected, $fresh->qris_status);
         $this->assertNull($fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/proof.png');
     }
 
     public function test_cashier_rejection_moves_the_order_to_rejected_and_deletes_the_proof(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $order = $this->qrisOrder([
             'payment_proof' => 'qris-proofs/proof.png',
@@ -141,12 +141,12 @@ class QrisOptionalFlowTest extends TestCase
         $this->assertSame(QrisStatus::Rejected, $fresh->qris_status);
         $this->assertSame('Bukti buram.', $fresh->rejection_note);
         $this->assertNull($fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/proof.png');
     }
 
     public function test_proof_is_served_only_through_a_signed_temporary_url(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $order = $this->qrisOrder([
             'payment_proof' => 'qris-proofs/proof.png',

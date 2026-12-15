@@ -253,11 +253,6 @@ class Order extends Model
         return $query->where('receipt_token', $token);
     }
 
-    public function isQrisResubmitable(): bool
-    {
-        return $this->qris_resubmit_attempts < 3 && $this->qris_status === QrisStatus::Rejected;
-    }
-
     public function orderPayments(): HasMany
     {
         return $this->hasMany(OrderPayment::class);

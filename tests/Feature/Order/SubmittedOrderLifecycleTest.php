@@ -23,6 +23,7 @@ use App\Services\Orders\SubmittedOrderReaper;
 use App\Services\Stock\MenuStockService;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -201,8 +202,8 @@ class SubmittedOrderLifecycleTest extends TestCase
 
     public function test_expired_submitted_qris_order_cannot_be_accepted_over_http(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $cashier = User::factory()->create(['role' => 'cashier']);
         $menu = $this->menu();
@@ -234,7 +235,7 @@ class SubmittedOrderLifecycleTest extends TestCase
         $this->assertNull($fresh->cashier_id);
         $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
         $this->assertSame('qris-proofs/proof.png', $fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertExists('qris-proofs/proof.png');
         $this->assertSame(ReservationStatus::Active, $reservation->fresh()->status);
     }
 
@@ -354,6 +355,65 @@ class SubmittedOrderLifecycleTest extends TestCase
 
         $this->artisan('stock:release-expired-reservations')->assertSuccessful();
         $this->assertSame(OrderStatus::Cancelled, $viaCommand->fresh()->status);
+    }
+
+    public function test_opportunistic_reaper_runs_at_most_once_per_request(): void
+    {
+        config(['stock.opportunistic_release.limit' => 1]);
+
+        $first = $this->submittedOrder();
+        $second = $this->submittedOrder();
+
+        DB::table('orders')->whereIn('id', [$first->id, $second->id])->update([
+            'updated_at' => now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1)->toDateTimeString(),
+        ]);
+
+        $dueIds = Order::query()
+            ->whereIn('id', [$first->id, $second->id])
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        app()->instance('request', Request::create('/kasir/active-orders'));
+
+        $reaper = app(SubmittedOrderReaper::class);
+
+        $this->assertSame(1, $reaper->reapOpportunistically());
+        $this->assertSame(0, $reaper->reapOpportunistically());
+
+        $this->assertSame(OrderStatus::Cancelled, Order::findOrFail($dueIds[0])->status);
+        $this->assertSame(OrderStatus::Submitted, Order::findOrFail($dueIds[1])->status);
+
+        // Request berikutnya mendapat guard baru dan memproses sisa antrean.
+        app()->instance('request', Request::create('/kasir/pending-count'));
+
+        $this->assertSame(1, $reaper->reapOpportunistically());
+        $this->assertSame(OrderStatus::Cancelled, Order::findOrFail($dueIds[1])->status);
+    }
+
+    public function test_disabled_opportunistic_reaper_does_not_consume_the_request_guard(): void
+    {
+        config([
+            'stock.opportunistic_release.enabled' => false,
+            'stock.opportunistic_release.limit' => 1,
+        ]);
+
+        $order = $this->submittedOrder();
+        DB::table('orders')->where('id', $order->id)->update([
+            'updated_at' => now()->subMinutes(SubmittedOrderReaper::ttlMinutes() + 1)->toDateTimeString(),
+        ]);
+
+        app()->instance('request', Request::create('/kasir/pending-count'));
+
+        $reaper = app(SubmittedOrderReaper::class);
+
+        $this->assertSame(0, $reaper->reapOpportunistically());
+        $this->assertSame(OrderStatus::Submitted, $order->fresh()->status);
+
+        config(['stock.opportunistic_release.enabled' => true]);
+
+        $this->assertSame(1, $reaper->reapOpportunistically());
+        $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
     }
 
     public function test_conditional_accept_loses_to_cancel_and_reaper_never_overwrites_accept(): void

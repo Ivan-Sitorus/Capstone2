@@ -125,8 +125,10 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   200 ID per request (klien memecah daftar lebih panjang), menolak input tidak
   valid dengan 422, memvalidasi payload secara ketat (error pada entri rusak),
   dan hanya mengembalikan menu aktif yang diminta tanpa query kategori.
-  Binding meja tetap hanya terjadi pada halaman menu (`meja`/`table`); endpoint
-  data/snapshot tidak membawa payload meja.
+  `/pelanggan/menu` me-resolve/mengikat `meja`/`table` ke sesi dan
+  mengembalikan payload `table`; `/pelanggan/menu/data` juga me-resolve/mengikat
+  saat `meja`/`table` dikirim tetapi tidak mengembalikan payload meja;
+  `/pelanggan/menu/snapshot` tidak memiliki parameter maupun payload meja.
 
 ## Risiko yang diterima sementara
 

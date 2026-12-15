@@ -24,7 +24,7 @@ class QrisProofStorageTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::fake(UploadQrisProofAction::disk());
         Storage::fake('public');
     }
 
@@ -83,12 +83,12 @@ class QrisProofStorageTest extends TestCase
         $this->assertNull($fresh->payment_proof);
 
         // The rejected upload must not leave an orphan proof behind.
-        $this->assertSame([], Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY));
+        $this->assertSame([], Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY));
     }
 
     public function test_successful_resubmit_replaces_the_old_private_file_after_commit(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/old.png', 'old');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/old.png', 'old');
 
         $order = $this->makeOrder([
             'qris_status' => QrisStatus::Rejected->value,
@@ -107,7 +107,7 @@ class QrisProofStorageTest extends TestCase
         $this->assertNull($fresh->rejection_note);
         $this->assertNotSame('qris-proofs/old.png', $fresh->payment_proof);
 
-        $disk = Storage::disk(UploadQrisProofAction::DISK);
+        $disk = Storage::disk(UploadQrisProofAction::disk());
         $disk->assertMissing('qris-proofs/old.png');
         $disk->assertExists($fresh->payment_proof);
         $this->assertSame([$fresh->payment_proof], $disk->files(UploadQrisProofAction::DIRECTORY));

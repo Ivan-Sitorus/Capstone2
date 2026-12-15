@@ -116,8 +116,8 @@ class OrderStatusTransitionTest extends TestCase
 
     public function test_generic_processing_transition_rejects_a_pending_qris_order(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $cashier = User::factory()->create(['role' => 'cashier']);
         $order = $this->makeOrder([
@@ -138,13 +138,13 @@ class OrderStatusTransitionTest extends TestCase
         $this->assertSame(OrderStatus::Pending, $fresh->status);
         $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
         $this->assertSame('qris-proofs/proof.png', $fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertExists('qris-proofs/proof.png');
     }
 
     public function test_generic_pending_transition_rejects_submitted_qris_orders(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::fake(UploadQrisProofAction::disk());
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $cashier = User::factory()->create(['role' => 'cashier']);
         $order = $this->makeOrder([
@@ -166,7 +166,7 @@ class OrderStatusTransitionTest extends TestCase
         $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
         $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
         $this->assertSame('qris-proofs/proof.png', $fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists('qris-proofs/proof.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertExists('qris-proofs/proof.png');
     }
 
     public function test_generic_pending_transition_accepts_submitted_cash_orders(): void

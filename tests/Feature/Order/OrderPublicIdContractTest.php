@@ -217,9 +217,9 @@ class OrderPublicIdContractTest extends TestCase
 
     public function test_signed_qris_proof_url_uses_public_id_and_numeric_route_is_404(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::fake(UploadQrisProofAction::disk());
 
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/proof.png', 'proof');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/proof.png', 'proof');
 
         $order = Order::factory()->create([
             'order_type' => 'qr',

@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Menu;
 use App\Services\Customer\CustomerMenuCatalog;
 use App\Support\CustomerSession;
+use App\Support\StorageUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -389,7 +390,35 @@ class CustomerMenuPaginationTest extends TestCase
         $data = $this->getJson(route('customer.menu.data'))->assertOk();
         $this->assertSafeMenuShape($data->json('menus.0'));
         $this->assertSame(10000, $data->json('menus.0.discounted_price'));
-        $this->assertSame('menus/kopi-susu.webp', $data->json('menus.0.image'));
+        $this->assertSame(StorageUrl::public('menus/kopi-susu.webp'), $data->json('menus.0.image'));
+    }
+
+    public function test_menu_images_resolve_relative_storage_paths_and_keep_absolute_paths(): void
+    {
+        $category = $this->makeCategory('Kopi');
+        $this->makeMenu($category, 'A Relatif', 'active', ['image' => 'menus/foo.webp']);
+        $this->makeMenu($category, 'B Root Relative', 'active', ['image' => '/images/x.webp']);
+        $this->makeMenu($category, 'C Absolute', 'active', ['image' => 'https://cdn.example.com/y.webp']);
+        $this->makeMenu($category, 'D Protocol Relative', 'active', ['image' => '//cdn.example.com/z.webp']);
+        $this->makeMenu($category, 'E Data Uri', 'active', ['image' => 'data:image/png;base64,AAAA']);
+        $this->makeMenu($category, 'F Tanpa Gambar');
+
+        $response = $this->getJson(route('customer.menu.data'))->assertOk();
+        $images = collect($response->json('menus'))->pluck('image', 'name')->all();
+
+        $this->assertSame(StorageUrl::public('menus/foo.webp'), $images['A Relatif']);
+        $this->assertSame('/images/x.webp', $images['B Root Relative']);
+        $this->assertSame('https://cdn.example.com/y.webp', $images['C Absolute']);
+        $this->assertSame('//cdn.example.com/z.webp', $images['D Protocol Relative']);
+        $this->assertSame('data:image/png;base64,AAAA', $images['E Data Uri']);
+        $this->assertNull($images['F Tanpa Gambar']);
+
+        $index = $this->get(route('customer.menu'))->assertOk();
+        $indexImages = collect($index->inertiaProps('menus'))->pluck('image', 'name')->all();
+
+        $this->assertSame(StorageUrl::public('menus/foo.webp'), $indexImages['A Relatif']);
+        $this->assertSame('/images/x.webp', $indexImages['B Root Relative']);
+        $this->assertNull($indexImages['F Tanpa Gambar']);
     }
 
     public function test_category_metadata_cache_is_cleared_when_a_menu_changes(): void

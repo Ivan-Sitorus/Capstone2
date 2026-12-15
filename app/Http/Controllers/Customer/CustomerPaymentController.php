@@ -98,15 +98,6 @@ class CustomerPaymentController extends Controller
         return app(UploadQrisProofAction::class)->handle($request, $order);
     }
 
-    public function showQrisStatus(Order $order): Response|RedirectResponse
-    {
-        if ($order->status === OrderStatus::Draft) {
-            return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
-        }
-
-        return Inertia::render('Customer/Payment/QrisStatus', ['order' => $this->orderData($order)]);
-    }
-
     private function orderData(Order $order): array
     {
         return [

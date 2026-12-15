@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Services\Stock\ExpiredReservationReleaser;
 use App\Services\Stock\StockReservationService;
 use App\Support\Database\SqliteRetry;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -60,14 +61,25 @@ final class SubmittedOrderReaper
     }
 
     /**
-     * Cancel stale submitted orders on the request path, bounded per call.
-     * Maintenance must never break a sale; failures are reported and the next
-     * request retries.
+     * Cancel stale submitted orders on the request path, bounded per call and
+     * at most once per HTTP request. Maintenance must never break a sale;
+     * failures are reported and the next request retries.
      */
     public function reapOpportunistically(): int
     {
         if (! (bool) config('stock.opportunistic_release.enabled', true)) {
             return 0;
+        }
+
+        $request = app()->bound('request') ? app('request') : null;
+        $guardKey = 'submitted_order_reaper.reaped';
+
+        if ($request instanceof Request && $request->attributes->getBoolean($guardKey)) {
+            return 0;
+        }
+
+        if ($request instanceof Request) {
+            $request->attributes->set($guardKey, true);
         }
 
         try {

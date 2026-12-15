@@ -152,7 +152,7 @@ class CustomerOrderAuthorizationTest extends TestCase
 
     public function test_qris_proof_api_rejects_a_foreign_order_and_leaves_it_untouched(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::fake(UploadQrisProofAction::disk());
 
         $foreign = $this->makeOrder([
             'phone' => self::PHONE_OTHER,
@@ -173,7 +173,7 @@ class CustomerOrderAuthorizationTest extends TestCase
 
     public function test_qris_proof_api_allows_the_owning_session(): void
     {
-        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::fake(UploadQrisProofAction::disk());
 
         $mine = $this->makeOrder(['phone' => null, 'payment_method' => 'qris']);
 

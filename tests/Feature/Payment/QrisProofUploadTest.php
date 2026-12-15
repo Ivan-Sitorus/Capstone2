@@ -20,7 +20,7 @@ class QrisProofUploadTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake(UploadQrisProofAction::DISK);
+        Storage::fake(UploadQrisProofAction::disk());
         Storage::fake('public');
     }
 
@@ -52,13 +52,13 @@ class QrisProofUploadTest extends TestCase
         $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
         $this->assertSame(0, $fresh->qris_resubmit_attempts);
         $this->assertNotNull($fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertExists($fresh->payment_proof);
+        Storage::disk(UploadQrisProofAction::disk())->assertExists($fresh->payment_proof);
         Storage::disk('public')->assertMissing($fresh->payment_proof);
     }
 
     public function test_resubmit_upload_increments_the_attempt_counter_and_deletes_the_old_file(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/old.png', 'old');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/old.png', 'old');
 
         $order = $this->makeOrder([
             'qris_status' => QrisStatus::Rejected->value,
@@ -74,7 +74,7 @@ class QrisProofUploadTest extends TestCase
         $this->assertSame(2, $fresh->qris_resubmit_attempts);
         $this->assertNull($fresh->rejection_note);
         $this->assertNotNull($fresh->payment_proof);
-        Storage::disk(UploadQrisProofAction::DISK)->assertMissing('qris-proofs/old.png');
+        Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/old.png');
     }
 
     public function test_resubmit_cap_is_enforced(): void
@@ -111,7 +111,7 @@ class QrisProofUploadTest extends TestCase
 
     public function test_accepted_qris_order_cannot_upload_and_stays_unchanged(): void
     {
-        Storage::disk(UploadQrisProofAction::DISK)->put('qris-proofs/existing.png', 'old');
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/existing.png', 'old');
 
         $order = $this->makeOrder([
             'status' => 'pending',
@@ -131,7 +131,7 @@ class QrisProofUploadTest extends TestCase
         $this->assertSame('qris-proofs/existing.png', $fresh->payment_proof);
         $this->assertSame(
             ['qris-proofs/existing.png'],
-            Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY),
+            Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY),
         );
     }
 
@@ -154,7 +154,7 @@ class QrisProofUploadTest extends TestCase
         $this->assertSame('pending', $fresh->status->value);
         $this->assertSame(QrisStatus::Accepted, $fresh->qris_status);
         $this->assertNull($fresh->payment_proof);
-        $this->assertSame([], Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY));
+        $this->assertSame([], Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY));
     }
 
     public function test_non_qris_order_cannot_upload_proof_and_stays_unchanged(): void
@@ -174,6 +174,6 @@ class QrisProofUploadTest extends TestCase
         $this->assertSame('cash', $fresh->payment_method->value);
         $this->assertNull($fresh->qris_status);
         $this->assertNull($fresh->payment_proof);
-        $this->assertSame([], Storage::disk(UploadQrisProofAction::DISK)->files(UploadQrisProofAction::DIRECTORY));
+        $this->assertSame([], Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY));
     }
 }

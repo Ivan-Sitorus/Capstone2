@@ -28,12 +28,6 @@ class UploadQrisProofAction
     /** Batas jumlah pengunggahan ulang bukti QRIS. */
     public const MAX_RESUBMIT_ATTEMPTS = 3;
 
-    /**
-     * Nama fisik disk privat pada profil lokal. Pemanggil lama masih memakai
-     * konstanta ini; kode baru sebaiknya memakai disk() agar profil-aware.
-     */
-    public const DISK = 'private';
-
     public const DIRECTORY = 'qris-proofs';
 
     /**

@@ -6,6 +6,7 @@ use App\Enums\MenuStatus;
 use App\Models\Category;
 use App\Models\Menu;
 use App\Services\Stock\MenuStockService;
+use App\Support\StorageUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
@@ -190,12 +191,32 @@ final class CustomerMenuCatalog
             'discounted_price' => $menu->getAttribute('discounted_price') !== null
                 ? (int) $menu->getAttribute('discounted_price')
                 : null,
-            'image' => $menu->getAttribute('image') !== null ? (string) $menu->getAttribute('image') : null,
+            'image' => $this->imageUrl($menu->getAttribute('image')),
             'status' => $status instanceof MenuStatus ? $status->value : (string) $status,
             'available_servings' => $menu->getAttribute('available_servings'),
             'is_available' => (bool) $menu->getAttribute('is_available'),
             'availability_status' => (string) $menu->getAttribute('availability_status'),
         ];
+    }
+
+    /**
+     * Path storage relatif (mis. `menus/foo.webp`) di-resolve ke URL publik
+     * disk logis `media`; path/URL absolut yang sudah jadi (`/images/...`,
+     * `http(s)://...`, `//...`, `data:...`) dipertahankan apa adanya.
+     */
+    private function imageUrl(mixed $image): ?string
+    {
+        if ($image === null || $image === '') {
+            return null;
+        }
+
+        $path = (string) $image;
+
+        if (str_starts_with($path, '/') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $path) === 1) {
+            return $path;
+        }
+
+        return StorageUrl::public($path);
     }
 
     /**

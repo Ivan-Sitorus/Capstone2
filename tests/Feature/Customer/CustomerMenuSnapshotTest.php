@@ -10,6 +10,7 @@ use App\Models\MenuIngredient;
 use App\Models\Order;
 use App\Models\StockReservation;
 use App\Services\Customer\CustomerMenuCatalog;
+use App\Support\StorageUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -113,6 +114,26 @@ class CustomerMenuSnapshotTest extends TestCase
         // Snapshot tidak boleh menyentuh cache/query katalog kategori.
         $this->assertFalse(Cache::has(CustomerMenuCatalog::CACHE_KEY));
         $this->assertFalse(Cache::has('customer_menu'));
+    }
+
+    public function test_snapshot_serializes_images_with_the_same_media_url_rules(): void
+    {
+        $category = $this->makeCategory();
+        $relative = $this->makeMenu($category, 'Relatif');
+        $relative->update(['image' => 'menus/foo.webp']);
+        $root = $this->makeMenu($category, 'Root Relative');
+        $root->update(['image' => '/images/x.webp']);
+        $none = $this->makeMenu($category, 'Tanpa Gambar');
+
+        $response = $this->getJson(route('customer.menu.snapshot', [
+            'ids' => implode(',', [$relative->id, $root->id, $none->id]),
+        ]))->assertOk();
+
+        $images = collect($response->json('menus'))->pluck('image', 'id')->all();
+
+        $this->assertSame(StorageUrl::public('menus/foo.webp'), $images[$relative->id]);
+        $this->assertSame('/images/x.webp', $images[$root->id]);
+        $this->assertNull($images[$none->id]);
     }
 
     public function test_snapshot_accepts_array_ids_and_deduplicates_them(): void

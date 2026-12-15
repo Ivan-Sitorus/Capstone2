@@ -182,6 +182,11 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
   `public-receipt` disegarkan.
 - `theme.ts` masih ada untuk kompatibilitas; migrasi penuh ke token CSS belum
   diverifikasi seluruhnya.
+- Filter status Riwayat pelanggan (`FilterChips`) hanya menyaring baris pada
+  halaman paginator saat ini (`orders.data`); `Total Pesanan` dan pagination
+  tetap global. Memilih status dapat menampilkan daftar kosong di halaman saat
+  ini meski ada pesanan yang cocok di halaman berikutnya (perilaku yang sudah
+  ada; filter status di server belum diimplementasikan).
 - Tidak ada offline store browser; Android tetap memakai SQLite lokal, bukan
   frontend offline-first.
 
