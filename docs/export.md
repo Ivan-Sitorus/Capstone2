@@ -36,15 +36,18 @@ labels instead of exposing the raw database value.
 
 One workbook with three logical sheets:
 
-- **Penjualan** — one row per order created inside the range, with a `Bulan`
-  (`YYYY-MM`) column for aggregation. `Subtotal` is the sum of
+- **Penjualan** — one row per non-draft order created inside the range, with a
+  `Bulan` (`YYYY-MM`) column for aggregation. `Subtotal` is the sum of
   `order_items.subtotal`; `Diskon` is `subtotal - orders.total_amount` (never
-  negative); `Total` is `orders.total_amount`. All order statuses are included
-  so the export can be used as an audit trail.
-- **Item Pesanan** — one row per order item for the same order date range.
-- **Pembayaran Piutang** — one row per `order_payments` row by payment date,
-  including voided rows; `Dibatalkan Pada` exposes `voided_at` (`-` when the
-  payment is still active).
+  negative); `Total` is `orders.total_amount`. `Draft` orders are excluded from
+  all three sheets because they are not yet confirmed orders; all non-draft
+  order statuses (including cancelled) are included so the export can be used
+  as an audit trail.
+- **Item Pesanan** — one row per order item for the same non-draft order date
+  range.
+- **Pembayaran Piutang** — one row per `order_payments` row by payment date for
+  non-draft orders, including voided rows; `Dibatalkan Pada` exposes `voided_at`
+  (`-` when the payment is still active).
 
 Each logical sheet is split into continuation sheets (`(2)`, `(3)`, ...) only
 when its row count reaches `limits.export_max_rows_per_sheet`. Empty logical
@@ -53,7 +56,7 @@ a 13-month range still produces three sheets, never one sheet per month.
 
 ### Pendapatan & Laba
 
-Aggregated per calendar day. Cancelled orders are excluded.
+Aggregated per calendar day. Cancelled and draft orders are excluded.
 
 - Pendapatan = `SUM(order_items.unit_price × order_items.quantity)`
 - HPP = `SUM(order_items.cost_price × order_items.quantity)`

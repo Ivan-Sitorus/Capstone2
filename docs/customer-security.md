@@ -37,6 +37,22 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   header tetap diizinkan karena tidak membawa cookie sesi korban.
 - Otorisasi order tetap memakai `EnsureCustomerOrderOwnership`; tidak ada route
   alias/redirect tambahan.
+- `POST /api/pesanan` membuat order QR berstatus `draft` beserta item dan
+  reservasi stok dalam satu transaksi. Checkout ulang oleh sesi yang sama
+  melepas reservasi dan menghapus draft sebelumnya; order non-draft tidak
+  disentuh, dan kegagalan checkout baru me-rollback sehingga draft lama tetap
+  ada.
+- `POST /api/pesanan/{order}/pay/cash` dan `/pay/qris` mengonfirmasi draft:
+  `draft → pending` dengan metode bayar terpilih lewat conditional update
+  (`WHERE status = draft`). Konfirmasi bersamaan hanya menghasilkan satu
+  pemenang; order non-draft mendapat 409.
+- Draft tidak muncul di riwayat pelanggan, daftar/query kasir dan aktif,
+  dashboard, export, Filament, maupun piutang. Halaman status dan QRIS untuk
+  draft diarahkan kembali ke halaman "Pilih Cara Bayar".
+- Draft yang ditinggalkan dihapus `DraftOrderReaper` setelah TTL reservasi +
+  5 menit (reservasi aktif dilepas lebih dulu). Reaper berjalan oportunistik
+  dari pembuatan order dan pembacaan ketersediaan menu, serta dari command
+  terjadwal `stock:release-expired-reservations`.
 
 ## 4. Cookie sesi & proxy
 

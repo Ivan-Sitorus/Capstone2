@@ -109,7 +109,35 @@ Detail ada di [`docs/backup-restore.md`](../backup-restore.md) dan
 Migrasi diuji sebagai 23 create-only + additive. Test harus menolak
 data-writing migration, schema drift, dan driver di luar keluarga SQLite.
 
-## 8. Gap yang diketahui
+## 8. Siklus status order dan draft
+
+`orders.status` disimpan sebagai string dan dipetakan oleh
+`App\Enums\OrderStatus`: `draft`, `pending`, `processing`, `completed`,
+`cancelled`, `unpaid`. Tidak ada migrasi tambahan untuk `draft`; kolom status
+yang sudah ada menerima nilai baru.
+
+- **Draft dibuat saat checkout pelanggan.** `POST /api/pesanan` membuat order
+  QR berstatus `draft` beserta item dan reservasi stok (TTL default 30 menit)
+  dalam satu transaksi. Checkout ulang oleh sesi yang sama melepas reservasi
+  dan menghapus draft sebelumnya di transaksi yang sama; order yang sudah
+  terkonfirmasi tidak disentuh.
+- **Konfirmasi metode bayar.** `ChooseCash`/`ChooseQris` (lewat
+  `OrderPaymentChoice`) memindahkan `draft → pending` secara conditional
+  (`WHERE status = draft`); hanya satu konfirmasi bersamaan yang menang.
+  Transisi sah dari draft hanya `pending` atau `cancelled`
+  (`OrderStateMachine`). `pending → processing → completed`, `unpaid →
+  completed`, dan pembatalan mengikuti peta transisi yang sama.
+- **Draft tidak pernah terlihat.** Draft dikecualikan dari riwayat pelanggan,
+  daftar/query kasir dan aktif, dashboard, widget, laporan export (Penjualan
+  dan Pendapatan & Laba), resource Filament, dan daftar piutang. Halaman status
+  draft diarahkan kembali ke halaman pilih pembayaran.
+- **Reaping.** `DraftOrderReaper` menghapus draft yang usianya melewati TTL
+  reservasi + 5 menit dan lebih dulu melepas reservasi aktifnya. Reaper
+  berjalan oportunistik dari pembuatan order dan pembacaan ketersediaan menu
+  (tanpa scheduler) serta dari command terjadwal
+  `stock:release-expired-reservations`. Order non-draft tidak disentuh.
+
+## 9. Gap yang diketahui
 
 - Driver Turso/libSQL belum terpasang; `phpunit.turso.xml` belum pernah PASS.
 - Adapter object storage S3/R2 belum menjadi dependency; profil Vercel
@@ -120,7 +148,7 @@ data-writing migration, schema drift, dan driver di luar keluarga SQLite.
 - Belum ada bukti latency/konkurensi Turso dari jaringan nyata.
 - `db:doctor` memeriksa kesehatan lokal, bukan menggantikan load test.
 
-## 9. Verifikasi
+## 10. Verifikasi
 
 ```bash
 php artisan db:doctor
@@ -130,7 +158,7 @@ vendor/bin/phpunit -c phpunit.memory.xml
 vendor/bin/phpunit -c phpunit.turso.xml   # BLOCKED tanpa driver + secret
 ```
 
-## 10. Referensi
+## 11. Referensi
 
 - [`docs/database-portability.md`](../database-portability.md)
 - [`docs/migrations-baseline.md`](../migrations-baseline.md)

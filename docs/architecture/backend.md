@@ -51,10 +51,10 @@ Pengecualian yang masih ada:
   Action piutang. Arah ini adalah pola transisi agar Filament dan kasir
   memakai bentuk data yang sama; arah default tetap Controller → Action →
   Service.
-- `OrderProcessingService` masih menjadi batas use case untuk transisi order
-  dan mendelegasikan domain ke `OrderStateMachine`. Target jangka panjang
-  adalah Action untuk use case tulis baru, bukan memindahkan seluruh service
-  yang sudah stabil.
+- `OrderProcessingService` masih menjadi batas use case untuk transisi status
+  order kasir dan mendelegasikan domain ke `OrderStateMachine`. Use case
+  pembuatan dan konfirmasi order pelanggan/kasir ada di `app/Services/Orders`
+  (lihat §4).
 
 ## 3. Struktur kode saat ini
 
@@ -62,8 +62,8 @@ Pengecualian yang masih ada:
 |---|---|---|
 | HTTP | `app/Http/Controllers` | 17 controller; mayoritas tipis, beberapa masih memanggil Service langsung |
 | Validasi | `app/Http/Requests` | 1 FormRequest (`StoreOrderRequest`); sisanya validasi inline |
-| Use case | `app/Actions` | 8 handler Action + helper ledger piutang |
-| Domain | `app/Services` | 20 service: order, stok, piutang, auth, export, mining |
+| Use case | `app/Actions` | 5 action HTTP order/QRIS + 3 action piutang dan helper ledger |
+| Domain | `app/Services` | service order (termasuk `app/Services/Orders`), stok, piutang, auth, export, mining |
 | Entity | `app/Models` | 20 model; `Order` menyimpan invariant pembayaran |
 | Admin | `app/Filament` | 116 file resource/page/widget |
 | Async | `app/Jobs` | job export dan mining |
@@ -74,6 +74,10 @@ Refactor A2 yang sudah mendarat:
 - Public ID dipakai konsisten pada route dan tautan backend/frontend.
 - `OrderStateMachine` menjadi pemilik transisi status order; controller tidak
   lagi menduplikasi peta transisi.
+- Use case order request-free diekstrak ke `app/Services/Orders`:
+  `CustomerOrderPlacement`, `CashierOrderPlacement`, `OrderPaymentChoice`, dan
+  `DraftOrderReaper`; `PlaceCustomerOrderAction`, `PlaceCashierOrderAction`,
+  `ChooseCashAction`, dan `ChooseQrisAction` kini adapter JSON tipis (lihat §4).
 - `BatchLifecycleService` menjadi satu pintu tulis lifecycle batch dari
   Filament.
 - Ledger piutang dikonsolidasikan ke `CreateReceivableAction`,
@@ -86,12 +90,33 @@ Refactor A2 yang sudah mendarat:
 
 `PlaceCashierOrderAction`:
 
-- Menerima `StoreOrderRequest`.
-- Membuka satu transaksi.
-- Membuat order, membangun baris, memvalidasi stok agregat, menyimpan item,
-  memperbarui total, lalu memanggil `InventoryService`.
-- Mengembalikan array data untuk response; tidak mengembalikan
-  `JsonResponse`.
+- Adapter HTTP tipis: membaca `StoreOrderRequest` dan `Auth::id()`, lalu
+  mendelegasikan ke `CashierOrderPlacement::place()`.
+- Service membuka satu transaksi dan membuat order kasir `pending` (atau
+  `unpaid` untuk `pay_later`), membangun baris, memvalidasi stok agregat,
+  menyimpan item, memperbarui total, lalu memanggil `InventoryService`.
+- Action hanya mengembalikan array data untuk response; tidak ada logika
+  domain di action.
+
+Alur order pelanggan dan draft:
+
+- `PlaceCustomerOrderAction` (adapter JSON tipis) memanggil
+  `CustomerOrderPlacement::place()`. Service membuat order QR berstatus `draft`
+  beserta item dan reservasi stok dalam satu transaksi; checkout ulang oleh
+  sesi yang sama melepas reservasi dan menghapus draft sebelumnya, sedangkan
+  order non-draft tidak disentuh.
+- `ChooseCashAction`/`ChooseQrisAction` (adapter JSON tipis) memanggil
+  `OrderPaymentChoice::chooseCash()`/`chooseQris()`. Transisi `draft → pending`
+  dan `payment_method` ditulis lewat conditional update `WHERE status = draft`,
+  sehingga konfirmasi bersamaan hanya menghasilkan satu pemenang; memilih tunai
+  menetapkan kode order unik.
+- `DraftOrderReaper` menghapus draft yang melewati TTL reservasi + 5 menit dan
+  melepas reservasi aktifnya lebih dulu. Reaper berjalan oportunistik dari
+  pembuatan order dan pembacaan ketersediaan menu, serta dari command
+  terjadwal `stock:release-expired-reservations`.
+- Transisi sah dari draft hanya `pending` atau `cancelled`
+  (`OrderStateMachine`). Draft tidak terlihat di riwayat pelanggan, daftar
+  kasir/aktif, dashboard, export, resource Filament, maupun piutang.
 
 `RecordReceivablePaymentAction`:
 
@@ -102,14 +127,16 @@ Refactor A2 yang sudah mendarat:
 
 ## 5. Gap yang diketahui
 
-Gap berikut adalah kondisi per 2026-12-08, bukan janji bahwa semuanya sudah
+Gap berikut adalah kondisi per 2026-12-15, bukan janji bahwa semuanya sudah
 diperbaiki:
 
 - **FormRequest belum menyeluruh.** Hanya satu FormRequest; 15 controller
   masih memakai `$request->validate()` inline. Validasi tetap berjalan, tetapi
   aturan tidak terpusat dan sulit dipakai ulang.
-- **Sebagian Action masih HTTP-coupled.** Beberapa Action menerima `Request`
-  atau mengembalikan `JsonResponse`, sehingga belum ideal untuk CLI/queue.
+- **Action order sudah tipis, sisanya belum seragam.** Action order/QRIS hanya
+  adapter HTTP tipis di atas `app/Services/Orders`; `UploadQrisProofAction`
+  masih menerima `Request`/`UploadedFile` dan menulis storage, sehingga belum
+  bebas request.
 - **Service locator.** Beberapa controller customer memakai `app(Action::class)`
   alih-alih dependency injection.
 - **Belum ada policy layer.** Direktori app/Policies belum ada; authorization

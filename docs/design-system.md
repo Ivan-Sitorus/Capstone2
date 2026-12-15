@@ -102,7 +102,7 @@ Lokasi: `resources/js/Components/ui/ds/`. Semua diekspor dari `index.js`.
 | `Input` | — | label, hint, error, ikon kiri, `aria-invalid`/`aria-describedby` |
 | `Textarea` | — | label, hint, error |
 | `Select` | — | label, hint, error, chevron CSS |
-| `Badge` | `tone`: neutral, success, warning, danger, info, brand · `variant`: soft, solid | `status` memetakan status pesanan otomatis |
+| `Badge` | `tone`: neutral, success, warning, danger, info, brand · `variant`: soft, solid | `status` memetakan status pesanan otomatis; draft/belum dikonfirmasi memakai tone neutral |
 | `Modal` | `presentation`: dialog (default), sheet | Escape/scrim menutup, fokus awal, scroll lock, bottom sheet <480px |
 | `Toast` + `ToastRegion` | `tone`: info, success, danger | `role="status"`, `aria-live="polite"` |
 | `EmptyState` | — | ikon, judul, deskripsi, aksi |
@@ -131,7 +131,7 @@ Shell: `.app-shell` → `.app-shell__backdrop` → `.app-shell__inner` → `.app
 |---|---|
 | < 480px | satu kolom; gutter 20px; lebar `min(100%, 430px)`; bottom nav menempel; cart bar di atas nav |
 | ≥ 480px | gutter 24px; grid menu minimal 160px |
-| ≥ 768px | shell 840px; halaman menu menjadi **dua kolom** (menu + aside keranjang 320px); cart bar disembunyikan; bottom nav menjadi pill mengambang; halaman baca dibatasi 640px |
+| ≥ 768px | shell 840px; halaman menu menjadi **dua kolom** (menu + aside keranjang 320px); cart bar disembunyikan; bottom nav diganti top nav inline (3 tab, tanpa Keranjang); halaman baca dibatasi 640px |
 | ≥ 1024px | aside 340px; grid menu minimal 180px; padding atas header lebih besar |
 
 - Tinggi minimum memakai `100dvh`; safe-area memakai `env(safe-area-inset-*)`

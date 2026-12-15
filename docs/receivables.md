@@ -33,7 +33,10 @@ ditentukan:
 - `pay_later` dengan pembayaran >= total → status `completed`.
 - Pesanan non-`pay_later` dianggap sudah dibayar di kasir (`paid_amount = total_amount`).
 
-Order yang berstatus `cancelled` tidak diubah oleh rekalkulasi.
+Order yang berstatus `cancelled` tidak diubah oleh rekalkulasi. Order berstatus
+`draft` (checkout pelanggan QR yang belum memilih metode bayar) bukan piutang:
+`payment_method` masih `null`, tidak dihitung rekalkulasi ini, dan dikecualikan
+dari daftar piutang kasir/admin serta lampiran pembayaran piutang pada export.
 
 ## Alur tulis
 

@@ -118,6 +118,21 @@ Request
 | Data mining | run + snapshot | snapshot (run off) | snapshot |
 | Auth | login | login | auto-login owner |
 
+### Draft order pelanggan
+
+- Draft hanya dibuat oleh checkout pelanggan (`customer_web`/`customer_api`),
+  jadi hanya ada di `vps` dan `vercel`. Di `android` route customer 404 dan
+  tidak ada draft yang dibuat.
+- Checkout membuat order QR `draft` beserta reservasi stok; memilih metode
+  bayar (`ChooseCash`/`ChooseQris`) mengonfirmasi `draft → pending`. Draft
+  dikecualikan dari riwayat pelanggan, daftar/query kasir dan aktif, dashboard,
+  export, Filament, serta piutang di semua profil.
+- Reaping draft berjalan di request path: `DraftOrderReaper` dipanggil saat
+  order dibuat dan saat ketersediaan menu dibaca, sehingga profil tanpa
+  scheduler (mis. `vercel` Hobby) tetap menghapus draft kedaluwarsa (TTL
+  reservasi + 5 menit) dan melepas reservasinya. `vps` juga menjalankannya
+  lewat command terjadwal `stock:release-expired-reservations`.
+
 ## 6. Test dan verifikasi
 
 ```bash

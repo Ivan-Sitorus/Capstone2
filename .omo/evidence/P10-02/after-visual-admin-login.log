@@ -1,9 +1,0 @@
-
-Running 4 tests using 1 worker
-
-  ✓  1 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @360px (5.1s)
-  ✓  2 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @768px (4.5s)
-  ✓  3 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1024px (4.3s)
-  ✓  4 [chromium] › tests\playwright\visual.spec.ts:431:13 › P8-12 visual regression › admin-login @1440px (3.5s)
-
-  4 passed (30.0s)
