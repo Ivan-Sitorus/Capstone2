@@ -51,6 +51,22 @@ async function documentOverflow(page: Page): Promise<number> {
   );
 }
 
+interface MenuDataResponse {
+  menus: Array<{ id: number; name: string }>;
+  filters: { category: number | null; search: string };
+  pagination: { page: number; per_page: number; total: number; has_more: boolean };
+}
+
+function isMenuDataResponse(response: { url(): string }): boolean {
+  return new URL(response.url()).pathname.endsWith('/pelanggan/menu/data');
+}
+
+async function menuTotal(page: Page): Promise<number> {
+  const label = page.locator('.menu-group__label').first();
+  await expect(label).toHaveText(/^\d+ Menu$/);
+  return Number.parseInt((await label.innerText()).replace(/[^\d]/g, ''), 10);
+}
+
 test.describe('customer menu search', () => {
   test.beforeEach(async ({ page }) => {
     await seedMenuCustomer(page);
@@ -90,6 +106,60 @@ test.describe('customer menu search', () => {
       await screenshot(page, `menu-${width}`);
     });
   }
+
+  test('filters server-side after the search debounce and clears back to the full catalog', async ({
+    page,
+  }) => {
+    await seedMenuCustomer(page);
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto('/pelanggan/menu', { waitUntil: 'networkidle' });
+
+    const search = page.getByRole('searchbox', { name: 'Cari menu' });
+    await expect(search).toBeVisible();
+    const initialTotal = await menuTotal(page);
+    expect(initialTotal).toBeGreaterThan(0);
+
+    const searchResponsePromise = page.waitForResponse(
+      (response) =>
+        isMenuDataResponse(response) &&
+        new URL(response.url()).searchParams.get('search') === 'teh',
+    );
+    await search.fill('teh');
+    const searchResponse = await searchResponsePromise;
+    expect(searchResponse.ok()).toBe(true);
+    const searchPayload = (await searchResponse.json()) as MenuDataResponse;
+
+    expect(searchPayload.filters.search).toBe('teh');
+    expect(searchPayload.pagination.total).toBeGreaterThan(0);
+    expect(searchPayload.pagination.total).toBeLessThan(initialTotal);
+    expect(
+      searchPayload.menus.every((menu) => menu.name.toLowerCase().includes('teh')),
+    ).toBe(true);
+
+    await expect(page.locator('.menu-group__label').first()).toHaveText(
+      `${searchPayload.pagination.total} Menu`,
+    );
+    const cards = page.locator('.menu-card');
+    await expect(cards).toHaveCount(searchPayload.pagination.total);
+    const names = await cards.locator('.menu-card__name').allInnerTexts();
+    expect(names).toHaveLength(searchPayload.pagination.total);
+    expect(names.every((name) => name.toLowerCase().includes('teh'))).toBe(true);
+
+    const clearResponsePromise = page.waitForResponse(
+      (response) =>
+        isMenuDataResponse(response) &&
+        !new URL(response.url()).searchParams.has('search'),
+    );
+    await page.getByRole('button', { name: 'Hapus pencarian' }).click();
+    const clearResponse = await clearResponsePromise;
+    expect(clearResponse.ok()).toBe(true);
+    const clearPayload = (await clearResponse.json()) as MenuDataResponse;
+    expect(clearPayload.pagination.total).toBe(initialTotal);
+
+    await expect(search).toHaveValue('');
+    await expect(page.locator('.menu-group__label').first()).toHaveText(`${initialTotal} Menu`);
+    await expect(cards).toHaveCount(Math.min(initialTotal, clearPayload.pagination.per_page));
+  });
 });
 
 test.describe('customer category chips', () => {
@@ -175,11 +245,96 @@ test.describe('customer menu group label', () => {
     await expect(label).toHaveText(/^\d+ Menu$/);
     await expect(page.locator('.menu-group__count')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Kopi', exact: true }).click();
-    await expect(page.locator('.menu-group__label').first()).toHaveText(/^\d+ Menu$/);
+    const initialTotal = await menuTotal(page);
+    expect(initialTotal).toBeGreaterThan(0);
 
-    await page.getByRole('button', { name: 'Semua', exact: true }).click();
-    await expect(page.locator('.menu-group__label').first()).toHaveText(/^\d+ Menu$/);
+    const kopiChip = page.getByRole('button', { name: 'Kopi', exact: true });
+    await expect(kopiChip).toHaveAttribute('aria-pressed', 'false');
+
+    const kopiResponsePromise = page.waitForResponse(
+      (response) =>
+        isMenuDataResponse(response) &&
+        new URL(response.url()).searchParams.has('category'),
+    );
+    await kopiChip.click();
+    const kopiResponse = await kopiResponsePromise;
+    expect(kopiResponse.ok()).toBe(true);
+    const kopiPayload = (await kopiResponse.json()) as MenuDataResponse;
+
+    expect(kopiPayload.filters.category).toEqual(expect.any(Number));
+    expect(kopiPayload.filters.search).toBe('');
+    expect(kopiPayload.pagination.total).toBeGreaterThan(0);
+    expect(kopiPayload.pagination.total).toBeLessThan(initialTotal);
+    await expect(kopiChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Semua', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(label).toHaveText(`${kopiPayload.pagination.total} Menu`);
+    await expect(page.locator('.menu-card')).toHaveCount(
+      Math.min(kopiPayload.pagination.total, kopiPayload.pagination.per_page),
+    );
+
+    const semuaChip = page.getByRole('button', { name: 'Semua', exact: true });
+    const semuaResponsePromise = page.waitForResponse((response) => {
+      if (!isMenuDataResponse(response)) return false;
+      const url = new URL(response.url());
+      return !url.searchParams.has('category') && url.searchParams.get('page') === '1';
+    });
+    await semuaChip.click();
+    const semuaResponse = await semuaResponsePromise;
+    expect(semuaResponse.ok()).toBe(true);
+    const semuaPayload = (await semuaResponse.json()) as MenuDataResponse;
+
+    expect(semuaPayload.filters.category).toBeNull();
+    expect(semuaPayload.filters.search).toBe('');
+    expect(semuaPayload.pagination.total).toBe(initialTotal);
+    await expect(semuaChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(kopiChip).toHaveAttribute('aria-pressed', 'false');
+    await expect(label).toHaveText(`${initialTotal} Menu`);
+    await expect(page.locator('.menu-card')).toHaveCount(
+      Math.min(initialTotal, semuaPayload.pagination.per_page),
+    );
+  });
+
+  test('loads page 2 from the server when Muat lebih banyak is clicked', async ({ page }) => {
+    await seedMenuCustomer(page);
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto('/pelanggan/menu', { waitUntil: 'networkidle' });
+
+    const cards = page.locator('.menu-card');
+    await expect(cards.first()).toBeVisible();
+    await expect(cards).toHaveCount(30);
+
+    const total = await menuTotal(page);
+    expect(total).toBeGreaterThan(30);
+    await expect(page.locator('.menu-page__more-count')).toHaveText(
+      `Menampilkan 30 dari ${total} menu`,
+    );
+
+    const loadMoreButton = page.getByRole('button', { name: 'Muat lebih banyak' });
+    await expect(loadMoreButton).toBeEnabled();
+
+    const pageTwoResponsePromise = page.waitForResponse(
+      (response) =>
+        isMenuDataResponse(response) &&
+        new URL(response.url()).searchParams.get('page') === '2',
+    );
+    await loadMoreButton.click();
+    const pageTwoResponse = await pageTwoResponsePromise;
+    expect(pageTwoResponse.ok()).toBe(true);
+    const pageTwoPayload = (await pageTwoResponse.json()) as MenuDataResponse;
+
+    expect(pageTwoPayload.pagination.page).toBe(2);
+    expect(pageTwoPayload.pagination.total).toBe(total);
+    expect(pageTwoPayload.pagination.has_more).toBe(false);
+    expect(pageTwoPayload.menus).toHaveLength(total - 30);
+
+    await expect(cards).toHaveCount(total);
+    await expect(page.locator('.menu-page__more-count')).toHaveText(
+      `Semua ${total} menu ditampilkan`,
+    );
+    await expect(page.getByRole('button', { name: 'Muat lebih banyak' })).toHaveCount(0);
   });
 });
 
