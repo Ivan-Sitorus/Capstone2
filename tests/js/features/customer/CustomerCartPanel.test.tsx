@@ -1,0 +1,208 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+
+const axiosMock = vi.hoisted(() => ({
+    get: vi.fn(),
+    post: vi.fn(),
+}));
+
+const routerMock = vi.hoisted(() => ({
+    visit: vi.fn(),
+}));
+
+vi.mock('axios', () => ({
+    default: axiosMock,
+}));
+
+vi.mock('@inertiajs/react', () => ({
+    router: routerMock,
+}));
+
+import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
+import useCartStore from '@/features/customer/store/cartStore';
+import type { Menu } from '@/types/models';
+
+const routeMock = vi.hoisted(() => vi.fn((name: string) => `/route/${name}`));
+
+function menu(overrides: Partial<Menu> = {}): Menu {
+    return {
+        id: 1,
+        category_id: 1,
+        name: 'Kopi Susu',
+        price: 18000,
+        discounted_price: null,
+        image: '/images/kopi-susu.webp',
+        status: 'active',
+        available_servings: 5,
+        is_available: true,
+        availability_status: 'remaining',
+        ...overrides,
+    };
+}
+
+function seedCart() {
+    useCartStore.setState({
+        items: [
+            {
+                menuId: 1,
+                name: 'Kopi Susu',
+                price: 18000,
+                discountedPrice: null,
+                quantity: 1,
+                image: '/images/kopi-susu.webp',
+                availableServings: 5,
+                isAvailable: true,
+            },
+        ],
+        tableCode: 'T01',
+        hydrated: true,
+    });
+}
+
+describe('CustomerCartPanel snapshot refresh', () => {
+    beforeEach(() => {
+        axiosMock.get.mockReset();
+        axiosMock.post.mockReset();
+        routeMock.mockClear();
+        vi.stubGlobal('route', routeMock);
+        window.sessionStorage.clear();
+        useCartStore.setState({ items: [], tableCode: null, hydrated: false });
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        window.sessionStorage.clear();
+    });
+
+    it('refreshes cart price and stock from the snapshot endpoint on mount', async () => {
+        seedCart();
+        axiosMock.get.mockResolvedValue({
+            data: {
+                menus: [
+                    menu({
+                        price: 20000,
+                        discounted_price: 15000,
+                        available_servings: 2,
+                        is_available: true,
+                        availability_status: 'remaining',
+                    }),
+                ],
+            },
+        });
+
+        render(<CustomerCartPanel maxItemQuantity={10} hasDiscountAccess />);
+
+        await waitFor(() => {
+            expect(useCartStore.getState().items[0]).toMatchObject({
+                menuId: 1,
+                price: 20000,
+                discountedPrice: 15000,
+                availableServings: 2,
+                isAvailable: true,
+            });
+        });
+
+        expect(axiosMock.get).toHaveBeenCalledWith(
+            '/route/customer.menu.snapshot',
+            expect.objectContaining({
+                params: { ids: '1' },
+            }),
+        );
+    });
+
+    it('marks a missing menu unavailable without deleting the cart item', async () => {
+        seedCart();
+        axiosMock.get.mockResolvedValue({ data: { menus: [] } });
+
+        render(<CustomerCartPanel maxItemQuantity={10} />);
+
+        await waitFor(() => {
+            expect(useCartStore.getState().items[0]).toMatchObject({
+                menuId: 1,
+                isAvailable: false,
+                availableServings: null,
+            });
+        });
+
+        expect(useCartStore.getState().items).toHaveLength(1);
+        expect(screen.getByText(/Menu tidak tersedia/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Lanjut Pembayaran/ })).toBeDisabled();
+    });
+
+    it('polls while items exist, refetches when item IDs change, and aborts on unmount', async () => {
+        const intervalCallbacks: Array<() => void> = [];
+        const clearIntervalSpy = vi.spyOn(window, 'clearInterval');
+        vi.spyOn(window, 'setInterval').mockImplementation((handler, timeout) => {
+            if (timeout === 60_000) intervalCallbacks.push(handler as () => void);
+            return 1 as unknown as number;
+        });
+
+        seedCart();
+        axiosMock.get.mockResolvedValue({ data: { menus: [menu()] } });
+
+        const { unmount } = render(<CustomerCartPanel maxItemQuantity={10} />);
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalledTimes(1);
+        });
+        expect(intervalCallbacks).toHaveLength(1);
+
+        axiosMock.get.mockClear();
+        await act(async () => {
+            intervalCallbacks[0]();
+        });
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalledTimes(1);
+        });
+        expect(axiosMock.get).toHaveBeenCalledWith(
+            '/route/customer.menu.snapshot',
+            expect.objectContaining({
+                params: { ids: '1' },
+            }),
+        );
+
+        axiosMock.get.mockClear();
+        await act(async () => {
+            useCartStore.setState({
+                items: [
+                    ...useCartStore.getState().items,
+                    {
+                        menuId: 2,
+                        name: 'Teh Melati',
+                        price: 8000,
+                        discountedPrice: null,
+                        quantity: 1,
+                        image: null,
+                        availableServings: 4,
+                        isAvailable: true,
+                    },
+                ],
+            });
+        });
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalledWith(
+                '/route/customer.menu.snapshot',
+                expect.objectContaining({
+                    params: { ids: '1,2' },
+                }),
+            );
+        });
+
+        const lastCall = axiosMock.get.mock.calls[axiosMock.get.mock.calls.length - 1];
+        const signal = lastCall?.[1]?.signal as AbortSignal | undefined;
+        expect(signal?.aborted).toBe(false);
+
+        unmount();
+
+        expect(signal?.aborted).toBe(true);
+        expect(clearIntervalSpy).toHaveBeenCalled();
+
+        axiosMock.get.mockClear();
+        const staleCallback = intervalCallbacks[0];
+        staleCallback?.();
+        await Promise.resolve();
+        expect(axiosMock.get).not.toHaveBeenCalled();
+    });
+});

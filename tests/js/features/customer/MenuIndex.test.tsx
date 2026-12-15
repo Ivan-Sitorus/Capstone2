@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const page = vi.hoisted(() => ({
     props: {
@@ -13,6 +13,11 @@ const inertia = vi.hoisted(() => ({
     visit: vi.fn(),
 }));
 
+const axiosMock = vi.hoisted(() => ({
+    get: vi.fn(),
+    post: vi.fn(),
+}));
+
 const mobile = vi.hoisted(() => ({ value: false }));
 
 vi.mock('@inertiajs/react', async () => {
@@ -23,11 +28,14 @@ vi.mock('@inertiajs/react', async () => {
         Head: ({ children }: Props) => React.createElement(React.Fragment, null, children),
         router: inertia,
         usePage: () => page,
-        usePoll: vi.fn(),
         Link: ({ href, children, ...rest }: Props & { href: string }) =>
             React.createElement('a', { href, ...rest }, children),
     };
 });
+
+vi.mock('axios', () => ({
+    default: axiosMock,
+}));
 
 vi.mock('@/Layouts/CustomerLayout', async () => {
     const React = await import('react');
@@ -53,7 +61,12 @@ const routeMock = vi.hoisted(() =>
 import CustomerMenu from '@/features/customer/pages/Menu/Index';
 import useCartStore from '@/features/customer/store/cartStore';
 import { CUSTOMER_SESSION_KEY } from '@/features/customer/lib/customerSession';
-import type { Category, Menu } from '@/types/models';
+import type {
+    CustomerMenuDataResponse,
+    CustomerMenuFilters,
+    CustomerMenuPagination,
+} from '@/types/api';
+import type { Menu, MenuCategorySummary } from '@/types/models';
 
 const table = { short_code: 'T01', table_number: '5' };
 
@@ -67,26 +80,103 @@ function menu(overrides: Partial<Menu> = {}): Menu {
         status: 'active',
         available_servings: 5,
         is_available: true,
+        availability_status: 'remaining',
         image: '/images/kopi-susu.webp',
         ...overrides,
     };
 }
 
-const categories: Category[] = [
-    {
-        id: 1,
-        name: 'Kopi',
-        menus: [
-            menu({ discounted_price: 15000 }),
-            menu({ id: 2, name: 'Espresso', price: 12000, available_servings: 0, is_available: false }),
-        ],
-    },
-    {
+const baseMenus: Menu[] = [
+    menu({ discounted_price: 15000 }),
+    menu({
         id: 2,
-        name: 'Teh',
-        menus: [menu({ id: 3, name: 'Teh Melati', price: 8000, available_servings: null, image: null })],
-    },
+        name: 'Espresso',
+        price: 12000,
+        available_servings: 0,
+        is_available: false,
+        availability_status: 'sold_out',
+    }),
+    menu({
+        id: 3,
+        category_id: 2,
+        name: 'Teh Melati',
+        price: 8000,
+        available_servings: null,
+        is_available: true,
+        availability_status: 'unlimited',
+        image: null,
+    }),
 ];
+
+const categories: MenuCategorySummary[] = [
+    { id: 1, name: 'Kopi', menu_count: 2 },
+    { id: 2, name: 'Teh', menu_count: 1 },
+];
+
+const defaultFilters: CustomerMenuFilters = { category: null, search: '' };
+
+const defaultPagination: CustomerMenuPagination = {
+    page: 1,
+    per_page: 30,
+    total: 3,
+    has_more: false,
+};
+
+let snapshotCatalog: Menu[] = [...baseMenus];
+
+function dataPayload(
+    menus: Menu[],
+    options: {
+        filters?: Partial<CustomerMenuFilters>;
+        pagination?: Partial<CustomerMenuPagination>;
+    } = {},
+): CustomerMenuDataResponse {
+    return {
+        menus,
+        filters: { category: null, search: '', ...options.filters },
+        pagination: {
+            page: 1,
+            per_page: 30,
+            total: menus.length,
+            has_more: false,
+            ...options.pagination,
+        },
+    };
+}
+
+function snapshotIdsFromParams(value: unknown): number[] {
+    return String(value ?? '')
+        .split(',')
+        .map((part) => Number(part))
+        .filter((id) => Number.isInteger(id) && id > 0);
+}
+
+type DataResponder = (
+    params: Record<string, unknown>,
+) => CustomerMenuDataResponse | Promise<CustomerMenuDataResponse>;
+
+type SnapshotResponder = (ids: number[]) => Menu[] | Promise<Menu[]>;
+
+function mockApi(dataResponder?: DataResponder, snapshotResponder?: SnapshotResponder) {
+    axiosMock.get.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
+        if (url === '/route/customer.menu.snapshot') {
+            const ids = snapshotIdsFromParams(config?.params?.ids);
+            const menus = snapshotResponder
+                ? snapshotResponder(ids)
+                : snapshotCatalog.filter((item) => ids.includes(item.id));
+
+            return Promise.resolve(menus).then((list) => ({ data: { menus: list } }));
+        }
+
+        if (url === '/route/customer.menu.data') {
+            if (!dataResponder) return Promise.reject(new Error('Unexpected menu data request'));
+
+            return Promise.resolve(dataResponder(config?.params ?? {})).then((payload) => ({ data: payload }));
+        }
+
+        return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+}
 
 function rememberCustomer(overrides: Record<string, unknown> = {}) {
     window.sessionStorage.setItem(
@@ -102,8 +192,24 @@ function rememberCustomer(overrides: Record<string, unknown> = {}) {
     );
 }
 
-function renderMenu() {
-    return render(<CustomerMenu categories={categories} table={table} />);
+function renderMenu(
+    overrides: Partial<{
+        categories: MenuCategorySummary[];
+        menus: Menu[];
+        filters: CustomerMenuFilters;
+        pagination: CustomerMenuPagination;
+        table: typeof table | null;
+    }> = {},
+) {
+    return render(
+        <CustomerMenu
+            categories={overrides.categories ?? categories}
+            menus={overrides.menus ?? baseMenus}
+            filters={overrides.filters ?? defaultFilters}
+            pagination={overrides.pagination ?? defaultPagination}
+            table={overrides.table === undefined ? table : overrides.table}
+        />,
+    );
 }
 
 function cardFor(name: string): HTMLElement {
@@ -117,6 +223,10 @@ describe('CustomerMenu', () => {
         inertia.visit.mockClear();
         routeMock.mockClear();
         mobile.value = false;
+        axiosMock.get.mockReset();
+        axiosMock.post.mockReset();
+        snapshotCatalog = [...baseMenus];
+        mockApi();
         useCartStore.setState({ items: [], tableCode: null, hydrated: false });
         vi.stubGlobal('route', routeMock);
         rememberCustomer();
@@ -154,24 +264,212 @@ describe('CustomerMenu', () => {
         expect(within(espressoCard).getAllByText('Habis')).toHaveLength(1);
     });
 
-    it('filters by category and search, showing the empty state when nothing matches', () => {
+    it('does not refetch the initial page on mount', async () => {
+        renderMenu();
+
+        await new Promise((resolve) => {
+            window.setTimeout(resolve, 350);
+        });
+
+        expect(axiosMock.get).not.toHaveBeenCalled();
+    });
+
+    it('filters by category and debounced search through the server and shows the empty state', async () => {
+        mockApi((params) => {
+            if (Number(params.category) === 2) {
+                return dataPayload([baseMenus[2]], {
+                    filters: { category: 2, search: '' },
+                    pagination: { total: 1 },
+                });
+            }
+            if (params.search === 'teh') {
+                return dataPayload([baseMenus[2]], {
+                    filters: { category: null, search: 'teh' },
+                    pagination: { total: 1 },
+                });
+            }
+            if (params.search === 'tidak-ada') {
+                return dataPayload([], {
+                    filters: { category: null, search: 'tidak-ada' },
+                    pagination: { total: 0 },
+                });
+            }
+            return dataPayload(baseMenus, { pagination: { total: 3 } });
+        });
+
         renderMenu();
 
         fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
-        expect(screen.queryByRole('heading', { name: 'Kopi Susu' })).not.toBeInTheDocument();
+
+        await waitFor(() => {
+            expect(screen.queryByRole('heading', { name: 'Kopi Susu' })).not.toBeInTheDocument();
+        });
         expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        expect(screen.getByText('1 Menu')).toBeInTheDocument();
+        expect(axiosMock.get).toHaveBeenCalledWith(
+            '/route/customer.menu.data',
+            expect.objectContaining({
+                params: expect.objectContaining({ category: 2, page: 1 }),
+            }),
+        );
 
         fireEvent.click(screen.getByRole('button', { name: 'Semua' }));
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Kopi Susu' })).toBeInTheDocument();
+        });
+
         fireEvent.change(screen.getByLabelText('Cari menu'), { target: { value: 'teh' } });
-        expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+
+        await waitFor(
+            () => {
+                expect(axiosMock.get).toHaveBeenCalledWith(
+                    '/route/customer.menu.data',
+                    expect.objectContaining({
+                        params: expect.objectContaining({ search: 'teh', page: 1 }),
+                    }),
+                );
+            },
+            { timeout: 1500 },
+        );
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        });
         expect(screen.queryByRole('heading', { name: 'Kopi Susu' })).not.toBeInTheDocument();
 
         fireEvent.change(screen.getByLabelText('Cari menu'), { target: { value: 'tidak-ada' } });
-        expect(screen.getByText('Tidak ada menu ditemukan')).toBeInTheDocument();
+
+        await waitFor(
+            () => {
+                expect(screen.getByText('Tidak ada menu ditemukan')).toBeInTheDocument();
+            },
+            { timeout: 1500 },
+        );
         expect(screen.queryByText('3 Menu')).not.toBeInTheDocument();
     });
 
-    it('adds a menu to the cart, updates quantity, and removes it when decremented from one', () => {
+    it('shows a loading state and disables category chips while a filter request is pending', async () => {
+        let resolveData!: (value: CustomerMenuDataResponse) => void;
+        const pending = new Promise<CustomerMenuDataResponse>((resolve) => {
+            resolveData = resolve;
+        });
+
+        mockApi(() => pending);
+
+        renderMenu();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+
+        await waitFor(() => {
+            expect(screen.getByRole('button', { name: 'Teh' })).toBeDisabled();
+        });
+        expect(screen.getByRole('status')).toHaveTextContent('Memuat menu...');
+        expect(screen.queryByText('Tidak ada menu ditemukan')).not.toBeInTheDocument();
+
+        await act(async () => {
+            resolveData(
+                dataPayload([baseMenus[2]], {
+                    filters: { category: 2, search: '' },
+                    pagination: { total: 1 },
+                }),
+            );
+        });
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        });
+        expect(screen.getByRole('button', { name: 'Teh' })).not.toBeDisabled();
+    });
+
+    it('shows a retryable inline notice when menu data fails', async () => {
+        let attempts = 0;
+
+        mockApi(() => {
+            attempts += 1;
+            if (attempts === 1) return Promise.reject(new Error('network down'));
+            return dataPayload([baseMenus[2]], {
+                filters: { category: 2, search: '' },
+                pagination: { total: 1 },
+            });
+        });
+
+        renderMenu();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Gagal memuat menu');
+        expect(screen.queryByText('Tidak ada menu ditemukan')).not.toBeInTheDocument();
+
+        fireEvent.click(within(alert).getByRole('button', { name: 'Coba lagi' }));
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Teh Melati' })).toBeInTheDocument();
+        });
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(attempts).toBe(2);
+    });
+
+    it('ignores out-of-order responses from earlier filter requests', async () => {
+        const requests: Array<{
+            params: Record<string, unknown>;
+            resolve: (value: { data: CustomerMenuDataResponse }) => void;
+        }> = [];
+
+        axiosMock.get.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
+            if (url === '/route/customer.menu.snapshot') {
+                return Promise.resolve({ data: { menus: [] } });
+            }
+            if (url === '/route/customer.menu.data') {
+                return new Promise((resolve) => {
+                    requests.push({ params: config?.params ?? {}, resolve });
+                });
+            }
+            return Promise.reject(new Error(`Unexpected GET ${url}`));
+        });
+
+        renderMenu();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
+        await waitFor(() => {
+            expect(requests).toHaveLength(1);
+        });
+
+        fireEvent.change(screen.getByLabelText('Cari menu'), { target: { value: 'kopi' } });
+        await waitFor(
+            () => {
+                expect(requests).toHaveLength(2);
+            },
+            { timeout: 1500 },
+        );
+
+        await act(async () => {
+            requests[1].resolve({
+                data: dataPayload([baseMenus[0]], {
+                    filters: { category: 2, search: 'kopi' },
+                    pagination: { total: 1 },
+                }),
+            });
+        });
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Kopi Susu' })).toBeInTheDocument();
+        });
+
+        await act(async () => {
+            requests[0].resolve({
+                data: dataPayload([baseMenus[2]], {
+                    filters: { category: 2, search: '' },
+                    pagination: { total: 1 },
+                }),
+            });
+            await Promise.resolve();
+        });
+
+        expect(screen.queryByRole('heading', { name: 'Teh Melati' })).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Kopi Susu' })).toBeInTheDocument();
+    });
+
+    it('adds a menu to the cart, updates quantity, and removes it when decremented from one', async () => {
         renderMenu();
 
         const kopiCard = cardFor('Kopi Susu');
@@ -206,11 +504,34 @@ describe('CustomerMenu', () => {
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.cart');
     });
 
-    it('paginates the catalog in chunks of 30 with a load-more control', () => {
-        const many = Array.from({ length: 35 }, (_, index) =>
+    it('loads the next server page and appends deduped menus', async () => {
+        const pageOne = Array.from({ length: 30 }, (_, index) =>
             menu({ id: 100 + index, category_id: 1, name: `Menu ${index + 1}`, image: null }),
         );
-        render(<CustomerMenu categories={[{ id: 1, name: 'Banyak', menus: many }]} table={table} />);
+        const pageTwo = Array.from({ length: 5 }, (_, index) =>
+            menu({ id: 130 + index, category_id: 1, name: `Menu ${index + 31}`, image: null }),
+        );
+        const paginationOne: CustomerMenuPagination = {
+            page: 1,
+            per_page: 30,
+            total: 35,
+            has_more: true,
+        };
+
+        mockApi((params) => {
+            if (Number(params.page) === 2) {
+                return dataPayload([pageOne[0], ...pageTwo], {
+                    pagination: { page: 2, per_page: 30, total: 35, has_more: false },
+                });
+            }
+            return dataPayload(pageOne, { pagination: paginationOne });
+        });
+
+        renderMenu({
+            categories: [{ id: 1, name: 'Banyak', menu_count: 35 }],
+            menus: pageOne,
+            pagination: paginationOne,
+        });
 
         expect(screen.getByText('Menampilkan 30 dari 35 menu')).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Menu 1' })).toBeInTheDocument();
@@ -218,8 +539,63 @@ describe('CustomerMenu', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Muat lebih banyak' }));
 
-        expect(screen.getByText('Semua 35 menu ditampilkan')).toBeInTheDocument();
+        await waitFor(() => {
+            expect(screen.getByText('Semua 35 menu ditampilkan')).toBeInTheDocument();
+        });
+
+        expect(axiosMock.get).toHaveBeenCalledWith(
+            '/route/customer.menu.data',
+            expect.objectContaining({
+                params: expect.objectContaining({ page: 2 }),
+            }),
+        );
         expect(screen.getByRole('heading', { name: 'Menu 35' })).toBeInTheDocument();
+        expect(document.querySelectorAll('.menu-card')).toHaveLength(35);
+    });
+
+    it('polls a bounded snapshot for loaded menu IDs and merges availability', async () => {
+        const intervalCallbacks: Array<() => void> = [];
+        vi.spyOn(window, 'setInterval').mockImplementation((handler, timeout) => {
+            if (timeout === 60_000) intervalCallbacks.push(handler as () => void);
+            return 1 as unknown as number;
+        });
+
+        mockApi(
+            undefined,
+            () => [
+                menu({ id: 1, available_servings: 0, is_available: false, availability_status: 'sold_out' }),
+                menu({
+                    id: 2,
+                    name: 'Espresso',
+                    price: 12000,
+                    available_servings: 2,
+                    is_available: true,
+                    availability_status: 'remaining',
+                }),
+            ],
+        );
+
+        renderMenu();
+
+        await waitFor(() => {
+            expect(intervalCallbacks.length).toBeGreaterThan(0);
+        });
+        expect(axiosMock.get).not.toHaveBeenCalled();
+
+        intervalCallbacks[0]();
+
+        await waitFor(() => {
+            expect(within(cardFor('Kopi Susu')).getByRole('button', { name: 'Habis' })).toBeDisabled();
+        });
+
+        expect(within(cardFor('Espresso')).getByRole('button', { name: '+ Tambah' })).toBeInTheDocument();
+        expect(within(cardFor('Teh Melati')).getByRole('button', { name: 'Habis' })).toBeDisabled();
+        expect(axiosMock.get).toHaveBeenCalledWith(
+            '/route/customer.menu.snapshot',
+            expect.objectContaining({
+                params: { ids: '1,2,3' },
+            }),
+        );
     });
 
     it('re-measures overflowing chips and toggles the expanded state', async () => {
@@ -308,9 +684,8 @@ describe('CustomerMenu', () => {
     });
 
     it('renders without a scanned table using the stored table number', () => {
-        render(<CustomerMenu categories={categories} table={null} />);
+        renderMenu({ table: null });
 
         expect(screen.getByRole('heading', { name: /Budi/ })).toHaveTextContent('Meja 5');
     });
-
 });

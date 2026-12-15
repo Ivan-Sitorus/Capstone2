@@ -162,6 +162,9 @@ resources/js/
 - Navigasi pelanggan: bottom nav <768px, top nav ≥768px; satu sumber tab
   `resources/js/features/customer/components/customerNav.ts` (`f6f57a8a`).
   Badge jumlah di cart bar dihapus (`f33d2132`).
+- Katalog menu pelanggan memakai pagination/filter server-side
+  (`customer.menu.data`) dan snapshot ID 60 detik (`customer.menu.snapshot`);
+  tidak ada payload katalog penuh di Inertia.
 - Chart data mining adalah spec JSON yang dirender widget Filament, bukan file
   gambar dan bukan surface React terpisah.
 

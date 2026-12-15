@@ -355,6 +355,24 @@ class MenuStockServiceTest extends TestCase
         $this->assertSame(MenuStockService::AVAILABILITY_UNLIMITED, $decoratedMenu->availability_status);
     }
 
+    public function test_decorating_a_flat_menu_collection_adds_fresh_availability_without_mutating(): void
+    {
+        $menu = $this->makeMenu();
+        $ingredient = $this->makeIngredient();
+        $this->makeBatch($ingredient, 3);
+        $this->attachRecipe($menu, $ingredient, 1);
+
+        $original = Menu::query()->findOrFail($menu->id);
+        $decorated = $this->service->decorateMenusWithAvailability(collect([$original]));
+        $decoratedMenu = $decorated->firstOrFail();
+
+        $this->assertNotSame($original, $decoratedMenu);
+        $this->assertSame(3, $decoratedMenu->available_servings);
+        $this->assertTrue($decoratedMenu->is_available);
+        $this->assertSame(MenuStockService::AVAILABILITY_REMAINING, $decoratedMenu->availability_status);
+        $this->assertNull($original->getAttribute('available_servings'));
+    }
+
     private function makeReservation(
         Menu $menu,
         int $quantity,

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Customer;
 
-use App\Enums\MenuStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Customer\CustomerMenuDataRequest;
+use App\Http\Requests\Customer\CustomerMenuIndexRequest;
+use App\Http\Requests\Customer\CustomerMenuSnapshotRequest;
 use App\Models\CafeTable;
-use App\Models\Category;
-use App\Services\Stock\MenuStockService;
+use App\Services\Customer\CustomerMenuCatalog;
 use App\Support\CustomerSession;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -112,27 +114,48 @@ class CustomerMenuController extends Controller
             : redirect()->route('customer.menu');
     }
 
-    public function index(Request $request, MenuStockService $menuStock): Response
+    public function index(CustomerMenuIndexRequest $request, CustomerMenuCatalog $catalog): Response
     {
-        $categories = Cache::remember('customer_menu', 300, function () {
-            return Category::with([
-                'menus' => fn ($q) => $q
-                    ->select(['id', 'category_id', 'name', 'price', 'discounted_price', 'image', 'status'])
-                    ->where('status', MenuStatus::Active->value)
-                    ->orderBy('name'),
-            ])
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->get();
-        });
-
-        $categories = $menuStock->decorateCategoriesWithAvailability($categories);
-
         $table = $this->resolveTable($request->query('meja') ?? $request->query('table'));
 
+        $page = $catalog->paginateMenus(
+            $request->categoryId(),
+            $request->searchTerm(),
+            $request->pageNumber(),
+        );
+
         return Inertia::render('Customer/Menu/Index', [
-            'categories' => $categories,
+            'categories' => $catalog->categories(),
+            'menus' => $page['menus'],
+            'filters' => $page['filters'],
+            'pagination' => $page['pagination'],
             'table' => $this->tablePayload($table),
+        ]);
+    }
+
+    public function data(CustomerMenuDataRequest $request, CustomerMenuCatalog $catalog): JsonResponse
+    {
+        // Bila klien membawa token meja pada request data, ikuti kontrak
+        // resolve/bind yang sama dengan halaman menu.
+        $this->resolveTable($request->query('meja') ?? $request->query('table'));
+
+        $page = $catalog->paginateMenus(
+            $request->categoryId(),
+            $request->searchTerm(),
+            $request->pageNumber(),
+        );
+
+        return response()->json([
+            'menus' => $page['menus'],
+            'filters' => $page['filters'],
+            'pagination' => $page['pagination'],
+        ]);
+    }
+
+    public function snapshot(CustomerMenuSnapshotRequest $request, CustomerMenuCatalog $catalog): JsonResponse
+    {
+        return response()->json([
+            'menus' => $catalog->menusByIds($request->menuIds()),
         ]);
     }
 }

@@ -8,11 +8,19 @@
  * file ini adalah kontrak untuk konversi TSX pada lane P8-04/P8-05/P8-06.
  */
 
-import type { ActiveOrderFilters, CursorPaginatedResponse, PaginatedResponse } from './api';
+import type {
+    ActiveOrderFilters,
+    CursorPaginatedResponse,
+    CustomerMenuFilters,
+    CustomerMenuPagination,
+    PaginatedResponse,
+} from './api';
 import type {
     CafeTableSummary,
     Category,
     ISODateString,
+    Menu,
+    MenuCategorySummary,
     OrderStatus,
     PaymentMethod,
     QrisStatus,
@@ -195,7 +203,10 @@ export interface CustomerIdentityPageProps extends SharedProps {
 }
 
 export interface CustomerMenuPageProps extends SharedProps {
-    categories: Category[];
+    categories: MenuCategorySummary[];
+    menus: Menu[];
+    filters: CustomerMenuFilters;
+    pagination: CustomerMenuPagination;
     table: CafeTableSummary | null;
 }
 

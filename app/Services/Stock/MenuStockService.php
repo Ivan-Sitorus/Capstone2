@@ -196,6 +196,30 @@ final class MenuStockService
     }
 
     /**
+     * Tempel ketersediaan server segar ke daftar menu datar (satu halaman
+     * katalog atau snapshot ID).
+     *
+     * Model di-clone sebelum diberi atribut agar model pemanggil tidak
+     * termutasi. Reaper oportunistik dan query agregat ketersediaan berjalan
+     * satu kali untuk seluruh daftar, sama seperti jalur kategori.
+     *
+     * @param  Collection<int, Menu>  $menus
+     * @return Collection<int, Menu>
+     */
+    public function decorateMenusWithAvailability(Collection $menus): Collection
+    {
+        $this->runOpportunisticMaintenance();
+
+        $decorated = $menus->map(fn ($menu) => clone $menu)->values();
+
+        $availability = $this->availableServingsForMenus($decorated->pluck('id')->all());
+
+        $this->applyAvailability($decorated, $availability);
+
+        return $decorated;
+    }
+
+    /**
      * Tempel ketersediaan server segar ke katalog yang mungkin berasal dari cache.
      *
      * Model di-clone sebelum diberi atribut agar cache katalog tidak ikut
@@ -212,11 +236,7 @@ final class MenuStockService
      */
     public function decorateCategoriesWithAvailability(Collection $categories): Collection
     {
-        // Cashier grid and customer catalog are the request-path reads that
-        // must keep the reservation ledger current when no scheduler runs.
-        $this->expiredReservations->releaseOpportunistically();
-        $this->draftReaper->reapOpportunistically();
-        $this->submittedReaper->reapOpportunistically();
+        $this->runOpportunisticMaintenance();
 
         $decorated = $categories->map(function ($category) {
             $copy = clone $category;
@@ -230,21 +250,41 @@ final class MenuStockService
         );
 
         $decorated->each(function ($category) use ($availability): void {
-            foreach ($category->menus as $menu) {
-                $servings = array_key_exists($menu->id, $availability)
-                    ? $availability[$menu->id]
-                    : 0;
-
-                $menu->setAttribute('available_servings', $servings);
-                $menu->setAttribute('is_available', $servings === null || $servings > 0);
-                $menu->setAttribute('availability_status', match (true) {
-                    $servings === null => self::AVAILABILITY_UNLIMITED,
-                    $servings > 0 => self::AVAILABILITY_REMAINING,
-                    default => self::AVAILABILITY_SOLD_OUT,
-                });
-            }
+            $this->applyAvailability($category->menus, $availability);
         });
 
         return $decorated;
+    }
+
+    /**
+     * Cashier grid and customer catalog are the request-path reads that must
+     * keep the reservation ledger current when no scheduler runs.
+     */
+    private function runOpportunisticMaintenance(): void
+    {
+        $this->expiredReservations->releaseOpportunistically();
+        $this->draftReaper->reapOpportunistically();
+        $this->submittedReaper->reapOpportunistically();
+    }
+
+    /**
+     * @param  Collection<int, mixed>  $menus
+     * @param  array<int, int|null>  $availability
+     */
+    private function applyAvailability(Collection $menus, array $availability): void
+    {
+        foreach ($menus as $menu) {
+            $servings = array_key_exists($menu->id, $availability)
+                ? $availability[$menu->id]
+                : 0;
+
+            $menu->setAttribute('available_servings', $servings);
+            $menu->setAttribute('is_available', $servings === null || $servings > 0);
+            $menu->setAttribute('availability_status', match (true) {
+                $servings === null => self::AVAILABILITY_UNLIMITED,
+                $servings > 0 => self::AVAILABILITY_REMAINING,
+                default => self::AVAILABILITY_SOLD_OUT,
+            });
+        }
     }
 }

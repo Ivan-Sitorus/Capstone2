@@ -57,8 +57,8 @@ berarti klaim harus dibuktikan sebelum dipakai.
 |---|---|---|---|---|
 | [`architecture/admin-lite.md`](architecture/admin-lite.md) | Filament Engineer + Product | draft | 2026-12-08 | Kontrak fallback admin-lite; ambang 3 GB proposal menunggu sign-off |
 | [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-15 | 3 profil, 13 capability, gate route, draft order per profil, status/gap |
-| [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-15 | Layering Controller→FormRequest→Action→Service→Model, use case order request-free, draft, ownership, gap |
-| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-15 | React/Inertia/TS strict, CSS token, Vitest 239/27, Playwright 105/105, top nav ≥768px |
+| [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-15 | Layering Controller→FormRequest→Action→Service→Model, use case order request-free, draft, ownership, katalog menu pelanggan server-side, gap |
+| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-15 | React/Inertia/TS strict, CSS token, Vitest 255/29, Playwright 105/105, menu pelanggan pagination server-side + snapshot 60 detik, top nav ≥768px |
 | [`architecture/database.md`](architecture/database.md) | DB Engineer | current | 2026-12-15 | SQLite/Turso, PRAGMA, migrasi, single-writer, siklus status order/draft, gap |
 | [`architecture/security.md`](architecture/security.md) | Security + Tech Lead | current | 2026-12-15 | Trust boundary, auth/session, secret, Android risk, gap |
 | [`architecture/testing.md`](architecture/testing.md) | QA + Tech Lead | current | 2026-12-15 | Strategi test lintas lapisan, ownership, kondisi terukur, gap |
@@ -89,7 +89,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`about.md`](about.md) | Product | needs-review | 2026-12-07 (inventory) | Halaman tentang kafe |
 | [`agentation.md`](agentation.md) | Tooling | needs-review | 2026-12-07 (inventory) | Integrasi agentation |
 | [`cafe-profile.md`](cafe-profile.md) | Product | needs-review | 2026-12-07 (inventory) | Profil kafe |
-| [`customer-security.md`](customer-security.md) | Security | needs-review | 2026-12-15 | Keamanan pelanggan; alur order draft dan konfirmasi bayar |
+| [`customer-security.md`](customer-security.md) | Security | needs-review | 2026-12-15 | Keamanan pelanggan; alur order draft dan konfirmasi bayar; katalog menu terpaginasi dan snapshot ID |
 | [`discount.md`](discount.md) | Product | needs-review | 2026-12-07 (inventory) | Diskon |
 | [`password-reset-recovery.md`](password-reset-recovery.md) | Security | needs-review | 2026-12-15 | Reset/pemulihan akun; queue VPS vs notifyNow Vercel |
 | [`qris.md`](qris.md) | Product | needs-review | 2026-12-15 | QRIS manual; draft → pending saat memilih QRIS |

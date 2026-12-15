@@ -78,6 +78,24 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   (`0 < discounted_price < price`). Server mengabaikan nilai tidak valid.
 - Lihat `docs/discount.md`.
 
+## 7. Katalog menu pelanggan
+
+- Katalog pelanggan hanya mengirim kolom aman menu (`id`, `category_id`,
+  `name`, `price`, `discounted_price`, `image`, `status`) dan tiga field
+  ketersediaan; `cost_price`, resep/`menuIngredients`, dan data pemasok tidak
+  pernah ikut.
+- Cache `customer_menu` (300 detik) hanya menyimpan metadata kategori
+  `{id, name, menu_count}` tanpa nested menu; katalog penuh tidak di-cache.
+- `GET /pelanggan/menu` dan `GET /pelanggan/menu/data` memakai halaman 30
+  menu aktif; filter `category`/`search` berjalan di server (wildcard LIKE
+  di-escape). Query Inertia yang rusak disanitasi tanpa redirect loop;
+  endpoint JSON mengembalikan 422 untuk filter tidak valid.
+- `GET /pelanggan/menu/snapshot` menerima `ids` array atau daftar koma maksimal
+  200 ID per request (klien memecah daftar lebih panjang), menolak input tidak
+  valid dengan 422, dan hanya mengembalikan menu aktif yang diminta tanpa
+  query kategori. Binding meja tetap hanya terjadi pada halaman menu
+  (`meja`/`table`); endpoint data/snapshot tidak membawa payload meja.
+
 ## Risiko yang diterima sementara
 
 Impersonasi lewat riwayat nomor telepon belum diberi rate limit sesuai keputusan

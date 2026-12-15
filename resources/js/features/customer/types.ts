@@ -46,11 +46,6 @@ export type UseCartResult = Omit<CartStoreState, 'total' | 'count'> & {
     count: number;
 };
 
-/** Menu katalog pelanggan yang sudah ditempeli nama kategori untuk filter. */
-export interface MenuWithCategory extends Menu {
-    categoryName: string;
-}
-
 /**
  * Hasil normalisasi `getMenuAvailability()`.
  *

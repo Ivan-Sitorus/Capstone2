@@ -2,6 +2,8 @@
  * Panel keranjang pelanggan yang dipakai halaman mobile dan aside desktop.
  *
  * Isi: baris item, stepper kuantitas, ringkasan, CTA checkout, dan notice galat.
+ * Harga/stok item disegarkan dari snapshot menu berdasarkan ID keranjang saat
+ * mount, saat daftar ID berubah, dan tiap 60 detik selama item ada.
  * Logika checkout/kuantitas tidak diduplikasi di halaman.
  */
 import { useEffect, useState } from 'react';
@@ -14,23 +16,20 @@ import CartSummary from '@/features/customer/components/CartSummary';
 import useCart from '@/features/customer/hooks/useCart';
 import { readCustomerSession } from '@/features/customer/lib/customerSession';
 import { effectiveUnitPrice, hasQuantityBlockers, maxQuantityForItem } from '@/features/customer/lib/cartRules';
+import { fetchMenuSnapshot, MENU_POLL_INTERVAL_MS } from '@/features/customer/lib/menuSnapshot';
 import { rememberPendingOrder } from '@/features/customer/lib/pendingOrder';
 import { resolveCartError } from '@/features/customer/lib/validationErrors';
 import { Button, CardTitle } from '@/Components/ui/ds';
 import type { CartItem, CartPanelVariant } from '@/features/customer/types';
 import type { CustomerSession } from '@/features/customer/lib/customerSession';
-import type { Menu } from '@/types/models';
 import type { OrderStoreResponse } from '@/types/api';
 
 function menuHref(tableCode: string | null): string {
     return tableCode ? route('customer.menu', { meja: tableCode }) : route('customer.menu');
 }
 
-const NO_MENUS: Menu[] = [];
-
 export interface CustomerCartPanelProps {
     variant?: CartPanelVariant;
-    menus?: Menu[];
     maxItemQuantity: number;
     hasDiscountAccess?: boolean;
     className?: string;
@@ -38,7 +37,6 @@ export interface CustomerCartPanelProps {
 
 export default function CustomerCartPanel({
     variant = 'page',
-    menus = NO_MENUS,
     maxItemQuantity,
     hasDiscountAccess,
     className,
@@ -48,10 +46,45 @@ export default function CustomerCartPanel({
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
+    // Kunci hanya ID menu: perubahan qty tidak perlu memicu request baru.
+    const cartMenuIdsKey = Array.from(new Set(items.map((item) => item.menuId)))
+        .sort((left, right) => left - right)
+        .join(',');
+
     useEffect(() => {
-        if (menus.length === 0) return;
-        refreshItems(menus);
-    }, [menus, refreshItems]);
+        if (cartMenuIdsKey === '') return undefined;
+
+        const menuIds = cartMenuIdsKey.split(',').map(Number);
+        let active = true;
+        let controller: AbortController | null = null;
+
+        async function refreshFromSnapshot(): Promise<void> {
+            if (!active) return;
+
+            controller?.abort();
+            controller = typeof AbortController === 'undefined' ? null : new AbortController();
+
+            try {
+                const menus = await fetchMenuSnapshot(menuIds, controller?.signal ?? undefined);
+
+                if (active) refreshItems(menus);
+            } catch {
+                // Pertahankan snapshot terakhir saat jaringan gagal; interval
+                // berikutnya mencoba lagi.
+            }
+        }
+
+        void refreshFromSnapshot();
+        const timer = window.setInterval(() => {
+            void refreshFromSnapshot();
+        }, MENU_POLL_INTERVAL_MS);
+
+        return () => {
+            active = false;
+            controller?.abort();
+            window.clearInterval(timer);
+        };
+    }, [cartMenuIdsKey, refreshItems]);
 
     const discountAccess = hasDiscountAccess ?? customer?.hasDiscountAccess === true;
     const activeTableCode = customer?.tableCode ?? tableCode ?? null;

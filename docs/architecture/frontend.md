@@ -78,6 +78,17 @@ Aturan:
   setiap dibaca; data rusak/kosong tidak boleh membuat halaman crash.
 - Polling dipakai pada layar status/order tertentu; interval harus dibatasi
   dan dihentikan saat komponen unmount.
+- Menu pelanggan memakai kontrak server-side: props awal hanya halaman pertama
+  (30 menu) + metadata kategori `{id, name, menu_count}`; `customer.menu.data`
+  menangani filter kategori, pencarian ter-debounce 300ms, dan halaman
+  berikutnya (append deduped `id`) dengan abort/request-id guard. Tidak ada
+  fallback memuat seluruh katalog di klien.
+- Polling menu pelanggan 60 detik hanya memanggil `customer.menu.snapshot`
+  untuk ID menu yang sedang dimuat (dipecah per 200 ID); menu yang hilang atau
+  nonaktif ditandai tidak tersedia. `CustomerCartPanel` memiliki refresh
+  keranjang sendiri lewat snapshot berdasarkan ID item (mount, perubahan ID,
+  tiap 60 detik, abort saat unmount) sehingga polling Inertia katalog penuh
+  dihapus.
 - Route helper memakai Ziggy; URL memakai `public_id`, bukan primary key
   numerik.
 - Navigasi pelanggan responsif: bottom nav di <768px, top nav di ≥768px,
@@ -105,7 +116,7 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **239 test di 27 file** (diukur di `a19552f0`);
+- Suite Vitest saat ini: **255 test di 29 file** (diukur 2026-12-15);
   total lines **79.83%** dan design-system lines **100%** (coverage terakhir
   diukur di `b7bb07b9`). Angka ini evidence lokal di operator machine
   (gitignored), bukan job CI.
@@ -128,6 +139,9 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
   diverifikasi seluruhnya.
 - Tidak ada offline store browser; Android tetap memakai SQLite lokal, bukan
   frontend offline-first.
+- Lane Playwright menu pelanggan perlu menyesuaikan penantian debounce/search
+  dan respons `customer.menu.data` di `tests/playwright/customer-menu-ux.spec.ts`
+  setelah pagination server-side; baseline screenshot belum disegarkan.
 
 ## 7. Referensi
 

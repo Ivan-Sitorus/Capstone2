@@ -28,7 +28,7 @@ export type MenuStatus = 'active' | 'inactive';
 /** `App\Enums\OrderType`. */
 export type OrderType = 'qr' | 'cashier';
 
-/** Status ketersediaan dari `MenuStockService::decorateCategoriesWithAvailability()`. */
+/** Status ketersediaan dari dekorator `MenuStockService`. */
 export type MenuAvailabilityStatus = 'sold_out' | 'remaining' | 'unlimited';
 
 /** `App\Enums\Unit` untuk unit bahan. */
@@ -103,6 +103,13 @@ export interface Category {
     created_at?: ISODateString;
     updated_at?: ISODateString;
     deleted_at?: ISODateString | null;
+}
+
+/** Metadata chip kategori pelanggan: tanpa nested menu, hanya hitungan aktif. */
+export interface MenuCategorySummary {
+    id: number;
+    name: string;
+    menu_count: number;
 }
 
 /**

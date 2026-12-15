@@ -33,10 +33,13 @@ vi.mock('@/Layouts/CustomerLayout', async () => {
     };
 });
 
+const axiosMock = vi.hoisted(() => ({
+    get: vi.fn(),
+    post: vi.fn(),
+}));
+
 vi.mock('axios', () => ({
-    default: {
-        post: vi.fn().mockResolvedValue({ data: {} }),
-    },
+    default: axiosMock,
 }));
 
 const routeMock = vi.hoisted(() =>
@@ -91,6 +94,25 @@ beforeEach(() => {
     poll.stop.mockClear();
     vi.mocked(axios.post).mockReset();
     vi.mocked(axios.post).mockResolvedValue({ data: {} });
+    vi.mocked(axios.get).mockReset();
+    vi.mocked(axios.get).mockResolvedValue({
+        data: {
+            menus: [
+                {
+                    id: 1,
+                    category_id: 1,
+                    name: 'Espresso',
+                    price: 18000,
+                    discounted_price: null,
+                    image: null,
+                    status: 'active',
+                    available_servings: null,
+                    is_available: true,
+                    availability_status: 'unlimited',
+                },
+            ],
+        },
+    });
     routeMock.mockClear();
     vi.stubGlobal('route', routeMock);
     useCartStore.setState({ items: [], tableCode: null, hydrated: false });

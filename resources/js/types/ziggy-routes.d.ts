@@ -214,6 +214,8 @@ declare module 'ziggy-js' {
     "customer.entry": [],
     "customer.identity": [],
     "customer.menu": [],
+    "customer.menu.data": [],
+    "customer.menu.snapshot": [],
     "customer.identity.submit": [],
     "customer.cart": [],
     "customer.history": [],

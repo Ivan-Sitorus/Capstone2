@@ -1,11 +1,15 @@
 /**
- * Halaman menu pelanggan: pencarian, ketersediaan stok, dan keranjang.
+ * Halaman menu pelanggan: pencarian/filter server-side, halaman menu
+ * terbatas, ketersediaan stok segar, dan keranjang.
  *
- * Data: props Inertia + poll 60 detik (categories) + sessionStorage.
- * Side effects: update cart store, sessionStorage cleanup, Inertia navigation.
+ * Data: props Inertia (halaman pertama + metadata kategori) + endpoint
+ * `customer.menu.data` untuk filter/halaman berikutnya + snapshot 60 detik
+ * untuk ID menu yang sedang tampil + sessionStorage.
+ * Side effects: request data/snapshot, update cart store, Inertia navigation.
  */
-import { useState, useEffect, useMemo, useRef, useId } from 'react';
-import { router, Head, usePoll, usePage } from '@inertiajs/react';
+import { useState, useEffect, useMemo, useRef, useId, useCallback } from 'react';
+import { router, Head, usePage } from '@inertiajs/react';
+import axios from 'axios';
 import { ShoppingBag, Coffee, ChevronDown } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
@@ -14,6 +18,8 @@ import SearchBox from '@/Components/Common/SearchBox';
 import useCart from '@/features/customer/hooks/useCart';
 import { CUSTOMER_SESSION_KEY, parseCustomerSession } from '@/features/customer/lib/customerSession';
 import { normalizeMaxItemQuantity, maxQuantityForMenu, menuAvailability } from '@/features/customer/lib/cartRules';
+import { isRecord } from '@/features/customer/lib/guards';
+import { fetchMenuSnapshot, isRequestCanceled, MENU_POLL_INTERVAL_MS } from '@/features/customer/lib/menuSnapshot';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import {
     Button,
@@ -26,23 +32,110 @@ import {
     SectionLabel,
 } from '@/Components/ui/ds';
 import type { CustomerSession } from '@/features/customer/lib/customerSession';
-import type { CartItem, MenuWithCategory } from '@/features/customer/types';
+import type { CartItem } from '@/features/customer/types';
+import type {
+    CustomerMenuDataResponse,
+    CustomerMenuFilters,
+    CustomerMenuPagination,
+} from '@/types/api';
+import type { Menu } from '@/types/models';
 import type { CustomerMenuPageProps } from '@/types/pages';
 
-/*
- * The catalog ships as one payload, so the DOM is bounded client-side: cards
- * render in chunks of this size behind "Muat lebih banyak" (U01).
- */
-const CHUNK_SIZE = 30;
+const SEARCH_DEBOUNCE_MS = 300;
 
-interface ChunkState {
-    filterKey: string;
-    count: number;
+const DEFAULT_PER_PAGE = 30;
+
+type MenuLoadRequest = {
+    category: number | null;
+    search: string;
+    page: number;
+    append: boolean;
+};
+
+function menuFilterKey(category: number | null, search: string): string {
+    return `${category ?? 'all'}|${search}`;
+}
+
+function parseMenuDataResponse(data: unknown): CustomerMenuDataResponse {
+    if (!isRecord(data) || !Array.isArray(data.menus) || !isRecord(data.filters) || !isRecord(data.pagination)) {
+        throw new Error('Respons menu tidak valid.');
+    }
+
+    const rawFilters = data.filters;
+    const rawPagination = data.pagination;
+
+    const menus = data.menus.filter(
+        (item): item is Menu => isRecord(item) && typeof item.id === 'number' && typeof item.name === 'string',
+    );
+
+    const filters: CustomerMenuFilters = {
+        category: typeof rawFilters.category === 'number' ? rawFilters.category : null,
+        search: typeof rawFilters.search === 'string' ? rawFilters.search : '',
+    };
+
+    const pagination: CustomerMenuPagination = {
+        page: typeof rawPagination.page === 'number' ? rawPagination.page : 1,
+        per_page: typeof rawPagination.per_page === 'number' ? rawPagination.per_page : DEFAULT_PER_PAGE,
+        total: typeof rawPagination.total === 'number' ? rawPagination.total : 0,
+        has_more: rawPagination.has_more === true,
+    };
+
+    return { menus, filters, pagination };
+}
+
+const SNAPSHOT_MENU_FIELDS: Array<keyof Menu> = [
+    'category_id',
+    'name',
+    'price',
+    'discounted_price',
+    'image',
+    'status',
+    'available_servings',
+    'is_available',
+    'availability_status',
+];
+
+function menuSnapshotDiffers(before: Menu, after: Menu): boolean {
+    return SNAPSHOT_MENU_FIELDS.some((field) => before[field] !== after[field]);
+}
+
+function mergeSnapshotMenus(previous: Menu[], fresh: Menu[], requestedIds: Set<number>): Menu[] {
+    if (previous.length === 0) return previous;
+
+    const freshById = new Map(fresh.map((menu) => [menu.id, menu]));
+    let changed = false;
+
+    const next = previous.map((menu) => {
+        if (!requestedIds.has(menu.id)) return menu;
+
+        const updated = freshById.get(menu.id);
+
+        if (!updated) {
+            if (menu.is_available === false && menu.availability_status === 'sold_out') return menu;
+
+            changed = true;
+            return {
+                ...menu,
+                available_servings: 0,
+                is_available: false,
+                availability_status: 'sold_out' as const,
+            };
+        }
+
+        const merged = { ...menu, ...updated };
+
+        if (!menuSnapshotDiffers(menu, merged)) return menu;
+
+        changed = true;
+        return merged;
+    });
+
+    return changed ? next : previous;
 }
 
 /* ── Menu card ─────────────────────────────────────────────────── */
 interface MenuItemCardProps {
-    menu: MenuWithCategory;
+    menu: Menu;
     cartItem: CartItem | undefined;
     onAdd: () => void;
     onIncrement: () => void;
@@ -130,16 +223,41 @@ function MenuItemCard({
 }
 
 /* ── Halaman utama ─────────────────────────────────────────────── */
-export default function CustomerMenu({ categories, table }: CustomerMenuPageProps) {
-    const [activeCategory, setActiveCategory] = useState('all');
-    const [search, setSearch] = useState('');
+export default function CustomerMenu({
+    categories,
+    menus: initialMenus,
+    filters,
+    pagination: initialPagination,
+    table,
+}: CustomerMenuPageProps) {
+    const [activeCategory, setActiveCategory] = useState<number | null>(filters.category);
+    const [searchInput, setSearchInput] = useState(filters.search);
+    const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
+    const [menuList, setMenuList] = useState<Menu[]>(initialMenus);
+    const [pagination, setPagination] = useState<CustomerMenuPagination>(initialPagination);
+    const [loading, setLoading] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [loadError, setLoadError] = useState('');
+    const [failedRequest, setFailedRequest] = useState<MenuLoadRequest | null>(null);
     const [customer, setCustomer] = useState<CustomerSession | null>(null);
     const [ready, setReady] = useState(false);
     const { limits, cafe } = usePage().props;
     const maxItemQuantity = normalizeMaxItemQuantity(limits?.customer_max_item_quantity);
     const isMobile = useIsMobile();
 
-    usePoll(60_000, { only: ['categories'] }, { keepAlive: false });
+    const requestIdRef = useRef(0);
+    const controllerRef = useRef<AbortController | null>(null);
+    const loadedFilterKeyRef = useRef(menuFilterKey(filters.category, filters.search));
+    const menuListRef = useRef<Menu[]>(initialMenus);
+    const loadingRef = useRef(false);
+
+    useEffect(() => {
+        menuListRef.current = menuList;
+    }, [menuList]);
+
+    useEffect(() => {
+        loadingRef.current = loading || loadingMore;
+    }, [loading, loadingMore]);
 
     const { items, addItem, updateQty, setTable, clearCart, total, count } = useCart();
 
@@ -175,6 +293,143 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
         }
     }, [table?.short_code, setTable, clearCart]);
 
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setDebouncedSearch(searchInput.trim());
+        }, SEARCH_DEBOUNCE_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [searchInput]);
+
+    const fetchMenus = useCallback(async (request: MenuLoadRequest): Promise<void> => {
+        const requestId = requestIdRef.current + 1;
+        requestIdRef.current = requestId;
+        controllerRef.current?.abort();
+        const controller = typeof AbortController === 'undefined' ? null : new AbortController();
+        controllerRef.current = controller;
+
+        setLoadError('');
+        setFailedRequest(null);
+
+        if (request.append) {
+            setLoadingMore(true);
+        } else {
+            setLoading(true);
+            setLoadingMore(false);
+            setMenuList([]);
+            setPagination((previous) => ({ ...previous, page: 1, total: 0, has_more: false }));
+            loadedFilterKeyRef.current = menuFilterKey(request.category, request.search);
+        }
+
+        try {
+            const params: Record<string, string | number> = { page: request.page };
+            if (request.category !== null) params.category = request.category;
+            if (request.search !== '') params.search = request.search;
+
+            const response = await axios.get<unknown>(route('customer.menu.data'), {
+                params,
+                ...(controller ? { signal: controller.signal } : {}),
+            });
+
+            if (requestId !== requestIdRef.current) return;
+
+            const payload = parseMenuDataResponse(response.data);
+
+            if (request.append) {
+                setMenuList((previous) => {
+                    const seen = new Set(previous.map((menu) => menu.id));
+                    const merged = [...previous];
+                    payload.menus.forEach((menu) => {
+                        if (!seen.has(menu.id)) {
+                            seen.add(menu.id);
+                            merged.push(menu);
+                        }
+                    });
+                    return merged;
+                });
+            } else {
+                setMenuList(payload.menus);
+                loadedFilterKeyRef.current = menuFilterKey(payload.filters.category, payload.filters.search);
+            }
+
+            setPagination(payload.pagination);
+        } catch (error) {
+            if (requestId !== requestIdRef.current || isRequestCanceled(error)) return;
+
+            setLoadError('Gagal memuat menu. Periksa koneksi lalu coba lagi.');
+            setFailedRequest(request);
+        } finally {
+            if (requestId === requestIdRef.current) {
+                setLoading(false);
+                setLoadingMore(false);
+            }
+        }
+    }, []);
+
+    useEffect(() => {
+        const key = menuFilterKey(activeCategory, debouncedSearch);
+
+        if (key === loadedFilterKeyRef.current) return;
+
+        void fetchMenus({
+            category: activeCategory,
+            search: debouncedSearch,
+            page: 1,
+            append: false,
+        });
+    }, [activeCategory, debouncedSearch, fetchMenus]);
+
+    useEffect(
+        () => () => {
+            requestIdRef.current += 1;
+            controllerRef.current?.abort();
+        },
+        [],
+    );
+
+    // Poll snapshot ringan hanya untuk ID menu yang sedang dimuat di layar.
+    useEffect(() => {
+        if (!ready) return undefined;
+
+        let disposed = false;
+        let busy = false;
+        let controller: AbortController | null = null;
+
+        async function pollSnapshot(): Promise<void> {
+            if (disposed || busy || loadingRef.current) return;
+
+            const ids = menuListRef.current.map((menu) => menu.id);
+            if (ids.length === 0) return;
+
+            const requestedIds = new Set(ids);
+            busy = true;
+            controller = typeof AbortController === 'undefined' ? null : new AbortController();
+
+            try {
+                const fresh = await fetchMenuSnapshot(ids, controller?.signal ?? undefined);
+
+                if (disposed) return;
+
+                setMenuList((previous) => mergeSnapshotMenus(previous, fresh, requestedIds));
+            } catch (snapshotError) {
+                if (isRequestCanceled(snapshotError)) return;
+                // Gagal jaringan: pertahankan daftar dan coba lagi pada interval berikutnya.
+            } finally {
+                busy = false;
+            }
+        }
+
+        const timer = window.setInterval(() => {
+            void pollSnapshot();
+        }, MENU_POLL_INTERVAL_MS);
+
+        return () => {
+            disposed = true;
+            controller?.abort();
+            window.clearInterval(timer);
+        };
+    }, [ready]);
+
     const cartMap = useMemo(() => {
         const map = new Map<number, CartItem>();
         items.forEach((item) => {
@@ -183,27 +438,10 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
         return map;
     }, [items]);
 
-    const allMenus = useMemo<MenuWithCategory[]>(
-        () =>
-            categories.flatMap((category) => category.menus.map((menu) => ({ ...menu, categoryName: category.name }))),
-        [categories],
-    );
-
-    const filtered = useMemo<MenuWithCategory[]>(() => {
-        let list =
-            activeCategory === 'all' ? allMenus : allMenus.filter((menu) => menu.categoryName === activeCategory);
-        if (search.trim()) {
-            const query = search.toLowerCase();
-            list = list.filter((menu) => menu.name.toLowerCase().includes(query));
-        }
-        return list;
-    }, [allMenus, activeCategory, search]);
-
-    const filterKey = `${activeCategory}|${search}`;
-    const [chunk, setChunk] = useState<ChunkState>({ filterKey, count: CHUNK_SIZE });
-    const visibleCount = chunk.filterKey === filterKey ? chunk.count : CHUNK_SIZE;
-    const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
-    const hasMore = visible.length < filtered.length;
+    const categoryOptions: Array<{ id: number | null; name: string }> = [
+        { id: null, name: 'Semua' },
+        ...categories.map((category) => ({ id: category.id, name: category.name })),
+    ];
 
     const chipsRef = useRef<HTMLDivElement>(null);
     const chipsId = useId();
@@ -242,11 +480,11 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
             window.removeEventListener('resize', measure);
             observer?.disconnect();
         };
-    }, [ready, categories, activeCategory, search]);
+    }, [ready, categories, activeCategory, searchInput]);
 
     if (!ready) return null;
 
-    function renderCard(menu: MenuWithCategory, index: number) {
+    function renderCard(menu: Menu, index: number) {
         return (
             <MenuItemCard
                 key={menu.id}
@@ -290,8 +528,8 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
 
                     <SearchBox
                         variant="brand"
-                        value={search}
-                        onChange={setSearch}
+                        value={searchInput}
+                        onChange={setSearchInput}
                         placeholder="Cari menu favoritmu..."
                         label="Cari menu"
                     />
@@ -299,16 +537,20 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
 
                 <div className="chips-wrap" data-expanded={chipsExpanded}>
                     <div ref={chipsRef} id={chipsId} className="chips" role="group" aria-label="Kategori menu">
-                        {[{ id: 'all', name: 'Semua' }, ...categories].map((category) => {
-                            const categoryName = category.id === 'all' ? 'all' : category.name;
-                            const active = activeCategory === categoryName;
+                        {categoryOptions.map((category) => {
+                            const active = activeCategory === category.id;
                             return (
                                 <button
-                                    key={category.id}
+                                    key={category.id ?? 'all'}
                                     type="button"
                                     className="chip"
                                     aria-pressed={active}
-                                    onClick={() => setActiveCategory(categoryName)}
+                                    disabled={loading}
+                                    onClick={() => {
+                                        if (!loading && category.id !== activeCategory) {
+                                            setActiveCategory(category.id);
+                                        }
+                                    }}
                                 >
                                     {category.name}
                                 </button>
@@ -330,37 +572,70 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
                     )}
                 </div>
 
-                {filtered.length > 0 && (
+                {pagination.total > 0 && !loading && (
                     <div className="menu-page__group-head">
                         <SectionLabel as="h2" className="menu-group__label">
-                            {filtered.length} Menu
+                            {pagination.total} Menu
                         </SectionLabel>
                     </div>
                 )}
 
                 <div className="menu-page__layout">
                     <div className="menu-page__main">
-                        {filtered.length === 0 ? (
+                        {loadError !== '' && (
+                            <div className="notice" data-tone="danger" role="alert">
+                                <p>{loadError}</p>
+                                {failedRequest && (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => {
+                                            if (failedRequest) void fetchMenus(failedRequest);
+                                        }}
+                                    >
+                                        Coba lagi
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+
+                        {loading ? (
+                            <p className="menu-page__more-count" role="status">
+                                Memuat menu...
+                            </p>
+                        ) : menuList.length > 0 ? (
+                            <div className="menu-grid" aria-busy={loadingMore || undefined}>
+                                {menuList.map(renderCard)}
+                            </div>
+                        ) : loadError === '' ? (
                             <EmptyState
                                 icon={<Coffee size={28} strokeWidth={1.5} />}
                                 title="Tidak ada menu ditemukan"
                                 description="Coba kata kunci atau kategori lain."
                             />
-                        ) : (
-                            <div className="menu-grid">{visible.map(renderCard)}</div>
-                        )}
+                        ) : null}
 
-                        {filtered.length > CHUNK_SIZE && (
+                        {pagination.total > pagination.per_page && !loading && (
                             <div className="menu-page__more">
                                 <p className="menu-page__more-count" aria-live="polite">
-                                    {hasMore
-                                        ? `Menampilkan ${visible.length} dari ${filtered.length} menu`
-                                        : `Semua ${filtered.length} menu ditampilkan`}
+                                    {pagination.has_more
+                                        ? `Menampilkan ${menuList.length} dari ${pagination.total} menu`
+                                        : `Semua ${pagination.total} menu ditampilkan`}
                                 </p>
-                                {hasMore && (
+                                {pagination.has_more && (
                                     <Button
                                         variant="secondary"
-                                        onClick={() => setChunk({ filterKey, count: visibleCount + CHUNK_SIZE })}
+                                        disabled={loadingMore || loading}
+                                        onClick={() => {
+                                            if (loadingMore || loading) return;
+
+                                            void fetchMenus({
+                                                category: activeCategory,
+                                                search: debouncedSearch,
+                                                page: pagination.page + 1,
+                                                append: true,
+                                            });
+                                        }}
                                     >
                                         Muat lebih banyak
                                     </Button>
@@ -374,7 +649,6 @@ export default function CustomerMenu({ categories, table }: CustomerMenuPageProp
                         <Card className="cart-aside__inner" padding="none">
                             <CustomerCartPanel
                                 variant="aside"
-                                menus={allMenus}
                                 maxItemQuantity={maxItemQuantity}
                                 hasDiscountAccess={!!customer?.hasDiscountAccess}
                             />

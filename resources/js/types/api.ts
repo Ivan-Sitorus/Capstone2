@@ -6,7 +6,7 @@
  * tipe di file ini. Tipe di sini sengaja tidak memakai `any`.
  */
 
-import type { ISODateString, OrderStatus, PaymentMethod } from './models';
+import type { ISODateString, Menu, OrderStatus, PaymentMethod } from './models';
 
 /** Nilai error validasi Laravel: string tunggal atau daftar pesan. */
 export type ValidationErrorValue = string | string[];
@@ -160,4 +160,30 @@ export interface OrderStatusPayload {
     total_amount: number;
     payment_method: PaymentMethod | null;
     created_at: ISODateString;
+}
+
+/** Filter aktif endpoint data menu pelanggan. */
+export interface CustomerMenuFilters {
+    category: number | null;
+    search: string;
+}
+
+/** Batas halaman hasil `CustomerMenuCatalog::paginateMenus()`. */
+export interface CustomerMenuPagination {
+    page: number;
+    per_page: number;
+    total: number;
+    has_more: boolean;
+}
+
+/** Response `GET /pelanggan/menu/data` (`customer.menu.data`). */
+export interface CustomerMenuDataResponse {
+    menus: Menu[];
+    filters: CustomerMenuFilters;
+    pagination: CustomerMenuPagination;
+}
+
+/** Response `GET /pelanggan/menu/snapshot` (`customer.menu.snapshot`). */
+export interface CustomerMenuSnapshotResponse {
+    menus: Menu[];
 }

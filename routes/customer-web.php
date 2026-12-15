@@ -25,6 +25,8 @@ Route::prefix('pelanggan')
         // Tautan QR lama tetap dipertahankan sebagai 302 ke URL kanonik di atas.
         Route::get('/identitas', [CustomerMenuController::class, 'redirectLegacyIdentity'])->name('customer.identity');
         Route::get('/menu', [CustomerMenuController::class, 'index'])->name('customer.menu');
+        Route::get('/menu/data', [CustomerMenuController::class, 'data'])->name('customer.menu.data');
+        Route::get('/menu/snapshot', [CustomerMenuController::class, 'snapshot'])->name('customer.menu.snapshot');
         Route::post('/identitas', [CustomerMenuController::class, 'submitIdentity'])->name('customer.identity.submit');
         Route::get('/keranjang', fn () => Inertia::render('Customer/Cart/Index', []))->name('customer.cart');
         Route::get('/riwayat', [CustomerOrderController::class, 'history'])->name('customer.history');

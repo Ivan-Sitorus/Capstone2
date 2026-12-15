@@ -61,7 +61,7 @@ Pengecualian yang masih ada:
 | Area | Lokasi | Isi |
 |---|---|---|
 | HTTP | `app/Http/Controllers` | 17 controller; mayoritas tipis, beberapa masih memanggil Service langsung |
-| Validasi | `app/Http/Requests` | 1 FormRequest (`StoreOrderRequest`); sisanya validasi inline |
+| Validasi | `app/Http/Requests` | 4 FormRequest (`StoreOrderRequest` + 3 request katalog pelanggan); sisanya validasi inline |
 | Use case | `app/Actions` | 5 action HTTP order/QRIS + 3 action piutang dan helper ledger |
 | Domain | `app/Services` | service order (termasuk `app/Services/Orders`), stok, piutang, auth, export, mining |
 | Entity | `app/Models` | 20 model; `Order` menyimpan invariant pembayaran |
@@ -85,6 +85,31 @@ Refactor A2 yang sudah mendarat:
   ledger.
 - Payload mining dipecah ke parser/validator/cache/chart accessor dan service
   dataset/client/recorder.
+
+### Katalog menu pelanggan
+
+- `CustomerMenuController` (`index`, `data`, `snapshot`) mendelegasikan baca
+  katalog ke read service `app/Services/Customer/CustomerMenuCatalog.php`;
+  request divalidasi `CustomerMenuIndexRequest`, `CustomerMenuDataRequest`,
+  dan `CustomerMenuSnapshotRequest`.
+- Cache `customer_menu` (300 detik) hanya menyimpan metadata kategori ringan
+  `{id, name, menu_count}` lewat `withCount` menu aktif. Katalog menu penuh
+  tidak pernah di-cache atau dikirim ke Inertia; invalidasi tetap lewat
+  `MenuObserver` dan `CreateMenu`.
+- `GET /pelanggan/menu` dan `GET /pelanggan/menu/data` mengembalikan satu
+  halaman 30 menu aktif dengan query hitung + query halaman LIMIT/OFFSET,
+  filter `category`/`search` server-side (wildcard LIKE `%`, `_`, `\`
+  di-escape), urutan deterministik `name, id`. Hanya menu halaman itu yang
+  didekorasi ketersediaannya (satu query agregat + reaper oportunistik) dan
+  hanya kolom aman yang keluar.
+- `GET /pelanggan/menu/snapshot` menerima `ids` array/daftar koma maksimal 200
+  ID unik per request, hanya mengembalikan menu aktif yang diminta beserta
+  ketersediaan segar, tanpa query kategori. Klien memecah daftar lebih panjang
+  menjadi beberapa request.
+- Query Inertia yang rusak disanitasi ke fallback aman (bukan redirect
+  validasi); endpoint JSON mengembalikan 422 untuk filter/snapshot tidak valid.
+  `MenuStockService::decorateMenusWithAvailability()` berbagi jalur reaper dan
+  query agregat yang sama dengan `decorateCategoriesWithAvailability()`.
 
 ## 4. Contoh use case
 
@@ -130,9 +155,10 @@ Alur order pelanggan dan draft:
 Gap berikut adalah kondisi per 2026-12-15, bukan janji bahwa semuanya sudah
 diperbaiki:
 
-- **FormRequest belum menyeluruh.** Hanya satu FormRequest; 15 controller
-  masih memakai `$request->validate()` inline. Validasi tetap berjalan, tetapi
-  aturan tidak terpusat dan sulit dipakai ulang.
+- **FormRequest belum menyeluruh.** FormRequest baru empat (`StoreOrderRequest`
+  dan tiga request katalog pelanggan); sebagian besar controller lain masih
+  memakai `$request->validate()` inline. Validasi tetap berjalan, tetapi aturan
+  tidak terpusat dan sulit dipakai ulang.
 - **Action order sudah tipis, sisanya belum seragam.** Action order/QRIS hanya
   adapter HTTP tipis di atas `app/Services/Orders`; `UploadQrisProofAction`
   masih menerima `Request`/`UploadedFile` dan menulis storage, sehingga belum
