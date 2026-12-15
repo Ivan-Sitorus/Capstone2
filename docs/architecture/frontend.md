@@ -61,6 +61,16 @@ Aturan:
   dan tipografi di `primitives.css`/`typography.css`.
 - Fitur: `resources/css/features/cashier` dan
   `resources/css/features/customer`.
+- Login kasir memakai tema kasir: `resources/js/Pages/Auth/Login.tsx`
+  mengimpor `resources/css/cashier.css`, dan aturan login di
+  `resources/css/features/cashier/login.css` di-scope ke
+  `.app-shell[data-interface='cashier']` (latar `--c-bg`, kartu `--c-surface`,
+  tombol `--c-blue`). `LoginPage` bersama hanya merender backdrop botani untuk
+  antarmuka non-kasir.
+- Top nav pelanggan ≥768px: item nonaktif `.top-nav__link` tampil sebagai tombol
+  sejak kondisi diam (`--surface-glass`, border `--border-subtle`,
+  `--radius-lg`, `--shadow-sm`); item aktif memakai `--surface-inverse` /
+  `--text-inverse`.
 - Komponen React memakai kelas `.ds-*` dan primitives. Inline style hanya
   untuk nilai dinamis (posisi/lebar viewport), bukan struktur statis.
 - Tailwind hanya untuk theme Filament di
@@ -94,6 +104,7 @@ Aturan:
 - Navigasi pelanggan responsif: bottom nav di <768px, top nav di ≥768px,
   dengan satu sumber tab di
   `resources/js/features/customer/components/customerNav.ts` (`f6f57a8a`).
+  Item top nav nonaktif berbentuk tombol (surface + border) sejak kondisi diam.
   Badge jumlah pada cart bar sudah dihapus (`f33d2132`); toast desktop
   dinaikkan agar tidak menutupi bottom nav.
 
@@ -116,7 +127,7 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **255 test di 29 file** (diukur 2026-12-15);
+- Suite Vitest saat ini: **257 test di 29 file** (diukur 2026-12-15);
   total lines **79.83%** dan design-system lines **100%** (coverage terakhir
   diukur di `b7bb07b9`). Angka ini evidence lokal di operator machine
   (gitignored), bukan job CI.

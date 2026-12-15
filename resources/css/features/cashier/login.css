@@ -1,0 +1,136 @@
+/* MinePOS cashier — login surface. Scoped to the shared app shell so the
+   customer shell keeps its botanical backdrop and warm theme untouched. */
+
+.app-shell[data-interface='cashier'] {
+    background: var(--c-bg);
+    color: var(--c-text);
+    font-family: var(--font-sans);
+}
+
+.app-shell[data-interface='cashier'] .identity-page[data-variant='bare'] {
+    padding: var(--space-6) var(--space-5);
+}
+
+.app-shell[data-interface='cashier'] .identity-bare-card {
+    width: 100%;
+    max-width: 400px;
+}
+
+.app-shell[data-interface='cashier'] .identity-card {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: var(--space-6);
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-card);
+    background: var(--c-surface);
+    box-shadow: var(--c-shadow-card);
+    color: var(--c-text);
+    text-align: left;
+}
+
+.app-shell[data-interface='cashier'] .identity-intro {
+    align-items: center;
+    text-align: center;
+}
+
+.app-shell[data-interface='cashier'] .receipt__logo {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto var(--space-2);
+    border: 1px solid var(--c-blue-100);
+    border-radius: var(--radius-xl);
+    background: var(--c-blue-50);
+    color: var(--c-blue);
+}
+
+.app-shell[data-interface='cashier'] .identity-bare__title {
+    color: var(--c-text-strong);
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-tight);
+}
+
+.app-shell[data-interface='cashier'] .identity-bare__desc {
+    color: var(--c-text-muted);
+    font-size: var(--text-md);
+    font-weight: var(--weight-regular);
+}
+
+.app-shell[data-interface='cashier'] .ds-label {
+    color: var(--c-text-strong);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+}
+
+.app-shell[data-interface='cashier'] .ds-input {
+    min-height: var(--c-tap);
+    border: 1px solid var(--c-border-cool);
+    border-radius: var(--radius-lg);
+    background: var(--c-surface);
+    color: var(--c-text-strong);
+}
+
+.app-shell[data-interface='cashier'] .ds-input::placeholder {
+    color: var(--c-text-subtle);
+}
+
+.app-shell[data-interface='cashier'] .ds-input:focus-visible {
+    outline: none;
+    border-color: var(--c-blue);
+    box-shadow: var(--c-focus-ring);
+}
+
+.app-shell[data-interface='cashier'] .ds-input[aria-invalid='true'] {
+    border-color: var(--c-danger-soft);
+    background: var(--c-danger-50);
+}
+
+.app-shell[data-interface='cashier'] .ds-input[aria-invalid='true']:focus-visible {
+    border-color: var(--c-danger);
+}
+
+.app-shell[data-interface='cashier'] .ds-error {
+    color: var(--c-danger);
+}
+
+.app-shell[data-interface='cashier'] .ds-icon-btn {
+    color: var(--c-text-muted);
+}
+
+.app-shell[data-interface='cashier'] .ds-icon-btn[data-variant='ghost']:hover {
+    background: var(--c-surface-sunken);
+    color: var(--c-text-strong);
+}
+
+.app-shell[data-interface='cashier'] .ds-btn:focus-visible,
+.app-shell[data-interface='cashier'] .ds-icon-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--c-focus-ring);
+}
+
+.app-shell[data-interface='cashier'] .ds-btn {
+    --btn-bg: var(--c-blue);
+    --btn-bg-hover: var(--c-blue-hover);
+    --btn-fg: var(--c-surface);
+
+    border-radius: var(--radius-lg);
+    box-shadow: var(--c-shadow-control);
+}
+
+.app-shell[data-interface='cashier'] .ds-btn:disabled,
+.app-shell[data-interface='cashier'] .ds-btn[aria-disabled='true'] {
+    background: var(--c-border-strong);
+    color: var(--c-surface);
+    box-shadow: none;
+}
+
+@media (width >= 768px) {
+    .app-shell[data-interface='cashier'] .identity-page[data-variant='bare'] {
+        padding: var(--space-10) var(--space-7);
+    }
+
+    .app-shell[data-interface='cashier'] .identity-card {
+        padding: var(--space-8);
+    }
+}

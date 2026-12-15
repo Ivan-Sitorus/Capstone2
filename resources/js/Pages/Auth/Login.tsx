@@ -1,5 +1,6 @@
 import LoginPage from '@/Components/Shared/LoginPage';
 import { ShoppingBag } from 'lucide-react';
+import '../../../css/cashier.css';
 
 export default function Login() {
     return (

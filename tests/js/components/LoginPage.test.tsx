@@ -14,11 +14,11 @@ vi.mock('@inertiajs/react', () => ({
     useForm: () => formState,
 }));
 
-import LoginPage from '@/Components/Shared/LoginPage';
+import LoginPage, { type LoginPageProps } from '@/Components/Shared/LoginPage';
 
 const Icon: ComponentType<{ className?: string; size?: number | string }> = () => <svg data-testid="login-icon" />;
 
-function renderLoginPage() {
+function renderLoginPage(overrides: Partial<LoginPageProps> = {}) {
     return render(
         <LoginPage
             action="/kasir/login"
@@ -26,6 +26,7 @@ function renderLoginPage() {
             title="MinePOS"
             subtitle="Masuk ke sistem Point of Sale"
             dataInterface="cashier"
+            {...overrides}
         />,
     );
 }
@@ -45,11 +46,25 @@ describe('LoginPage', () => {
         expect(screen.getByLabelText('Email')).toBeInTheDocument();
         expect(screen.getByLabelText('Kata Sandi')).toBeInTheDocument();
         expect(container.querySelector('[data-interface="cashier"]')).toBeInTheDocument();
+        expect(container.querySelector('.app-shell__backdrop')).not.toBeInTheDocument();
         expect(screen.getByTestId('login-icon')).toBeInTheDocument();
 
         fireEvent.submit(container.querySelector('form') as HTMLFormElement);
 
         expect(formState.post).toHaveBeenCalledWith('/kasir/login');
+    });
+
+    it('renders the customer backdrop for non-cashier interfaces', () => {
+        const { container, unmount } = renderLoginPage({ dataInterface: 'customer' });
+
+        expect(container.querySelector('.app-shell__backdrop')).toBeInTheDocument();
+
+        unmount();
+
+        const { container: withoutInterface } = renderLoginPage({ dataInterface: undefined });
+
+        expect(withoutInterface.querySelector('.app-shell__backdrop')).toBeInTheDocument();
+        expect(withoutInterface.querySelector('[data-interface]')).not.toBeInTheDocument();
     });
 
     it('forwards field edits through setData', () => {

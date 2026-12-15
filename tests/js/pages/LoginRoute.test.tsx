@@ -41,6 +41,7 @@ describe('Login route wrapper', () => {
         expect(screen.getByRole('heading', { name: 'MinePOS' })).toBeInTheDocument();
         expect(screen.getByText('Masuk ke sistem Point of Sale')).toBeInTheDocument();
         expect(container.querySelector('[data-interface="cashier"]')).toBeInTheDocument();
+        expect(container.querySelector('.app-shell__backdrop')).not.toBeInTheDocument();
 
         fireEvent.submit(container.querySelector('form') as HTMLFormElement);
 

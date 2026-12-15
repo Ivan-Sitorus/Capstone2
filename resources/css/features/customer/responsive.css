@@ -165,7 +165,8 @@
     }
 
     .ds-filter-chips__item,
-    .history-card__detail {
+    .history-card__detail,
+    .top-nav__link {
         min-height: 44px;
     }
 }

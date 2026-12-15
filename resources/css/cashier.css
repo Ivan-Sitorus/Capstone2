@@ -9,6 +9,7 @@
 @layer tokens, base, primitives, layout, components, utilities, cashier;
 
 @import './features/cashier/foundation.css' layer(cashier);
+@import './features/cashier/login.css' layer(cashier);
 @import './features/cashier/controls.css' layer(cashier);
 @import './features/cashier/chrome.css' layer(cashier);
 @import './features/cashier/orders.css' layer(cashier);

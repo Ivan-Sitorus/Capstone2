@@ -4,10 +4,10 @@ Dokumen ini menjelaskan design system pure CSS untuk permukaan kasir (React + In
 Pasangannya adalah `docs/design-system.md` (pelanggan). Keduanya memakai file token
 yang sama, tetapi kelas, palet aksen, dan layout-nya berbeda.
 
-Ringkas: halaman kasir **tidak memakai Tailwind**. Semua gaya berasal dari
-`resources/css/cashier.css` dan `resources/css/cashier-mobile.css`, plus token global
-di `resources/css/system/tokens.css`. Panel admin (Filament) tetap memakai Tailwind
-dan tidak mengikuti aturan di sini.
+Ringkas: halaman kasir dan login kasir **tidak memakai Tailwind**. Semua gaya berasal dari
+`resources/css/cashier.css` (entry yang mengimpor modul `resources/css/features/cashier/*.css`),
+plus token global di `resources/css/system/tokens.css`. Panel admin (Filament) tetap memakai
+Tailwind dan tidak mengikuti aturan di sini.
 
 ## 1. Peta file
 
@@ -20,8 +20,10 @@ dan tidak mengikuti aturan di sini.
 | `resources/js/Components/Cashier/**` | 6 komponen: CartItem, LiveClock, MenuGridItem, OrderCard, StatBar, WhatsAppShareModal |
 | `resources/css/system/tokens.css` | Token global: spacing, radius, shadow, tipografi, z-index, motion |
 
-CSS kasir **tidak** diimpor dari `resources/js/app.jsx`. Import hanya terjadi di
-`CashierLayout.jsx`, jadi bundel pelanggan tidak membawa gaya kasir dan sebaliknya.
+CSS kasir **tidak** diimpor dari `resources/css/index.css`. `resources/js/Layouts/CashierLayout.tsx`
+dan `resources/js/Pages/Auth/Login.tsx` mengimpor `resources/css/cashier.css`; aturan login
+di-scope ke `.app-shell[data-interface='cashier']` di `resources/css/features/cashier/login.css`
+sehingga tema pelanggan tidak berubah.
 
 ## 2. Prinsip
 
@@ -123,16 +125,18 @@ Struktur di `CashierLayout.jsx`:
 ## 6. Primitives yang dipakai ulang
 
 Kasir hampir seluruhnya memakai kelas CSS sendiri, bukan komponen React bersama.
-Satu-satunya primitive design system yang diimpor adalah:
+Di halaman kasir, satu-satunya primitive design system yang diimpor adalah:
 
 | Primitive | Dipakai di | Catatan |
 |---|---|---|
 | `Modal` (`resources/js/Components/ui/ds/Modal.jsx`) | `Components/Cashier/WhatsAppShareModal.jsx` | presentasi dialog, Escape dan scrim menutup, fokus awal |
 
-Komponen shadcn lama (`resources/js/Components/ui/button.jsx`, `card.jsx`,
-`badge.jsx`, `input.jsx`, `table.jsx`) **tidak lagi diimpor** oleh halaman kasir.
-Satu pemakai tersisa di luar lingkup kasir: `resources/js/Components/Shared/LoginPage.jsx`
-memakai `Card` dari `Components/ui/card`. Login masih Tailwind.
+Komponen shadcn lama (`button.jsx`, `card.jsx`, `badge.jsx`, `input.jsx`, `table.jsx`)
+**sudah dihapus** dari repo. `resources/js/Components/Shared/LoginPage.tsx` memakai primitive
+`resources/js/Components/ui/ds` (`Card`, `Input`, `Button`, `PageTitle`, `Subtitle`) dan
+`PasswordField`, jadi login kasir pure CSS dan tidak memakai Tailwind. Tema login kasir
+berada di `resources/css/features/cashier/login.css` dengan scope
+`.app-shell[data-interface='cashier']` dan tanpa backdrop botani pelanggan.
 
 Aturan: kalau butuh tombol, kartu, input, atau badge di halaman kasir, pakai kelas
 `cashier-*` yang sudah ada. Jangan mengimpor komponen shadcn ke halaman kasir, dan
@@ -175,7 +179,7 @@ kasir (8 halaman, 6 komponen, 1 layout):
 | `resources/js/Components/Cashier/**` | **Pure CSS**, 0 kemunculan kelas Tailwind |
 | `resources/js/Layouts/CashierLayout.jsx` | **Pure CSS**, 0 kemunculan kelas Tailwind |
 | `resources/js/Components/ui/ds/**` | Pure CSS, dipakai pelanggan dan satu modal kasir |
-| `resources/js/Components/ui/*.jsx` (shadcn lama) | masih Tailwind, hanya dipakai `LoginPage` |
+| `resources/js/Pages/Auth/Login.tsx`, `resources/js/Components/Shared/LoginPage.tsx` | **Pure CSS** (tema kasir scoped), 0 kemunculan kelas Tailwind |
 | `app/Filament`, `resources/css/filament/**` | tetap Tailwind, di luar lingkup |
 
 Semua nilai kelas yang ditemukan berbentuk BEM proyek (`cashier-*`, `pos__*`,
@@ -191,9 +195,9 @@ punya selector untuk varian itu. Tombol tersebut tampil dengan gaya default
 dicatat di sini dulu. Varian yang benar-benar punya selector hanya `secondary`,
 `ghost`, `danger`, dan `success`, sisanya default.
 
-`resources/css/app.css` masih memuat `@import "tailwindcss"` karena Filament dan
-halaman login belum dimigrasi. Dependency `tailwindcss` dan `tailwind-merge`
-sengaja dipertahankan sampai dua area itu selesai.
+`resources/css/filament/admin/theme.css` adalah satu-satunya entry aktif yang masih memakai
+Tailwind (panel Filament). Halaman login sudah pure CSS sejak migrasi ke primitive `ds`.
+Dependency `tailwindcss` dan `tailwind-merge` dipertahankan hanya untuk kebutuhan panel admin.
 
 ## 9. Checklist kontribusi
 

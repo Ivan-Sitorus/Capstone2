@@ -24,7 +24,7 @@ export default function LoginPage({ action, icon: Icon, title, subtitle, dataInt
 
     return (
         <div data-interface={dataInterface} className="app-shell">
-            <div className="app-shell__backdrop" aria-hidden="true" />
+            {dataInterface !== 'cashier' && <div className="app-shell__backdrop" aria-hidden="true" />}
 
             <div className="app-shell__inner" data-nav="false">
                 <div className="app-shell__content">
