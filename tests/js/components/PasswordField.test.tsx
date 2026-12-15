@@ -29,6 +29,20 @@ describe('PasswordField', () => {
         expect(screen.getByRole('button', { name: 'Show password' })).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it('exposes semantic layout classes for the wrapper, input and toggle', () => {
+        const { container } = render(<PasswordField id="password" value="" onChange={vi.fn()} />);
+
+        const wrapper = container.querySelector('.password-field');
+        const input = screen.getByLabelText('Kata Sandi');
+        const toggle = screen.getByRole('button', { name: 'Show password' });
+
+        expect(wrapper).not.toBeNull();
+        expect(wrapper).toContainElement(input);
+        expect(wrapper).toContainElement(toggle);
+        expect(input).toHaveClass('password-field__input');
+        expect(toggle).toHaveClass('password-field__toggle');
+    });
+
     it('forwards value changes to the caller', () => {
         const onChange = vi.fn();
         render(<PasswordField id="password" value="" onChange={onChange} placeholder="Masukkan kata sandi" />);

@@ -316,6 +316,25 @@
     padding-left: var(--space-10);
 }
 
+/* PasswordField: 44px toggle hit area with an inset hover surface. */
+.password-field {
+    position: relative;
+}
+
+.password-field__input {
+    padding-right: calc(var(--tap-target) + var(--space-2));
+}
+
+.password-field__toggle {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    transform: translateY(-50%);
+    padding: 4px;
+    background-clip: content-box;
+    border-radius: var(--radius-lg);
+}
+
 /* ── Shared search box (brand skin) ─────────────────────────── */
 .ds-searchbox {
     display: flex;

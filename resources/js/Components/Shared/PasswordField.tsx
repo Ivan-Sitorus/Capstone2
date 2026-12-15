@@ -10,7 +10,9 @@ import { cx } from '@/Components/ui/ds/utils';
  * The input is a single element whose `type` changes, so toggling never
  * remounts it: the value, selection and focus survive. The control is an
  * icon-only button with a 44px hit area that sits over the input's reserved
- * right padding, so showing or hiding the value cannot shift layout.
+ * right padding, so showing or hiding the value cannot shift layout. The
+ * inline `background-clip` keeps the hover surface inset even when a themed
+ * cascade layer resets `background` with its hover shorthand.
  */
 export interface PasswordFieldProps {
     id?: string;
@@ -54,7 +56,7 @@ export default function PasswordField({
                 {label}
             </label>
 
-            <div style={{ position: 'relative' }}>
+            <div className={cx('password-field')}>
                 <Input
                     id={inputId}
                     name={name}
@@ -66,8 +68,7 @@ export default function PasswordField({
                     disabled={disabled}
                     aria-invalid={error ? 'true' : undefined}
                     aria-describedby={errorId}
-                    className={inputClassName}
-                    style={{ paddingRight: 'calc(var(--space-10) + var(--space-2))' }}
+                    className={cx('password-field__input', inputClassName)}
                 />
 
                 <IconButton
@@ -78,7 +79,8 @@ export default function PasswordField({
                     aria-controls={inputId}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => setVisible((current) => !current)}
-                    style={{ position: 'absolute', top: 0, right: 0 }}
+                    className={cx('password-field__toggle')}
+                    style={{ backgroundClip: 'content-box' }}
                 >
                     {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
                 </IconButton>
