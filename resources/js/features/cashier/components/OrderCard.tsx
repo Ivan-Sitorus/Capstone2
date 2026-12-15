@@ -158,8 +158,11 @@ export default function OrderCard({
                                         const isCurrent = status === order.status;
                                         const isNext = index === statusIndex + 1;
                                         const isDisabled = !isCurrent && !isNext;
-                                        // Blok "Selesai" jika belum bayar
-                                        const isBlocked = status === 'completed' && notPaid;
+                                        // QRIS yang belum diterima wajib lewat Terima QRIS; backend
+                                        // menolak transisi pending → processing (422).
+                                        const isBlocked =
+                                            (status === 'completed' && notPaid) ||
+                                            (isQrisAwaitingAcceptance && status === 'processing');
 
                                         return (
                                             <button

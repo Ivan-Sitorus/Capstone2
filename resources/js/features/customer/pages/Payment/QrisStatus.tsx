@@ -53,7 +53,7 @@ export default function QrisStatus({ order }: CustomerQrisStatusPageProps) {
                             <br />
                             Mohon tunggu beberapa saat.
                         </BodyText>
-                        <Subtitle className="qris-actions__hint">Halaman ini otomatis update setiap 5 detik</Subtitle>
+                        <Subtitle className="qris-actions__hint">Halaman ini otomatis update setiap 15 detik</Subtitle>
                     </>
                 )}
 

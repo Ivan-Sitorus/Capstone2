@@ -180,6 +180,8 @@ describe('customer order route params', () => {
 
         expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
         expect(screen.getByText(/Pesanan Anda sedang menunggu konfirmasi kasir/i)).toBeInTheDocument();
+        expect(screen.getByText('Halaman ini otomatis update setiap 15 detik')).toBeInTheDocument();
+        expect(screen.queryByText(/setiap 5 detik/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
         expect(poll.start).toHaveBeenCalledTimes(1);
         expect(poll.stop).not.toHaveBeenCalled();

@@ -71,6 +71,8 @@ export interface ChooseQrisResponse {
 export interface QrisProofResponse {
     message: string;
     order_code: string;
+    /** Signed URL bukti yang tersimpan; selalu ada di response sukses, bisa null. */
+    proof_url: string | null;
 }
 
 /** `CashierReceivableController::recordPayment()` response JSON sukses. */

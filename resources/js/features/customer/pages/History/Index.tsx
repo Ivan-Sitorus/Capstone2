@@ -91,6 +91,8 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
         else stop();
     }, [shouldPoll, start, stop]);
 
+    // Filter status bersifat page-local: hanya menyaring baris pada halaman
+    // paginator saat ini. `Total Pesanan` dan pagination tetap global.
     const filteredOrders = orders.filter((order) => {
         if (activeTab === 'all') return true;
         // Tab Pending mencakup pesanan yang belum diterima kasir (submitted)

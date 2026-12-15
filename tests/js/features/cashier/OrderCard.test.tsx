@@ -95,6 +95,38 @@ describe('OrderCard', () => {
         expect(handlers.onMarkDone).toHaveBeenCalledWith(11, '01JORDERPUBLIC00000000011', 'pending');
     });
 
+    it('blocks Diproses in the status menu for pending QRIS awaiting acceptance', () => {
+        const handlers = props(
+            order({ status: 'pending', payment_method: 'qris', qris_status: null, payment_proof_url: null }),
+        );
+
+        render(<OrderCard {...handlers} />);
+        expect(screen.getByRole('button', { name: 'Terima QRIS' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Opsi pesanan' }));
+
+        const diproses = screen.getByRole('button', { name: 'Diproses' });
+        expect(diproses).toBeDisabled();
+
+        fireEvent.click(diproses);
+        expect(handlers.onMarkDone).not.toHaveBeenCalled();
+    });
+
+    it('allows Diproses in the status menu for accepted pending QRIS', () => {
+        const handlers = props(order({ status: 'pending', payment_method: 'qris', qris_status: 'accepted' }));
+
+        render(<OrderCard {...handlers} />);
+        expect(screen.queryByRole('button', { name: 'Terima QRIS' })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Opsi pesanan' }));
+
+        const diproses = screen.getByRole('button', { name: 'Diproses' });
+        expect(diproses).not.toBeDisabled();
+
+        fireEvent.click(diproses);
+        expect(handlers.onMarkDone).toHaveBeenCalledWith(11, '01JORDERPUBLIC00000000011', 'processing');
+    });
+
     it('does not offer generic pending in the status menu for submitted QRIS orders', () => {
         const handlers = props(order({ status: 'submitted', payment_method: 'qris' }));
 
@@ -154,7 +186,7 @@ describe('OrderCard', () => {
     });
 
     it('navigates to detail and only offers next-status transitions', () => {
-        const handlers = props(order({ status: 'pending', is_paid: true }));
+        const handlers = props(order({ status: 'pending', payment_method: 'cash', is_paid: true }));
         render(<OrderCard {...handlers} />);
 
         fireEvent.click(screen.getByRole('button', { name: 'Detail' }));
