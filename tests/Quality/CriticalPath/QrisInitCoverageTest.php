@@ -41,8 +41,10 @@ final class QrisInitCoverageTest extends TestCase
             ->assertJsonPath('total_amount', 42000)
             ->assertJsonPath('qris_image', asset('storage/qris/test.png'));
 
-        self::assertSame('qris', $order->fresh()->payment_method->value);
-        self::assertSame('pending', $order->fresh()->status->value);
+        $fresh = $order->fresh();
+        self::assertSame('qris', $fresh->payment_method->value);
+        self::assertSame('submitted', $fresh->status->value);
+        self::assertNull($fresh->cashier_id);
         self::assertTrue(Cache::has('qris_settings'));
     }
 
