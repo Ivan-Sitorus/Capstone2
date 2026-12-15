@@ -67,10 +67,22 @@ Aturan:
   `.app-shell[data-interface='cashier']` (latar `--c-bg`, kartu `--c-surface`,
   tombol `--c-blue`). `LoginPage` bersama hanya merender backdrop botani untuk
   antarmuka non-kasir.
+- `PasswordField` (`Components/Shared/PasswordField.tsx`) memakai kelas
+  `.password-field`, `.password-field__input`, `.password-field__toggle`: satu
+  elemen input dipertahankan saat toggle (tidak remount), tombol reveal 44px,
+  hover surface inset lewat `background-clip: content-box` (inline
+  `backgroundClip` agar tetap inset di layer tema kasir), dan ikon reveal/clear
+  native Edge disembunyikan lewat `::-ms-reveal`/`::-ms-clear`.
 - Top nav pelanggan ≥768px: item nonaktif `.top-nav__link` tampil sebagai tombol
   sejak kondisi diam (`--surface-glass`, border `--border-subtle`,
   `--radius-lg`, `--shadow-sm`); item aktif memakai `--surface-inverse` /
-  `--text-inverse`.
+  `--text-inverse`; pada `(pointer: coarse)` target minimal 44px.
+- Filter pelanggan memakai `FilterChips` DS (`role="group"`, `aria-pressed`,
+  panah kiri/kanan/Home/End): `layout="equal"` di Riwayat, `layout="scroll"` di
+  kategori Menu; tidak ada primitive `Tabs`.
+- Aturan `.cart-item*` pelanggan berada di layer customer; selector `.cart-item*`
+  kasir di `features/cashier/pos.css` dan `responsive.css` di-scope di bawah
+  `.cashier-shell` (`1942e41b`) agar tidak meng-override komponen pelanggan.
 - Komponen React memakai kelas `.ds-*` dan primitives. Inline style hanya
   untuk nilai dinamis (posisi/lebar viewport), bukan struktur statis.
 - Tailwind hanya untuk theme Filament di
@@ -89,16 +101,28 @@ Aturan:
 - Polling dipakai pada layar status/order tertentu; interval harus dibatasi
   dan dihentikan saat komponen unmount.
 - Menu pelanggan memakai kontrak server-side: props awal hanya halaman pertama
-  (30 menu) + metadata kategori `{id, name, menu_count}`; `customer.menu.data`
-  menangani filter kategori, pencarian ter-debounce 300ms, dan halaman
-  berikutnya (append deduped `id`) dengan abort/request-id guard. Tidak ada
-  fallback memuat seluruh katalog di klien.
+  (`limits.customer_menu_per_page`, default 50; E2E override 30) + metadata
+  kategori `{id, name, menu_count}`; `customer.menu.data` menangani filter
+  kategori, pencarian ter-debounce 300ms, dan halaman berikutnya (append
+  deduped `id`) dengan abort/request-id guard. Klien menyimpan menu pool dan
+  cache hasil per filter key di memori komponen (tidak ditulis ke storage).
+  Scope lengkap memakai fast path lokal tanpa HTTP: `Semua` memakai total
+  respons server tanpa filter dan kategori memakai `menu_count`; scope belum
+  lengkap memakai hasil cache bila pernah dikunjungi, selain itu fetch server.
+  Load-more mengambil halaman server `page + 1`, append, dan menyimpan ke cache.
+  Tidak ada fallback memuat seluruh katalog di klien.
 - Polling menu pelanggan 60 detik hanya memanggil `customer.menu.snapshot`
-  untuk ID menu yang sedang dimuat (dipecah per 200 ID); menu yang hilang atau
-  nonaktif ditandai tidak tersedia. `CustomerCartPanel` memiliki refresh
-  keranjang sendiri lewat snapshot berdasarkan ID item (mount, perubahan ID,
-  tiap 60 detik, abort saat unmount) sehingga polling Inertia katalog penuh
-  dihapus.
+  untuk ID menu yang sedang dimuat (dipecah per 200 ID) dan memperbarui daftar
+  termuat, pool, serta cache hasil dengan generation guard agar respons lama
+  tidak menimpa filter baru; menu yang hilang atau nonaktif ditandai tidak
+  tersedia. `MenuStockService::decorateMenusWithAvailability` menjadi jalur
+  bersama ketersediaan/reaper; tidak ada cache katalog penuh.
+  `CustomerCartPanel` memiliki refresh keranjang sendiri lewat snapshot
+  berdasarkan ID item (mount, perubahan ID, tiap 60 detik, abort saat unmount)
+  sehingga polling Inertia katalog penuh dihapus.
+- Header grup menu (`.menu-page__group-head`) selalu dirender dengan tinggi
+  minimum tetap; saat loading/kosong label memakai `\u00A0` dan `aria-hidden`
+  agar aside keranjang desktop tidak bergeser vertikal.
 - Route helper memakai Ziggy; URL memakai `public_id`, bukan primary key
   numerik.
 - Navigasi pelanggan responsif: bottom nav di <768px, top nav di ≥768px,
@@ -127,14 +151,15 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **257 test di 29 file** (diukur 2026-12-15);
-  total lines **79.83%** dan design-system lines **100%** (coverage terakhir
-  diukur di `b7bb07b9`). Angka ini evidence lokal di operator machine
-  (gitignored), bukan job CI.
-- Playwright Chromium **105/105** di `a19552f0`, termasuk 4 baseline
-  `public-receipt` yang disegarkan; e2e-critical **8/8** terisolasi di
-  `127.0.0.1:8010` dengan `database/playwright-critical.sqlite`; axe **0
-  critical / 0 serious**.
+- Suite Vitest saat ini: **297 test di 32 file** (diukur 2026-12-15).
+  Coverage terakhir terukur di `b7bb07b9`: total lines **79.83%** dan
+  design-system lines **100%** (belum diukur ulang setelah gelombang ini).
+  Angka ini evidence lokal di operator machine (gitignored), bukan job CI.
+- Playwright Chromium (historis): **107/107** di `201e01ed` dan **105/105** di
+  `a19552f0` (termasuk 4 baseline `public-receipt` yang disegarkan);
+  e2e-critical **8/8** terisolasi di `127.0.0.1:8010` dengan
+  `database/playwright-critical.sqlite`; axe **0 critical / 0 serious**. Run
+  final setelah gelombang hardening ini diukur terpisah dan belum dicatat di sini.
 
 ## 6. Gap yang diketahui
 
@@ -144,15 +169,14 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
   customer, komponen piutang kasir, halaman error, dan halaman struk.
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
-- Visual regression memerlukan baseline yang direview; run Chromium terakhir
-  (`a19552f0`) lulus 105/105 dengan 4 baseline `public-receipt` disegarkan.
+- Visual regression memerlukan baseline yang direview; riwayat terakhir: run
+  Chromium `201e01ed` lulus 107/107 dan `a19552f0` lulus 105/105 dengan 4
+  baseline `public-receipt` disegarkan. Run final setelah perubahan hardening
+  terakhir masih diukur terpisah.
 - `theme.ts` masih ada untuk kompatibilitas; migrasi penuh ke token CSS belum
   diverifikasi seluruhnya.
 - Tidak ada offline store browser; Android tetap memakai SQLite lokal, bukan
   frontend offline-first.
-- Lane Playwright menu pelanggan perlu menyesuaikan penantian debounce/search
-  dan respons `customer.menu.data` di `tests/playwright/customer-menu-ux.spec.ts`
-  setelah pagination server-side; baseline screenshot belum disegarkan.
 
 ## 7. Referensi
 

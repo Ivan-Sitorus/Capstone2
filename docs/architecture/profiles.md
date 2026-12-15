@@ -119,20 +119,30 @@ Request
 | Data mining | run + snapshot | run sinkron + snapshot | snapshot |
 | Auth | login | login | auto-login owner |
 
-### Draft order pelanggan
+### Order pelanggan: draft dan submitted
 
 - Draft hanya dibuat oleh checkout pelanggan (`customer_web`/`customer_api`),
   jadi hanya ada di `vps` dan `vercel`. Di `android` route customer 404 dan
   tidak ada draft yang dibuat.
 - Checkout membuat order QR `draft` beserta reservasi stok; memilih metode
-  bayar (`ChooseCash`/`ChooseQris`) mengonfirmasi `draft → pending`. Draft
+  bayar (`ChooseCash`/`ChooseQris`) memindahkan `draft → submitted`. Kasir
+  menerima tunai lewat `acceptSubmitted` (`submitted → pending`; QRIS ditolak)
+  dan QRIS lewat endpoint terima QRIS (`submitted`/`pending` → `pending` dengan
+  `qris_status = accepted`). Submitted yang melewati
+  `limits.customer_acceptance_ttl_minutes` (default 15 menit) tidak dapat
+  diterima dan dibatalkan `SubmittedOrderReaper` dengan catatan
+  `Tidak diterima kasir (kedaluwarsa)`; reservasi aktifnya dilepas. Draft
   dikecualikan dari riwayat pelanggan, daftar/query kasir dan aktif, dashboard,
-  export, Filament, serta piutang di semua profil.
-- Reaping draft berjalan di request path: `DraftOrderReaper` dipanggil saat
-  order dibuat dan saat ketersediaan menu dibaca, sehingga profil tanpa
+  export, Filament, serta piutang di semua profil. Submitted tampil di riwayat
+  pelanggan serta daftar/hitungan pending kasir, tetapi dikecualikan dari
+  penjualan dashboard dan export Penjualan/Pendapatan & Laba sampai diterima.
+- Reaping berjalan di request path: kedua reaper dipanggil saat order dibuat
+  dan saat ketersediaan menu dibaca; `SubmittedOrderReaper` juga dipanggil dari
+  daftar aktif kasir, dashboard, dan hitungan/badge pending. Profil tanpa
   scheduler (mis. `vercel` Hobby) tetap menghapus draft kedaluwarsa (TTL
-  reservasi + 5 menit) dan melepas reservasinya. `vps` juga menjalankannya
-  lewat command terjadwal `stock:release-expired-reservations`.
+  reservasi + 5 menit) dan submitted kedaluwarsa serta melepas reservasinya.
+  `vps` juga menjalankan keduanya lewat command terjadwal
+  `stock:release-expired-reservations`.
 
 ## 6. Test dan verifikasi
 

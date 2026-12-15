@@ -20,9 +20,9 @@
 | Explicit waivers | **6** (§6) |
 | Review findings | **23** — 19 round-1 findings + 4 round-2 follow-ups (§5) |
 | Open risks | **12** (§7) |
-| Last code commit in scope | `a19552f0` (`test(e2e): stabilise post-seed receipt baseline and isolate critical flows`) |
-| Last full-suite measurement | `a19552f0` — 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 |
-| Post-acceptance hardening | 10 commits `b4100f3c`..`a19552f0` (§12); no gate verdict changed |
+| Last code commit in acceptance scope | `a19552f0` (`test(e2e): stabilise post-seed receipt baseline and isolate critical flows`); hardening lanjutan sampai `1942e41b` tercatat di §12 |
+| Last full-suite measurement (historical) | `a19552f0` — 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708; final run setelah hardening dicatat setelah selesai |
+| Post-acceptance hardening | 25 recorded commits `b4100f3c`..`1942e41b` (§12); no gate verdict changed |
 
 Post-acceptance hardening changes after `7467de67` are recorded in §12; they do
 not change any gate verdict or waive any criterion.
@@ -86,10 +86,10 @@ cannot inspect the original raw logs.
 
 | Claim | Evidence path (operator machine only) | How to reproduce |
 |---|---|---|
-| PHP 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` | `touch database/testing.sqlite` then `php vendor/bin/phpunit -c phpunit.xml` (the measured run added `--log-junit .omo/evidence/final-suite/junit.xml`) |
+| PHP 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 (`a19552f0`, historical) | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` | `touch database/testing.sqlite` then `php vendor/bin/phpunit -c phpunit.xml` (the measured run added `--log-junit .omo/evidence/final-suite/junit.xml`) |
 | PHP 8.4.28 pre-review matrix: 1495 / 17970 / 0 failures / 6 skipped | `.omo/evidence/P10-01/junit-84.xml` and `summary.md` | `php vendor/bin/phpunit -c phpunit.memory.xml` with the 8.4.28 toolchain; not re-run after the review fixes or hardening |
-| Vitest 239 tests in 27 files; 79.83% lines last measured at `b7bb07b9` | `.omo/evidence/ux/playwright-post-seed/vitest.log`; `.omo/evidence/P10-01/vitest.log` | `npx vitest run` (coverage with `npx vitest run --coverage`) |
-| Playwright Chromium 105/105 | `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium` |
+| Vitest 297 tests in 32 files (measured 2026-12-15); 79.83% lines last measured at `b7bb07b9` | `.omo/evidence/P10-01/vitest.log` (coverage); `.omo/evidence/ux/docs-final/summary.md` (test count run) | `npx vitest run` (coverage with `npx vitest run --coverage`) |
+| Playwright Chromium 105/105 at `a19552f0` and 107/107 at `201e01ed` (historical; final run after later hardening pending) | `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (`a19552f0`); final run recorded separately | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium` |
 | E2E critical 8/8 isolated | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log` | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium` (harness boots port 8010 with `database/playwright-critical.sqlite`) |
 | Guards exit 0: `check-tests`, `check-docs`, `check-migrations`, `turso/check-install` | `.omo/evidence/final-suite/check-tests.log`, `check-docs.log`, `check-migrations.log`, `check-install.log` | `bash tools/check-tests.sh`, `bash tools/check-docs.sh`, `bash tools/check-migrations.sh`, `bash tools/turso/check-install.sh` |
 | 29 migrations = 23 create-only + 6 additive, 0 data-writing | `.omo/evidence/P10-01`; `tools/check-migrations.sh` output | `bash tools/check-migrations.sh` |
@@ -116,7 +116,7 @@ PHPUnit configuration expects; the optional JUnit path is gitignored like the
 rest of `.omo/evidence/`.
 
 ```bash
-# Full PHP suite (PHP 8.5; last completed result 1614/18999 at a19552f0)
+# Full PHP suite (PHP 8.5; last completed result 1614/18999 at a19552f0, historical)
 touch database/testing.sqlite
 php vendor/bin/phpunit -c phpunit.xml
 # optional raw JUnit:
@@ -164,26 +164,29 @@ commands above but cannot read the original logs.
 | Check | Result | Measured at | Evidence |
 |---|---|---|---|
 | PHP 8.5.12 full suite (round-1 history) | **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** wall time | `3312b802` | `.omo/evidence/review-fixes-h/junit.xml`; JUnit total 495.594 s |
-| PHP 8.5.12 full suite (final at HEAD) | **1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped**, **12:44.708** wall time | `a19552f0` | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
+| PHP 8.5.12 full suite (last completed, historical) | **1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped**, **12:44.708** wall time | `a19552f0` | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
 | PHP 8.4.28 matrix (pre-review) | **1495 tests / 17970 assertions / 0 failures / 6 skipped** | `b7bb07b9` | `.omo/evidence/P10-01/junit-84.xml` |
-| Vitest | **239 tests** in 27 files; lines **79.83%** last measured at `b7bb07b9`; design-system lines **100%** | `a19552f0` (tests); `b7bb07b9` (coverage) | `.omo/evidence/ux/playwright-post-seed/vitest.log`; `.omo/evidence/P10-01/vitest.log` |
-| Playwright Chromium | **105/105** passed; 4 `public-receipt` baselines refreshed | `a19552f0` | `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` |
+| Vitest | **297 tests** in 32 files (measured 2026-12-15); coverage last measured at `b7bb07b9`: lines **79.83%**, design-system lines **100%** | `1942e41b` (tests); `b7bb07b9` (coverage) | `npx vitest run`; `.omo/evidence/P10-01/vitest.log` (coverage); `.omo/evidence/ux/docs-final/summary.md` |
+| Playwright Chromium (historical) | **105/105** passed at `a19552f0`; **107/107** refresh at `201e01ed` (menu specs + visual baselines). Final run after later hardening pending (§12) | `a19552f0`, `201e01ed` | `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (`a19552f0`) |
 | E2E critical flows | **8/8** isolated on port 8010 with its own database (`database/playwright-critical.sqlite`) | `a19552f0` | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log` |
 | Guards | `tools/check-tests.sh`, `tools/check-docs.sh`, `tools/check-migrations.sh`, `tools/turso/check-install.sh` all exit **0** | last recorded 2026-12-15 at `a19552f0` | `.omo/evidence/final-suite/check-tests.log`, `check-docs.log`, `check-migrations.log`, `check-install.log`; `check-docs` re-run for this record |
 | Migrations | **29** applied = 23 create-only + 6 additive; **0** data-writing migrations | `b7bb07b9`; schema unchanged by review fixes and hardening | `.omo/evidence/P10-01`; `tools/check-migrations.sh` |
 
-The 1540/18153 run at `3312b802` is retained as the round-1 history. The final
-full suite at `a19552f0` (1614 tests / 18999 assertions / 0 failures / 0 errors
-/ 19 skipped, 12:44.708) supersedes it and includes the round-2 fixes plus the
-post-acceptance hardening in §12. The PHP 8.4.28 row is the last cross-version
-matrix and **predates** the review-fix round and hardening; it was not re-run.
+The 1540/18153 run at `3312b802` is retained as the round-1 history. The
+last completed full suite at `a19552f0` (1614 tests / 18999 assertions / 0
+failures / 0 errors / 19 skipped, 12:44.708) is retained as historical and
+supersedes it; it includes the round-2 fixes plus the post-acceptance
+hardening through `a19552f0`, while the later §12 commits have a final
+verification run pending. The PHP 8.4.28 row is the last cross-version matrix
+and **predates** the review-fix round and hardening; it was not re-run.
 The 13 additional skips on PHP 8.5 are sodium-dependent tests that run on
 8.4.28 because the host 8.5 lacks `ext-sodium`.
 
 Round 2 was also verified with targeted suites: exports + mining **212 tests /
 1511 assertions** (`7ea8a98e`), auth + customer **160 / 1223** (`b2919f8e`),
-and admin + datamining **352 / 2755** (`44570e6d`). The final full-suite re-run
-is no longer pending; it is the `a19552f0` row above.
+and admin + datamining **352 / 2755** (`44570e6d`). The round-2 full-suite
+re-run was completed at `a19552f0`; the final verification after the later
+hardening commits is pending and will be recorded when complete (§12).
 
 ### 4.2 Vercel (Hobby smoke)
 
@@ -490,11 +493,11 @@ clean clone can open.
 | Post-review Vercel deploy and smoke | `.omo/evidence/P6-16/summary.md` |
 | Pre-review 1504-test PHP suite | `.omo/evidence/P6-14/summary.md` |
 | Last completed 1540-test PHP suite (round 1, `3312b802`) | `.omo/evidence/review-fixes-h/summary.md` and `junit.xml` |
-| Final full PHP suite (1614 tests / 18999 assertions, `a19552f0`) | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
+| Historical full PHP suite (1614 tests / 18999 assertions, `a19552f0`) | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
 | Review-fix lanes A–H (exports, QRIS, libSQL/mining, Vercel, rate limits, tests, mining bound, execution limit) | `.omo/evidence/review-fixes-a/` … `.omo/evidence/review-fixes-h/` |
 | Round-2 lanes J–L (customer fallback + mail, stale-row sweeps, business time) | `.omo/evidence/review-fixes-j/`, `review-fixes-k/`, `review-fixes-l/` |
 | This audit update | `.omo/evidence/review-fixes-m/summary.md` |
-| Final Playwright Chromium 105/105 and post-seeder evidence (`a19552f0`) | `.omo/evidence/ux/playwright-post-seed/summary.md` |
+| Historical Playwright Chromium 105/105 and post-seeder evidence (`a19552f0`; refresh 107/107 at `201e01ed` recorded separately) | `.omo/evidence/ux/playwright-post-seed/summary.md` |
 | E2E critical isolated 8/8 (`a19552f0`) | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log` |
 | Seeder audit final counts (0 High / 1 Medium, factory-only M11) | `.omo/evidence/ux/seed-audit/report.md` |
 | Request-free order services and demo seeder rewrite | `.omo/evidence/seq-refactor/phase1/summary.md`, `phase2/summary.md`, `phase3/summary.md` |
@@ -513,13 +516,16 @@ clean clone can open.
 - `android` is **testing only**; it is not claimed secure and must not be used
   for real café/customer data until the blocking preconditions are met.
 - No waiver in this record converts a failed criterion into a PASS.
-- The final local full suite is the `a19552f0` measurement (1614 tests / 18999
-  assertions, 0 failures / 0 errors, 19 skipped); it is local evidence, not a
-  live deployment or release approval. The 1540/18153 result at `3312b802`
+- The last completed local full suite is the historical `a19552f0` measurement
+  (1614 tests / 18999 assertions, 0 failures / 0 errors, 19 skipped); it is
+  local evidence, not a live deployment or release approval, and the final
+  run after later §12 changes is pending. The 1540/18153 result at `3312b802`
   remains round-1 history.
 - Post-acceptance hardening (§12) changes implementation and local test counts
   only; gate verdicts are unchanged (G5, G6, G7, G8 remain WAIVED, and `vps`,
-  `vercel`, and `android` remain waived) and no release is claimed.
+  `vercel`, and `android` remain waived) and no release is claimed. Final
+  PHPUnit and Playwright counts will be recorded after the final verification
+  run; no unmeasured PASS is claimed.
 - Four low findings remain open or partial (L15, L16, L18, L19); they are recorded
   honestly in §5 and are test/cleanup debt, not blocker/high closures.
 - No `.omo/evidence/**` file is present in a clean checkout; the numbers are
@@ -527,9 +533,10 @@ clean clone can open.
 
 ## 12. Post-acceptance hardening (Dec 2026)
 
-Ten commits after `7467de67` hardened order checkout, error handling, seeding,
-customer UI, Turso install checks, and E2E isolation without changing any gate
-verdict or waiver in this record:
+Twenty-five recorded commits after `7467de67` hardened order checkout, cashier
+acceptance, menu catalog/cache, customer UI, seeding, backend QRIS/TTL
+hardening, and E2E isolation without changing any gate verdict or waiver in
+this record:
 
 | Commit | Change |
 |---|---|
@@ -537,17 +544,37 @@ verdict or waiver in this record:
 | `812e2c2f` | Neutral error page with area-aware CTAs (admin/kasir/customer/unknown, capability-aware); "Coba Lagi" for 419/429/500/503. |
 | `f6f57a8a` | Customer navigation: bottom nav <768px, top nav ≥768px; single tab source `customerNav.ts`. |
 | `f33d2132` | Removed redundant cart-bar count badge; fixed desktop toast offset. |
-| `f9b98f9e` | Customer order **Draft** state: order created as draft at checkout; `ChooseCash`/`ChooseQris` transition draft→pending; drafts hidden from history, dashboards, exports, active lists, and Filament; `DraftOrderReaper` deletes stale drafts after reservation TTL + 5 min and releases reservations; repeated checkout replaces the session's previous draft; state machine `draft → pending\|cancelled`. |
+| `f9b98f9e` | Customer order **Draft** state: order created as draft at checkout; `ChooseCash`/`ChooseQris` transition draft→submitted (superseded by `f161e85d`, which adds cashier acceptance `submitted → pending` and TTL); drafts hidden from history, dashboards, exports, active lists, and Filament; `DraftOrderReaper` deletes stale drafts after reservation TTL + 5 min and releases reservations; repeated checkout replaces the session's previous draft; state machine `draft → submitted\|cancelled`. |
 | `e588f0f1` | Demo cafe table `short_code` random (no `MEJA%04d`). |
 | `fe78d3c9` | Request-free order use-case services `CustomerOrderPlacement`, `CashierOrderPlacement`, `OrderPaymentChoice`; actions are thin JSON adapters. |
 | `fa098df6` | ProductionSeeder/SettingSeeder/AndroidSeeder non-clobbering + Android profile guard; factories fixed (OrderFactory code format via generator, required columns). |
 | `a3548832` | DemoCafeSeeder rewritten to drive application use cases with `Carbon::setTestNow`; default 90 days × 12 orders/day (measured ≈1.214 orders, ≈88 s); seeder audit now 0 High / 1 Medium remaining (factory-only M11). |
-| `a19552f0` | Playwright 105/105 Chromium; e2e-critical isolated on port 8010 + own database; 4 `public-receipt` baselines refreshed. |
+| `a19552f0` | Playwright **105/105** Chromium (historical); e2e-critical isolated on port 8010 + own database; 4 `public-receipt` baselines refreshed. |
+| `f161e85d` | Customer lifecycle `draft → submitted → pending → processing → completed` (cancelled from draft/submitted/pending/processing; `unpaid → completed\|cancelled`). Cash `acceptSubmitted` (`submitted → pending`; QRIS ditolak); QRIS `acceptQris` (`submitted`/`pending → pending`, `qris_status=accepted`); `startProcessing` requires accepted QRIS. TTL `limits.customer_acceptance_ttl_minutes` default 15 / `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`; stale submitted cannot be accepted before reaper; `SubmittedOrderReaper` cancels with note `Tidak diterima kasir (kedaluwarsa)` and releases reservations, running opportunistically on placement, menu availability reads, cashier active orders, dashboard, pending count/badge, and scheduled command. Submitted excluded from dashboard sales and Penjualan/Pendapatan & Laba exports; shown in customer history and cashier active/pending lists. |
+| `f199e6c0` | Removed duplicate sold-out pill from customer menu card. |
+| `30f1a490` | Dropped dead positioning CSS on customer menu card media. |
+| `c5fc6213` | Server-side customer menu catalog: pagination/filter/snapshot endpoints, category metadata cache, 200-ID snapshot, client snapshot refresh for loaded menu/cart; malformed Inertia query sanitized and JSON validation 422. |
+| `ce96170b` | Shared `FilterChips` DS (`role=group`/`aria-pressed`, keyboard navigation, `equal` layout for History and `scroll` layout for Menu, canonical chip style) replaces `Tabs`. |
+| `79671eee` | DemoCafeSeeder drives the new lifecycle through cashier acceptance; `DemoScenarioTest` covers fresh submitted cash/QRIS pinned near `runNow` surviving reaper and a customer menu request. |
+| `fd8152ed` | Restored cashier login theme (`Pages/Auth/Login.tsx` imports `cashier.css`/`login.css`, `.app-shell[data-interface='cashier']`, no botanical backdrop) and button-styled customer top nav. |
+| `c1147e1b` | Hid native Edge password reveal/clear icons via `::-ms-reveal`/`::-ms-clear`. |
+| `de9dae6e` | PasswordField toggle hover surface inset via padding/`background-clip: content-box` (inline `backgroundClip` for cashier layer), 44px hit target. |
+| `201e01ed` | Playwright menu specs and Debian visual baselines refreshed (historical **107/107** Chromium run). |
+| `e391d32b` | Frontend review fixes: `<480px` two-row customer cart card (48px thumb + info, actions below, 44px steppers), shared price hierarchy on page/aside, menu group-head reserved height to stop aside flicker, QRIS cancelled branch/poll stop, receipt `submitted` warning tone, and `BadgeStatus` includes `submitted`. |
+| `9a96ed6e` | Hardened QRIS acceptance (stale/expired TTL guards, accepted proof upload rejected 409, max 3 resubmits preserving TTL), opportunistic `SubmittedOrderReaper` hooks, and `customer_menu_meta_v2` cache key with legacy `customer_menu` invalidation alongside `menu_categories_cashier`. |
+| `90657cd0` | Customer menu page size configurable via `limits.customer_menu_per_page` / `LIMIT_CUSTOMER_MENU_PER_PAGE` default **50** (non-positive clamped to 1); E2E env override **30** for 44-menu load-more coverage. |
+| `6277f098` | In-memory menu pool + result cache per filter key (no storage persistence), complete-scope fast path (`Semua` total from unfiltered server response, category via `menu_count`), cached incomplete scopes, load-more server `page + 1` append/cache, and 60s snapshot refresh of loaded/pool/cached with generation race guard. |
+| `1942e41b` | Scoped cashier `.cart-item*` CSS selectors in `pos.css`/`responsive.css` under `.cashier-shell` so they cannot override customer `.cart-item*`. |
 
-Final local verification at `a19552f0`: PHPUnit **1614 tests / 18999 assertions
-/ 0 failures / 0 errors / 19 skipped** in **12:44.708**; Vitest **239 tests**;
-Playwright Chromium **105/105**; guards `check-tests`, `check-docs`,
-`check-migrations`, and `turso/check-install` all exit **0**. Seeder audit:
-**0 High / 1 Medium** remaining (M11, factory-only), and the demo seeder now
-runs through the application use cases. These results do not change the gate
-table (§1): G5, G6, G7, G8 remain **WAIVED**, and no release is claimed.
+Historical local verification at `a19552f0`: PHPUnit **1614 tests / 18999
+assertions / 0 failures / 0 errors / 19 skipped** in **12:44.708**; Vitest
+**239 tests**; Playwright Chromium **105/105**; guards `check-tests`,
+`check-docs`, `check-migrations`, and `turso/check-install` all exit **0**.
+Seeder audit: **0 High / 1 Medium** remaining (M11, factory-only), and the demo
+seeder now runs through the application use cases. Current Vitest count after
+the commits above is **297 tests / 32 files** (measured 2026-12-15); historical
+Playwright counts remain **105/105** at `a19552f0` and **107/107** at
+`201e01ed`. Final PHPUnit and Playwright counts will be recorded after the
+final verification run; they are not invented or claimed here. These results do
+not change the gate table (§1): G5, G6, G7, G8 remain **WAIVED**, and no
+release is claimed.

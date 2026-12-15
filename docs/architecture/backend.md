@@ -75,9 +75,10 @@ Refactor A2 yang sudah mendarat:
 - `OrderStateMachine` menjadi pemilik transisi status order; controller tidak
   lagi menduplikasi peta transisi.
 - Use case order request-free diekstrak ke `app/Services/Orders`:
-  `CustomerOrderPlacement`, `CashierOrderPlacement`, `OrderPaymentChoice`, dan
-  `DraftOrderReaper`; `PlaceCustomerOrderAction`, `PlaceCashierOrderAction`,
-  `ChooseCashAction`, dan `ChooseQrisAction` kini adapter JSON tipis (lihat §4).
+  `CustomerOrderPlacement`, `CashierOrderPlacement`, `OrderPaymentChoice`,
+  `DraftOrderReaper`, dan `SubmittedOrderReaper`; `PlaceCustomerOrderAction`,
+  `PlaceCashierOrderAction`, `ChooseCashAction`, dan `ChooseQrisAction` kini
+  adapter JSON tipis (lihat §4).
 - `BatchLifecycleService` menjadi satu pintu tulis lifecycle batch dari
   Filament.
 - Ledger piutang dikonsolidasikan ke `CreateReceivableAction`,
@@ -92,20 +93,25 @@ Refactor A2 yang sudah mendarat:
   katalog ke read service `app/Services/Customer/CustomerMenuCatalog.php`;
   request divalidasi `CustomerMenuIndexRequest`, `CustomerMenuDataRequest`,
   dan `CustomerMenuSnapshotRequest`.
-- Cache `customer_menu` (300 detik) hanya menyimpan metadata kategori ringan
-  `{id, name, menu_count}` lewat `withCount` menu aktif. Katalog menu penuh
-  tidak pernah di-cache atau dikirim ke Inertia; invalidasi tetap lewat
-  `MenuObserver` dan `CreateMenu`.
+- Cache `customer_menu_meta_v2` (300 detik) hanya menyimpan metadata kategori
+  ringan `{id, name, menu_count}` lewat `withCount` menu aktif; kunci legacy
+  `customer_menu` tetap dihapus saat invalidasi agar entri lama tidak dilayani.
+  Katalog menu penuh tidak pernah di-cache atau dikirim ke Inertia; invalidasi
+  lewat `CategoryObserver`, `MenuObserver`, dan `CreateMenu` untuk cache baru,
+  legacy `customer_menu`, dan `menu_categories_cashier`.
 - `GET /pelanggan/menu` dan `GET /pelanggan/menu/data` mengembalikan satu
-  halaman 30 menu aktif dengan query hitung + query halaman LIMIT/OFFSET,
-  filter `category`/`search` server-side (wildcard LIKE `%`, `_`, `\`
-  di-escape), urutan deterministik `name, id`. Hanya menu halaman itu yang
-  didekorasi ketersediaannya (satu query agregat + reaper oportunistik) dan
-  hanya kolom aman yang keluar.
+  halaman menu aktif berukuran `limits.customer_menu_per_page` (default 50,
+  env `LIMIT_CUSTOMER_MENU_PER_PAGE`; nilai eksplisit non-positif dijepit ke 1;
+  env E2E meng-override ke 30 agar seed 44 menu menguji load-more) dengan query
+  hitung + query halaman LIMIT/OFFSET, filter `category`/`search` server-side
+  (wildcard LIKE `%`, `_`, `\` di-escape), urutan deterministik `name, id`.
+  Hanya menu halaman itu yang didekorasi ketersediaannya (satu query agregat +
+  reaper oportunistik) dan hanya kolom aman yang keluar.
 - `GET /pelanggan/menu/snapshot` menerima `ids` array/daftar koma maksimal 200
   ID unik per request, hanya mengembalikan menu aktif yang diminta beserta
   ketersediaan segar, tanpa query kategori. Klien memecah daftar lebih panjang
-  menjadi beberapa request.
+  menjadi beberapa request dan memvalidasi field payload secara ketat (melempar
+  error pada entri rusak).
 - Query Inertia yang rusak disanitasi ke fallback aman (bukan redirect
   validasi); endpoint JSON mengembalikan 422 untuk filter/snapshot tidak valid.
   `MenuStockService::decorateMenusWithAvailability()` berbagi jalur reaper dan
@@ -123,7 +129,7 @@ Refactor A2 yang sudah mendarat:
 - Action hanya mengembalikan array data untuk response; tidak ada logika
   domain di action.
 
-Alur order pelanggan dan draft:
+Alur order pelanggan, draft, dan submitted:
 
 - `PlaceCustomerOrderAction` (adapter JSON tipis) memanggil
   `CustomerOrderPlacement::place()`. Service membuat order QR berstatus `draft`
@@ -131,15 +137,28 @@ Alur order pelanggan dan draft:
   sesi yang sama melepas reservasi dan menghapus draft sebelumnya, sedangkan
   order non-draft tidak disentuh.
 - `ChooseCashAction`/`ChooseQrisAction` (adapter JSON tipis) memanggil
-  `OrderPaymentChoice::chooseCash()`/`chooseQris()`. Transisi `draft → pending`
+  `OrderPaymentChoice::chooseCash()`/`chooseQris()`. Transisi `draft → submitted`
   dan `payment_method` ditulis lewat conditional update `WHERE status = draft`,
   sehingga konfirmasi bersamaan hanya menghasilkan satu pemenang; memilih tunai
   menetapkan kode order unik.
+- Penerimaan kasir: `acceptSubmitted` memindahkan `submitted → pending` hanya
+  untuk tunai (QRIS ditolak); endpoint terima QRIS (`POST
+  /kasir/pesanan/{order}/qris/accept`) memanggil `OrderStateMachine::acceptQris`
+  dan memindahkan `submitted`/`pending` → `pending` dengan
+  `qris_status = accepted`. `startProcessing` memindahkan `pending → processing`
+  dan untuk QRIS mensyaratkan `qris_status = accepted`.
+- Submitted yang melewati TTL `limits.customer_acceptance_ttl_minutes`
+  (default 15 menit) tidak dapat diterima meski reaper belum berjalan.
+  `SubmittedOrderReaper` membatalkannya dengan catatan
+  `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi aktifnya. Reaper
+  berjalan oportunistik dari pembuatan order, pembacaan ketersediaan menu,
+  daftar aktif kasir, dashboard, hitungan pending, serta command terjadwal
+  `stock:release-expired-reservations`.
 - `DraftOrderReaper` menghapus draft yang melewati TTL reservasi + 5 menit dan
   melepas reservasi aktifnya lebih dulu. Reaper berjalan oportunistik dari
   pembuatan order dan pembacaan ketersediaan menu, serta dari command
   terjadwal `stock:release-expired-reservations`.
-- Transisi sah dari draft hanya `pending` atau `cancelled`
+- Transisi sah dari draft hanya `submitted` atau `cancelled`
   (`OrderStateMachine`). Draft tidak terlihat di riwayat pelanggan, daftar
   kasir/aktif, dashboard, export, resource Filament, maupun piutang.
 

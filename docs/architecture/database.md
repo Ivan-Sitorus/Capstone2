@@ -109,12 +109,12 @@ Detail ada di [`docs/backup-restore.md`](../backup-restore.md) dan
 Migrasi diuji sebagai 29 total = 23 create-only + 6 additive. Test harus menolak
 data-writing migration, schema drift, dan driver di luar keluarga SQLite.
 
-## 8. Siklus status order dan draft
+## 8. Siklus status order, draft, dan submitted
 
 `orders.status` disimpan sebagai string dan dipetakan oleh
-`App\Enums\OrderStatus`: `draft`, `pending`, `processing`, `completed`,
-`cancelled`, `unpaid`. Tidak ada migrasi tambahan untuk `draft`; kolom status
-yang sudah ada menerima nilai baru.
+`App\Enums\OrderStatus`: `draft`, `submitted`, `pending`, `processing`,
+`completed`, `cancelled`, `unpaid`. Tidak ada migrasi tambahan untuk `draft`
+atau `submitted`; kolom status yang sudah ada menerima nilai baru.
 
 - **Draft dibuat saat checkout pelanggan.** `POST /api/pesanan` membuat order
   QR berstatus `draft` beserta item dan reservasi stok (TTL default 30 menit)
@@ -122,20 +122,39 @@ yang sudah ada menerima nilai baru.
   dan menghapus draft sebelumnya di transaksi yang sama; order yang sudah
   terkonfirmasi tidak disentuh.
 - **Konfirmasi metode bayar.** `ChooseCash`/`ChooseQris` (lewat
-  `OrderPaymentChoice`) memindahkan `draft → pending` secara conditional
-  (`WHERE status = draft`); hanya satu konfirmasi bersamaan yang menang.
-  Transisi sah dari draft hanya `pending` atau `cancelled`
-  (`OrderStateMachine`). `pending → processing → completed`, `unpaid →
-  completed`, dan pembatalan mengikuti peta transisi yang sama.
+  `OrderPaymentChoice`) memindahkan `draft → submitted` secara conditional
+  (`WHERE status = draft`); hanya satu konfirmasi bersamaan yang menang dan
+  pemilihan tunai menetapkan kode order unik. Transisi sah dari draft hanya
+  `submitted` atau `cancelled` (`OrderStateMachine`).
+- **Penerimaan kasir.** Pesanan `submitted` menunggu diterima kasir dalam
+  `limits.customer_acceptance_ttl_minutes` (default 15 menit,
+  `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`). Tunai diterima lewat
+  `acceptSubmitted` (`submitted → pending`; hanya tunai, QRIS ditolak); QRIS
+  diterima lewat endpoint `acceptQris` (`submitted`/`pending` → `pending` dengan
+  `qris_status = accepted`). `startProcessing` memindahkan `pending →
+  processing` (QRIS wajib `accepted`), lalu `processing → completed`;
+  `unpaid → completed|cancelled`, dan pembatalan tersedia dari
+  `draft`/`submitted`/`pending`/`processing`.
+- **Submitted kedaluwarsa.** Submitted yang melewati TTL tidak dapat diterima
+  meski reaper belum berjalan. `SubmittedOrderReaper` membatalkannya dengan
+  catatan `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi aktifnya.
+  Reaper berjalan oportunistik saat order dibuat, pembacaan ketersediaan menu,
+  daftar aktif kasir, dashboard, hitungan pending, serta lewat command
+  terjadwal `stock:release-expired-reservations`.
 - **Draft tidak pernah terlihat.** Draft dikecualikan dari riwayat pelanggan,
   daftar/query kasir dan aktif, dashboard, widget, laporan export (Penjualan
   dan Pendapatan & Laba), resource Filament, dan daftar piutang. Halaman status
-  draft diarahkan kembali ke halaman pilih pembayaran.
+  draft diarahkan kembali ke halaman pilih pembayaran. Submitted tampil di
+  riwayat pelanggan dan daftar aktif/hitungan pending kasir, tetapi belum
+  dihitung sebagai pendapatan dashboard dan dikecualikan dari export
+  Penjualan/Pendapatan & Laba sampai diterima kasir.
 - **Reaping.** `DraftOrderReaper` menghapus draft yang usianya melewati TTL
-  reservasi + 5 menit dan lebih dulu melepas reservasi aktifnya. Reaper
-  berjalan oportunistik dari pembuatan order dan pembacaan ketersediaan menu
-  (tanpa scheduler) serta dari command terjadwal
-  `stock:release-expired-reservations`. Order non-draft tidak disentuh.
+  reservasi + 5 menit dan lebih dulu melepas reservasi aktifnya. Kedua reaper
+  berjalan oportunistik dari pembuatan order dan pembacaan ketersediaan menu;
+  `SubmittedOrderReaper` juga berjalan dari daftar aktif kasir, dashboard,
+  hitungan/badge pending, dan keduanya dari command terjadwal
+  `stock:release-expired-reservations`. Order yang sudah diterima/diproses
+  tidak disentuh.
 
 ## 9. Gap yang diketahui
 

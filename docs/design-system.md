@@ -5,12 +5,12 @@ Panel admin (Filament) **tetap memakai Tailwind** dan tidak terpengaruh oleh atu
 
 - Token: `resources/css/system/tokens.css`
 - Primitives: `resources/css/system/primitives.css`
-- Layout & halaman pelanggan: `resources/css/system/customer.css`
+- Layout & halaman pelanggan: `resources/css/features/customer/` (modul shell, menu, cart, history, identity, payment, receipt, responsive)
 - Komponen React: `resources/js/Components/ui/ds/`
 - Latar motif: `public/images/wallpaper-botanical.svg` (+ AVIF/WebP)
 
-CSS diimpor dari `resources/js/app.jsx` setelah `app.css`. Tidak ada utility Tailwind
-di komponen pelanggan.
+CSS diimpor dari `resources/js/app.tsx` melalui `resources/css/index.css` (urutan
+layer eksplisit). Tidak ada utility Tailwind di komponen pelanggan.
 
 ---
 
@@ -85,14 +85,15 @@ Semua token berada di `:root` (`tokens.css`). Kelompoknya:
 Kasir punya dokumen sendiri: [design-system-cashier.md](design-system-cashier.md).
 Token `--cashier-sidebar`, `--cashier-sidebar-logo`, `--cashier-sidebar-border`,
 `--cashier-active`, `--cashier-text`, `--cashier-muted` disiapkan di Wave 3b-2,
-tetapi implementasi akhir memakai palet lokal `--c-*` di `resources/css/cashier.css`
-(sidebar navy, aksen biru). Lihat dokumen kasir untuk daftar lengkap.
+tetapi implementasi akhir memakai palet lokal `--c-*` di modul
+`resources/css/features/cashier/foundation.css` (diimpor `cashier.css`; sidebar
+navy, aksen biru). Lihat dokumen kasir untuk daftar lengkap.
 
 ---
 
 ## 3. Primitives
 
-Lokasi: `resources/js/Components/ui/ds/`. Semua diekspor dari `index.js`.
+Lokasi: `resources/js/Components/ui/ds/`. Semua diekspor dari `index.ts`.
 
 | Komponen | Atribut varian | Catatan |
 |---|---|---|
@@ -102,7 +103,7 @@ Lokasi: `resources/js/Components/ui/ds/`. Semua diekspor dari `index.js`.
 | `Input` | — | label, hint, error, ikon kiri, `aria-invalid`/`aria-describedby` |
 | `Textarea` | — | label, hint, error |
 | `Select` | — | label, hint, error, chevron CSS |
-| `Badge` | `tone`: neutral, success, warning, danger, info, brand · `variant`: soft, solid | `status` memetakan status pesanan otomatis; draft/belum dikonfirmasi memakai tone neutral |
+| `Badge` | `tone`: neutral, success, warning, danger, info, brand · `variant`: soft, solid | `status` memetakan `submitted`/`pending` warning, `processing` info, `completed` success, `cancelled`/`rejected`/`unpaid` danger; fallback neutral |
 | `Modal` | `presentation`: dialog (default), sheet | Escape/scrim menutup, fokus awal, scroll lock, bottom sheet <480px |
 | `Toast` + `ToastRegion` | `tone`: info, success, danger | `role="status"`, `aria-live="polite"` |
 | `EmptyState` | — | ikon, judul, deskripsi, aksi |
@@ -110,7 +111,15 @@ Lokasi: `resources/js/Components/ui/ds/`. Semua diekspor dari `index.js`.
 | `MoneyText` | — | Rupiah id-ID via `formatRupiah` |
 | `DateText` | `mode`: date, time | tanggal id-ID zona Asia/Jakarta |
 | `QuantityStepper` | `size`: sm, md · `min`, `max` | `role="group"`, label per tombol |
-| `FilterChips` | `layout`: equal, scroll · `disabled` | `role="group"` + `aria-pressed`; panah kiri/kanan/Home/End memindahkan seleksi dan fokus |
+| `FilterChips` | `layout`: equal, scroll · `disabled` | `role="group"` + `aria-pressed`; panah kiri/kanan/Home/End memindahkan seleksi dan fokus; menggantikan `Tabs` (`equal` untuk Riwayat, `scroll` untuk kategori Menu); item nonaktif `--surface-glass` + `--shadow-sm`, aktif `--action-primary-bg` |
+
+`PasswordField` (`resources/js/Components/Shared/PasswordField.tsx`, bukan
+primitive `ds`) memakai `.password-field`, `.password-field__input`, dan
+`.password-field__toggle`. Input dipertahankan sebagai satu elemen saat toggle
+(tidak remount), tombol reveal memiliki hit area 44px, hover surface inset
+lewat `background-clip: content-box` (inline `backgroundClip` agar tetap inset
+di layer tema kasir), dan ikon reveal/clear native Edge disembunyikan lewat
+`.ds-input[type='password']::-ms-reveal` / `::-ms-clear`.
 
 ### Aturan pemakaian
 
@@ -144,10 +153,29 @@ Shell: `.app-shell` → `.app-shell__backdrop` → `.app-shell__inner` → `.app
 
 ### Kelas halaman utama
 
-`menu-page`, `chips`/`ds-filter-chips__item`, `menu-grid`/`menu-card`, `cart-bar`, `cart-aside`,
+`menu-page`, `chips-wrap`/`ds-filter-chips__item`, `menu-grid`/`menu-card`, `cart-bar`, `cart-aside`,
 `cart-page`/`cart-item`/`summary`, `history-page`/`history-card`, `identity-page`/
 `identity-hero`/`identity-card`, `about-page`, `payment-page`/`method`,
 `qris-page`/`qris-card`, `receipt-page`/`receipt`, `order-status`, `qris-status`.
+
+### Perilaku pelanggan terkini
+
+- `CartItemRow` dipakai bersama oleh halaman keranjang dan aside desktop dengan
+  hierarki harga yang sama: harga asli dicoret bila ada diskon; qty 1
+  menampilkan harga final sekali (tanpa duplikat `× 1`); qty > 1 menampilkan
+  `unit × N` dan subtotal bold; menu non-diskon qty 1 juga tampil sekali.
+- Di `<480px`, `.cart-item` menjadi grid dua baris: thumbnail 48px + info di
+  baris atas, aksi stepper di baris bawah (44px pada `pointer: coarse`). Cart
+  bar tidak menampilkan badge jumlah terduplikasi.
+- `.menu-page__group-head` selalu dirender dengan tinggi minimum tetap; label
+  saat loading/kosong memakai `\u00A0` dan `aria-hidden` agar aside desktop
+  tidak bergetar vertikal.
+- Top nav ≥768px: `.top-nav__link` nonaktif berbentuk tombol (`--surface-glass`,
+  border `--border-subtle`, `--radius-lg`, `--shadow-sm`); aktif memakai
+  `--surface-inverse`/`--text-inverse`; pada `(pointer: coarse)` minimal 44px.
+- Aturan `.cart-item*` kasir di `features/cashier/pos.css` dan `responsive.css`
+  di-scope di bawah `.cashier-shell` (`1942e41b`) sehingga tidak meng-override
+  `.cart-item*` pelanggan di layer customer.
 
 ---
 
@@ -202,16 +230,16 @@ didefinisikan di `<defs>` lalu dirender melalui 9 `<use>` agar tidak ada sambung
 
 | Area | Status |
 |---|---|
-| `resources/js/Pages/Customer/**`, `Pages/Receipt/Show.jsx` | **Pure CSS** (Wave 3b-1) |
-| `resources/js/Layouts/CustomerLayout.jsx`, `Components/Customer/**` | **Pure CSS** |
-| `resources/js/Components/ui/ds/**` | **Pure CSS** |
-| `resources/js/Components/ui/*.jsx` (shadcn lama: button, card, badge, input, table) | masih Tailwind, hanya dipakai `Components/Shared/LoginPage.jsx` |
-| `resources/js/Pages/Cashier/**`, `Components/Cashier/**`, `Layouts/CashierLayout.jsx` | **Pure CSS**, lihat [design-system-cashier.md](design-system-cashier.md) |
+| `resources/js/Pages/Customer/**`, `resources/js/features/customer/**`, `resources/js/Pages/Receipt/**`, `resources/js/features/receipt/**` | **Pure CSS** |
+| `resources/js/Layouts/CustomerLayout.tsx`, `resources/js/features/customer/components/**` | **Pure CSS** |
+| `resources/js/Components/ui/ds/**` | **Pure CSS**, diekspor dari `index.ts` |
+| `resources/js/Pages/Cashier/**`, `resources/js/features/cashier/**`, `resources/js/Layouts/CashierLayout.tsx`, `resources/js/Pages/Auth/Login.tsx` | **Pure CSS**, lihat [design-system-cashier.md](design-system-cashier.md) |
 | Filament (`app/Filament`, `resources/css/filament/**`) | tetap Tailwind, tidak diubah |
 
-`app.css` masih memuat `@import "tailwindcss"` dan dependency `tailwindcss` /
-`tailwind-merge` sengaja belum dihapus karena Filament dan halaman login belum
-dimigrasi.
+Komponen shadcn lama sudah dihapus dari repo. Halaman login sudah pure CSS
+memakai primitive `ds` dan `PasswordField`. Dependency `tailwindcss` /
+`tailwind-merge` dipertahankan hanya untuk panel Filament; `resources/css/cashier.css`
+adalah entry terpisah yang diimpor `CashierLayout.tsx` dan `Pages/Auth/Login.tsx`.
 
 ---
 

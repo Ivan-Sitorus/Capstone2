@@ -163,8 +163,11 @@ resources/js/
   `resources/js/features/customer/components/customerNav.ts` (`f6f57a8a`).
   Badge jumlah di cart bar dihapus (`f33d2132`).
 - Katalog menu pelanggan memakai pagination/filter server-side
-  (`customer.menu.data`) dan snapshot ID 60 detik (`customer.menu.snapshot`);
-  tidak ada payload katalog penuh di Inertia.
+  (`customer.menu.data`, default 50 via `limits.customer_menu_per_page`) dan
+  snapshot ID 60 detik (`customer.menu.snapshot`); klien menyimpan pool +
+  cache hasil per filter key di memori dengan fast path scope lengkap dan
+  generation guard. Filter memakai `FilterChips`; tidak ada payload katalog
+  penuh di Inertia.
 - Chart data mining adalah spec JSON yang dirender widget Filament, bukan file
   gambar dan bukan surface React terpisah.
 
@@ -227,16 +230,17 @@ Detail: [`docs/architecture/security.md`](architecture/security.md),
 
 | Lapisan | Tool | Status |
 |---|---|---|
-| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
+| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite terakhir tercatat (historis) `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708; final run setelah hardening dicatat terpisah (lokal, bukan klaim rilis) |
 | PHPUnit SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite sama |
-| Vitest/RTL | `npm run test:unit` | 239 test di 27 file; threshold aktif; belum job CI |
-| Playwright | `npm run test:e2e` | 105/105 Chromium di `a19552f0`; axe 0 critical/0 serious; e2e-critical 8/8 isolated; PR Chromium, nightly semua browser |
+| Vitest/RTL | `npm run test:unit` | 297 test di 32 file (diukur 2026-12-15); threshold aktif; belum job CI |
+| Playwright | `npm run test:e2e` | Historis: 107/107 Chromium di `201e01ed`, 105/105 di `a19552f0`; axe 0 critical/0 serious; e2e-critical 8/8 isolated; PR Chromium, nightly semua browser |
 | Turso contract | `phpunit.turso.xml` | Driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS kontrak remote |
 | Python mining | pytest | Stateless + parity |
 
-Suite final `a19552f0` berada di bawah budget 900 s; evidence JUnit ada di
-operator machine (gitignored). Backend coverage gate berjalan di CI (PCOV, 80%
-critical path). Detail strategi dan gap ada di
+Suite terakhir tercatat `a19552f0` berada di bawah budget 900 s; evidence JUnit
+ada di operator machine (gitignored) dan final run setelah hardening dicatat
+terpisah. Backend coverage gate berjalan di CI (PCOV, 80% critical path).
+Detail strategi dan gap ada di
 [`docs/architecture/testing.md`](architecture/testing.md) dan perintah/gate
 di [`docs/testing.md`](testing.md).
 

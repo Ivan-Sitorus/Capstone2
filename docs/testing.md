@@ -135,9 +135,10 @@ Threshold aktif di `vitest.config.ts`:
 | `lib` | 90% |
 | Customer store | 90% |
 
-Suite Vitest saat ini: **239 test di 27 file**; total lines **79,83%** dan
-design-system lines **100%** (coverage terakhir diukur di `b7bb07b9`).
-Angka ini evidence lokal di operator machine (gitignored), bukan job CI.
+Suite Vitest saat ini: **297 test di 32 file** (diukur 2026-12-15). Coverage
+terakhir terukur di `b7bb07b9`: total lines **79,83%** dan design-system lines
+**100%** (belum diukur ulang setelah gelombang ini). Angka ini evidence lokal
+di operator machine (gitignored), bukan job CI.
 
 ### Backend
 
@@ -149,12 +150,14 @@ persentase aktual; lihat artefak CI/evidence A5b.
 
 ## 6. Runtime dan performa
 
-- Budget suite penuh: **900 detik**. Suite final `a19552f0` selesai **12:44.708**
-  (764,708 s) untuk 1614 test / 18999 assertion / 0 failure / 0 error / 19
-  skipped; evidence lokal di `.omo/evidence/final-suite/` (gitignored).
+- Budget suite penuh: **900 detik**. Suite penuh terakhir yang tercatat
+  (`a19552f0`, historis) selesai **12:44.708** (764,708 s) untuk 1614 test /
+  18999 assertion / 0 failure / 0 error / 19 skipped; evidence lokal di
+  `.omo/evidence/final-suite/` (gitignored). Final run setelah hardening
+  dicatat terpisah setelah selesai.
 - Baseline A4 (1.051,7 s) dan A6 (test export 590k → 50k baris, 142,2 s →
-  16,4 s) adalah riwayat; full suite sudah dijalankan ulang setelah hardening
-  di `a19552f0`.
+  16,4 s) adalah riwayat; full suite terakhir tercatat dijalankan ulang di
+  `a19552f0`.
 - Test tunggal tidak boleh >60 s tanpa waiver/perf group.
 - `SeedCorrectnessTest` pernah menggantung; watchdog/time limit belum menjadi
   jaminan.
@@ -224,18 +227,18 @@ G9.
 
 | Item | Status | Catatan |
 |---|---|---|
-| Suite PHP penuh | **TERUKUR (lokal)** | `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708; evidence `.omo/evidence/final-suite/` (lokal operator, gitignored); bukan klaim rilis |
+| Suite PHP penuh | **TERUKUR (lokal, historis)** | `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708; evidence `.omo/evidence/final-suite/` (lokal operator, gitignored); final run setelah hardening dicatat terpisah; bukan klaim rilis |
 | `phpunit.xml` SQLite file | Tersedia | butuh `database/testing.sqlite` |
 | `phpunit.memory.xml` | Tersedia | testsuite Unit + Feature yang sama |
 | Turso contract | Belum ada bukti PASS kontrak remote | `phpunit.turso.xml` ada; driver libSQL vendor + patch terpasang; butuh `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` |
-| Vitest/RTL | 239 test di 27 file; 79,83% lines; design system 100% | diukur `a19552f0` (test) / `b7bb07b9` (coverage); threshold aktif; belum job CI |
-| Playwright | 105/105 Chromium; axe 0 critical/0 serious | `a19552f0`; e2e-critical 8/8 terisolasi di `127.0.0.1:8010` dengan `database/playwright-critical.sqlite` |
+| Vitest/RTL | 297 test di 32 file (diukur 2026-12-15); coverage terakhir `b7bb07b9`: 79,83% lines, design system 100% | `npx vitest run`; coverage evidence `.omo/evidence/P10-01/vitest.log`; threshold aktif; belum job CI |
+| Playwright | Historis: 107/107 Chromium di `201e01ed`, 105/105 di `a19552f0`; axe 0 critical/0 serious | final run setelah hardening dicatat terpisah; e2e-critical 8/8 terisolasi di `127.0.0.1:8010` dengan `database/playwright-critical.sqlite` |
 | k6 | Tersedia | manual/terpisah; belum job CI |
 | Security scans | Tersedia di CI | hasil terbaru lihat artefak CI |
 | `check-tests` / `check-docs` / `check-migrations` | OK (exit 0) | dijalankan 2026-12-15; `tools/turso/check-install.sh` juga exit 0 |
 | `check-legacy-names` | **GAGAL** (exit 1) | masih ada hit nama legacy per 2026-12-15 |
 | APK/device test | **WAIVED — testing only** | release APK terverifikasi di SM-T225 (16 KB aligned); kiosk/DPC, production keystore, lost-device procedure belum ada |
-| Demo seeder | 90 hari × 12 order/hari (default) | dijalankan lewat use case aplikasi (`a3548832`); audit **0 High / 1 Medium** (M11 factory-only); evidence lokal `.omo/evidence/ux/seed-audit/report.md` |
+| Demo seeder | 90 hari × 12 order/hari (default) | dijalankan lewat use case aplikasi dengan lifecycle `draft → submitted → pending → ...` (`a3548832`, `79671eee`); audit **0 High / 1 Medium** (M11 factory-only); evidence lokal `.omo/evidence/ux/seed-audit/report.md` |
 
 Untuk deployment, lihat [`docs/deployment/`](deployment/README.md). Untuk
 database, lihat [`docs/database-portability.md`](database-portability.md).

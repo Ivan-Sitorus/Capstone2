@@ -33,10 +33,10 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-15 | SQLite/libSQL, PRAGMA, dialect; driver Turso vendor + patch terpasang |
 | [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-07 | B-clean 23 create-only + additive |
 | [`backup-restore.md`](backup-restore.md) | DevOps + DB Engineer | draft | 2026-12-15 | RPO/RTO per profil; drill belum live; Turso PITR belum diuji |
-| [`testing.md`](testing.md) | QA | current | 2026-12-15 | Perintah, CI, coverage, runtime, evidence, status guard; full suite 1614/18999 di a19552f0 |
-| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-15 | Release acceptance record: tabel audit 19 finding putaran 1 + 4 item putaran 2 (§5) + post-acceptance hardening 10 commit (§12); bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; full suite final 1614 test / 18999 assertion di `a19552f0`; blok tanda tangan pemilik kosong — bukan klaim rilis |
+| [`testing.md`](testing.md) | QA | current | 2026-12-15 | Perintah, CI, coverage, runtime, evidence, status guard; Vitest 297/32; full suite terakhir 1614/18999 di `a19552f0` (historis; final run pending) |
+| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-15 | Release acceptance record: tabel audit 19 finding putaran 1 + 4 item putaran 2 (§5) + post-acceptance hardening 25 recorded commit (§12); bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; full suite terakhir 1614 test / 18999 assertion di `a19552f0` (historis; final PHPUnit/Playwright dicatat setelah final verification run); blok tanda tangan pemilik kosong — bukan klaim rilis |
 | [`limit-runbook.md`](limit-runbook.md) | DevOps + Backend | current | 2026-12-15 | Mode degradasi per profil; Vercel queue/scheduler false |
-| [`export.md`](export.md) | Backend | current | 2026-12-15 | Export streaming sinkron (path=null, 100k baris, 3/menit), retensi, draft dikecualikan |
+| [`export.md`](export.md) | Backend | current | 2026-12-15 | Export streaming sinkron (path=null, 100k baris, 3/menit), retensi, draft & submitted dikecualikan |
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
 | [`security/secrets.md`](security/secrets.md) | Security + Tech Lead | current | 2026-12-15 | Matriks secret, rotasi, least privilege; bukan rotasi live |
 | [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-15 | Threat model 3 profil + PII/retensi; status WAIVED; bukan audit live |
@@ -46,8 +46,8 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`operations/README.md`](operations/README.md) | DevOps + Tech Writer | draft | 2026-12-15 | Indeks operasi/on-call; **UNVERIFIED LIVE** |
 | [`operations/runbook.md`](operations/runbook.md) | DevOps + Tech Writer | draft | 2026-12-15 | Health/log/alert/backup/WAL/disk/queue/insiden; statis |
 | [`comment-style.md`](comment-style.md) | Backend Lead | needs-review | 2026-12-15 | Contoh lama; konsolidasi menyusul; contoh job diselaraskan ke RunDataMiningJob |
-| [`design-system.md`](design-system.md) | Frontend Lead | needs-review | 2026-12-15 | Sebagian pra-migrasi CSS; draft memakai badge neutral |
-| [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-07 (inventory) | Sebagian pra-migrasi CSS |
+| [`design-system.md`](design-system.md) | Frontend Lead | needs-review | 2026-12-15 | Pure CSS + token; FilterChips, PasswordField, hierarki harga/keranjang, top nav tombol, scoping `.cashier-shell` |
+| [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-15 | Modul CSS kasir + login theme; scoping `.cart-item*` di bawah `.cashier-shell` |
 | [`dependency-upgrades.md`](dependency-upgrades.md) | Backend Lead | current | 2026-12-08 | Versi current, upgrade ditunda, rollback |
 | [`datamining/runtime-lazy-imports.md`](datamining/runtime-lazy-imports.md) | Data Mining | needs-review | 2026-12-07 (inventory) | Runtime/lazy import Python |
 
@@ -56,10 +56,10 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | Dokumen | Owner | Status | last_verified | Catatan |
 |---|---|---|---|---|
 | [`architecture/admin-lite.md`](architecture/admin-lite.md) | Filament Engineer + Product | draft | 2026-12-08 | Kontrak fallback admin-lite; ambang 3 GB proposal menunggu sign-off |
-| [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-15 | 3 profil, 13 capability, gate route, draft order per profil, status/gap |
-| [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-15 | Layering Controller→FormRequest→Action→Service→Model, use case order request-free, draft, ownership, katalog menu pelanggan server-side, gap |
-| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-15 | React/Inertia/TS strict, CSS token, Vitest 255/29, Playwright 105/105, menu pelanggan pagination server-side + snapshot 60 detik, top nav ≥768px |
-| [`architecture/database.md`](architecture/database.md) | DB Engineer | current | 2026-12-15 | SQLite/Turso, PRAGMA, migrasi, single-writer, siklus status order/draft, gap |
+| [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-15 | 3 profil, 13 capability, gate route, order pelanggan draft/submitted + reaper per profil, status/gap |
+| [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-15 | Layering Controller→FormRequest→Action→Service→Model, use case order request-free, draft/submitted + penerimaan kasir, cache menu v2 & halaman default 50, ownership, gap |
+| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-15 | React/Inertia/TS strict, CSS token, Vitest 297/32, Playwright historis 107/107 (`201e01ed`) & 105/105 (`a19552f0`), menu 50 default + cache/fast path + snapshot 60 detik, FilterChips, top nav ≥768px |
+| [`architecture/database.md`](architecture/database.md) | DB Engineer | current | 2026-12-15 | SQLite/Turso, PRAGMA, migrasi, single-writer, siklus status order/draft/submitted, gap |
 | [`architecture/security.md`](architecture/security.md) | Security + Tech Lead | current | 2026-12-15 | Trust boundary, auth/session, secret, Android risk, gap |
 | [`architecture/testing.md`](architecture/testing.md) | QA + Tech Lead | current | 2026-12-15 | Strategi test lintas lapisan, ownership, kondisi terukur, gap |
 | [`adr/README.md`](adr/README.md) | Tech Lead | current | 2026-12-15 | Indeks ADR MADR dan aturan keputusan |
@@ -89,11 +89,11 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`about.md`](about.md) | Product | needs-review | 2026-12-07 (inventory) | Halaman tentang kafe |
 | [`agentation.md`](agentation.md) | Tooling | needs-review | 2026-12-07 (inventory) | Integrasi agentation |
 | [`cafe-profile.md`](cafe-profile.md) | Product | needs-review | 2026-12-07 (inventory) | Profil kafe |
-| [`customer-security.md`](customer-security.md) | Security | needs-review | 2026-12-15 | Keamanan pelanggan; alur order draft dan konfirmasi bayar; katalog menu terpaginasi dan snapshot ID |
+| [`customer-security.md`](customer-security.md) | Security | needs-review | 2026-12-15 | Keamanan pelanggan; alur order draft/submitted + penerimaan kasir/TTL; katalog menu 50 default, cache v2, snapshot ID |
 | [`discount.md`](discount.md) | Product | needs-review | 2026-12-07 (inventory) | Diskon |
 | [`password-reset-recovery.md`](password-reset-recovery.md) | Security | needs-review | 2026-12-15 | Reset/pemulihan akun; queue VPS vs notifyNow Vercel |
-| [`qris.md`](qris.md) | Product | needs-review | 2026-12-15 | QRIS manual; draft → pending saat memilih QRIS |
-| [`receipt.md`](receipt.md) | Product | needs-review | 2026-12-07 (inventory) | Struk digital |
+| [`qris.md`](qris.md) | Product | needs-review | 2026-12-15 | QRIS manual; draft → submitted; penerimaan kasir, bukti, dan TTL |
+| [`receipt.md`](receipt.md) | Product | needs-review | 2026-12-15 | Struk digital; tone status `submitted` warning |
 | [`receivables.md`](receivables.md) | Product + Backend | needs-review | 2026-12-15 | Piutang; draft bukan piutang |
 
 ## Plan

@@ -81,6 +81,8 @@ Isi `.env` di root repo. Jangan commit nilai rahasia.
 | `CACHE_STORE` | `database` | tidak |
 | `QUEUE_CONNECTION` | `database` | tidak |
 | `DB_QUEUE_RETRY_AFTER` | `1900` | tidak |
+| `LIMIT_CUSTOMER_MENU_PER_PAGE` | `50` (opsional; default 50, nilai non-positif dijepit ke 1) | tidak |
+| `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES` | `15` (opsional; TTL penerimaan pesanan submitted) | tidak |
 | `FILESYSTEM_DISK` | `local` | tidak |
 | `EXPORT_DISK` | `exports` | tidak |
 | `DATAMINING_URL` | `http://datamining:8001` | tidak |

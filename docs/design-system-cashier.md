@@ -13,11 +13,11 @@ Tailwind dan tidak mengikuti aturan di sini.
 
 | Berkas | Isi |
 |---|---|
-| `resources/css/cashier.css` | 3.754 baris. Palet `--c-*`, shell, sidebar, tombol, form, tabel, modal, seluruh halaman kasir, blok responsif |
-| `resources/css/cashier-mobile.css` | 119 baris. Drawer navigasi kiri dan bottom sheet keranjang (Base UI Drawer) |
-| `resources/js/Layouts/CashierLayout.jsx` | Shell React: sidebar desktop, drawer mobile, toast, import kedua CSS di atas |
-| `resources/js/Pages/Cashier/**` | 8 halaman: Dashboard, CreateOrder (POS), ActiveOrders, OrderHistory, Order/Show, Profile, About, Receivables/Index |
-| `resources/js/Components/Cashier/**` | 6 komponen: CartItem, LiveClock, MenuGridItem, OrderCard, StatBar, WhatsAppShareModal |
+| `resources/css/cashier.css` | Entry 21 baris: deklarasi layer dan impor modul `features/cashier/*.css` |
+| `resources/css/features/cashier/*.css` | Modul foundation, login, controls, chrome, orders, order-actions, receivables, order-detail, pos, pos-checkout, responsive (responsif paling akhir) |
+| `resources/js/Layouts/CashierLayout.tsx` | Shell React: sidebar desktop, drawer mobile, toast, impor `cashier.css` |
+| `resources/js/features/cashier/pages/**` (`resources/js/Pages/Cashier/**` re-export) | 8 halaman: Dashboard, CreateOrder (POS), ActiveOrders, OrderHistory, Order/Show, Profile, About, Receivables/Index |
+| `resources/js/features/cashier/components/**` | 7 komponen: CartItem, LiveClock, MenuGridItem, OrderCard, OrderStatusText, StatBar, WhatsAppShareModal |
 | `resources/css/system/tokens.css` | Token global: spacing, radius, shadow, tipografi, z-index, motion |
 
 CSS kasir **tidak** diimpor dari `resources/css/index.css`. `resources/js/Layouts/CashierLayout.tsx`
@@ -29,8 +29,8 @@ sehingga tema pelanggan tidak berubah.
 
 1. **Token-first.** Warna, spacing, radius, shadow, dan tipografi memakai variabel.
    Untuk kasir ada dua lapis: token global `--space-*`, `--radius-*`, `--text-*`,
-   `--weight-*`, dan palet lokal `--c-*` yang didefinisikan di `:root` pada
-   `cashier.css`.
+   `--weight-*`, dan palet lokal `--c-*` yang didefinisikan di `:root` pada modul
+   `features/cashier/foundation.css` (diimpor `cashier.css`).
 2. **Pure CSS.** Kelas BEM (`.order-card__total`, `.pos__cart`) dan atribut varian
    (`data-active`, `data-collapsed`, `data-tone`, `data-size`, `data-variant`).
    Tanpa utility Tailwind, tanpa CSS-in-JS.
@@ -75,7 +75,7 @@ sampai `--text-3xl`, `--weight-regular|medium|semibold|bold`, `--duration-base`,
 
 ## 4. Layout dan shell
 
-Struktur di `CashierLayout.jsx`:
+Struktur di `CashierLayout.tsx`:
 
 ```
 .cashier-shell
@@ -114,7 +114,7 @@ Struktur di `CashierLayout.jsx`:
 | Tabel | `cashier-table`, `cashier-table-wrap`, `items-table`, `history-table` |
 | Modal & umpan balik | `cashier-modal`, `cashier-modal__dialog`, `cashier-toast`, `cashier-sr-only`, `cashier-error` |
 | Dashboard | `cashier-dash__header`, `cashier-dash__actions`, `cashier-clock`, `stat-bar`, `stat-card` |
-| POS / pesanan baru | `pos`, `pos__menu-panel`, `pos__toolbar`, `pos__search`, `pos__chip`, `menu-tile`, `pos__cart`, `pos__cart-list`, `pos__summary`, `cart-item`, `cart-item__qty-btn` |
+| POS / pesanan baru | `pos`, `pos__menu-panel`, `pos__toolbar`, `pos__search`, `pos__chip`, `menu-tile`, `pos__cart`, `pos__cart-list`, `pos__summary`, `.cashier-shell .cart-item`, `.cashier-shell .cart-item__qty-btn` |
 | Pesanan aktif | `active-orders__grid`, `active-orders__empty`, `order-card` dan seluruh `order-card__*` (`__code`, `__method`, `__items`, `__total`, `__actions`, `__pay-popover`) |
 | Detail pesanan | `order-show__header`, `order-show__grid`, `order-show__items-col`, `order-show__info-col`, `order-show__qris-banner`, `order-show__qris-actions`, `pay-modal`, `cancel-modal` |
 | Riwayat | `history__toolbar`, `history__field`, `history__title`, `cashier-pagination` |
@@ -129,7 +129,7 @@ Di halaman kasir, satu-satunya primitive design system yang diimpor adalah:
 
 | Primitive | Dipakai di | Catatan |
 |---|---|---|
-| `Modal` (`resources/js/Components/ui/ds/Modal.jsx`) | `Components/Cashier/WhatsAppShareModal.jsx` | presentasi dialog, Escape dan scrim menutup, fokus awal |
+| `Modal` (`resources/js/Components/ui/ds/Modal.tsx`) | `resources/js/features/cashier/components/WhatsAppShareModal.tsx` | presentasi dialog, Escape dan scrim menutup, fokus awal |
 
 Komponen shadcn lama (`button.jsx`, `card.jsx`, `badge.jsx`, `input.jsx`, `table.jsx`)
 **sudah dihapus** dari repo. `resources/js/Components/Shared/LoginPage.tsx` memakai primitive
@@ -141,6 +141,14 @@ berada di `resources/css/features/cashier/login.css` dengan scope
 Aturan: kalau butuh tombol, kartu, input, atau badge di halaman kasir, pakai kelas
 `cashier-*` yang sudah ada. Jangan mengimpor komponen shadcn ke halaman kasir, dan
 jangan menambah utility Tailwind.
+
+Selector `.cart-item*` kasir di `resources/css/features/cashier/pos.css` dan
+`responsive.css` di-scope di bawah `.cashier-shell` (`1942e41b`) karena nama
+kelasnya sama dengan komponen keranjang pelanggan; aturan keranjang kasir baru
+wajib mempertahankan scope tersebut agar tidak meng-override `.cart-item*`
+pelanggan. `PasswordField` bersama memakai `.password-field*` dengan tombol
+44px dan hover surface inset; ikon reveal native Edge disembunyikan di
+`primitives.css`.
 
 ## 7. Breakpoint dan perilaku responsif
 
@@ -157,7 +165,7 @@ bawahnya. Tidak ada `min-width`.
 | `pointer: coarse` | semua kontrol utama minimal 44px (`--c-tap`) |
 | `prefers-reduced-motion: reduce` | durasi transisi dan animasi dipangkas jadi 0.01ms |
 
-Batas JavaScript ada di `resources/js/Hooks/useMediaQuery.js`:
+Batas JavaScript ada di `resources/js/Hooks/useMediaQuery.ts`:
 `MOBILE_BREAKPOINT_QUERY = '(max-width: 767px)'`. Nilai ini menentukan kapan sidebar
 diganti drawer dan kapan bottom sheet aktif. Catatan: CSS memakai `max-width: 768px`
 sementara JS memakai 767px, sehingga pada lebar tepat 768px JS memilih desktop
@@ -170,16 +178,15 @@ dan 1440.
 
 ## 8. Status migrasi Tailwind
 
-Diperiksa pada 29 Oktober 2026 dengan memindai seluruh `className` di 15 berkas
-kasir (8 halaman, 6 komponen, 1 layout):
+Diperiksa ulang 2026-12-15 pada berkas kasir (8 halaman, 7 komponen, 1 layout):
 
 | Area | Status |
 |---|---|
-| `resources/js/Pages/Cashier/**` | **Pure CSS**, 0 kemunculan kelas Tailwind |
-| `resources/js/Components/Cashier/**` | **Pure CSS**, 0 kemunculan kelas Tailwind |
-| `resources/js/Layouts/CashierLayout.jsx` | **Pure CSS**, 0 kemunculan kelas Tailwind |
+| `resources/js/features/cashier/pages/**` (`Pages/Cashier/**` re-export) | **Pure CSS**, 0 kemunculan kelas Tailwind |
+| `resources/js/features/cashier/components/**` | **Pure CSS**, 0 kemunculan kelas Tailwind |
+| `resources/js/Layouts/CashierLayout.tsx` | **Pure CSS**, 0 kemunculan kelas Tailwind |
 | `resources/js/Components/ui/ds/**` | Pure CSS, dipakai pelanggan dan satu modal kasir |
-| `resources/js/Pages/Auth/Login.tsx`, `resources/js/Components/Shared/LoginPage.tsx` | **Pure CSS** (tema kasir scoped), 0 kemunculan kelas Tailwind |
+| `resources/js/Pages/Auth/Login.tsx`, `resources/js/Components/Shared/LoginPage.tsx`, `PasswordField.tsx` | **Pure CSS** (tema kasir scoped), 0 kemunculan kelas Tailwind |
 | `app/Filament`, `resources/css/filament/**` | tetap Tailwind, di luar lingkup |
 
 Semua nilai kelas yang ditemukan berbentuk BEM proyek (`cashier-*`, `pos__*`,
@@ -188,12 +195,12 @@ Tidak ada pola utility seperti `flex`, `p-4`, `text-sm`, `md:`, atau `bg-white`.
 
 ### Cacat yang diketahui
 
-`resources/js/Pages/Cashier/Order/Show.jsx:131` memakai
-`data-variant="danger-outline"` pada tombol "Tolak", tetapi `cashier.css` tidak
-punya selector untuk varian itu. Tombol tersebut tampil dengan gaya default
-(biru primary), bukan garis merah. Perbaikan menyentuh CSS dan komponen, jadi
-dicatat di sini dulu. Varian yang benar-benar punya selector hanya `secondary`,
-`ghost`, `danger`, dan `success`, sisanya default.
+`resources/js/features/cashier/pages/Order/Show.tsx:195` memakai
+`data-variant="danger-outline"` pada tombol "Tolak", tetapi modul CSS kasir
+tidak punya selector untuk varian itu. Tombol tersebut tampil dengan gaya
+default (biru primary), bukan garis merah. Perbaikan menyentuh CSS dan
+komponen, jadi dicatat di sini dulu. Varian yang benar-benar punya selector
+hanya `secondary`, `ghost`, `danger`, dan `success`, sisanya default.
 
 `resources/css/filament/admin/theme.css` adalah satu-satunya entry aktif yang masih memakai
 Tailwind (panel Filament). Halaman login sudah pure CSS sejak migrasi ke primitive `ds`.
@@ -217,8 +224,8 @@ Dependency `tailwindcss` dan `tailwind-merge` dipertahankan hanya untuk kebutuha
 ```bash
 # Tidak ada utility Tailwind di lingkup kasir
 grep -rInE 'className="[^"]*\b(flex|grid|p-[0-9]|px-|py-|text-(xs|sm|lg)|bg-(white|gray|blue))\b' \
-    resources/js/Pages/Cashier resources/js/Components/Cashier \
-    resources/js/Layouts/CashierLayout.jsx
+    resources/js/features/cashier/pages resources/js/features/cashier/components \
+    resources/js/Layouts/CashierLayout.tsx
 
 # Build aset
 npm run build

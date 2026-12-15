@@ -43,16 +43,32 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   disentuh, dan kegagalan checkout baru me-rollback sehingga draft lama tetap
   ada.
 - `POST /api/pesanan/{order}/pay/cash` dan `/pay/qris` mengonfirmasi draft:
-  `draft → pending` dengan metode bayar terpilih lewat conditional update
-  (`WHERE status = draft`). Konfirmasi bersamaan hanya menghasilkan satu
-  pemenang; order non-draft mendapat 409.
+  `draft → submitted` dengan metode bayar terpilih lewat conditional update
+  (`WHERE status = draft`); pemilihan tunai juga menetapkan kode order unik.
+  Konfirmasi bersamaan hanya menghasilkan satu pemenang; order non-draft
+  mendapat 409.
+- Pesanan `submitted` menunggu penerimaan kasir dalam
+  `limits.customer_acceptance_ttl_minutes` (default 15 menit,
+  `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`). Tunai diterima lewat
+  `acceptSubmitted` (`submitted → pending`; hanya tunai, QRIS ditolak); QRIS
+  diterima lewat endpoint terima QRIS (`submitted`/`pending` → `pending` dengan
+  `qris_status = accepted`). `startProcessing` memindahkan `pending →
+  processing` dan untuk QRIS mensyaratkan `qris_status = accepted`. Submitted
+  yang melewati TTL tidak dapat diterima meski reaper belum berjalan;
+  `SubmittedOrderReaper` membatalkannya dengan catatan
+  `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi aktifnya.
 - Draft tidak muncul di riwayat pelanggan, daftar/query kasir dan aktif,
   dashboard, export, Filament, maupun piutang. Halaman status dan QRIS untuk
-  draft diarahkan kembali ke halaman "Pilih Cara Bayar".
+  draft diarahkan kembali ke halaman "Pilih Cara Bayar". Submitted tampil di
+  riwayat pelanggan serta daftar/hitungan pending kasir, tetapi dikecualikan
+  dari penjualan dashboard dan export Penjualan/Pendapatan & Laba sampai
+  diterima kasir.
 - Draft yang ditinggalkan dihapus `DraftOrderReaper` setelah TTL reservasi +
-  5 menit (reservasi aktif dilepas lebih dulu). Reaper berjalan oportunistik
-  dari pembuatan order dan pembacaan ketersediaan menu, serta dari command
-  terjadwal `stock:release-expired-reservations`.
+  5 menit (reservasi aktif dilepas lebih dulu). Kedua reaper berjalan
+  oportunistik dari pembuatan order dan pembacaan ketersediaan menu;
+  `SubmittedOrderReaper` juga berjalan dari daftar aktif kasir, dashboard,
+  hitungan/badge pending, serta keduanya dari command terjadwal
+  `stock:release-expired-reservations`.
 
 ## 4. Cookie sesi & proxy
 
@@ -63,12 +79,18 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 
 ## 5. Bukti QRIS
 
-- Bukti disimpan di disk privat `local` (`storage/app/private/qris-proofs`),
-  bukan disk `public`.
+- Bukti disimpan di disk logis privat `private` (`storage/app/private/qris-proofs`
+  untuk disk lokal vps/android; `private-s3` di vercel), bukan disk `public`.
 - Kasir melihat bukti lewat URL bertanda tangan berumur 5 menit
   (`kasir.order.qris.proof`, middleware `signed`).
 - Validasi unggahan: JPG/JPEG/PNG/WebP, maksimal 5 MB.
-- Maksimal 3 pengunggahan ulang; file lama dihapus saat diganti.
+- Unggah hanya untuk `payment_method = qris` berstatus `submitted`/`pending`;
+  unggahan ditolak 409 bila bukti sudah diterima, maksimal 3 pengunggahan
+  ulang, dan unggah/tolak bukti tidak memperpanjang TTL penerimaan kasir. File
+  lama dihapus saat diganti atau saat bukti diterima/ditolak.
+- Route `GET /pelanggan/pesanan/{order}/payment/qris` merender `QrisStatus`
+  untuk status `processing`/`completed`/`cancelled` dan `pending` yang sudah
+  `accepted`; status lain merender `QrisUpload`.
 - Lihat `docs/qris.md` untuk state machine.
 
 ## 6. Diskon
@@ -84,17 +106,27 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   `name`, `price`, `discounted_price`, `image`, `status`) dan tiga field
   ketersediaan; `cost_price`, resep/`menuIngredients`, dan data pemasok tidak
   pernah ikut.
-- Cache `customer_menu` (300 detik) hanya menyimpan metadata kategori
+- Cache `customer_menu_meta_v2` (300 detik) hanya menyimpan metadata kategori
   `{id, name, menu_count}` tanpa nested menu; katalog penuh tidak di-cache.
-- `GET /pelanggan/menu` dan `GET /pelanggan/menu/data` memakai halaman 30
-  menu aktif; filter `category`/`search` berjalan di server (wildcard LIKE
-  di-escape). Query Inertia yang rusak disanitasi tanpa redirect loop;
-  endpoint JSON mengembalikan 422 untuk filter tidak valid.
+  Invalidasi lewat `CategoryObserver`, `MenuObserver`, dan `CreateMenu` untuk
+  cache baru, legacy `customer_menu`, dan `menu_categories_cashier`.
+- `GET /pelanggan/menu` dan `GET /pelanggan/menu/data` memakai halaman menu
+  aktif berukuran `limits.customer_menu_per_page` (default 50, env
+  `LIMIT_CUSTOMER_MENU_PER_PAGE`; nilai non-positif dijepit ke 1; E2E
+  meng-override ke 30 untuk uji load-more 44 menu); filter `category`/`search`
+  berjalan di server (wildcard LIKE di-escape). Query Inertia yang rusak
+  disanitasi tanpa redirect loop; endpoint JSON mengembalikan 422 untuk filter
+  tidak valid.
+- Klien menyimpan menu pool dan cache hasil filter per key hanya di memori
+  (bukan `localStorage`/`sessionStorage`); fast path scope lengkap memfilter
+  lokal tanpa HTTP, sedangkan scope belum lengkap memakai cache atau fetch
+  server.
 - `GET /pelanggan/menu/snapshot` menerima `ids` array atau daftar koma maksimal
   200 ID per request (klien memecah daftar lebih panjang), menolak input tidak
-  valid dengan 422, dan hanya mengembalikan menu aktif yang diminta tanpa
-  query kategori. Binding meja tetap hanya terjadi pada halaman menu
-  (`meja`/`table`); endpoint data/snapshot tidak membawa payload meja.
+  valid dengan 422, memvalidasi payload secara ketat (error pada entri rusak),
+  dan hanya mengembalikan menu aktif yang diminta tanpa query kategori.
+  Binding meja tetap hanya terjadi pada halaman menu (`meja`/`table`); endpoint
+  data/snapshot tidak membawa payload meja.
 
 ## Risiko yang diterima sementara
 
