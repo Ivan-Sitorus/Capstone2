@@ -292,6 +292,12 @@
     border-color: var(--status-danger-dot);
 }
 
+/* PasswordField owns the show/hide toggle; hide native Edge/IE reveal + clear. */
+.ds-input[type='password']::-ms-reveal,
+.ds-input[type='password']::-ms-clear {
+    display: none;
+}
+
 .ds-input-wrap {
     position: relative;
     display: flex;
