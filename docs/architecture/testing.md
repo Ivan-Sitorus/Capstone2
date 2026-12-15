@@ -89,27 +89,29 @@ bukan dari run baru dokumen ini.
 
 | Item | Hasil | Sumber |
 |---|---|---|
-| Vitest | 297 test di 32 file (diukur 2026-12-15); coverage terakhir `b7bb07b9`: lines 79.83%, design system 100% | acceptance §4.1; `npx vitest run` |
+| Vitest | 297 test di 32 file (diukur 2026-12-15); typecheck/stylelint lulus; coverage terakhir `b7bb07b9`: lines 79.83%, design system 100% | acceptance §4.1; `npx vitest run` |
 | Vitest threshold | Aktif (total 60, DS 80, lib 90, store 90) | A5a |
 | Export perf test | 16.4 s (dari 142.2 s) | A6 (riwayat) |
-| Full suite PHP (historis) | 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 | `a19552f0`; acceptance §4.1; final run setelah hardening dicatat terpisah |
-| Playwright (historis) | 107/107 Chromium di `201e01ed`; 105/105 di `a19552f0`; axe 0 critical/0 serious; e2e-critical 8/8 isolated port 8010 | `201e01ed`, `a19552f0`; final run setelah hardening dicatat terpisah |
-| Runtime budget | 900 s; suite terakhir tercatat 764,708 s | acceptance §4.1 |
+| Full suite PHP (final lokal) | 1663 test / 20025 assertion / 0 failure / 0 error / 6 skipped, 06:26.618 (PHP 8.4.27 Debian, memory 228.50 MB); 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1` | `47cc7266`; acceptance §4.1; `.omo/evidence/final-suite-debian-2/` |
+| Full suite PHP (historis) | 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 | `a19552f0`; acceptance §4.1; `.omo/evidence/final-suite/` |
+| Playwright (final lokal) | 107 passed / 0 failed / 0 skipped Chromium di `d09e9103` (~300 s / 5.0m); axe 0 critical / 0 serious (32 skenario visual); CSS budget 20,776 B gzip; 4 baseline `customer-cart-{360,768,1024,1440}.png` disegarkan; e2e-critical 8/8 isolated port 8010 | `d09e9103`; acceptance §4.1; `.omo/evidence/ux/playwright-final/` |
+| Playwright (historis) | 107/107 Chromium di `201e01ed`; 105/105 di `a19552f0`; axe 0 critical/0 serious; e2e-critical 8/8 isolated port 8010 | `201e01ed`, `a19552f0`; acceptance §4.1 |
+| Runtime budget | 900 s; suite final lokal terakhir 386,618 s (06:26.618) di `47cc7266`; historis 764,708 s di `a19552f0` | acceptance §4.1 |
 | Turso contract | Driver vendor + patch terpasang; belum ada bukti PASS kontrak remote | `phpunit.turso.xml`; butuh secret Turso |
 | Backend coverage | Gate CI tersedia (PCOV, 80% critical path); angka aktual lihat artefak CI | `.github/workflows/ci.yml`; `tools/coverage/README.md` |
 | Architecture test | Belum menjadi gate CI | A1/A4 |
-| Guards (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) | OK (exit 0) | pemeriksaan 2026-12-15 |
+| Guards (`check-tests`, `check-docs`, `check-migrations`, `tools/turso/check-install.sh`) | OK (exit 0); `check-docs`: 60 active docs, 371 links, 0 broken; `check-migrations`: 29 migrations = 23 baseline + 6 additive | pemeriksaan 2026-12-15 di `47cc7266` |
 | `tools/check-legacy-names.sh` | Gagal: exit 1, masih ada hit nama legacy | pemeriksaan 2026-12-15 |
 | Android device test | Release APK terverifikasi di SM-T225; status **WAIVED — testing only** | deployment/android.md; acceptance |
 | Demo seeder | 90 hari × 12 order/hari (default), lewat use case aplikasi dengan lifecycle `draft → submitted → pending → ...`; `DemoScenarioTest` memverifikasi submitted tunai/QRIS baru yang dipin dekat `runNow` bertahan dari reaper + request menu; audit 0 High / 1 Medium (M11 factory-only) | `a3548832`, `79671eee`; acceptance §12 |
 
 ## 7. Gap yang diketahui
 
-- Full-suite JUnit terakhir (`a19552f0`, historis) ada di operator machine dan
-  gitignored; clean clone hanya bisa menjalankan ulang perintahnya, bukan
-  membaca log asli. Run final setelah hardening dicatat setelah selesai.
-- Full suite 12:44.708 berada di bawah budget 900 s, tetapi durasi bisa
-  berubah; ukur ulang setelah perubahan besar.
+- Full-suite JUnit final (`47cc7266`) dan historis (`a19552f0`) ada di operator
+  machine dan gitignored; clean clone hanya bisa menjalankan ulang perintahnya,
+  bukan membaca log asli.
+- Full suite final 06:26.618 dan historis 12:44.708 berada di bawah budget
+  900 s, tetapi durasi bisa berubah; ukur ulang setelah perubahan besar.
 - `phpunit.memory.xml` menjalankan suite yang sama, sehingga CI menjalankan
   dua suite penuh pada PHP 8.4.
 - Belum ada job Vitest/coverage di CI; threshold hanya berlaku saat perintah

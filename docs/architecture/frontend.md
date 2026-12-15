@@ -151,15 +151,21 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **297 test di 32 file** (diukur 2026-12-15).
+- Suite Vitest saat ini: **297 test di 32 file** (diukur 2026-12-15);
+  typecheck dan stylelint lulus (2026-12-15).
   Coverage terakhir terukur di `b7bb07b9`: total lines **79.83%** dan
   design-system lines **100%** (belum diukur ulang setelah gelombang ini).
   Angka ini evidence lokal di operator machine (gitignored), bukan job CI.
+- Playwright Chromium (final lokal): **107 passed / 0 failed / 0 skipped** di
+  `d09e9103` (~300 s / 5.0m), axe **0 critical / 0 serious** untuk 32 skenario
+  visual (termasuk `customer-cart` 360/768/1024/1440), CSS budget **20,776 B
+  gzip** (20.29 KB / 120 KB total; 20.29 KB / 60 KB per route); 4 baseline
+  `customer-cart-{360,768,1024,1440}.png` disegarkan; evidence
+  `.omo/evidence/ux/playwright-final/`.
 - Playwright Chromium (historis): **107/107** di `201e01ed` dan **105/105** di
   `a19552f0` (termasuk 4 baseline `public-receipt` yang disegarkan);
   e2e-critical **8/8** terisolasi di `127.0.0.1:8010` dengan
-  `database/playwright-critical.sqlite`; axe **0 critical / 0 serious**. Run
-  final setelah gelombang hardening ini diukur terpisah dan belum dicatat di sini.
+  `database/playwright-critical.sqlite`.
 
 ## 6. Gap yang diketahui
 
@@ -170,9 +176,10 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
 - Visual regression memerlukan baseline yang direview; riwayat terakhir: run
-  Chromium `201e01ed` lulus 107/107 dan `a19552f0` lulus 105/105 dengan 4
-  baseline `public-receipt` disegarkan. Run final setelah perubahan hardening
-  terakhir masih diukur terpisah.
+  Chromium final `d09e9103` lulus 107/107 dengan 4 baseline
+  `customer-cart-{360,768,1024,1440}.png` disegarkan; historis `201e01ed`
+  lulus 107/107 dan `a19552f0` lulus 105/105 dengan 4 baseline
+  `public-receipt` disegarkan.
 - `theme.ts` masih ada untuk kompatibilitas; migrasi penuh ke token CSS belum
   diverifikasi seluruhnya.
 - Tidak ada offline store browser; Android tetap memakai SQLite lokal, bukan

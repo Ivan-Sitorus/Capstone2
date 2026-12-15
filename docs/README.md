@@ -23,7 +23,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`docs/README.md`](README.md) | Tech Writer | current | 2026-12-15 | Indeks owner/status/last_verified |
 | [`README.md`](../README.md) | Tech Writer | current | 2026-12-07 | Fakta stack, 3 profil, quickstart |
 | [`CLAUDE.md`](../CLAUDE.md) | Tech Writer | current | 2026-12-07 | Aturan proyek untuk agen/kontributor |
-| [`architecture.md`](architecture.md) | Tech Lead | current | 2026-12-15 | Ringkasan arsitektur + pintu masuk ADR dan dokumen detail |
+| [`architecture.md`](architecture.md) | Tech Lead | current | 2026-12-15 | Ringkasan arsitektur + pintu masuk ADR dan dokumen detail; final PHPUnit 1663/20025 di `47cc7266`, Playwright 107/107 di `d09e9103` |
 | [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-15 | Indeks 3 profil; Vercel WAIVED — Hobby smoke only, Android WAIVED — testing only, VPS UNVERIFIED LIVE |
 | [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-15 | Runbook VPS; **UNVERIFIED LIVE** |
 | [`deployment/vercel.md`](deployment/vercel.md) | DevOps | draft | 2026-12-15 | Hobby smoke dengan Turso; WAIVED — Hobby smoke only; export/mining sinkron; S3/R2, queue/scheduler, PITR belum |
@@ -33,8 +33,8 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-15 | SQLite/libSQL, PRAGMA, dialect; driver Turso vendor + patch terpasang |
 | [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-07 | B-clean 23 create-only + additive |
 | [`backup-restore.md`](backup-restore.md) | DevOps + DB Engineer | draft | 2026-12-15 | RPO/RTO per profil; drill belum live; Turso PITR belum diuji |
-| [`testing.md`](testing.md) | QA | current | 2026-12-15 | Perintah, CI, coverage, runtime, evidence, status guard; Vitest 297/32; full suite terakhir 1614/18999 di `a19552f0` (historis; final run pending) |
-| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-15 | Release acceptance record: tabel audit 19 finding putaran 1 + 4 item putaran 2 (§5) + post-acceptance hardening 25 recorded commit (§12); bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; full suite terakhir 1614 test / 18999 assertion di `a19552f0` (historis; final PHPUnit/Playwright dicatat setelah final verification run); blok tanda tangan pemilik kosong — bukan klaim rilis |
+| [`testing.md`](testing.md) | QA | current | 2026-12-15 | Perintah, CI, coverage, runtime, evidence, status guard; Vitest 297/32; full suite final lokal 1663/20025 (6 skipped, 06:26.618) di `47cc7266` Debian PHP 8.4.27; historis 1614/18999 di `a19552f0`; Playwright final 107/107 di `d09e9103` |
+| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-15 | Release acceptance record: tabel audit 19 finding putaran 1 + 4 item putaran 2 (§5) + post-acceptance hardening 28 recorded commit (§12); bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; full suite final lokal 1663 test / 20025 assertion (6 skipped, 06:26.618) di `47cc7266` dan Playwright final 107/107 di `d09e9103`; historis 1614/18999 di `a19552f0`; blok tanda tangan pemilik kosong — bukan klaim rilis |
 | [`limit-runbook.md`](limit-runbook.md) | DevOps + Backend | current | 2026-12-15 | Mode degradasi per profil; Vercel queue/scheduler false |
 | [`export.md`](export.md) | Backend | current | 2026-12-15 | Export streaming sinkron (path=null, 100k baris, 3/menit), retensi, draft & submitted dikecualikan |
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
@@ -58,10 +58,10 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`architecture/admin-lite.md`](architecture/admin-lite.md) | Filament Engineer + Product | draft | 2026-12-08 | Kontrak fallback admin-lite; ambang 3 GB proposal menunggu sign-off |
 | [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-15 | 3 profil, 13 capability, gate route, order pelanggan draft/submitted + reaper per profil, status/gap |
 | [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-15 | Layering Controller→FormRequest→Action→Service→Model, use case order request-free, draft/submitted + penerimaan kasir, cache menu v2 & halaman default 50, ownership, gap |
-| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-15 | React/Inertia/TS strict, CSS token, Vitest 297/32, Playwright historis 107/107 (`201e01ed`) & 105/105 (`a19552f0`), menu 50 default + cache/fast path + snapshot 60 detik, FilterChips, top nav ≥768px |
+| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-15 | React/Inertia/TS strict, CSS token, Vitest 297/32, Playwright final 107/107 (`d09e9103`) + historis 107/107 (`201e01ed`) & 105/105 (`a19552f0`), menu 50 default + cache/fast path + snapshot 60 detik, FilterChips, top nav ≥768px |
 | [`architecture/database.md`](architecture/database.md) | DB Engineer | current | 2026-12-15 | SQLite/Turso, PRAGMA, migrasi, single-writer, siklus status order/draft/submitted, gap |
 | [`architecture/security.md`](architecture/security.md) | Security + Tech Lead | current | 2026-12-15 | Trust boundary, auth/session, secret, Android risk, gap |
-| [`architecture/testing.md`](architecture/testing.md) | QA + Tech Lead | current | 2026-12-15 | Strategi test lintas lapisan, ownership, kondisi terukur, gap |
+| [`architecture/testing.md`](architecture/testing.md) | QA + Tech Lead | current | 2026-12-15 | Strategi test lintas lapisan, ownership, kondisi terukur (final PHPUnit 1663/20025 di `47cc7266`, Playwright 107/107 di `d09e9103`), gap |
 | [`adr/README.md`](adr/README.md) | Tech Lead | current | 2026-12-15 | Indeks ADR MADR dan aturan keputusan |
 
 ## Architecture Decision Records

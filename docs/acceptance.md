@@ -9,7 +9,7 @@
 
 | Item | Value |
 |---|---|
-| Record date | 2026-12-10 (hardening note 2026-12-15) |
+| Record date | 2026-12-10 (hardening note and final local verification 2026-12-15) |
 | Branch | `modernization/integration` |
 | Plan | [`docs/plan/minepos-sqlite-modernization.md`](plan/minepos-sqlite-modernization.md) — 121 tasks |
 | Profiles in scope | Three: `vps`, `vercel`, `android` |
@@ -20,9 +20,10 @@
 | Explicit waivers | **6** (§6) |
 | Review findings | **23** — 19 round-1 findings + 4 round-2 follow-ups (§5) |
 | Open risks | **12** (§7) |
-| Last code commit in acceptance scope | `a19552f0` (`test(e2e): stabilise post-seed receipt baseline and isolate critical flows`); hardening lanjutan sampai `1942e41b` tercatat di §12 |
-| Last full-suite measurement (historical) | `a19552f0` — 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708; final run setelah hardening dicatat setelah selesai |
-| Post-acceptance hardening | 25 recorded commits `b4100f3c`..`1942e41b` (§12); no gate verdict changed |
+| Last code commit in acceptance scope | `a19552f0` (`test(e2e): stabilise post-seed receipt baseline and isolate critical flows`); hardening lanjutan sampai `47cc7266` tercatat di §12 |
+| Last full-suite measurement (final local) | `47cc7266` — 1663 tests / 20025 assertions / 0 failures / 0 errors / 6 skipped (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), 06:26.618, memory 228.50 MB, PHP 8.4.27 on Debian; evidence `.omo/evidence/final-suite-debian-2/` (gitignored); local evidence only, not a release approval |
+| Historical full-suite measurement | `a19552f0` — 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 (PHP 8.5, historical) |
+| Post-acceptance hardening | 28 recorded commits `b4100f3c`..`47cc7266` (§12); no gate verdict changed |
 
 Post-acceptance hardening changes after `7467de67` are recorded in §12; they do
 not change any gate verdict or waive any criterion.
@@ -86,12 +87,13 @@ cannot inspect the original raw logs.
 
 | Claim | Evidence path (operator machine only) | How to reproduce |
 |---|---|---|
+| PHP 1663 tests / 20025 assertions / 0 failures / 0 errors / 6 skipped, 06:26.618, memory 228.50 MB, PHP 8.4.27 on Debian (`47cc7266`, final local) | `.omo/evidence/final-suite-debian-2/junit.xml` and `phpunit.log` | fresh `database/testing.sqlite`, then `php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/final-suite-debian-2/junit.xml` on Debian |
 | PHP 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 (`a19552f0`, historical) | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` | `touch database/testing.sqlite` then `php vendor/bin/phpunit -c phpunit.xml` (the measured run added `--log-junit .omo/evidence/final-suite/junit.xml`) |
 | PHP 8.4.28 pre-review matrix: 1495 / 17970 / 0 failures / 6 skipped | `.omo/evidence/P10-01/junit-84.xml` and `summary.md` | `php vendor/bin/phpunit -c phpunit.memory.xml` with the 8.4.28 toolchain; not re-run after the review fixes or hardening |
 | Vitest 297 tests in 32 files (measured 2026-12-15); 79.83% lines last measured at `b7bb07b9` | `.omo/evidence/P10-01/vitest.log` (coverage); `.omo/evidence/ux/docs-final/summary.md` (test count run) | `npx vitest run` (coverage with `npx vitest run --coverage`) |
-| Playwright Chromium 105/105 at `a19552f0` and 107/107 at `201e01ed` (historical; final run after later hardening pending) | `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (`a19552f0`); final run recorded separately | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium` |
-| E2E critical 8/8 isolated | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log` | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium` (harness boots port 8010 with `database/playwright-critical.sqlite`) |
-| Guards exit 0: `check-tests`, `check-docs`, `check-migrations`, `turso/check-install` | `.omo/evidence/final-suite/check-tests.log`, `check-docs.log`, `check-migrations.log`, `check-install.log` | `bash tools/check-tests.sh`, `bash tools/check-docs.sh`, `bash tools/check-migrations.sh`, `bash tools/turso/check-install.sh` |
+| Playwright Chromium 107/107 at `d09e9103` (final local; 0 failed / 0 skipped, ~300 s / 5.0m); historical 105/105 at `a19552f0` and 107/107 at `201e01ed` | `.omo/evidence/ux/playwright-final/summary.md` and `full-chromium-run4.log` (final); `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (historical `a19552f0`) | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium` |
+| E2E critical 8/8 isolated (historical evidence `a19552f0`; final Chromium run at `d09e9103` also 8/8) | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log`; `.omo/evidence/ux/playwright-final/summary.md` | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium` (harness boots port 8010 with `database/playwright-critical.sqlite`) |
+| Guards exit 0: `check-tests`, `check-docs` (60 active docs, 371 links, 0 broken), `check-migrations` (29 migrations = 23 baseline + 6 additive), `turso/check-install` | `.omo/evidence/final-suite-debian-2/tools_check-tests.sh.log`, `tools_check-docs.sh.log`, `tools_check-migrations.sh.log`, `tools_turso_check-install.sh.log`; historical `.omo/evidence/final-suite/check-tests.log`, `check-docs.log`, `check-migrations.log`, `check-install.log` | `bash tools/check-tests.sh`, `bash tools/check-docs.sh`, `bash tools/check-migrations.sh`, `bash tools/turso/check-install.sh` |
 | 29 migrations = 23 create-only + 6 additive, 0 data-writing | `.omo/evidence/P10-01`; `tools/check-migrations.sh` output | `bash tools/check-migrations.sh` |
 | Review round 1: 2 blockers, 6 high, 6 medium, 5 low | `.omo/evidence/review-fixes-a` … `review-fixes-h`, one `summary.md` per lane | Re-run the targeted PHPUnit/Pytest command recorded in each summary |
 | Review round 2: 4 follow-ups (H3/H6 residual, customer fallback, silent mail, business time) | `.omo/evidence/review-fixes-j`, `review-fixes-k`, `review-fixes-l` | Re-run the targeted commands in those summaries; final full suite is recorded in §4.1 |
@@ -116,11 +118,11 @@ PHPUnit configuration expects; the optional JUnit path is gitignored like the
 rest of `.omo/evidence/`.
 
 ```bash
-# Full PHP suite (PHP 8.5; last completed result 1614/18999 at a19552f0, historical)
+# Full PHP suite (final local: 1663/20025 at 47cc7266 on Debian PHP 8.4.27; historical 1614/18999 at a19552f0)
 touch database/testing.sqlite
 php vendor/bin/phpunit -c phpunit.xml
 # optional raw JUnit:
-# php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/final-suite/junit.xml
+# php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/final-suite-debian-2/junit.xml
 
 # PHP 8.4.28 cross-version matrix (needs an 8.4.28 CLI)
 php vendor/bin/phpunit -c phpunit.memory.xml
@@ -163,30 +165,34 @@ commands above but cannot read the original logs.
 
 | Check | Result | Measured at | Evidence |
 |---|---|---|---|
+| PHP 8.4.27 full suite (final local, Debian) | **1663 tests / 20025 assertions / 0 failures / 0 errors / 6 skipped** (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), **06:26.618**, memory **228.50 MB** | `47cc7266` | `.omo/evidence/final-suite-debian-2/junit.xml` and `phpunit.log` |
 | PHP 8.5.12 full suite (round-1 history) | **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** wall time | `3312b802` | `.omo/evidence/review-fixes-h/junit.xml`; JUnit total 495.594 s |
-| PHP 8.5.12 full suite (last completed, historical) | **1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped**, **12:44.708** wall time | `a19552f0` | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
+| PHP 8.5.12 full suite (historical) | **1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped**, **12:44.708** wall time | `a19552f0` | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
 | PHP 8.4.28 matrix (pre-review) | **1495 tests / 17970 assertions / 0 failures / 6 skipped** | `b7bb07b9` | `.omo/evidence/P10-01/junit-84.xml` |
-| Vitest | **297 tests** in 32 files (measured 2026-12-15); coverage last measured at `b7bb07b9`: lines **79.83%**, design-system lines **100%** | `1942e41b` (tests); `b7bb07b9` (coverage) | `npx vitest run`; `.omo/evidence/P10-01/vitest.log` (coverage); `.omo/evidence/ux/docs-final/summary.md` |
-| Playwright Chromium (historical) | **105/105** passed at `a19552f0`; **107/107** refresh at `201e01ed` (menu specs + visual baselines). Final run after later hardening pending (§12) | `a19552f0`, `201e01ed` | `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (`a19552f0`) |
-| E2E critical flows | **8/8** isolated on port 8010 with its own database (`database/playwright-critical.sqlite`) | `a19552f0` | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log` |
-| Guards | `tools/check-tests.sh`, `tools/check-docs.sh`, `tools/check-migrations.sh`, `tools/turso/check-install.sh` all exit **0** | last recorded 2026-12-15 at `a19552f0` | `.omo/evidence/final-suite/check-tests.log`, `check-docs.log`, `check-migrations.log`, `check-install.log`; `check-docs` re-run for this record |
+| Vitest | **297 tests** in 32 files; typecheck and stylelint pass (measured 2026-12-15); coverage last measured at `b7bb07b9`: lines **79.83%**, design-system lines **100%** | `1942e41b` (tests); `b7bb07b9` (coverage) | `npx vitest run`; `.omo/evidence/P10-01/vitest.log` (coverage); `.omo/evidence/ux/docs-final/summary.md` |
+| Playwright Chromium (final local) | **107 passed / 0 failed / 0 skipped**, ~**300 s (5.0m)**; axe **0 critical / 0 serious** across 32 visual scenarios incl. `customer-cart` widths; CSS budget **20,776 B gzip** (20.29 KB / 120 KB total; 20.29 KB / 60 KB per route); 4 baselines refreshed: `customer-cart-{360,768,1024,1440}.png` | `d09e9103` | `.omo/evidence/ux/playwright-final/summary.md` and `full-chromium-run4.log` |
+| Playwright Chromium (historical) | **105/105** passed at `a19552f0`; **107/107** refresh at `201e01ed` (menu specs + visual baselines) | `a19552f0`, `201e01ed` | `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (`a19552f0`) |
+| E2E critical flows | **8/8** isolated on port 8010 with its own database (`database/playwright-critical.sqlite`); final Chromium run at `d09e9103` includes **8/8** | `a19552f0` (historical), `d09e9103` (final) | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log`; `.omo/evidence/ux/playwright-final/summary.md` |
+| Guards | `tools/check-tests.sh`, `tools/check-docs.sh`, `tools/check-migrations.sh`, `tools/turso/check-install.sh` all exit **0**; `check-docs`: 60 active docs, 371 links, 0 broken; `check-migrations`: 29 migrations = 23 baseline + 6 additive | 2026-12-15 at `47cc7266` | `.omo/evidence/final-suite-debian-2/tools_check-tests.sh.log`, `tools_check-docs.sh.log`, `tools_check-migrations.sh.log`, `tools_turso_check-install.sh.log`; historical `.omo/evidence/final-suite/*.log` |
 | Migrations | **29** applied = 23 create-only + 6 additive; **0** data-writing migrations | `b7bb07b9`; schema unchanged by review fixes and hardening | `.omo/evidence/P10-01`; `tools/check-migrations.sh` |
 
-The 1540/18153 run at `3312b802` is retained as the round-1 history. The
-last completed full suite at `a19552f0` (1614 tests / 18999 assertions / 0
-failures / 0 errors / 19 skipped, 12:44.708) is retained as historical and
-supersedes it; it includes the round-2 fixes plus the post-acceptance
-hardening through `a19552f0`, while the later §12 commits have a final
-verification run pending. The PHP 8.4.28 row is the last cross-version matrix
-and **predates** the review-fix round and hardening; it was not re-run.
+The 1540/18153 run at `3312b802` is retained as the round-1 history. The final
+local full suite at `47cc7266` (1663 tests / 20025 assertions / 0 failures /
+0 errors / 6 skipped, 06:26.618, PHP 8.4.27 on Debian, memory 228.50 MB)
+supersedes the historical `a19552f0` run (1614 tests / 18999 assertions / 0
+failures / 0 errors / 19 skipped, 12:44.708). The final run includes the
+round-2 fixes plus the post-acceptance hardening through `47cc7266`; all 6
+skips are `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in tests
+gated by `RUN_RACE_TESTS=1`. The PHP 8.4.28 row is the last cross-version
+matrix and **predates** the review-fix round and hardening; it was not re-run.
 The 13 additional skips on PHP 8.5 are sodium-dependent tests that run on
 8.4.28 because the host 8.5 lacks `ext-sodium`.
 
 Round 2 was also verified with targeted suites: exports + mining **212 tests /
 1511 assertions** (`7ea8a98e`), auth + customer **160 / 1223** (`b2919f8e`),
 and admin + datamining **352 / 2755** (`44570e6d`). The round-2 full-suite
-re-run was completed at `a19552f0`; the final verification after the later
-hardening commits is pending and will be recorded when complete (§12).
+re-run was completed at `a19552f0`; the final local verification after the
+later hardening commits completed at `47cc7266` (§12).
 
 ### 4.2 Vercel (Hobby smoke)
 
@@ -493,12 +499,14 @@ clean clone can open.
 | Post-review Vercel deploy and smoke | `.omo/evidence/P6-16/summary.md` |
 | Pre-review 1504-test PHP suite | `.omo/evidence/P6-14/summary.md` |
 | Last completed 1540-test PHP suite (round 1, `3312b802`) | `.omo/evidence/review-fixes-h/summary.md` and `junit.xml` |
+| Final local PHP suite (1663 tests / 20025 assertions, `47cc7266`, Debian PHP 8.4.27) | `.omo/evidence/final-suite-debian-2/junit.xml`, `phpunit.log`, and guard logs `tools_check-*.log` |
 | Historical full PHP suite (1614 tests / 18999 assertions, `a19552f0`) | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
 | Review-fix lanes A–H (exports, QRIS, libSQL/mining, Vercel, rate limits, tests, mining bound, execution limit) | `.omo/evidence/review-fixes-a/` … `.omo/evidence/review-fixes-h/` |
 | Round-2 lanes J–L (customer fallback + mail, stale-row sweeps, business time) | `.omo/evidence/review-fixes-j/`, `review-fixes-k/`, `review-fixes-l/` |
 | This audit update | `.omo/evidence/review-fixes-m/summary.md` |
+| Final local Playwright Chromium 107/107 (`d09e9103`) | `.omo/evidence/ux/playwright-final/summary.md` and `full-chromium-run4.log` |
 | Historical Playwright Chromium 105/105 and post-seeder evidence (`a19552f0`; refresh 107/107 at `201e01ed` recorded separately) | `.omo/evidence/ux/playwright-post-seed/summary.md` |
-| E2E critical isolated 8/8 (`a19552f0`) | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log` |
+| E2E critical isolated 8/8 (`a19552f0`; final run `d09e9103` also 8/8) | `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log` |
 | Seeder audit final counts (0 High / 1 Medium, factory-only M11) | `.omo/evidence/ux/seed-audit/report.md` |
 | Request-free order services and demo seeder rewrite | `.omo/evidence/seq-refactor/phase1/summary.md`, `phase2/summary.md`, `phase3/summary.md` |
 | Post-acceptance hardening documentation reconciliation | `.omo/evidence/final-docs/summary.md` |
@@ -516,16 +524,19 @@ clean clone can open.
 - `android` is **testing only**; it is not claimed secure and must not be used
   for real café/customer data until the blocking preconditions are met.
 - No waiver in this record converts a failed criterion into a PASS.
-- The last completed local full suite is the historical `a19552f0` measurement
-  (1614 tests / 18999 assertions, 0 failures / 0 errors, 19 skipped); it is
-  local evidence, not a live deployment or release approval, and the final
-  run after later §12 changes is pending. The 1540/18153 result at `3312b802`
-  remains round-1 history.
+- The final local verification is measured at `47cc7266` (PHPUnit 1663 tests /
+  20025 assertions / 0 failures / 0 errors / 6 skipped, 06:26.618, memory
+  228.50 MB, PHP 8.4.27 on Debian; all 6 skips are
+  `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in
+  `RUN_RACE_TESTS=1`) and at `d09e9103` (Playwright Chromium 107 passed / 0
+  failed / 0 skipped, ~300 s / 5.0m). It is local operator evidence, not a
+  live deployment or release approval. Historical runs remain `a19552f0`
+  (PHPUnit 1614 tests / 18999 assertions, 0 failures / 0 errors, 19 skipped,
+  12:44.708; Playwright 105/105) and `201e01ed` (Playwright 107/107); the
+  1540/18153 result at `3312b802` remains round-1 history.
 - Post-acceptance hardening (§12) changes implementation and local test counts
   only; gate verdicts are unchanged (G5, G6, G7, G8 remain WAIVED, and `vps`,
-  `vercel`, and `android` remain waived) and no release is claimed. Final
-  PHPUnit and Playwright counts will be recorded after the final verification
-  run; no unmeasured PASS is claimed.
+  `vercel`, and `android` remain waived) and no release is claimed.
 - Four low findings remain open or partial (L15, L16, L18, L19); they are recorded
   honestly in §5 and are test/cleanup debt, not blocker/high closures.
 - No `.omo/evidence/**` file is present in a clean checkout; the numbers are
@@ -533,10 +544,10 @@ clean clone can open.
 
 ## 12. Post-acceptance hardening (Dec 2026)
 
-Twenty-five recorded commits after `7467de67` hardened order checkout, cashier
+Twenty-eight recorded commits after `7467de67` hardened order checkout, cashier
 acceptance, menu catalog/cache, customer UI, seeding, backend QRIS/TTL
-hardening, and E2E isolation without changing any gate verdict or waiver in
-this record:
+hardening, and E2E isolation, and reconciled active documentation without
+changing any gate verdict or waiver in this record:
 
 | Commit | Change |
 |---|---|
@@ -565,16 +576,28 @@ this record:
 | `90657cd0` | Customer menu page size configurable via `limits.customer_menu_per_page` / `LIMIT_CUSTOMER_MENU_PER_PAGE` default **50** (non-positive clamped to 1); E2E env override **30** for 44-menu load-more coverage. |
 | `6277f098` | In-memory menu pool + result cache per filter key (no storage persistence), complete-scope fast path (`Semua` total from unfiltered server response, category via `menu_count`), cached incomplete scopes, load-more server `page + 1` append/cache, and 60s snapshot refresh of loaded/pool/cached with generation race guard. |
 | `1942e41b` | Scoped cashier `.cart-item*` CSS selectors in `pos.css`/`responsive.css` under `.cashier-shell` so they cannot override customer `.cart-item*`. |
+| `aca582cc` | Documentation reconciliation for lifecycle, menu cache/page-size, UI, and hardening changes across active docs; gate verdicts, waivers, and signature block unchanged. |
+| `d09e9103` | Playwright customer menu fast-path specs adapted to local cached scope behavior; 4 `customer-cart-{360,768,1024,1440}.png` visual baselines refreshed; final Chromium run **107/107**. |
+| `47cc7266` | QRIS init critical-path coverage aligned with submitted lifecycle (test-only change). |
 
 Historical local verification at `a19552f0`: PHPUnit **1614 tests / 18999
 assertions / 0 failures / 0 errors / 19 skipped** in **12:44.708**; Vitest
 **239 tests**; Playwright Chromium **105/105**; guards `check-tests`,
 `check-docs`, `check-migrations`, and `turso/check-install` all exit **0**.
-Seeder audit: **0 High / 1 Medium** remaining (M11, factory-only), and the demo
-seeder now runs through the application use cases. Current Vitest count after
-the commits above is **297 tests / 32 files** (measured 2026-12-15); historical
-Playwright counts remain **105/105** at `a19552f0` and **107/107** at
-`201e01ed`. Final PHPUnit and Playwright counts will be recorded after the
-final verification run; they are not invented or claimed here. These results do
-not change the gate table (§1): G5, G6, G7, G8 remain **WAIVED**, and no
-release is claimed.
+
+Final local verification at `47cc7266`: PHPUnit **1663 tests / 20025
+assertions / 0 failures / 0 errors / 6 skipped** in **06:26.618** (PHP 8.4.27 on
+Debian, memory 228.50 MB; all 6 skips are
+`Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in
+`RUN_RACE_TESTS=1`); Vitest **297 tests / 32 files** (measured 2026-12-15);
+guards `check-tests`, `check-docs` (60 active docs, 371 links, 0 broken),
+`check-migrations` (29 migrations = 23 baseline + 6 additive), and
+`turso/check-install` all exit **0**. Final Playwright Chromium at `d09e9103`:
+**107 passed / 0 failed / 0 skipped** (~300 s / 5.0m), axe **0 critical / 0
+serious** across 32 visual scenarios, CSS budget **20,776 B gzip**; 4 baselines
+refreshed: `customer-cart-{360,768,1024,1440}.png`; e2e-critical 8/8. Seeder
+audit: **0 High / 1 Medium** remaining (M11, factory-only), and the demo seeder
+now runs through the application use cases. Historical Playwright counts remain
+**105/105** at `a19552f0` and **107/107** at `201e01ed`. These results are local
+evidence only, not release approval, and do not change the gate table (§1):
+G5, G6, G7, G8 remain **WAIVED**, and no release is claimed.
