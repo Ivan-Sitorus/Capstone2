@@ -29,7 +29,12 @@ final class CustomerMenuCatalog
 
     public const CACHE_TTL_SECONDS = 300;
 
-    public const PER_PAGE = 30;
+    /**
+     * Default ukuran halaman katalog menu pelanggan bila
+     * `limits.customer_menu_per_page` tidak diatur. 50 agar katalog kafe kecil
+     * (<=50 menu) tampil sekali muat; tetap berbatas untuk katalog besar.
+     */
+    public const DEFAULT_PER_PAGE = 50;
 
     /** @var list<string> */
     private const MENU_FIELDS = [
@@ -78,18 +83,22 @@ final class CustomerMenuCatalog
      * Query count dan query halaman memakai LIMIT/OFFSET nyata; ketersediaan
      * hanya dihitung untuk menu di halaman ini.
      *
+     * Ukuran halaman mengikuti argumen eksplisit bila diberikan; jika null,
+     * memakai `limits.customer_menu_per_page` (default 50) yang dijepit minimal
+     * 1 agar LIMIT/OFFSET tidak pernah nol atau negatif.
+     *
      * @return array{
      *     menus: list<array<string, mixed>>,
      *     filters: array{category: int|null, search: string},
      *     pagination: array{page: int, per_page: int, total: int, has_more: bool}
      * }
      */
-    public function paginateMenus(?int $categoryId, string $search, int $page, int $perPage = self::PER_PAGE): array
+    public function paginateMenus(?int $categoryId, string $search, int $page, ?int $perPage = null): array
     {
         $categoryId = $categoryId !== null && $categoryId > 0 ? $categoryId : null;
         $search = trim($search);
         $page = max(1, $page);
-        $perPage = max(1, $perPage);
+        $perPage = $this->resolvePerPage($perPage);
 
         $query = Menu::query()
             ->select(self::MENU_FIELDS)
@@ -187,6 +196,18 @@ final class CustomerMenuCatalog
             'is_available' => (bool) $menu->getAttribute('is_available'),
             'availability_status' => (string) $menu->getAttribute('availability_status'),
         ];
+    }
+
+    /**
+     * Resolusi ukuran halaman efektif: argumen eksplisit menang, lalu
+     * `limits.customer_menu_per_page`, lalu default. Nilai non-positif
+     * (termasuk config rusak) dijepit ke 1.
+     */
+    private function resolvePerPage(?int $perPage): int
+    {
+        $resolved = $perPage ?? config('limits.customer_menu_per_page', self::DEFAULT_PER_PAGE);
+
+        return max(1, (int) $resolved);
     }
 
     private function escapeLike(string $value): string

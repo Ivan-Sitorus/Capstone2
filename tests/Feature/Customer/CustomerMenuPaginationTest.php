@@ -73,11 +73,11 @@ class CustomerMenuPaginationTest extends TestCase
         $this->assertArrayNotHasKey('menuIngredients', $menu);
     }
 
-    public function test_initial_page_returns_thirty_of_thirty_five_with_lightweight_categories(): void
+    public function test_initial_page_returns_fifty_of_fifty_five_with_lightweight_categories(): void
     {
         $category = $this->makeCategory('Kopi');
 
-        for ($i = 1; $i <= 35; $i++) {
+        for ($i = 1; $i <= 55; $i++) {
             $this->makeMenu($category, sprintf('Menu %02d', $i));
         }
 
@@ -88,21 +88,21 @@ class CustomerMenuPaginationTest extends TestCase
                 ->has('categories', 1)
                 ->where('categories.0.id', $category->id)
                 ->where('categories.0.name', 'Kopi')
-                ->where('categories.0.menu_count', 35)
+                ->where('categories.0.menu_count', 55)
                 ->missing('categories.0.menus')
-                ->has('menus', 30)
+                ->has('menus', 50)
                 ->where('menus.0.name', 'Menu 01')
-                ->where('menus.29.name', 'Menu 30')
+                ->where('menus.49.name', 'Menu 50')
                 ->where('filters.category', null)
                 ->where('filters.search', '')
                 ->where('pagination.page', 1)
-                ->where('pagination.per_page', 30)
-                ->where('pagination.total', 35)
+                ->where('pagination.per_page', 50)
+                ->where('pagination.total', 55)
                 ->where('pagination.has_more', true));
 
         $cached = Cache::get(CustomerMenuCatalog::CACHE_KEY);
         $this->assertSame([
-            ['id' => $category->id, 'name' => 'Kopi', 'menu_count' => 35],
+            ['id' => $category->id, 'name' => 'Kopi', 'menu_count' => 55],
         ], $cached);
     }
 
@@ -110,30 +110,30 @@ class CustomerMenuPaginationTest extends TestCase
     {
         $category = $this->makeCategory('Kopi');
 
-        for ($i = 1; $i <= 35; $i++) {
+        for ($i = 1; $i <= 55; $i++) {
             $this->makeMenu($category, sprintf('Menu %02d', $i));
         }
 
         $first = $this->get(route('customer.menu'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->has('menus', 30));
+            ->assertInertia(fn (Assert $page) => $page->has('menus', 50));
 
         $second = $this->get(route('customer.menu', ['page' => 2]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('menus', 5)
-                ->where('menus.0.name', 'Menu 31')
-                ->where('menus.4.name', 'Menu 35')
+                ->where('menus.0.name', 'Menu 51')
+                ->where('menus.4.name', 'Menu 55')
                 ->where('pagination.page', 2)
-                ->where('pagination.total', 35)
+                ->where('pagination.total', 55)
                 ->where('pagination.has_more', false));
 
         $firstIds = array_column($first->inertiaProps('menus'), 'id');
         $secondIds = array_column($second->inertiaProps('menus'), 'id');
         $allIds = array_merge($firstIds, $secondIds);
 
-        $this->assertCount(35, $allIds);
-        $this->assertCount(35, array_unique($allIds));
+        $this->assertCount(55, $allIds);
+        $this->assertCount(55, array_unique($allIds));
         $this->assertSame([], array_values(array_intersect($firstIds, $secondIds)));
 
         $this->get(route('customer.menu', ['page' => 3]))
@@ -141,8 +141,75 @@ class CustomerMenuPaginationTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('menus', 0)
                 ->where('pagination.page', 3)
-                ->where('pagination.total', 35)
+                ->where('pagination.total', 55)
                 ->where('pagination.has_more', false));
+    }
+
+    public function test_configured_page_size_changes_pagination(): void
+    {
+        config(['limits.customer_menu_per_page' => 3]);
+
+        $category = $this->makeCategory('Kopi');
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->makeMenu($category, sprintf('Menu %02d', $i));
+        }
+
+        $this->get(route('customer.menu'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('menus', 3)
+                ->where('menus.0.name', 'Menu 01')
+                ->where('menus.2.name', 'Menu 03')
+                ->where('pagination.page', 1)
+                ->where('pagination.per_page', 3)
+                ->where('pagination.total', 5)
+                ->where('pagination.has_more', true));
+
+        $this->getJson(route('customer.menu.data', ['page' => 2]))
+            ->assertOk()
+            ->assertJsonCount(2, 'menus')
+            ->assertJsonPath('menus.0.name', 'Menu 04')
+            ->assertJsonPath('menus.1.name', 'Menu 05')
+            ->assertJsonPath('pagination.page', 2)
+            ->assertJsonPath('pagination.per_page', 3)
+            ->assertJsonPath('pagination.total', 5)
+            ->assertJsonPath('pagination.has_more', false);
+
+        $explicit = app(CustomerMenuCatalog::class)->paginateMenus(null, '', 1, 4);
+        $this->assertCount(4, $explicit['menus']);
+        $this->assertSame(4, $explicit['pagination']['per_page']);
+    }
+
+    public function test_non_positive_configured_page_size_is_clamped_to_one(): void
+    {
+        $category = $this->makeCategory('Kopi');
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->makeMenu($category, sprintf('Menu %02d', $i));
+        }
+
+        foreach ([0, -5] as $invalidPerPage) {
+            config(['limits.customer_menu_per_page' => $invalidPerPage]);
+
+            $this->getJson(route('customer.menu.data'))
+                ->assertOk()
+                ->assertJsonCount(1, 'menus')
+                ->assertJsonPath('menus.0.name', 'Menu 01')
+                ->assertJsonPath('pagination.page', 1)
+                ->assertJsonPath('pagination.per_page', 1)
+                ->assertJsonPath('pagination.total', 3)
+                ->assertJsonPath('pagination.has_more', true);
+
+            $this->getJson(route('customer.menu.data', ['page' => 2]))
+                ->assertOk()
+                ->assertJsonCount(1, 'menus')
+                ->assertJsonPath('menus.0.name', 'Menu 02')
+                ->assertJsonPath('pagination.page', 2)
+                ->assertJsonPath('pagination.per_page', 1)
+                ->assertJsonPath('pagination.total', 3)
+                ->assertJsonPath('pagination.has_more', true);
+        }
     }
 
     public function test_category_and_search_filters_run_on_the_server_with_filtered_pagination(): void
@@ -235,7 +302,7 @@ class CustomerMenuPaginationTest extends TestCase
             ->assertJsonPath('filters.category', $kopi->id)
             ->assertJsonPath('filters.search', 'kopi')
             ->assertJsonPath('pagination.page', 1)
-            ->assertJsonPath('pagination.per_page', 30)
+            ->assertJsonPath('pagination.per_page', 50)
             ->assertJsonPath('pagination.total', 2)
             ->assertJsonPath('pagination.has_more', false);
 
@@ -375,7 +442,8 @@ class CustomerMenuPaginationTest extends TestCase
 
         [$firstCount, $firstResponse] = $this->measureMenuDataRequest();
         $firstResponse->assertOk()
-            ->assertJsonCount(30, 'menus')
+            ->assertJsonCount(40, 'menus')
+            ->assertJsonPath('pagination.per_page', 50)
             ->assertJsonPath('pagination.total', 40);
 
         for ($i = 41; $i <= 80; $i++) {
@@ -384,7 +452,8 @@ class CustomerMenuPaginationTest extends TestCase
 
         [$secondCount, $secondResponse] = $this->measureMenuDataRequest();
         $secondResponse->assertOk()
-            ->assertJsonCount(30, 'menus')
+            ->assertJsonCount(50, 'menus')
+            ->assertJsonPath('pagination.per_page', 50)
             ->assertJsonPath('pagination.total', 80);
 
         $this->assertSame($firstCount, $secondCount);

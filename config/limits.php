@@ -33,6 +33,11 @@ return [
     // memanjang dan filter tanggal tetap terbawa di tautan pagination.
     'customer_history_per_page' => (int) env('LIMIT_CUSTOMER_HISTORY_PER_PAGE', 10),
 
+    // Ukuran halaman katalog menu pelanggan (server-side). Default 50 agar
+    // katalog kafe kecil (<=50 menu) tampil sekali muat; tetap berbatas untuk
+    // katalog besar. Override per deployment lewat LIMIT_CUSTOMER_MENU_PER_PAGE.
+    'customer_menu_per_page' => (int) env('LIMIT_CUSTOMER_MENU_PER_PAGE', 50),
+
     // Batas jumlah per item pada pesanan QR pelanggan. Disamakan dengan
     // batas kasir (`StoreOrderRequest`) dan dibagikan ke frontend lewat prop
     // Inertia `limits.customer_max_item_quantity`. Stok tetap menjadi batas

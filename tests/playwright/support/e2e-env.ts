@@ -48,6 +48,10 @@ export function e2eAppEnv(dbFile: string = E2E_DB_FILE): Record<string, string> 
         QUEUE_CONNECTION: 'sync',
         MAIL_MAILER: 'array',
         DEMO_PASSWORD: E2E_CASHIER_PASSWORD,
+        // Lowered from production default 50 so the existing 44-menu E2E seed
+        // has 44 > 30 and still exercises load-more/pagination. Production
+        // default in config/limits.php remains 50.
+        LIMIT_CUSTOMER_MENU_PER_PAGE: '30',
         SEED_START_DATE: '2026-09-01',
         SEED_END_DATE: '2026-09-05',
         SEED_ORDERS_PER_DAY: '3',
