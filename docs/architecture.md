@@ -230,16 +230,17 @@ Detail: [`docs/architecture/security.md`](architecture/security.md),
 
 | Lapisan | Tool | Status |
 |---|---|---|
-| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final lokal `47cc7266`: 1663 test / 20025 assertion / 0 failure / 0 error / 6 skipped, 06:26.618 (PHP 8.4.27 Debian, memory 228.50 MB; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
+| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final lokal `1af814f9`: 1667 test / 20069 assertion / 0 failure / 0 error / 6 skipped, 04:21.285 (PHP 8.4.27 Debian, memory 230.50 MB; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); sebelumnya lokal `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB (historis); historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
 | PHPUnit SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite sama |
-| Vitest/RTL | `npm run test:unit` | 297 test di 32 file (diukur 2026-12-15); typecheck/stylelint lulus; threshold aktif; belum job CI |
+| Vitest/RTL | `npm run test:unit` | 299 test di 32 file (diukur 2026-12-15; termasuk test baru `OrderCard` dan `QrisStatus`); typecheck/stylelint lulus; threshold aktif; belum job CI |
 | Playwright | `npm run test:e2e` | Final lokal: 107 passed / 0 failed / 0 skipped Chromium di `d09e9103` (~300 s / 5.0m); axe 0 critical / 0 serious; CSS budget 20,776 B gzip; e2e-critical 8/8 isolated. Historis: 107/107 di `201e01ed`, 105/105 di `a19552f0`; PR Chromium, nightly semua browser |
 | Turso contract | `phpunit.turso.xml` | Driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS kontrak remote |
 | Python mining | pytest | Stateless + parity |
 
-Suite final lokal `47cc7266` (06:26.618) dan historis `a19552f0` (12:44.708)
-berada di bawah budget 900 s; evidence JUnit ada di operator machine
-(gitignored). Backend coverage gate berjalan di CI (PCOV, 80% critical path).
+Suite final lokal `1af814f9` (04:21.285), sebelumnya lokal `47cc7266` (06:26.618),
+dan historis `a19552f0` (12:44.708) berada di bawah budget 900 s; evidence JUnit
+ada di operator machine (gitignored). Backend coverage gate berjalan di CI
+(PCOV, 80% critical path).
 Detail strategi dan gap ada di
 [`docs/architecture/testing.md`](architecture/testing.md) dan perintah/gate
 di [`docs/testing.md`](testing.md).

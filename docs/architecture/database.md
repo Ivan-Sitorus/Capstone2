@@ -139,8 +139,10 @@ atau `submitted`; kolom status yang sudah ada menerima nilai baru.
   meski reaper belum berjalan. `SubmittedOrderReaper` membatalkannya dengan
   catatan `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi aktifnya.
   Reaper berjalan oportunistik saat order dibuat, pembacaan ketersediaan menu,
-  daftar aktif kasir, dashboard, hitungan pending, serta lewat command
-  terjadwal `stock:release-expired-reservations`.
+  serta sekali per GET terautentikasi kasir lewat middleware
+  `TrackCashierHistory` (`1af814f9`; `kasir.order.create` dikecualikan karena
+  sudah lewat jalur menu), dan lewat command terjadwal
+  `stock:release-expired-reservations`.
 - **Draft tidak pernah terlihat.** Draft dikecualikan dari riwayat pelanggan,
   daftar/query kasir dan aktif, dashboard, widget, laporan export (Penjualan
   dan Pendapatan & Laba), resource Filament, dan daftar piutang. Halaman status
@@ -151,10 +153,11 @@ atau `submitted`; kolom status yang sudah ada menerima nilai baru.
 - **Reaping.** `DraftOrderReaper` menghapus draft yang usianya melewati TTL
   reservasi + 5 menit dan lebih dulu melepas reservasi aktifnya. Kedua reaper
   berjalan oportunistik dari pembuatan order dan pembacaan ketersediaan menu;
-  `SubmittedOrderReaper` juga berjalan dari daftar aktif kasir, dashboard,
-  hitungan/badge pending, dan keduanya dari command terjadwal
-  `stock:release-expired-reservations`. Order yang sudah diterima/diproses
-  tidak disentuh.
+  `SubmittedOrderReaper` juga berjalan sekali per GET terautentikasi kasir lewat
+  middleware `TrackCashierHistory` (`1af814f9`; `kasir.order.create`
+  dikecualikan karena sudah lewat jalur menu), dan keduanya dari command
+  terjadwal `stock:release-expired-reservations`. Order yang sudah
+  diterima/diproses tidak disentuh.
 
 ## 9. Gap yang diketahui
 

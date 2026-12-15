@@ -99,7 +99,11 @@ Aturan:
 - Sesi pelanggan anonim disimpan di `sessionStorage` dan divalidasi ulang
   setiap dibaca; data rusak/kosong tidak boleh membuat halaman crash.
 - Polling dipakai pada layar status/order tertentu; interval harus dibatasi
-  dan dihentikan saat komponen unmount.
+  dan dihentikan saat komponen unmount. `QrisStatus` memakai polling 15 detik
+  dengan teks "otomatis update setiap 15 detik" dan berhenti saat selesai/
+  dibatalkan/ditolak; `OrderCard` kasir menonaktifkan transisi `Diproses`
+  (`processing`) selama QRIS `pending` belum diterima
+  (`isQrisAwaitingAcceptance`), selaras dengan penolakan backend 422.
 - Menu pelanggan memakai kontrak server-side: props awal hanya halaman pertama
   (`limits.customer_menu_per_page`, default 50; E2E override 30) + metadata
   kategori `{id, name, menu_count}`; `customer.menu.data` menangani filter
@@ -151,10 +155,10 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **297 test di 32 file** (diukur 2026-12-15);
-  typecheck dan stylelint lulus (2026-12-15).
-  Coverage terakhir terukur di `b7bb07b9`: total lines **79.83%** dan
-  design-system lines **100%** (belum diukur ulang setelah gelombang ini).
+- Suite Vitest saat ini: **299 test di 32 file** (diukur 2026-12-15; termasuk
+  test baru `OrderCard` dan `QrisStatus`); typecheck dan stylelint lulus
+  (2026-12-15). Coverage terakhir terukur di `b7bb07b9`: total lines **79.83%**
+  dan design-system lines **100%** (belum diukur ulang setelah gelombang ini).
   Angka ini evidence lokal di operator machine (gitignored), bukan job CI.
 - Playwright Chromium (final lokal): **107 passed / 0 failed / 0 skipped** di
   `d09e9103` (~300 s / 5.0m), axe **0 critical / 0 serious** untuk 32 skenario

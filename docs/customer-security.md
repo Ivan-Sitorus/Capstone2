@@ -66,9 +66,10 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 - Draft yang ditinggalkan dihapus `DraftOrderReaper` setelah TTL reservasi +
   5 menit (reservasi aktif dilepas lebih dulu). Kedua reaper berjalan
   oportunistik dari pembuatan order dan pembacaan ketersediaan menu;
-  `SubmittedOrderReaper` juga berjalan dari daftar aktif kasir, dashboard,
-  hitungan/badge pending, serta keduanya dari command terjadwal
-  `stock:release-expired-reservations`.
+  `SubmittedOrderReaper` juga berjalan sekali per GET terautentikasi kasir
+  lewat middleware `TrackCashierHistory` (`1af814f9`; `kasir.order.create`
+  dikecualikan karena sudah lewat jalur menu), serta keduanya dari command
+  terjadwal `stock:release-expired-reservations`.
 
 ## 4. Cookie sesi & proxy
 
@@ -105,7 +106,9 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 - Katalog pelanggan hanya mengirim kolom aman menu (`id`, `category_id`,
   `name`, `price`, `discounted_price`, `image`, `status`) dan tiga field
   ketersediaan; `cost_price`, resep/`menuIngredients`, dan data pemasok tidak
-  pernah ikut.
+  pernah ikut. Field `image` untuk path storage relatif di-resolve ke URL publik
+  disk logis `media` lewat `StorageUrl::public()`; path/URL absolut
+  dipertahankan apa adanya (`7e7420b0`).
 - Cache `customer_menu_meta_v2` (300 detik) hanya menyimpan metadata kategori
   `{id, name, menu_count}` tanpa nested menu; katalog penuh tidak di-cache.
   Invalidasi lewat `CategoryObserver`, `MenuObserver`, dan `CreateMenu` untuk

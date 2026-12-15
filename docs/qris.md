@@ -22,8 +22,9 @@
   Submitted yang melewati TTL tidak dapat diterima meski reaper belum berjalan;
   `SubmittedOrderReaper` membatalkannya dengan catatan
   `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi. Reaper berjalan
-  oportunistik saat order dibuat, pembacaan menu, daftar aktif kasir,
-  dashboard, hitungan pending, serta lewat command
+  oportunistik saat order dibuat, pembacaan menu, sekali per GET terautentikasi
+  kasir lewat middleware `TrackCashierHistory` (`1af814f9`; `kasir.order.create`
+  dikecualikan karena sudah lewat jalur menu), serta lewat command
   `stock:release-expired-reservations`.
 - Checkout ulang oleh sesi yang sama melepas reservasi dan mengganti draft
   sebelumnya. Draft yang ditinggalkan dihapus `DraftOrderReaper` setelah TTL
@@ -49,7 +50,8 @@ submitted/pending --(upload bukti)--> proof_submitted --(kasir terima)--> accept
   sebagai catatan audit.
 - Penerimaan kasir mengubah status order ke `pending` dengan
   `qris_status = accepted`; `processing` baru dicapai lewat `startProcessing`
-  dari `pending` (QRIS wajib `accepted`).
+  dari `pending` (QRIS wajib `accepted`). `OrderCard` kasir menonaktifkan menu
+  `Diproses` (`processing`) selama QRIS `pending` belum diterima (`c9bed1de`).
 - Bukti hanya boleh diunggah untuk `payment_method = qris` pada status
   `submitted`/`pending`; unggahan ditolak 409 bila bukti sudah diterima, dan
   pengunggahan ulang dibatasi maksimal 3 kali. Unggah/tolak bukti tidak
@@ -61,7 +63,8 @@ Route `GET /pelanggan/pesanan/{order}/payment/qris` merender `QrisStatus` untuk
 status `processing`/`completed`/`cancelled` dan `pending` dengan
 `qris_status = accepted`; status lain (`submitted`, `pending` belum diterima,
 `rejected`) merender `QrisUpload`. `QrisStatus` memiliki cabang `cancelled`
-dan menghentikan polling saat selesai/dibatalkan/ditolak.
+dan menghentikan polling saat selesai/dibatalkan/ditolak; polling berjalan tiap
+15 detik dan teks copy menyebut pembaruan otomatis setiap 15 detik (`c9bed1de`).
 
 ## Route
 

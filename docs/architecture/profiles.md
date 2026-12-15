@@ -137,9 +137,10 @@ Request
   pelanggan serta daftar/hitungan pending kasir, tetapi dikecualikan dari
   penjualan dashboard dan export Penjualan/Pendapatan & Laba sampai diterima.
 - Reaping berjalan di request path: kedua reaper dipanggil saat order dibuat
-  dan saat ketersediaan menu dibaca; `SubmittedOrderReaper` juga dipanggil dari
-  daftar aktif kasir, dashboard, dan hitungan/badge pending. Profil tanpa
-  scheduler (mis. `vercel` Hobby) tetap menghapus draft kedaluwarsa (TTL
+  dan saat ketersediaan menu dibaca; `SubmittedOrderReaper` juga dipanggil
+  sekali per GET terautentikasi kasir lewat middleware `TrackCashierHistory`
+  (`1af814f9`, kecuali `kasir.order.create` yang sudah lewat jalur menu). Profil
+  tanpa scheduler (mis. `vercel` Hobby) tetap menghapus draft kedaluwarsa (TTL
   reservasi + 5 menit) dan submitted kedaluwarsa serta melepas reservasinya.
   `vps` juga menjalankan keduanya lewat command terjadwal
   `stock:release-expired-reservations`.

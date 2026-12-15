@@ -106,7 +106,10 @@ Refactor A2 yang sudah mendarat:
   hitung + query halaman LIMIT/OFFSET, filter `category`/`search` server-side
   (wildcard LIKE `%`, `_`, `\` di-escape), urutan deterministik `name, id`.
   Hanya menu halaman itu yang didekorasi ketersediaannya (satu query agregat +
-  reaper oportunistik) dan hanya kolom aman yang keluar.
+  reaper oportunistik) dan hanya kolom aman yang keluar. Field `image` untuk
+  path storage relatif di-resolve ke URL publik disk logis `media` lewat
+  `StorageUrl::public()`; path/URL absolut dipertahankan apa adanya
+  (`7e7420b0`).
 - `GET /pelanggan/menu/snapshot` menerima `ids` array/daftar koma maksimal 200
   ID unik per request, hanya mengembalikan menu aktif yang diminta beserta
   ketersediaan segar, tanpa query kategori. Klien memecah daftar lebih panjang
@@ -152,7 +155,9 @@ Alur order pelanggan, draft, dan submitted:
   `SubmittedOrderReaper` membatalkannya dengan catatan
   `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi aktifnya. Reaper
   berjalan oportunistik dari pembuatan order, pembacaan ketersediaan menu,
-  daftar aktif kasir, dashboard, hitungan pending, serta command terjadwal
+  serta sekali per GET terautentikasi kasir lewat middleware
+  `TrackCashierHistory` (`1af814f9`; `kasir.order.create` dikecualikan karena
+  sudah lewat jalur menu), dan command terjadwal
   `stock:release-expired-reservations`.
 - `DraftOrderReaper` menghapus draft yang melewati TTL reservasi + 5 menit dan
   melepas reservasi aktifnya lebih dulu. Reaper berjalan oportunistik dari
