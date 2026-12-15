@@ -375,11 +375,11 @@
     .order-card__menu-btn,
     .pos__chip,
     .menu-tile,
-    .cart-item__qty-btn {
+    .cashier-shell .cart-item__qty-btn {
         min-height: var(--c-tap);
     }
 
-    .cart-item__qty-btn,
+    .cashier-shell .cart-item__qty-btn,
     .order-card__menu-btn,
     .cashier-icon-btn[data-size='sm'] {
         min-width: var(--c-tap);
