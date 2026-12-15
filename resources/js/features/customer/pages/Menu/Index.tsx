@@ -67,8 +67,7 @@ function MenuItemCard({
     const hasDiscount =
         hasDiscountAccess && discountedPrice !== null && discountedPrice > 0 && discountedPrice < normalPrice;
     const effectivePrice = hasDiscount && discountedPrice !== null ? discountedPrice : normalPrice;
-    const availability = menuAvailability(menu);
-    const soldOut = !availability.available;
+    const soldOut = !menuAvailability(menu).available;
     const maxQuantity = maxQuantityForMenu(menu, maxItemQuantity);
 
     return (
@@ -84,7 +83,6 @@ function MenuItemCard({
                 ) : (
                     <Coffee size={28} color="rgba(193,154,107,0.70)" strokeWidth={1.5} aria-hidden="true" />
                 )}
-                {soldOut && <span className="menu-card__stock">{availability.label}</span>}
             </div>
 
             <div className="menu-card__body">

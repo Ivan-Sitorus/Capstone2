@@ -7,7 +7,8 @@
  * ketersediaan juga dianggap habis.
  *
  * `label` is the cashier-facing copy ("Sisa n" / "Habis"). Customer surfaces
- * only render it while sold out, so they never show a remaining count.
+ * only care about `available`; they disable the order button without rendering
+ * the label.
  */
 
 /** Field ketersediaan minimum yang dibaca dari payload menu. */

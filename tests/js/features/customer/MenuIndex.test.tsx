@@ -150,6 +150,8 @@ describe('CustomerMenu', () => {
 
         const espressoCard = cardFor('Espresso');
         expect(within(espressoCard).getByRole('button', { name: 'Habis' })).toBeDisabled();
+        expect(espressoCard.querySelector('.menu-card__stock')).toBeNull();
+        expect(within(espressoCard).getAllByText('Habis')).toHaveLength(1);
     });
 
     it('filters by category and search, showing the empty state when nothing matches', () => {
