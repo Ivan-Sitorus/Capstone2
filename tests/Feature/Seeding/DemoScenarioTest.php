@@ -96,7 +96,7 @@ class DemoScenarioTest extends TestCase
     {
         $this->assertSame(0, DB::table('orders')->where('status', 'draft')->count(), 'Tidak boleh ada draft tersisa setelah seed.');
 
-        $allowedStatuses = ['pending', 'processing', 'completed', 'cancelled', 'unpaid'];
+        $allowedStatuses = ['submitted', 'pending', 'processing', 'completed', 'cancelled', 'unpaid'];
         $this->assertSame(
             0,
             DB::table('orders')->whereNotIn('status', $allowedStatuses)->count(),
@@ -125,10 +125,29 @@ class DemoScenarioTest extends TestCase
             0,
             DB::table('orders')
                 ->where('order_type', 'qr')
-                ->where('status', 'pending')
+                ->where('status', 'submitted')
                 ->whereNotNull('cashier_id')
                 ->count(),
-            'QR pending belum boleh memiliki kasir sebelum diterima.',
+            'QR submitted belum boleh memiliki kasir sebelum diterima.',
+        );
+        $this->assertSame(
+            0,
+            DB::table('orders')
+                ->where('order_type', 'qr')
+                ->whereIn('status', ['pending', 'processing', 'completed'])
+                ->whereNull('cashier_id')
+                ->count(),
+            'QR pending/diproses/selesai harus sudah memiliki kasir (diterima).',
+        );
+        $this->assertSame(
+            0,
+            DB::table('orders')
+                ->where('order_type', 'qr')
+                ->where('payment_method', 'qris')
+                ->where('status', 'pending')
+                ->where('qris_status', '!=', 'accepted')
+                ->count(),
+            'QR pending QRIS harus berstatus accepted setelah diterima kasir.',
         );
         $this->assertSame(
             0,
@@ -189,7 +208,7 @@ class DemoScenarioTest extends TestCase
             0,
             DB::table('orders')
                 ->whereIn('payment_method', ['cash', 'qris'])
-                ->whereNotIn('status', ['pending', 'processing', 'completed', 'cancelled'])
+                ->whereNotIn('status', ['submitted', 'pending', 'processing', 'completed', 'cancelled'])
                 ->count(),
         );
     }
@@ -341,6 +360,24 @@ class DemoScenarioTest extends TestCase
             0,
             DB::table('stock_reservations as r')
                 ->join('orders as o', 'o.id', '=', 'r.order_id')
+                ->whereIn('o.status', ['submitted', 'pending'])
+                ->where('r.status', 'consumed')
+                ->count(),
+            'Pesanan submitted/pending belum boleh mengonsumsi reservasinya.',
+        );
+        $this->assertSame(
+            0,
+            DB::table('stock_reservations as r')
+                ->join('orders as o', 'o.id', '=', 'r.order_id')
+                ->whereIn('o.status', ['submitted', 'pending'])
+                ->whereNotIn('r.status', ['active', 'released'])
+                ->count(),
+            'Reservasi submitted/pending hanya boleh aktif atau dilepas karena kedaluwarsa.',
+        );
+        $this->assertSame(
+            0,
+            DB::table('stock_reservations as r')
+                ->join('orders as o', 'o.id', '=', 'r.order_id')
                 ->where('o.status', 'cancelled')
                 ->where('r.status', 'active')
                 ->count(),
@@ -420,10 +457,10 @@ class DemoScenarioTest extends TestCase
         $this->assertSame(
             0,
             DB::table('orders')
-                ->whereIn('status', ['pending', 'unpaid'])
+                ->whereIn('status', ['submitted', 'pending', 'unpaid'])
                 ->whereNotNull('processed_at')
                 ->count(),
-            'Pesanan pending/unpaid belum boleh memiliki processed_at.',
+            'Pesanan submitted/pending/unpaid belum boleh memiliki processed_at.',
         );
         $this->assertSame(
             0,
@@ -595,8 +632,20 @@ class DemoScenarioTest extends TestCase
 
     private function assertScenarioMixIsCovered(): void
     {
+        $this->assertGreaterThan(0, DB::table('orders')->where('order_type', 'qr')->where('payment_method', 'cash')->where('status', 'submitted')->count(), 'Harus ada QR submitted tunai.');
+        $this->assertGreaterThan(0, DB::table('orders')->where('order_type', 'qr')->where('payment_method', 'qris')->where('status', 'submitted')->count(), 'Harus ada QR submitted QRIS.');
         $this->assertGreaterThan(0, DB::table('orders')->where('order_type', 'qr')->where('payment_method', 'cash')->where('status', 'pending')->count(), 'Harus ada QR pending tunai.');
         $this->assertGreaterThan(0, DB::table('orders')->where('order_type', 'qr')->where('payment_method', 'qris')->where('status', 'pending')->count(), 'Harus ada QR pending QRIS.');
+        $this->assertGreaterThan(
+            0,
+            DB::table('orders')
+                ->where('order_type', 'qr')
+                ->where('payment_method', 'qris')
+                ->where('status', 'pending')
+                ->where('qris_status', 'accepted')
+                ->count(),
+            'Harus ada QR pending QRIS yang sudah diterima kasir.',
+        );
         $this->assertGreaterThan(0, DB::table('orders')->where('status', 'processing')->count(), 'Harus ada pesanan processing.');
         $this->assertGreaterThan(0, DB::table('orders')->where('status', 'completed')->count(), 'Harus ada pesanan completed.');
         $this->assertGreaterThan(0, DB::table('orders')->where('status', 'cancelled')->count(), 'Harus ada pesanan cancelled.');

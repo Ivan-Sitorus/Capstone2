@@ -33,6 +33,24 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
+/**
+ * Demo dataset seeded entirely through production order use cases.
+ *
+ * Order lifecycle replayed here:
+ * - cashier order: place(pending) -> processing -> completed, or cancelled
+ *   from pending; a QRIS cashier order must be accepted (acceptQris) before
+ *   startProcessing() because pending QRIS requires qris_status accepted.
+ * - QR order: draft -> choose -> submitted (cashier_id null, reservation held)
+ *   -> cashier accept: acceptSubmitted() for cash (or acceptQris() for QRIS,
+ *   which sets qris_status accepted) -> pending with cashier_id set.
+ *   From pending: startProcessing() -> processing -> completed, or cancel();
+ *   cancelling from submitted releases the active reservation directly.
+ *
+ * Event times replay through Carbon::setTestNow so every transition lands in
+ * the simulated history. Request-path opportunistic reapers are paused during
+ * replay so historical submitted/pending states survive until the explicit
+ * final expired-reservation cleanup at runNow.
+ */
 class DemoCafeSeeder extends Seeder
 {
     use ReadsSeederEnvironment;
@@ -98,10 +116,11 @@ class DemoCafeSeeder extends Seeder
     ];
 
     private const RECENT_STATUS_MIX = [
-        'completed' => 55,
+        'completed' => 50,
         'processing' => 12,
         'pending' => 15,
-        'cancelled' => 18,
+        'submitted' => 10,
+        'cancelled' => 13,
     ];
 
     private const PAY_LATER_OUTCOME_MIX = [
@@ -539,6 +558,12 @@ class DemoCafeSeeder extends Seeder
         $this->resolveUserIds();
 
         $previousTestNow = Carbon::hasTestNow() ? Carbon::getTestNow() : null;
+        $previousOpportunisticRelease = config('stock.opportunistic_release.enabled');
+        // Replayed historical events use a simulated clock; request-path
+        // reapers would otherwise cancel submitted orders and release holds
+        // mid-history. The explicit final cleanup below still expires holds at
+        // runNow, matching the scheduled command.
+        config(['stock.opportunistic_release.enabled' => false]);
 
         try {
             // Deterministic receipt tokens come from the seeder RNG, matching
@@ -588,6 +613,7 @@ class DemoCafeSeeder extends Seeder
 
             $this->command?->info('DemoCafeSeeder selesai: data '.$this->start->toDateString().' s/d '.$this->end->toDateString().'.');
         } finally {
+            config(['stock.opportunistic_release.enabled' => $previousOpportunisticRelease]);
             Str::createUuidsNormally();
             Carbon::setTestNow($previousTestNow);
         }
@@ -1001,6 +1027,12 @@ class DemoCafeSeeder extends Seeder
                     } else {
                         $outcome = $this->pickWeighted(self::RECENT_STATUS_MIX, $this->rng);
 
+                        // Cashier-created orders start pending; they never pass
+                        // through the customer submitted state.
+                        if ($outcome === 'submitted' && $kind === 'cashier') {
+                            $outcome = 'pending';
+                        }
+
                         if ($outcome === 'cancelled' && $kind === 'qr') {
                             $cancelFromProcessing = $this->rng->int(1, 100) <= 25;
                         }
@@ -1036,9 +1068,10 @@ class DemoCafeSeeder extends Seeder
 
     /**
      * Guarantee the recent window demonstrates every reachable state even at
-     * small experimental volumes. Older days intentionally stay completed for
-     * non-pay-later orders so historical shift/order consistency tests remain
-     * deterministic.
+     * small experimental volumes, including both QR payment methods in the
+     * submitted (awaiting cashier) and pending (accepted) states. Older days
+     * intentionally stay completed for non-pay-later orders so historical
+     * shift/order consistency tests remain deterministic.
      *
      * @param  array<int, array<string, mixed>>  $plans
      */
@@ -1051,6 +1084,14 @@ class DemoCafeSeeder extends Seeder
         }
 
         $requirements = [
+            [
+                'match' => static fn (array $p): bool => $p['kind'] === 'qr' && $p['payment_method'] === 'cash' && $p['outcome'] === 'submitted',
+                'set' => ['kind' => 'qr', 'payment_method' => 'cash', 'outcome' => 'submitted', 'cancel_from_processing' => false],
+            ],
+            [
+                'match' => static fn (array $p): bool => $p['kind'] === 'qr' && $p['payment_method'] === 'qris' && $p['outcome'] === 'submitted',
+                'set' => ['kind' => 'qr', 'payment_method' => 'qris', 'outcome' => 'submitted', 'cancel_from_processing' => false],
+            ],
             [
                 'match' => static fn (array $p): bool => $p['kind'] === 'qr' && $p['payment_method'] === 'cash' && $p['outcome'] === 'pending',
                 'set' => ['kind' => 'qr', 'payment_method' => 'cash', 'outcome' => 'pending', 'cancel_from_processing' => false],
@@ -1191,18 +1232,26 @@ class DemoCafeSeeder extends Seeder
                 $tChoose = $this->eventTime($t0, 1, 3);
                 $events[] = ['time' => $tChoose, 'seq' => $seq++, 'type' => 'qr_choose', 'plan' => $index];
 
+                $needsAccept = in_array($plan['outcome'], ['pending', 'processing', 'completed'], true)
+                    || ($plan['outcome'] === 'cancelled' && $plan['cancel_from_processing']);
+
+                if ($needsAccept) {
+                    $tAccept = $this->eventTime($tChoose, 1, 6);
+                    $events[] = ['time' => $tAccept, 'seq' => $seq++, 'type' => 'qr_accept', 'plan' => $index];
+                }
+
                 if ($plan['outcome'] === 'processing') {
-                    $tProc = $this->eventTime($tChoose, 2, 8);
+                    $tProc = $this->eventTime($tAccept, 2, 8);
                     $events[] = ['time' => $tProc, 'seq' => $seq++, 'type' => 'qr_process', 'plan' => $index];
                 } elseif ($plan['outcome'] === 'completed') {
-                    $tProc = $this->eventTime($tChoose, 2, 8);
+                    $tProc = $this->eventTime($tAccept, 2, 8);
                     $events[] = ['time' => $tProc, 'seq' => $seq++, 'type' => 'qr_process', 'plan' => $index];
                     $tComp = $this->eventTime($tProc, 10, 45);
                     $events[] = ['time' => $tComp, 'seq' => $seq++, 'type' => 'order_complete', 'plan' => $index];
                 } elseif ($plan['outcome'] === 'cancelled') {
                     $last = $tChoose;
                     if ($plan['cancel_from_processing']) {
-                        $tProc = $this->eventTime($tChoose, 2, 8);
+                        $tProc = $this->eventTime($tAccept, 2, 8);
                         $events[] = ['time' => $tProc, 'seq' => $seq++, 'type' => 'qr_process', 'plan' => $index];
                         $last = $tProc;
                     }
@@ -1258,6 +1307,7 @@ class DemoCafeSeeder extends Seeder
             'top_up' => $this->topUpAllIngredients(),
             'qr_place' => $this->executeQrPlace($index, $plans),
             'qr_choose' => $this->executeQrChoose($index, $plans),
+            'qr_accept' => $this->executeQrAccept($index, $plans),
             'qr_process' => $this->executeQrProcess($index, $plans),
             'cashier_place' => $this->executeCashierPlace($index, $plans),
             'order_process' => $this->executeCashierProcess($index, $plans),
@@ -1312,6 +1362,25 @@ class DemoCafeSeeder extends Seeder
         }
     }
 
+    private function executeQrAccept(int $index, array &$plans): void
+    {
+        $plan = &$plans[$index];
+        $order = $plan['order'];
+
+        if (! $order instanceof Order) {
+            throw new RuntimeException('Pesanan QR tidak ditemukan saat diterima kasir.');
+        }
+
+        if ($plan['payment_method'] === 'qris') {
+            $this->stateMachine->acceptQris($order, $plan['shift_cashier_id']);
+        } else {
+            $this->stateMachine->acceptSubmitted($order, $plan['shift_cashier_id']);
+        }
+
+        $order->refresh();
+        $plan['order'] = $order;
+    }
+
     private function executeQrProcess(int $index, array &$plans): void
     {
         $plan = &$plans[$index];
@@ -1321,11 +1390,11 @@ class DemoCafeSeeder extends Seeder
             throw new RuntimeException('Pesanan QR tidak ditemukan saat diproses.');
         }
 
-        if ($plan['payment_method'] === 'qris') {
-            $this->stateMachine->acceptQris($order, $plan['shift_cashier_id']);
-        } else {
-            $this->stateMachine->startProcessing($order, PaymentMethod::Cash, $plan['shift_cashier_id']);
-        }
+        $this->stateMachine->startProcessing(
+            $order,
+            PaymentMethod::from($plan['payment_method']),
+            $plan['shift_cashier_id'],
+        );
 
         $order->refresh();
         $plan['order'] = $order;
@@ -1355,6 +1424,13 @@ class DemoCafeSeeder extends Seeder
 
         if (! $order instanceof Order) {
             throw new RuntimeException('Pesanan kasir tidak ditemukan saat diproses.');
+        }
+
+        // Cashier-created QRIS orders still need the QRIS acceptance use case
+        // (qris_status accepted) before startProcessing() allows processing.
+        if ($plan['payment_method'] === 'qris') {
+            $this->stateMachine->acceptQris($order, $plan['shift_cashier_id']);
+            $order->refresh();
         }
 
         $this->stateMachine->startProcessing(
