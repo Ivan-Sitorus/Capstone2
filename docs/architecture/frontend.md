@@ -129,6 +129,11 @@ Aturan:
   mengalihkan `pending` accepted/`processing`/`completed`/`cancelled` ke
   `customer.order.status` (`orderData()` dihapus). Setelah unggah sukses, klien
   menavigasi ke Order Status; tidak ada layar sukses "Bukti Dikirim!".
+  `Choose` dan `QrisUpload` menjaga tombol submit/upload (serta kontrol
+  lewati/kembali) tetap loading dan nonaktif selama navigasi Inertia setelah
+  sukses; state hanya di-reset saat error (`0afef8de`). Tipe respons tak
+  terpakai `ChooseCashResponse`/`ChooseQrisResponse`/`PaymentActionResponse`
+  dan field `CustomerHistoryRow.customer_name` sudah dihapus.
 - Riwayat tidak lagi membuka modal struk: `history()` mengirim `receipt_url` dan
   tombol **Detail** pada `HistoryCard` adalah tautan ke
   `/struk-pesanan/{token}` di tab yang sama (kembali lewat Back browser).
@@ -148,7 +153,8 @@ Aturan:
   (`CustomerSession::table()`) saat query `meja`/`table` tidak dikirim dan UI
   menyembunyikan segmen meja bila nomor tidak diketahui. Header Riwayat memakai
   padding atas `--space-5` (20px) dan gutter About pada ≥768px disamakan dengan
-  History lewat `--shell-gutter-lg` di `identity.css`.
+  History lewat `--shell-gutter-lg` di `responsive.css` (dipindah dari
+  `identity.css` di `0afef8de` dengan computed layout sama).
 - Menu pelanggan memakai kontrak server-side: props awal hanya halaman pertama
   (`limits.customer_menu_per_page`, default 50; E2E override 30) + metadata
   kategori `{id, name, menu_count}`; `customer.menu.data` menangani filter
@@ -200,18 +206,26 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **313 test di 33 file** (diukur 2026-12-17; termasuk
-  test `OrderStatus` baru dan pembaruan test Cart/History/Receipt/Menu);
+- Suite Vitest saat ini: **317 test di 33 file** (diukur 2026-12-17 di
+  `0afef8de`; termasuk 4 test loading-guard baru di `publicIdRoutes.test.tsx`;
+  sebelumnya 313/33 di `6819403b` historis dengan test `OrderStatus` baru dan
+  pembaruan test Cart/History/Receipt/Menu, serta 299/32 historis);
   `npm run typecheck` lulus (2026-12-17); stylelint terakhir lulus 2026-12-15.
   Peringatan stderr React `preserveScroll` sudah ada sebelumnya dan non-failing.
   Coverage terakhir terukur di `b7bb07b9`: total lines **79.83%** dan
   design-system lines **100%** (belum diukur ulang setelah gelombang ini).
   Angka ini evidence lokal di operator machine (gitignored), bukan job CI.
 - Playwright Chromium (final lokal): **114 passed / 0 failed / 0 skipped** di
-  `6819403b` (~490 s / 8.1m), axe **0 critical / 0 serious** untuk 32 skenario
-  visual (termasuk `customer-cart` dan `public-receipt` 360/768/1024/1440), CSS
-  budget **20,573 B gzip** (20.09 KB / 120 KB total; 20.09 KB / 60 KB per
-  route); 8 baseline disegarkan:
+  `0afef8de` (415 s / 6.9m), no spec/baseline changes, axe **0 critical / 0
+  serious** untuk 32 skenario visual, CSS budget **20,544 B gzip** (20.06 KB /
+  120 KB total; 20.06 KB / 60 KB per route); e2e-critical alur QRIS/pembayaran
+  terpadu lulus (termasuk guard disabled-during-navigation); evidence
+  `.omo/evidence/ux/playwright-batch2-final/`.
+- Playwright Chromium (previous lokal final, historis): **114 passed / 0
+  failed / 0 skipped** di `6819403b` (~490 s / 8.1m), axe **0 critical / 0
+  serious** untuk 32 skenario visual (termasuk `customer-cart` dan
+  `public-receipt` 360/768/1024/1440), CSS budget **20,573 B gzip** (20.09 KB /
+  120 KB total; 20.09 KB / 60 KB per route); 8 baseline disegarkan:
   `customer-cart-{360,768,1024,1440}.png` dan
   `public-receipt-{360,768,1024,1440}.png`. Test baru mencakup cart mobile
   ringkas/tanpa overflow/urutan harga, stabilitas tinggi kartu menu coarse,
@@ -233,7 +247,8 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
 - Visual regression memerlukan baseline yang direview; riwayat terakhir: run
-  Chromium final `6819403b` lulus 114/114 dengan 8 baseline disegarkan
+  Chromium final `0afef8de` lulus 114/114 tanpa perubahan spec/baseline;
+  previous `6819403b` lulus 114/114 dengan 8 baseline disegarkan
   (`customer-cart-{360,768,1024,1440}.png` dan
   `public-receipt-{360,768,1024,1440}.png`); historis `d09e9103` dan
   `201e01ed` lulus 107/107, dan `a19552f0` lulus 105/105 dengan 4 baseline

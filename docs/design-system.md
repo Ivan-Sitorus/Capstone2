@@ -186,7 +186,8 @@ Status pembayaran pelanggan (tunai maupun QRIS) memakai satu halaman
   hubung).
 - Header Riwayat dan Tentang disejajarkan: padding atas Riwayat memakai
   `--space-5` (20px) dan gutter About pada ≥768px disamakan dengan History lewat
-  `--shell-gutter-lg` di `identity.css`.
+  `--shell-gutter-lg` di `responsive.css` (dipindah dari `identity.css` di
+  `0afef8de` dengan computed layout sama).
 - Struk publik: `.receipt-row`/`.receipt-payment` memakai padding 5px, nilai
   `No. Pesanan` sama besar dengan nilai metadata lain, dan bagian WhatsApp hanya
   dirender bila `cafe.whatsapp_number` diatur. Tautan Detail di Riwayat membuka

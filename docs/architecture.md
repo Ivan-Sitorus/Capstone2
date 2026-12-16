@@ -172,11 +172,13 @@ resources/js/
   tidak diketahui.
 - Status pembayaran pelanggan (tunai maupun QRIS) memakai satu halaman
   `/pelanggan/pesanan/{order}/status`; halaman `QrisStatus` terpisah sudah
-  dihapus. Riwayat membuka struk publik lewat tautan Detail di tab yang sama
-  (tanpa modal), struk publik hanya merender bagian WhatsApp bila nomor diatur;
-  cart mobile memakai kartu ringkas satu baris dengan urutan harga efektif,
-  meta qty, lalu harga asli dicoret; kartu menu stabil saat menambah item pada
-  pointer kasar.
+  dihapus. Setelah submit/upload sukses, `Choose`/`QrisUpload` menjaga kontrol
+  tetap loading dan nonaktif selama navigasi Inertia (reset hanya saat error)
+  (`0afef8de`). Riwayat membuka struk publik lewat tautan Detail di tab yang
+  sama (tanpa modal), struk publik hanya merender bagian WhatsApp bila nomor
+  diatur; cart mobile memakai kartu ringkas satu baris dengan urutan harga
+  efektif, meta qty, lalu harga asli dicoret; kartu menu stabil saat menambah
+  item pada pointer kasar.
 - Chart data mining adalah spec JSON yang dirender widget Filament, bukan file
   gambar dan bukan surface React terpisah.
 
@@ -239,17 +241,18 @@ Detail: [`docs/architecture/security.md`](architecture/security.md),
 
 | Lapisan | Tool | Status |
 |---|---|---|
-| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final lokal `6819403b`: 1674 test / 20148 assertion / 0 failure / 0 error / 6 skipped, 10:08.255 (PHP 8.4.27 Debian, memory 230.50 MB; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); sebelumnya lokal `1af814f9`: 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB (historis); historis `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB; historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
+| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final lokal `0afef8de`: 1674 test / 20148 assertion / 0 failure / 0 error / 6 skipped, 06:16.911 (PHP 8.4.27 Debian, memory 228.50 MB; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); sebelumnya lokal `6819403b`: 1674 test / 20148 assertion / 6 skipped, 10:08.255, memory 230.50 MB (historis); sebelumnya lokal `1af814f9`: 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB (historis); historis `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB; historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
 | PHPUnit SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite sama |
-| Vitest/RTL | `npm run test:unit` | 313 test di 33 file (diukur 2026-12-17; sebelumnya 299/32 pada 2026-12-15 historis); typecheck lulus; peringatan stderr React `preserveScroll` pre-existing/non-failing; threshold aktif; belum job CI |
-| Playwright | `npm run test:e2e` | Final lokal: 114 passed / 0 failed / 0 skipped Chromium di `6819403b` (~490 s / 8.1m); axe 0 critical / 0 serious; CSS budget 20,573 B gzip; e2e-critical diadaptasi ke alur status QRIS terpadu. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; PR Chromium, nightly semua browser |
+| Vitest/RTL | `npm run test:unit` | 317 test di 33 file (diukur 2026-12-17 di `0afef8de`; termasuk 4 test loading-guard baru; sebelumnya 313/33 di `6819403b` historis dan 299/32 pada 2026-12-15 historis); typecheck lulus; peringatan stderr React `preserveScroll` pre-existing/non-failing; threshold aktif; belum job CI |
+| Playwright | `npm run test:e2e` | Final lokal: 114 passed / 0 failed / 0 skipped Chromium di `0afef8de` (~415 s / 6.9m); no spec/baseline changes; axe 0 critical / 0 serious (32 skenario visual); CSS budget 20,544 B gzip (20.06 KB / 120 KB total; 20.06 KB / 60 KB per route); e2e-critical alur QRIS/pembayaran terpadu lulus. Previous lokal `6819403b` (historis): 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; PR Chromium, nightly semua browser |
 | Turso contract | `phpunit.turso.xml` | Driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS kontrak remote |
 | Python mining | pytest | Stateless + parity |
 
-Suite final lokal `6819403b` (10:08.255), sebelumnya lokal `1af814f9`
-(04:21.285) dan `47cc7266` (06:26.618), serta historis `a19552f0` (12:44.708)
-berada di bawah budget 900 s; evidence JUnit ada di operator machine
-(gitignored). Backend coverage gate berjalan di CI (PCOV, 80% critical path).
+Suite final lokal `0afef8de` (06:16.911), sebelumnya lokal `6819403b`
+(10:08.255), `1af814f9` (04:21.285) dan `47cc7266` (06:26.618), serta historis
+`a19552f0` (12:44.708) berada di bawah budget 900 s; evidence JUnit ada di
+operator machine (gitignored). Backend coverage gate berjalan di CI (PCOV, 80%
+critical path).
 Detail strategi dan gap ada di
 [`docs/architecture/testing.md`](architecture/testing.md) dan perintah/gate
 di [`docs/testing.md`](testing.md).
