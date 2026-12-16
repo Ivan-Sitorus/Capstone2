@@ -156,20 +156,41 @@ Shell: `.app-shell` → `.app-shell__backdrop` → `.app-shell__inner` → `.app
 `menu-page`, `chips-wrap`/`ds-filter-chips__item`, `menu-grid`/`menu-card`, `cart-bar`, `cart-aside`,
 `cart-page`/`cart-item`/`summary`, `history-page`/`history-card`, `identity-page`/
 `identity-hero`/`identity-card`, `about-page`, `payment-page`/`method`,
-`qris-page`/`qris-card`, `receipt-page`/`receipt`, `order-status`, `qris-status`.
+`qris-page`/`qris-card`, `receipt-page`/`receipt`, `order-status`.
+
+Status pembayaran pelanggan (tunai maupun QRIS) memakai satu halaman
+`order-status`; kelas halaman status QRIS terpisah sudah dihapus.
 
 ### Perilaku pelanggan terkini
 
 - `CartItemRow` dipakai bersama oleh halaman keranjang dan aside desktop dengan
-  hierarki harga yang sama: harga asli dicoret bila ada diskon; qty 1
-  menampilkan harga final sekali (tanpa duplikat `× 1`); qty > 1 menampilkan
-  `unit × N` dan subtotal bold; menu non-diskon qty 1 juga tampil sekali.
-- Di `<480px`, `.cart-item` menjadi grid dua baris: thumbnail 48px + info di
-  baris atas, aksi stepper di baris bawah (44px pada `pointer: coarse`). Cart
-  bar tidak menampilkan badge jumlah terduplikasi.
-- `.menu-page__group-head` selalu dirender dengan tinggi minimum tetap; label
-  saat loading/kosong memakai `\u00A0` dan `aria-hidden` agar aside desktop
-  tidak bergetar vertikal.
+  hierarki harga yang sama: harga efektif bold di kiri lebih dulu, meta
+  `unit × N` setelahnya hanya bila qty > 1, lalu harga asli dicoret di kanan
+  paling akhir bila ada diskon. Qty 1 menampilkan harga final sekali (tanpa
+  duplikat `× 1`); menu non-diskon qty 1 juga tampil sekali.
+- Di `<480px`, `.cart-item` menjadi kartu ringkas satu baris:
+  `grid-template-columns: 42px minmax(0, 1fr) auto`, padding 12px, gap 8px/10px,
+  thumbnail 42px, dan stepper dengan tombol 36px di kolom 3 lewat
+  `.cart-item__actions { display: contents; }`. Tinggi kartu qty 1 tanpa diskon
+  sekitar 68px; tidak ada overflow horizontal pada 320/360/390px. Aturan kartu
+  mobile lama sudah dihapus; override aside desktop tidak berubah. Cart bar
+  tidak menampilkan badge jumlah terduplikasi.
+- Penambahan item di kartu menu tidak menggeser tinggi kartu/baris: pada
+  `(pointer: coarse)`, `.menu-card__stepper .ds-stepper { padding-block: 0; }`
+  membuat stepper 44px sama dengan tombol `+ Tambah`/`Habis` 44px (fine pointer
+  36px cocok dengan tombol `sm`). `.menu-page__group-head` tetap dirender dengan
+  tinggi minimum tetap; label saat loading/kosong memakai `\u00A0` dan
+  `aria-hidden` agar aside desktop tidak bergetar vertikal.
+- Nomor meja di hero menu memakai `table` dari server atau fallback sesi; segmen
+  `• Meja ...` disembunyikan bila nomor tidak diketahui (tanpa placeholder tanda
+  hubung).
+- Header Riwayat dan Tentang disejajarkan: padding atas Riwayat memakai
+  `--space-5` (20px) dan gutter About pada ≥768px disamakan dengan History lewat
+  `--shell-gutter-lg` di `identity.css`.
+- Struk publik: `.receipt-row`/`.receipt-payment` memakai padding 5px, nilai
+  `No. Pesanan` sama besar dengan nilai metadata lain, dan bagian WhatsApp hanya
+  dirender bila `cafe.whatsapp_number` diatur. Tautan Detail di Riwayat membuka
+  struk publik di tab yang sama (tanpa modal).
 - Top nav ≥768px: `.top-nav__link` nonaktif berbentuk tombol (`--surface-glass`,
   border `--border-subtle`, `--radius-lg`, `--shadow-sm`); aktif memakai
   `--surface-inverse`/`--text-inverse`; pada `(pointer: coarse)` minimal 44px.

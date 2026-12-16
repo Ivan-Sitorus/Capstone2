@@ -93,6 +93,11 @@ Refactor A2 yang sudah mendarat:
   katalog ke read service `app/Services/Customer/CustomerMenuCatalog.php`;
   request divalidasi `CustomerMenuIndexRequest`, `CustomerMenuDataRequest`,
   dan `CustomerMenuSnapshotRequest`.
+- `CustomerMenuController::resolveRequestTable()` dipakai `index` dan `data`:
+  query `meja`/`table` valid me-resolve/mengikat meja (query tidak valid tetap
+  404), sedangkan bila query tidak dikirim dipakai fallback meja yang sudah
+  terikat di sesi (`CustomerSession::table()`); `snapshot` tidak menerima
+  parameter meja (`fd2c4a67`).
 - Cache `customer_menu_meta_v2` (300 detik) hanya menyimpan metadata kategori
   ringan `{id, name, menu_count}` lewat `withCount` menu aktif; kunci legacy
   `customer_menu` tetap dihapus saat invalidasi agar entri lama tidak dilayani.
@@ -166,6 +171,20 @@ Alur order pelanggan, draft, dan submitted:
 - Transisi sah dari draft hanya `submitted` atau `cancelled`
   (`OrderStateMachine`). Draft tidak terlihat di riwayat pelanggan, daftar
   kasir/aktif, dashboard, export, resource Filament, maupun piutang.
+
+Status pesanan pelanggan kanonik (`65c21680`):
+
+- `CustomerOrderController::showStatus(Order $order)` merender
+  `Customer/Order/Status` untuk tunai maupun QRIS dan mengirim payload order
+  dengan `items`, `table_number`, `qris_status`, dan `rejection_note`; draft
+  diarahkan ke halaman pilih pembayaran. Method lama `status(string $code)`
+  sudah dihapus.
+- `CustomerOrderController::history()` mengirim `receipt_url` dari accessor
+  `Order::receipt_url`; tautan Detail di riwayat membuka struk publik.
+- `CustomerPaymentController::showQrisUpload()` hanya merender form unggah untuk
+  `submitted`/`pending` yang belum diterima atau `rejected`; `pending` accepted
+  dan status `processing`/`completed`/`cancelled` dialihkan ke
+  `customer.order.status` (`orderData()` dihapus).
 
 `RecordReceivablePaymentAction`:
 

@@ -89,10 +89,16 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   unggahan ditolak 409 bila bukti sudah diterima, maksimal 3 pengunggahan
   ulang, dan unggah/tolak bukti tidak memperpanjang TTL penerimaan kasir. File
   lama dihapus saat diganti atau saat bukti diterima/ditolak.
-- Route `GET /pelanggan/pesanan/{order}/payment/qris` merender `QrisStatus`
-  untuk status `processing`/`completed`/`cancelled` dan `pending` yang sudah
-  `accepted`; status lain merender `QrisUpload`.
-- Lihat `docs/qris.md` untuk state machine.
+- Route `GET /pelanggan/pesanan/{order}/status` (`customer.order.status`,
+  halaman `Customer/Order/Status`) adalah halaman status kanonik untuk tunai
+  maupun QRIS; payload `showStatus` memuat `items`, `table_number`,
+  `qris_status`, dan `rejection_note`. Halaman `QrisStatus` terpisah sudah
+  dihapus.
+- Route `GET /pelanggan/pesanan/{order}/payment/qris` hanya merender form
+  unggah `QrisUpload` untuk `submitted`/`pending` yang belum diterima atau
+  `rejected`; `pending` yang sudah `accepted`, `processing`, `completed`, dan
+  `cancelled` dialihkan ke `customer.order.status`.
+- Lihat `docs/qris.md` untuk state machine dan alur halaman status.
 
 ## 6. Diskon
 
@@ -129,9 +135,13 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   valid dengan 422, memvalidasi payload secara ketat (error pada entri rusak),
   dan hanya mengembalikan menu aktif yang diminta tanpa query kategori.
   `/pelanggan/menu` me-resolve/mengikat `meja`/`table` ke sesi dan
-  mengembalikan payload `table`; `/pelanggan/menu/data` juga me-resolve/mengikat
-  saat `meja`/`table` dikirim tetapi tidak mengembalikan payload meja;
-  `/pelanggan/menu/snapshot` tidak memiliki parameter maupun payload meja.
+  mengembalikan payload `table`; tanpa query `meja`/`table`, `index` dan `data`
+  memakai fallback meja yang sudah terikat di sesi (`CustomerSession::table()`).
+  Query valid tetap meng-override dan mengikat ulang meja; query tidak valid
+  tetap 404 meski sesi punya meja. `/pelanggan/menu/data` tidak mengembalikan
+  payload meja; `/pelanggan/menu/snapshot` tidak memiliki parameter maupun
+  payload meja. UI menu menyembunyikan segmen meja bila nomor meja tidak
+  diketahui (tanpa placeholder tanda hubung).
 
 ## Risiko yang diterima sementara
 

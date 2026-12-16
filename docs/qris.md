@@ -11,7 +11,10 @@
   `OrderPaymentChoice`) atau tunai (`ChooseCash`) memindahkan `draft → submitted`
   dengan `payment_method = qris`/`cash`; memilih tunai juga menetapkan kode
   order unik. Transisi sah dari draft hanya `submitted` atau `cancelled`, dan
-  dua konfirmasi bersamaan hanya menghasilkan satu pemenang.
+  dua konfirmasi bersamaan hanya menghasilkan satu pemenang. Halaman pilih
+  pembayaran tidak lagi menampilkan badge status belum dikonfirmasi maupun modal
+  tunai; setelah memilih tunai atau QRIS, pelanggan diarahkan ke halaman status
+  kanonik `/pelanggan/pesanan/{public_id}/status`.
 - Pesanan `submitted` menunggu penerimaan kasir dalam batas
   `limits.customer_acceptance_ttl_minutes` (default 15 menit,
   `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`). Penerimaan tunai lewat
@@ -59,12 +62,40 @@ submitted/pending --(upload bukti)--> proof_submitted --(kasir terima)--> accept
 
 ## Halaman pelanggan
 
-Route `GET /pelanggan/pesanan/{order}/payment/qris` merender `QrisStatus` untuk
-status `processing`/`completed`/`cancelled` dan `pending` dengan
-`qris_status = accepted`; status lain (`submitted`, `pending` belum diterima,
-`rejected`) merender `QrisUpload`. `QrisStatus` memiliki cabang `cancelled`
-dan menghentikan polling saat selesai/dibatalkan/ditolak; polling berjalan tiap
-15 detik dan teks copy menyebut pembaruan otomatis setiap 15 detik (`c9bed1de`).
+Semua metode pembayaran memakai satu halaman status kanonik
+`GET /pelanggan/pesanan/{order}/status` (`customer.order.status`, halaman
+`Customer/Order/Status`, komponen
+`resources/js/features/customer/pages/Order/Status.tsx`). Halaman `QrisStatus`
+(entrypoint `resources/js/Pages/Customer/Payment/QrisStatus.tsx`, halaman
+fitur, dan tipe `CustomerQrisStatusPageProps`) sudah dihapus; state-nya
+digabung ke halaman status kanonik:
+
+- `submitted` (tunai maupun QRIS yang belum diterima): label "Menunggu
+  Konfirmasi Kasir" dengan tombol utama **Oke** menuju `/pelanggan/riwayat`.
+  Untuk QRIS yang belum diterima tersedia tombol sekunder opsional **Upload
+  Bukti Pembayaran (opsional)** menuju `/pelanggan/pesanan/{order}/payment/qris`.
+- `proof_submitted`: menampilkan "Bukti pembayaran sudah dikirim. Menunggu
+  verifikasi kasir." dan tidak menawarkan unggah lagi.
+- `rejected`: label "Bukti Pembayaran Ditolak" dengan tombol **Upload Ulang
+  Bukti** menuju halaman unggah QRIS.
+- `pending` yang sudah diterima: "Menunggu Diproses"; `processing`:
+  "Pembayaran Dikonfirmasi!"; `completed`: "Pesanan Selesai!"; `cancelled`:
+  "Pesanan Dibatalkan".
+- Payload `CustomerOrderController::showStatus()` memuat `items`,
+  `table_number`, `qris_status`, dan `rejection_note`; daftar item, meja, dan
+  metode pembayaran ditampilkan di halaman. Method lama `status(string $code)`
+  sudah dihapus.
+- Polling berjalan tiap 15 detik dengan teks "Halaman ini otomatis update setiap
+  15 detik" dan dihentikan saat status terminal (`completed`/`cancelled`) atau
+  bukti ditolak. Draft tetap diarahkan ke halaman "Pilih Cara Bayar".
+
+Halaman `GET /pelanggan/pesanan/{order}/payment/qris` hanya merender form
+unggah (`QrisUpload`) untuk status `submitted`/`pending` yang belum diterima
+atau `rejected`; status `pending` dengan `qris_status = accepted`, `processing`,
+`completed`, dan `cancelled` dialihkan ke `customer.order.status`
+(`orderData()` dihapus). Setelah unggah berhasil, `QrisUpload` langsung
+menavigasi ke halaman status kanonik tanpa layar sukses terpisah ("Bukti
+Dikirim!" tidak ada).
 
 ## Route
 
@@ -72,7 +103,8 @@ dan menghentikan polling saat selesai/dibatalkan/ditolak; polling berjalan tiap
 |---|---|
 | Pilih QRIS | `POST /api/pesanan/{order}/pay/qris` |
 | Unggah bukti | `POST /api/pesanan/{order}/qris-proof` |
-| Halaman QRIS pelanggan | `GET /pelanggan/pesanan/{order}/payment/qris` |
+| Halaman status pelanggan (tunai & QRIS) | `GET /pelanggan/pesanan/{order}/status` |
+| Form unggah bukti QRIS pelanggan | `GET /pelanggan/pesanan/{order}/payment/qris` |
 | Lihat bukti (signed) | `GET /kasir/pesanan/{order}/qris/proof` |
 | Terima QRIS (dengan/tanpa bukti) | `POST /kasir/pesanan/{order}/qris/accept` |
 | Tolak bukti | `POST /kasir/pesanan/{order}/qris/reject` |

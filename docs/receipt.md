@@ -35,6 +35,20 @@ info, `completed` success, `cancelled`/`unpaid` danger. Styling memakai
 primitive design system (`Card`, `Badge`, `MoneyText`, `PageTitle`, dll.) dan
 CSS `receipt.css`.
 
+- Nilai `No. Pesanan` memakai ukuran dan ketebalan yang sama dengan nilai
+  metadata lain (bukan `strong`).
+- `.receipt-row` dan `.receipt-payment` memakai padding vertikal 5px
+  (sebelumnya 3px).
+
+## Akses dari Riwayat
+
+- `CustomerOrderController::history()` mengirim `receipt_url` (accessor
+  `Order::receipt_url` → `/struk-pesanan/{receipt_token}`) pada setiap baris
+  riwayat.
+- Tombol **Detail** pada `HistoryCard` adalah tautan ke struk publik tersebut
+  dan dibuka di tab yang sama; kembali ke Riwayat memakai Back browser.
+- Modal struk di halaman Riwayat sudah dihapus beserta CSS `.receipt-modal*`.
+
 ## WhatsApp
 
 Tombol WhatsApp dibangun **client-side**:
@@ -48,8 +62,9 @@ https://wa.me/<nomor>?text=<pesan ter-encode>
 - Pesan berisi kode pesanan, nama cafe, total, dan URL struk
   (`receiptUrl`), lalu di-encode dengan `encodeURIComponent`.
 - Tidak ada route ber-auth kasir yang dipanggil.
-- Bila nomor belum diatur, tombol tidak dirender dan halaman menampilkan
-  petunjuk untuk menghubungi kasir.
+- Bagian WhatsApp (termasuk tombol) hanya dirender bila
+  `cafe.whatsapp_number` diatur; bila belum diatur, section tidak dirender dan
+  tidak ada teks petunjuk tambahan.
 
 `App\Services\WhatsAppReceiptService` tetap dipakai oleh alur kasir lama dan
 kontrak encoding-nya diuji bersama halaman publik.
@@ -70,4 +85,7 @@ vendor/bin/phpunit -c phpunit.xml tests/Feature/Receipt
 
 Test mencakup akses tanpa auth, resolusi UUID v4, token tidak dikenal (404),
 tidak ada expiry setelah 10 tahun, link WhatsApp memuat URL struk ter-encode,
-nomor kosong, dan rincian pembayaran `pay_later`.
+nomor kosong, dan rincian pembayaran `pay_later`. Test frontend/Playwright
+mencakup tautan **Detail** riwayat ke struk publik, ketiadaan catatan saat
+nomor WhatsApp kosong, ukuran `No. Pesanan` yang sama dengan nilai lain, dan
+padding baris 5px.

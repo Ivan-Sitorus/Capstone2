@@ -150,6 +150,11 @@ atau `submitted`; kolom status yang sudah ada menerima nilai baru.
   riwayat pelanggan dan daftar aktif/hitungan pending kasir, tetapi belum
   dihitung sebagai pendapatan dashboard dan dikecualikan dari export
   Penjualan/Pendapatan & Laba sampai diterima kasir.
+- **Halaman status pelanggan kanonik.** Tunai dan QRIS memakai satu route
+  `/pelanggan/pesanan/{order}/status` (`CustomerOrderController::showStatus`)
+  dengan payload `items`, `table_number`, `qris_status`, dan `rejection_note`;
+  tidak ada perubahan skema atau migrasi untuk batch UI ini. Riwayat membawa
+  `receipt_url` dari accessor `Order::receipt_url` untuk struk publik.
 - **Reaping.** `DraftOrderReaper` menghapus draft yang usianya melewati TTL
   reservasi + 5 menit dan lebih dulu melepas reservasi aktifnya. Kedua reaper
   berjalan oportunistik dari pembuatan order dan pembacaan ketersediaan menu;
