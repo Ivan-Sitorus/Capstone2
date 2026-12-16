@@ -1,9 +1,102 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { E2E_DB_FILE } from './support/e2e-env';
 
 const EVIDENCE_DIR = path.resolve(process.cwd(), '.omo/evidence/customer-menu');
 const WIDTHS = [360, 768, 1024, 1366] as const;
+
+interface SeededTable {
+  shortCode: string;
+  tableNumber: string;
+}
+
+let cachedTable: SeededTable | null = null;
+let cachedReceiptToken: string | null = null;
+
+function seededTable(): SeededTable {
+  if (cachedTable) return cachedTable;
+
+  if (!fs.existsSync(E2E_DB_FILE)) {
+    throw new Error(`E2E SQLite database not found at ${E2E_DB_FILE}`);
+  }
+
+  const database = new DatabaseSync(E2E_DB_FILE, { readOnly: true });
+
+  try {
+    const row = database
+      .prepare('select short_code, table_number from cafe_tables order by id limit 1')
+      .get() as { short_code?: string; table_number?: string | number } | undefined;
+
+    if (!row?.short_code || row.table_number === undefined || row.table_number === null) {
+      throw new Error(`No seeded cafe table in ${E2E_DB_FILE}`);
+    }
+
+    cachedTable = {
+      shortCode: row.short_code,
+      tableNumber: String(row.table_number),
+    };
+
+    return cachedTable;
+  } finally {
+    database.close();
+  }
+}
+
+function seededReceiptToken(): string {
+  if (cachedReceiptToken) return cachedReceiptToken;
+
+  if (!fs.existsSync(E2E_DB_FILE)) {
+    throw new Error(`E2E SQLite database not found at ${E2E_DB_FILE}`);
+  }
+
+  const database = new DatabaseSync(E2E_DB_FILE, { readOnly: true });
+
+  try {
+    const row = database
+      .prepare('select receipt_token from orders where receipt_token is not null order by id limit 1')
+      .get() as { receipt_token?: string } | undefined;
+
+    if (!row?.receipt_token) {
+      throw new Error(`No seeded order with a receipt_token in ${E2E_DB_FILE}`);
+    }
+
+    cachedReceiptToken = row.receipt_token;
+
+    return cachedReceiptToken;
+  } finally {
+    database.close();
+  }
+}
+
+async function seedDiscountedCartCustomer(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'minepos_customer',
+      JSON.stringify({ name: 'QA Cart', phone: '', hasDiscountAccess: true }),
+    );
+    sessionStorage.setItem(
+      'minepos_customer_cart',
+      JSON.stringify({
+        version: 1,
+        tableCode: null,
+        items: [
+          {
+            menuId: 1,
+            name: 'Espresso',
+            price: 12000,
+            discountedPrice: 10000,
+            quantity: 2,
+            image: null,
+            availableServings: null,
+            isAvailable: true,
+          },
+        ],
+      }),
+    );
+  });
+}
 
 async function seedMenuCustomer(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -435,5 +528,295 @@ test.describe('customer page titles', () => {
     await expect(page.locator('.page-header__subtitle')).toContainText('Item Tersimpan: 89');
 
     await screenshot(page, 'cart-360');
+  });
+});
+
+test.describe('customer compact mobile cart', () => {
+  test('renders single-row card with effective price before struck original', async ({ page }) => {
+    await seedDiscountedCartCustomer(page);
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.goto('/pelanggan/keranjang', { waitUntil: 'networkidle' });
+
+    const item = page.locator('.cart-item').first();
+    await expect(item).toBeVisible();
+    await expect(item.locator('.cart-item__subtotal')).toBeVisible();
+    await expect(item.locator('.cart-item__original')).toBeVisible();
+
+    const metrics = await item.evaluate((element) => {
+      const thumb = element.querySelector('.cart-item__thumb') as HTMLElement;
+      const info = element.querySelector('.cart-item__info') as HTMLElement;
+      const actions = element.querySelector('.cart-item__actions') as HTMLElement;
+      const qty = element.querySelector('.cart-qty') as HTMLElement;
+      const itemRect = element.getBoundingClientRect();
+      const thumbRect = thumb.getBoundingClientRect();
+      const infoRect = info.getBoundingClientRect();
+      const qtyRect = qty.getBoundingClientRect();
+
+      return {
+        display: getComputedStyle(element).display,
+        gridTemplateColumns: getComputedStyle(element).gridTemplateColumns,
+        actionsDisplay: getComputedStyle(actions).display,
+        height: itemRect.height,
+        itemTop: itemRect.top,
+        itemBottom: itemRect.bottom,
+        thumbWidth: thumbRect.width,
+        thumbHeight: thumbRect.height,
+        thumbCenterY: thumbRect.top + thumbRect.height / 2,
+        infoWidth: infoRect.width,
+        qtyCenterY: qtyRect.top + qtyRect.height / 2,
+        qtyTop: qtyRect.top,
+        qtyBottom: qtyRect.bottom,
+      };
+    });
+
+    expect(metrics.display).toBe('grid');
+    expect(metrics.gridTemplateColumns.split(' ')).toHaveLength(3);
+    expect(metrics.actionsDisplay).toBe('contents');
+    expect(Math.abs(metrics.thumbWidth - 42)).toBeLessThanOrEqual(1);
+    expect(Math.abs(metrics.thumbHeight - 42)).toBeLessThanOrEqual(1);
+    expect(metrics.infoWidth).toBeGreaterThan(50);
+    expect(metrics.qtyTop).toBeGreaterThanOrEqual(metrics.itemTop);
+    expect(metrics.qtyBottom).toBeLessThanOrEqual(metrics.itemBottom);
+    expect(Math.abs(metrics.qtyCenterY - metrics.thumbCenterY)).toBeLessThanOrEqual(1);
+    expect(metrics.height).toBeGreaterThanOrEqual(50);
+    // qty>1 with a discount wraps the three pricing parts inside the 117px
+    // info column; the card stays compact (no hint row, no two-row layout).
+    expect(metrics.height).toBeLessThanOrEqual(100);
+    await expect(item.locator('.cart-item__hint')).toHaveCount(0);
+
+    const pricing = await item.locator('.cart-item__pricing').evaluate((element) => {
+      const children = Array.from(element.children) as HTMLElement[];
+
+      return children.map((child) => {
+        const rect = child.getBoundingClientRect();
+
+        return {
+          className: child.className,
+          text: (child.textContent ?? '').trim(),
+          top: rect.top,
+          left: rect.left,
+          right: rect.right,
+          decoration: getComputedStyle(child).textDecorationLine,
+        };
+      });
+    });
+
+    expect(pricing).toHaveLength(3);
+    expect(pricing[0].className).toContain('cart-item__subtotal');
+    expect(pricing[pricing.length - 1].className).toContain('cart-item__original');
+
+    const subtotal = pricing.find((entry) => entry.className.includes('cart-item__subtotal'));
+    const original = pricing.find((entry) => entry.className.includes('cart-item__original'));
+    expect(subtotal).toBeDefined();
+    expect(original).toBeDefined();
+    // Reading order (left-to-right within a flex line, then top-to-bottom):
+    // the effective subtotal comes before the struck original price.
+    const subtotalPrecedesOriginal =
+      subtotal!.top < original!.top - 0.5 ||
+      (Math.abs(subtotal!.top - original!.top) <= 1 && subtotal!.left < original!.left);
+    expect(subtotalPrecedesOriginal).toBe(true);
+    expect(original!.decoration).toContain('line-through');
+    expect(subtotal!.text).toMatch(/20\.000/);
+    expect(original!.text).toMatch(/12\.000/);
+
+    for (const width of [320, 360, 390] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => documentOverflow(page)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+test.describe('customer menu card stability', () => {
+  test('adding a menu keeps card and action height stable on touch pointer', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 800 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+
+    try {
+      await seedMenuCustomer(page);
+      await page.goto('/pelanggan/menu', { waitUntil: 'networkidle' });
+
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+
+      const addButton = page.getByRole('button', { name: '+ Tambah', exact: true }).first();
+      await expect(addButton).toBeVisible();
+      const cardIndex = await addButton.evaluate((button) => {
+        const card = button.closest('.menu-card');
+
+        return card ? Array.from(document.querySelectorAll('.menu-card')).indexOf(card) : -1;
+      });
+      expect(cardIndex).toBeGreaterThanOrEqual(0);
+      const card = page.locator('.menu-card').nth(cardIndex);
+      await expect(card).toBeVisible();
+
+      const measureCards = () =>
+        page.evaluate(() =>
+          Array.from(document.querySelectorAll('.menu-card'))
+            .slice(0, 8)
+            .map((element) => {
+              const rect = element.getBoundingClientRect();
+              const actions = element.querySelector('.menu-card__actions');
+              const actionRect = actions ? actions.getBoundingClientRect() : null;
+
+              return {
+                top: rect.top,
+                height: rect.height,
+                actionsTop: actionRect?.top ?? null,
+                actionsHeight: actionRect?.height ?? null,
+              };
+            }),
+        );
+
+      const before = await measureCards();
+      expect(before.length).toBeGreaterThan(0);
+
+      await addButton.click();
+      await expect(card.locator('.menu-card__stepper')).toBeVisible();
+
+      const after = await measureCards();
+      expect(after).toHaveLength(before.length);
+
+      for (let index = 0; index < before.length; index += 1) {
+        expect(Math.abs(after[index].top - before[index].top)).toBeLessThanOrEqual(1);
+        expect(Math.abs(after[index].height - before[index].height)).toBeLessThanOrEqual(1);
+        expect(before[index].actionsTop).not.toBeNull();
+        expect(after[index].actionsTop).not.toBeNull();
+        expect(Math.abs((after[index].actionsTop ?? 0) - (before[index].actionsTop ?? 0))).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs((after[index].actionsHeight ?? 0) - (before[index].actionsHeight ?? 0)),
+        ).toBeLessThanOrEqual(1);
+      }
+
+      expect(await documentOverflow(page)).toBeLessThanOrEqual(1);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe('customer table binding', () => {
+  test('menu falls back to session-bound table when meja query is absent', async ({ page }) => {
+    const table = seededTable();
+
+    await page.addInitScript(({ tableCode }) => {
+      sessionStorage.setItem(
+        'minepos_customer',
+        JSON.stringify({ name: 'QA Table', phone: '', hasDiscountAccess: false, tableCode }),
+      );
+    }, { tableCode: table.shortCode });
+
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto(`/pelanggan/menu?meja=${table.shortCode}`, { waitUntil: 'networkidle' });
+    await expect(page.locator('.menu-hero__table')).toHaveText(`• Meja ${table.tableNumber}`);
+
+    const menuLink = page
+      .getByRole('navigation', { name: 'Navigasi pelanggan' })
+      .getByRole('link', { name: 'Menu' });
+    await expect(menuLink).toBeVisible();
+    await menuLink.click();
+
+    await expect(page).toHaveURL(/\/pelanggan\/menu$/);
+    await expect(page.locator('.menu-hero__table')).toHaveText(`• Meja ${table.tableNumber}`);
+    await expect(page.getByText(/Meja\s*-/)).toHaveCount(0);
+  });
+});
+
+test.describe('customer page header alignment', () => {
+  for (const width of [360, 768, 1024] as const) {
+    test(`history and about headers align @${width}`, async ({ page }) => {
+      await seedMenuCustomer(page);
+      await page.setViewportSize({ width, height: 900 });
+
+      const measure = async (urlPath: string) => {
+        await page.goto(urlPath, { waitUntil: 'networkidle' });
+        const title = page.getByRole('heading', { level: 1 });
+        const subtitle = page.locator('.page-header__subtitle');
+        await expect(title).toBeVisible();
+        await expect(subtitle).toBeVisible();
+
+        return page.evaluate(() => {
+          const rectOf = (element: Element) => {
+            const rect = element.getBoundingClientRect();
+
+            return {
+              top: rect.top,
+              left: rect.left,
+              right: rect.right,
+              centerX: rect.left + rect.width / 2,
+            };
+          };
+
+          return {
+            title: rectOf(document.querySelector('h1') as HTMLElement),
+            subtitle: rectOf(document.querySelector('.page-header__subtitle') as HTMLElement),
+            header: rectOf(document.querySelector('.page-header') as HTMLElement),
+          };
+        });
+      };
+
+      const history = await measure('/pelanggan/riwayat');
+      const about = await measure('/pelanggan/tentang');
+
+      expect(Math.abs(history.title.top - about.title.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(history.subtitle.top - about.subtitle.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(history.title.centerX - about.title.centerX)).toBeLessThanOrEqual(1);
+      expect(Math.abs(history.subtitle.centerX - about.subtitle.centerX)).toBeLessThanOrEqual(1);
+      expect(Math.abs(history.header.left - about.header.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(history.header.right - about.header.right)).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+test.describe('public receipt', () => {
+  test('omits unset WhatsApp notice and keeps order number metadata sizing uniform', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto(`/struk-pesanan/${seededReceiptToken()}`, { waitUntil: 'networkidle' });
+
+    await expect(page.locator('.receipt')).toBeVisible();
+    await expect(page.getByText('No. Pesanan', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Nomor WhatsApp cafe belum diatur/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Bagikan Struk via WhatsApp/ })).toHaveCount(0);
+
+    const receiptRows = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('.receipt__section .receipt-row'));
+      const collect = (label: string) => {
+        const row = rows.find(
+          (candidate) => candidate.querySelector('.receipt-row__label')?.textContent?.trim() === label,
+        );
+
+        if (!row) return null;
+
+        const rowStyle = getComputedStyle(row);
+        const value = row.querySelector('.receipt-row__value') as HTMLElement;
+        const valueStyle = getComputedStyle(value);
+
+        return {
+          fontSize: parseFloat(valueStyle.fontSize),
+          fontWeight: valueStyle.fontWeight,
+          paddingTop: parseFloat(rowStyle.paddingTop),
+          paddingBottom: parseFloat(rowStyle.paddingBottom),
+        };
+      };
+
+      return {
+        noPesanan: collect('No. Pesanan'),
+        waktu: collect('Waktu'),
+        status: collect('Status'),
+      };
+    });
+
+    expect(receiptRows.noPesanan).not.toBeNull();
+    expect(receiptRows.waktu).not.toBeNull();
+    expect(receiptRows.status).not.toBeNull();
+    expect(receiptRows.noPesanan!.fontSize).toBe(receiptRows.waktu!.fontSize);
+    expect(receiptRows.noPesanan!.fontSize).toBe(receiptRows.status!.fontSize);
+    expect(receiptRows.noPesanan!.fontWeight).toBe(receiptRows.waktu!.fontWeight);
+    expect(receiptRows.noPesanan!.paddingTop).toBe(5);
+    expect(receiptRows.noPesanan!.paddingBottom).toBe(5);
   });
 });

@@ -248,6 +248,20 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
 
         await customerPage.getByRole('radio', { name: /QRIS/i }).click();
         await customerPage.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
+        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/status/);
+
+        // Unified status page for an unaccepted QRIS order: waiting for
+        // cashier confirmation with an optional proof-upload action.
+        await expect(
+            customerPage.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' }),
+        ).toBeVisible({ timeout: 20_000 });
+        await expect(customerPage.getByRole('button', { name: 'Oke', exact: true })).toBeVisible();
+        const uploadProofButton = customerPage.getByRole('button', {
+            name: 'Upload Bukti Pembayaran (opsional)',
+            exact: true,
+        });
+        await expect(uploadProofButton).toBeVisible();
+        await uploadProofButton.click();
         await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/payment\/qris/);
 
         await customerPage.locator('#proof-upload').setInputFiles({
@@ -256,15 +270,46 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
             buffer: PROOF_PNG,
         });
         await customerPage.getByRole('button', { name: /Kirim Bukti Pembayaran/ }).click();
-        await expect(customerPage.getByText('Bukti Dikirim!')).toBeVisible({ timeout: 30_000 });
+        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/status/, { timeout: 30_000 });
+
+        // Proof upload returns to the unified status page (no one-off
+        // "Bukti Dikirim!" screen) and marks the proof as submitted.
+        await expect(
+            customerPage.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' }),
+        ).toBeVisible();
+        await expect(
+            customerPage.getByText('Bukti pembayaran sudah dikirim. Menunggu verifikasi kasir.'),
+        ).toBeVisible({ timeout: 20_000 });
+        await expect(customerPage.getByText('Bukti Dikirim!')).toHaveCount(0);
+        await expect(
+            customerPage.getByRole('button', {
+                name: 'Upload Bukti Pembayaran (opsional)',
+                exact: true,
+            }),
+        ).toHaveCount(0);
+
+        // "Oke" leads from the waiting status page to customer history.
+        await customerPage.getByRole('button', { name: 'Oke', exact: true }).click();
+        await customerPage.waitForURL(/\/pelanggan\/riwayat/);
 
         // Read the generated order code from the real customer history UI.
-        await customerPage.goto(appUrl('/pelanggan/riwayat'), { waitUntil: 'domcontentloaded' });
         const historyCard = customerPage.locator('.history-card').first();
         await expect(historyCard).toBeVisible();
         await expect(historyCard.locator('.ds-badge')).toHaveText('Menunggu Kasir');
         const orderCode = (await historyCard.locator('.history-card__code').innerText()).trim();
         expect(orderCode.length).toBeGreaterThan(3);
+
+        // History "Detail" is a same-tab link to the public receipt, not a modal.
+        const detailLink = historyCard.locator('.history-card__detail');
+        await expect(detailLink).toBeVisible();
+        await expect(detailLink).toHaveText('Detail');
+        const receiptHref = await detailLink.getAttribute('href');
+        expect(receiptHref).toMatch(/\/struk-pesanan\//);
+        await expect(customerPage.getByRole('dialog')).toHaveCount(0);
+        await detailLink.click();
+        await customerPage.waitForURL(/\/struk-pesanan\//);
+        await expect(customerPage.locator('.receipt')).toBeVisible();
+        await expect(customerPage.getByText('Struk Pesanan', { exact: true })).toHaveCount(0);
 
         await customer.close();
 
