@@ -193,13 +193,6 @@
     flex-shrink: 0;
 }
 
-.qris-banner__title {
-    margin: 0 0 2px;
-    font-size: var(--text-sm);
-    font-weight: var(--weight-bold);
-    color: var(--status-danger-fg);
-}
-
 .qris-banner__text {
     margin: 0;
     font-size: var(--text-sm);

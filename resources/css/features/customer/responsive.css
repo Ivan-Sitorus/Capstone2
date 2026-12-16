@@ -104,6 +104,7 @@
         max-width: 520px;
     }
 
+    .about-page,
     .history-page {
         padding-inline: var(--shell-gutter-lg);
     }

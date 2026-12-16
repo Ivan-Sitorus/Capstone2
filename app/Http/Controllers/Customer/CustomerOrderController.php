@@ -58,7 +58,7 @@ class CustomerOrderController extends Controller
                 'items' => fn ($q) => $q->select(['id', 'order_id', 'menu_id', 'quantity', 'subtotal']),
                 'items.menu' => fn ($q) => $q->select(['id', 'name']),
             ])
-                ->select(['id', 'public_id', 'order_code', 'receipt_token', 'status', 'total_amount', 'created_at', 'payment_method', 'customer_name', 'phone'])
+                ->select(['id', 'public_id', 'order_code', 'receipt_token', 'status', 'total_amount', 'created_at', 'payment_method', 'phone'])
                 ->where('phone', $phone)
                 ->where('status', '!=', OrderStatus::Draft->value)
                 ->when($request->filled('from'), fn ($q) => $q->where(
@@ -82,7 +82,6 @@ class CustomerOrderController extends Controller
                     'total_amount' => $o->total_amount,
                     'created_at' => $o->created_at->toISOString(),
                     'payment_method' => $o->payment_method,
-                    'customer_name' => $o->customer_name,
                     'receipt_url' => $o->receipt_url,
                     'itemsSummary' => $o->items
                         ->map(fn ($i) => "{$i->quantity}x ".($i->menu?->name ?? 'Menu dihapus'))

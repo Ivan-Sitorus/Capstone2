@@ -42,7 +42,6 @@ function order(overrides: Partial<CustomerHistoryRow> = {}): CustomerHistoryRow 
         total_amount: 36000,
         created_at: new Date().toISOString(),
         payment_method: 'cash',
-        customer_name: 'Budi',
         receipt_url: 'https://example.test/struk-pesanan/receipt-token-1',
         itemsSummary: '2x Kopi Susu',
         items: [
@@ -153,7 +152,6 @@ describe('Customer History page', () => {
                         data: [
                             order({
                                 order_code: 'ORD-1',
-                                customer_name: null,
                                 receipt_url: 'https://example.test/struk-pesanan/receipt-token-1',
                             }),
                         ],

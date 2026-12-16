@@ -65,7 +65,8 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
             router.visit(route('customer.order.status', { order: order.public_id }));
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Terjadi kesalahan. Coba lagi.'));
-        } finally {
+            // Loading hanya di-reset saat gagal; selama navigasi Inertia
+            // berjalan tombol tetap nonaktif agar POST tidak terkirim ganda.
             setLoading(false);
         }
     }

@@ -239,11 +239,3 @@
     text-align: right;
     overflow-wrap: anywhere;
 }
-
-/* Samakan gutter About dengan History pada tablet/desktop agar header
-   (judul + subtitle) berada di posisi horizontal yang identik. */
-@media (width >= 768px) {
-    .about-page {
-        padding-inline: var(--shell-gutter-lg);
-    }
-}

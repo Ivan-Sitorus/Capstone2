@@ -230,7 +230,6 @@ export interface CustomerHistoryRow {
     total_amount: number;
     created_at: ISODateString;
     payment_method: PaymentMethod | null;
-    customer_name: string | null;
     receipt_url: string;
     itemsSummary: string;
     items: CustomerHistoryItem[];

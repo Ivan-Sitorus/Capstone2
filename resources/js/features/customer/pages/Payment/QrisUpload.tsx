@@ -77,7 +77,8 @@ export default function QrisUpload({
             router.visit(route('customer.order.status', { order: order.public_id }));
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Upload gagal. Coba lagi.'));
-        } finally {
+            // Uploading hanya di-reset saat gagal; selama navigasi Inertia
+            // berjalan kontrol tetap nonaktif agar bukti tidak terkirim ganda.
             setUploading(false);
         }
     }
@@ -96,6 +97,7 @@ export default function QrisUpload({
                             label="Kembali ke pilihan pembayaran"
                             size="sm"
                             onClick={() => router.visit(route('customer.payment.choose', { order: order.public_id }))}
+                            disabled={uploading}
                         >
                             <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
                         </IconButton>

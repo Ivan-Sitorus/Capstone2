@@ -54,19 +54,6 @@ export interface OrderStoreResponse {
     total_amount: number;
 }
 
-/** `ChooseCashAction::handle()`. */
-export interface ChooseCashResponse {
-    message: string;
-    order_code: string;
-}
-
-/** `ChooseQrisAction::handle()`. */
-export interface ChooseQrisResponse {
-    qris_image: string;
-    qris_name: string;
-    total_amount: number;
-}
-
 /** `UploadQrisProofAction::handle()` untuk unggahan sukses/konflik. */
 export interface QrisProofResponse {
     message: string;
@@ -93,10 +80,6 @@ export interface WhatsAppLinkResponse {
 export interface PendingOrderCountResponse {
     count: number;
 }
-
-/** Semua varian response pembayaran/aksi pesanan yang dipakai frontend. */
-export type PaymentActionResponse =
-    ChooseCashResponse | ChooseQrisResponse | QrisProofResponse | PaymentResponse | ActionMessageResponse;
 
 /** Satu link paginator offset Laravel. */
 export interface PaginationLink {

@@ -73,11 +73,6 @@
     border-bottom-style: dashed;
 }
 
-.receipt__section--flush {
-    border-bottom: 0;
-    padding-bottom: var(--space-2);
-}
-
 .receipt-row {
     display: flex;
     align-items: baseline;

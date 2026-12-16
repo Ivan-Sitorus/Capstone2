@@ -332,4 +332,114 @@ describe('customer order route params', () => {
             order: '01JALIASROUTESAFE000000000',
         });
     });
+
+    it('keeps the confirm button loading and disabled after a successful payment POST until navigation finishes', async () => {
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: { message: 'ok', order_code: 'ORD-42' },
+        });
+
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} />);
+
+        fireEvent.click(screen.getByRole('radio', { name: /Bayar ke Kasir/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+
+        const loadingButton = screen.getByRole('button', { name: 'Memproses...' });
+        expect(loadingButton).toBeDisabled();
+        fireEvent.click(loadingButton);
+        expect(axios.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-enables the confirm button after a payment API error so the customer can retry', async () => {
+        vi.mocked(axios.post).mockRejectedValueOnce({
+            response: { data: { message: 'Pembayaran gagal diproses' } },
+        });
+
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} />);
+
+        fireEvent.click(screen.getByRole('radio', { name: /Bayar ke Kasir/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
+
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Pembayaran gagal diproses'));
+        expect(inertia.visit).not.toHaveBeenCalled();
+
+        const retryButton = screen.getByRole('button', { name: 'Konfirmasi Pembayaran' });
+        expect(retryButton).toBeEnabled();
+
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: { message: 'ok', order_code: 'ORD-42' },
+        });
+        fireEvent.click(retryButton);
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        expect(axios.post).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps QRIS upload, skip, and back controls disabled after a successful upload until navigation finishes', async () => {
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: { message: 'Bukti berhasil dikirim', order_code: 'ORD-42', proof_url: null },
+        });
+
+        render(
+            <QrisUpload
+                order={qrisUploadOrder()}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage={null}
+            />,
+        );
+
+        const input = document.getElementById('proof-upload') as HTMLInputElement;
+        const file = new File(['proof'], 'proof.png', { type: 'image/png' });
+        fireEvent.change(input, { target: { files: [file] } });
+        fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+
+        const uploadingButton = screen.getByRole('button', { name: 'Mengupload...' });
+        expect(uploadingButton).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Lewati unggah bukti' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Kembali ke pilihan pembayaran' })).toBeDisabled();
+
+        fireEvent.click(uploadingButton);
+        expect(axios.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-enables QRIS upload controls after an API error so the customer can retry', async () => {
+        vi.mocked(axios.post).mockRejectedValueOnce({
+            response: { data: { message: 'Upload bukti gagal diproses' } },
+        });
+
+        render(
+            <QrisUpload
+                order={qrisUploadOrder()}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage={null}
+            />,
+        );
+
+        const input = document.getElementById('proof-upload') as HTMLInputElement;
+        const file = new File(['proof'], 'proof.png', { type: 'image/png' });
+        fireEvent.change(input, { target: { files: [file] } });
+        fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
+
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Upload bukti gagal diproses'));
+        expect(inertia.visit).not.toHaveBeenCalled();
+
+        expect(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Lewati unggah bukti' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Kembali ke pilihan pembayaran' })).toBeEnabled();
+
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: { message: 'Bukti berhasil dikirim', order_code: 'ORD-42', proof_url: null },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        expect(axios.post).toHaveBeenCalledTimes(2);
+    });
 });
