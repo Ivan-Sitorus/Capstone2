@@ -68,6 +68,22 @@ class CustomerMenuController extends Controller
         return $table;
     }
 
+    /**
+     * Resolve meja dari query `meja`/`table`, atau pakai meja yang sudah
+     * terikat di sesi pelanggan bila query tidak dikirim (mis. membuka menu
+     * dari navigasi tanpa parameter meja).
+     */
+    private function resolveRequestTable(Request $request): ?CafeTable
+    {
+        $token = $request->query('meja') ?? $request->query('table');
+
+        if ($token === null) {
+            return CustomerSession::table();
+        }
+
+        return $this->resolveTable($token);
+    }
+
     public function showIdentity(Request $request): Response
     {
         $table = $this->resolveTable($request->query('meja'));
@@ -116,7 +132,7 @@ class CustomerMenuController extends Controller
 
     public function index(CustomerMenuIndexRequest $request, CustomerMenuCatalog $catalog): Response
     {
-        $table = $this->resolveTable($request->query('meja') ?? $request->query('table'));
+        $table = $this->resolveRequestTable($request);
 
         $page = $catalog->paginateMenus(
             $request->categoryId(),
@@ -136,8 +152,9 @@ class CustomerMenuController extends Controller
     public function data(CustomerMenuDataRequest $request, CustomerMenuCatalog $catalog): JsonResponse
     {
         // Bila klien membawa token meja pada request data, ikuti kontrak
-        // resolve/bind yang sama dengan halaman menu.
-        $this->resolveTable($request->query('meja') ?? $request->query('table'));
+        // resolve/bind yang sama dengan halaman menu; tanpa token, meja sesi
+        // yang sudah terikat tetap dipakai.
+        $this->resolveRequestTable($request);
 
         $page = $catalog->paginateMenus(
             $request->categoryId(),

@@ -160,6 +160,12 @@ describe('CustomerCartPanel snapshot refresh', () => {
         expect(aside.querySelector('.cart-item__meta')).toBeNull();
         expect(aside.querySelectorAll('.cart-item__subtotal')).toHaveLength(1);
         expect(aside.querySelector('.cart-item__subtotal')).toHaveTextContent('Rp15.000');
+
+        const pricing = aside.querySelector('.cart-item__pricing') as HTMLElement;
+        const children = Array.from(pricing.children);
+        expect(children).toHaveLength(2);
+        expect(children[0]).toHaveClass('cart-item__subtotal');
+        expect(children[1]).toHaveClass('cart-item__original');
     });
 
     it('polls while items exist, refetches when item IDs change, and aborts on unmount', async () => {

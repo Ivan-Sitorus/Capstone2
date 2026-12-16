@@ -42,8 +42,17 @@ function renderRow(
     return { ...utils, onIncrement, onDecrement, article: utils.container.querySelector('.cart-item') as HTMLElement };
 }
 
+function pricingOrder(article: HTMLElement): string[] {
+    return Array.from(article.querySelectorAll('.cart-item__pricing > *')).map((node) => {
+        if (node.classList.contains('cart-item__subtotal')) return 'subtotal';
+        if (node.classList.contains('cart-item__meta')) return 'meta';
+        if (node.classList.contains('cart-item__original')) return 'original';
+        return 'other';
+    });
+}
+
 describe('CartItemRow', () => {
-    it('shows the struck original price and the discounted final price once at quantity 1', () => {
+    it('shows the bold effective price before the struck original price once at quantity 1', () => {
         const { article } = renderRow(item());
 
         const original = article.querySelector('.cart-item__original');
@@ -51,6 +60,7 @@ describe('CartItemRow', () => {
 
         expect(article.querySelector('.cart-item__meta')).toBeNull();
         expect(article.querySelectorAll('.cart-item__subtotal')).toHaveLength(1);
+        expect(pricingOrder(article)).toEqual(['subtotal', 'original']);
 
         const subtotal = article.querySelector('.cart-item__subtotal') as HTMLElement;
         expect(subtotal).toHaveTextContent('Rp15.000');
@@ -60,12 +70,13 @@ describe('CartItemRow', () => {
         expect(article).not.toHaveTextContent('× 1');
     });
 
-    it('shows the struck original price, unit × quantity meta, and bold subtotal at quantity 2', () => {
+    it('shows subtotal, unit × quantity meta, then the struck original price at quantity 2', () => {
         const { article } = renderRow(item({ quantity: 2 }));
 
         expect(article.querySelector('.cart-item__original')).toHaveTextContent('Rp18.000');
         expect(article.querySelector('.cart-item__meta')).toHaveTextContent('Rp15.000 × 2');
         expect(article.querySelector('.cart-item__subtotal')).toHaveTextContent('Rp30.000');
+        expect(pricingOrder(article)).toEqual(['subtotal', 'meta', 'original']);
         expect(within(article).getAllByText('Rp30.000')).toHaveLength(1);
     });
 
@@ -76,16 +87,18 @@ describe('CartItemRow', () => {
         expect(article.querySelector('.cart-item__meta')).toBeNull();
         expect(article.querySelectorAll('.cart-item__subtotal')).toHaveLength(1);
         expect(article.querySelector('.cart-item__subtotal')).toHaveTextContent('Rp18.000');
+        expect(pricingOrder(article)).toEqual(['subtotal']);
         expect(within(article).getAllByText('Rp18.000')).toHaveLength(1);
         expect(article).not.toHaveTextContent('× 1');
     });
 
-    it('shows unit × quantity meta and subtotal for a non-discounted quantity 2 item', () => {
+    it('shows subtotal then unit × quantity meta for a non-discounted quantity 2 item', () => {
         const { article } = renderRow(item({ discountedPrice: null, quantity: 2 }), { discountAccess: false });
 
         expect(article.querySelector('.cart-item__original')).toBeNull();
         expect(article.querySelector('.cart-item__meta')).toHaveTextContent('Rp18.000 × 2');
         expect(article.querySelector('.cart-item__subtotal')).toHaveTextContent('Rp36.000');
+        expect(pricingOrder(article)).toEqual(['subtotal', 'meta']);
     });
 
     it('keeps stepper labels, quantity, hint, and increment/decrement actions', () => {

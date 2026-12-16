@@ -328,6 +328,75 @@ class CustomerMenuPaginationTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_menu_page_falls_back_to_the_bound_session_table_when_query_is_absent(): void
+    {
+        $table = CafeTable::create(['table_number' => 21]);
+        $category = $this->makeCategory('Kopi');
+        $this->makeMenu($category, 'Kopi Susu');
+
+        $this->withSession([CustomerSession::TABLE_KEY => $table->id])
+            ->get(route('customer.menu'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Menu/Index')
+                ->has('menus', 1)
+                ->where('table.table_number', $table->table_number)
+                ->where('table.short_code', $table->short_code));
+    }
+
+    public function test_menu_page_query_table_overrides_the_bound_session_table(): void
+    {
+        $sessionTable = CafeTable::create(['table_number' => 22]);
+        $queryTable = CafeTable::create(['table_number' => 23]);
+        $category = $this->makeCategory('Kopi');
+        $this->makeMenu($category, 'Kopi Susu');
+
+        $this->withSession([CustomerSession::TABLE_KEY => $sessionTable->id])
+            ->get(route('customer.menu', ['meja' => $queryTable->short_code]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Menu/Index')
+                ->where('table.table_number', $queryTable->table_number)
+                ->where('table.short_code', $queryTable->short_code));
+
+        $this->assertSame($queryTable->id, session(CustomerSession::TABLE_KEY));
+    }
+
+    public function test_menu_page_without_query_or_session_table_keeps_table_null(): void
+    {
+        $category = $this->makeCategory('Kopi');
+        $this->makeMenu($category, 'Kopi Susu');
+
+        $this->get(route('customer.menu'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Menu/Index')
+                ->where('table', null));
+    }
+
+    public function test_menu_page_rejects_an_invalid_meja_even_when_a_session_table_is_bound(): void
+    {
+        $table = CafeTable::create(['table_number' => 24]);
+
+        $this->withSession([CustomerSession::TABLE_KEY => $table->id])
+            ->get(route('customer.menu', ['meja' => 'abc']))
+            ->assertNotFound();
+    }
+
+    public function test_data_endpoint_keeps_the_bound_session_table_when_meja_is_absent(): void
+    {
+        $table = CafeTable::create(['table_number' => 25]);
+        $category = $this->makeCategory('Kopi');
+        $this->makeMenu($category, 'Kopi Susu');
+
+        $this->withSession([CustomerSession::TABLE_KEY => $table->id])
+            ->getJson(route('customer.menu.data'))
+            ->assertOk()
+            ->assertJsonCount(1, 'menus');
+
+        $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
+    }
+
     public function test_data_endpoint_rejects_invalid_filters_with_422(): void
     {
         $this->getJson(route('customer.menu.data', ['category' => 'abc']))

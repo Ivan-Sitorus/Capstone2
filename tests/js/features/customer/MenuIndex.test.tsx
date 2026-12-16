@@ -1012,4 +1012,26 @@ describe('CustomerMenu', () => {
 
         expect(screen.getByRole('heading', { name: /Budi/ })).toHaveTextContent('Meja 5');
     });
+
+    it('shows the table number from the server table prop when the stored session lacks one', () => {
+        rememberCustomer({ tableNumber: null });
+        renderMenu({ table: { short_code: 'T01', table_number: '12' } });
+
+        expect(document.querySelector('.menu-hero__table')).toHaveTextContent('Meja 12');
+    });
+
+    it('prefers the server table number over the stored session table number', () => {
+        rememberCustomer({ tableNumber: '5' });
+        renderMenu({ table: { short_code: 'T01', table_number: '12' } });
+
+        expect(document.querySelector('.menu-hero__table')).toHaveTextContent('Meja 12');
+    });
+
+    it('hides the table segment when neither the table prop nor stored session has a number', () => {
+        rememberCustomer({ tableNumber: null });
+        renderMenu({ table: null });
+
+        expect(document.querySelector('.menu-hero__table')).toBeNull();
+        expect(screen.getByRole('heading', { name: /Budi/ })).not.toHaveTextContent(/Meja/);
+    });
 });

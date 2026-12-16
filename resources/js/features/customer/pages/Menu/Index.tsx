@@ -562,6 +562,8 @@ export default function CustomerMenu({
 
     if (!ready) return null;
 
+    const tableNumber = table?.table_number ?? customer?.tableNumber ?? null;
+    const hasTableNumber = tableNumber !== null && tableNumber !== '';
     const showGroupLabel = !loading && pagination.total > 0;
 
     function renderCard(menu: Menu, index: number) {
@@ -599,9 +601,9 @@ export default function CustomerMenu({
                             </SectionLabel>
                             <PageTitle compact className="menu-hero__name">
                                 {customer?.name ?? 'Pelanggan'}
-                                <span className="menu-hero__table">
-                                    • Meja {table?.table_number ?? customer?.tableNumber ?? '-'}
-                                </span>
+                                {hasTableNumber && (
+                                    <span className="menu-hero__table">• Meja {tableNumber}</span>
+                                )}
                             </PageTitle>
                         </div>
                     </div>

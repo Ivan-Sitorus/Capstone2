@@ -230,6 +230,12 @@
     width: 100%;
 }
 
+/*
+ * Action slot height stays equal across `+ Tambah`, `Habis`, and the stepper
+ * at every pointer type: 36px on fine pointers (28px sm buttons + 4px padding)
+ * and 44px on coarse pointers (44px buttons, padding-block reset in
+ * responsive.css).
+ */
 .menu-card__stepper .ds-stepper {
     justify-content: space-between;
     width: 100%;

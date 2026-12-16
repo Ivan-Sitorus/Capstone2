@@ -1,6 +1,6 @@
 /*
  * MinePOS customer cart — cart panel, cart page, item rows, summary, and the
- * cash payment modal. Selectors are unchanged from the P8-14 split.
+ * compact mobile item card.
  */
 
 /* ── Cart panel (mobile page + desktop aside) ──────────────── */
@@ -215,33 +215,55 @@
     font-weight: var(--weight-medium);
 }
 
-/* Phones: two-row card, 48px thumb + info on top, full-width actions below. */
+/*
+ * Phones: compact single-row card — 42px thumb, name/pricing column, and the
+ * quantity stepper vertically centered in the same row. The hint, when
+ * present, spans a second row without reserving space otherwise.
+ */
 @media (width < 480px) {
     .cart-item {
         display: grid;
-        grid-template-columns: 48px minmax(0, 1fr);
-        align-items: start;
-        gap: var(--space-3);
+        grid-template-columns: 42px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--space-2) 10px;
         padding: var(--space-3);
     }
 
     .cart-item__thumb {
-        width: 48px;
-        height: 48px;
+        width: 42px;
+        height: 42px;
+    }
+
+    .cart-item__name {
+        margin-bottom: 0;
     }
 
     .cart-item__actions {
-        grid-column: 1 / -1;
-        flex-flow: row wrap;
-        align-items: center;
-        justify-content: flex-end;
-        width: 100%;
-        gap: var(--space-2) var(--space-3);
+        display: contents;
+    }
+
+    .cart-qty {
+        grid-column: 3;
+        grid-row: 1;
+        align-self: center;
+        gap: 2px;
+        padding: 3px;
+    }
+
+    .cart-qty .ds-stepper__btn {
+        width: 36px;
+        height: 36px;
+    }
+
+    .cart-qty .ds-stepper__value {
+        min-width: 18px;
+        padding: 0 2px;
+        font-size: var(--text-base);
     }
 
     .cart-item__hint {
-        order: -1;
-        flex: 1 1 120px;
+        grid-column: 1 / -1;
+        grid-row: 2;
         max-width: none;
         margin: 0;
         text-align: left;
@@ -328,63 +350,4 @@
 
 .page-cta {
     padding-top: var(--space-1);
-}
-
-/* ── Cash modal ─────────────────────────────────────────────── */
-.cash-modal {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
-    text-align: center;
-}
-
-.cash-modal__icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 64px;
-    height: 64px;
-    border: 1px solid var(--surface-sunken);
-    border-radius: var(--radius-xl);
-    background: var(--surface-page);
-    color: var(--text-secondary);
-}
-
-.cash-modal__title {
-    margin: 0;
-    font-size: var(--text-xl);
-    font-weight: var(--weight-bold);
-    color: var(--text-primary);
-}
-
-
-
-.cash-modal__order {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    width: 100%;
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--surface-sunken);
-    border-radius: var(--radius-lg);
-    background: var(--surface-page);
-}
-
-
-
-.cash-modal__code {
-    margin-bottom: var(--space-2);
-}
-
-
-
-.cash-modal__note {
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--surface-sunken);
-    border-radius: var(--radius-md);
-    background: var(--surface-page);
-    text-align: left;
 }

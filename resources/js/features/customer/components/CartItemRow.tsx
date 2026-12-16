@@ -43,19 +43,19 @@ export default function CartItemRow({
                     {item.name}
                 </CardTitle>
                 <div className="cart-item__pricing">
-                    {hasUnitDiscount && (
-                        <p className="cart-item__original">
-                            <MoneyText value={item.price} />
-                        </p>
-                    )}
+                    <p className="type-price type-price--strong cart-item__subtotal">
+                        <MoneyText className="type-price--strong" value={unitPrice * item.quantity} />
+                    </p>
                     {item.quantity > 1 && (
                         <p className="cart-item__meta">
                             <MoneyText value={unitPrice} /> × {item.quantity}
                         </p>
                     )}
-                    <p className="type-price type-price--strong cart-item__subtotal">
-                        <MoneyText className="type-price--strong" value={unitPrice * item.quantity} />
-                    </p>
+                    {hasUnitDiscount && (
+                        <p className="cart-item__original">
+                            <MoneyText value={item.price} />
+                        </p>
+                    )}
                 </div>
             </div>
 
