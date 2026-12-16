@@ -121,4 +121,18 @@ class CustomerHistoryPaginationTest extends TestCase
         $this->assertSame(now()->toDateString(), $query['from'] ?? null);
         $this->assertSame('2', $query['page'] ?? null);
     }
+
+    public function test_customer_history_rows_expose_receipt_url(): void
+    {
+        $order = $this->makeOrder();
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/History/Index')
+                ->where('orders.data.0.id', $order->id)
+                ->where('orders.data.0.receipt_url', $order->receipt_url)
+            );
+    }
 }

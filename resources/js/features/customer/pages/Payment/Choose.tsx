@@ -2,19 +2,16 @@
  * Halaman pilih metode pembayaran pelanggan (tunai atau QRIS).
  *
  * Data: props Inertia (order) + cart store.
- * Side effects: POST pilihan pembayaran, Inertia navigation.
+ * Side effects: POST pilihan pembayaran, Inertia navigation ke status pesanan.
  */
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
 import axios from 'axios';
-import { ChevronLeft, Banknote, QrCode, Wallet } from 'lucide-react';
+import { ChevronLeft, Banknote, QrCode } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
-import { readCustomerSession } from '@/features/customer/lib/customerSession';
 import { extractApiErrorMessage } from '@/features/customer/lib/validationErrors';
 import {
-    Badge,
-    BodyText,
     Button,
     Card,
     CardTitle,
@@ -24,8 +21,6 @@ import {
     SectionLabel,
     Subtitle,
 } from '@/Components/ui/ds';
-import Modal from '@/Components/ui/ds/Modal';
-import type { ChooseCashResponse, ChooseQrisResponse } from '@/types/api';
 import type { CustomerPaymentChoosePageProps } from '@/types/pages';
 
 type PaymentChoice = 'cash' | 'qris';
@@ -56,8 +51,6 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
     const [selected, setSelected] = useState<PaymentChoice | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
-    const [showCashModal, setShowCashModal] = useState(false);
-    const [cashOrderCode, setCashOrderCode] = useState('');
 
     async function handleSubmit(): Promise<void> {
         if (!selected || loading) return;
@@ -65,26 +58,16 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
         setError('');
         try {
             if (selected === 'cash') {
-                const res = await axios.post<ChooseCashResponse>(
-                    route('customer.payment.cash', { order: order.public_id }),
-                );
-                setCashOrderCode(res.data.order_code ?? '');
-                setShowCashModal(true);
+                await axios.post(route('customer.payment.cash', { order: order.public_id }));
             } else {
-                await axios.post<ChooseQrisResponse>(route('customer.payment.qris-init', { order: order.public_id }));
-                router.visit(route('customer.payment.qris', { order: order.public_id }));
+                await axios.post(route('customer.payment.qris-init', { order: order.public_id }));
             }
+            router.visit(route('customer.order.status', { order: order.public_id }));
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Terjadi kesalahan. Coba lagi.'));
         } finally {
             setLoading(false);
         }
-    }
-
-    function handleAcknowledge(): void {
-        const tableCode = readCustomerSession()?.tableCode ?? null;
-
-        router.visit(tableCode ? route('customer.menu', { meja: tableCode }) : route('customer.menu'));
     }
 
     return (
@@ -106,11 +89,7 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
                             <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
                         </IconButton>
                     }
-                >
-                    <Badge tone="neutral" dot>
-                        Belum dikonfirmasi
-                    </Badge>
-                </PageHeader>
+                />
 
                 <div className="payment-page__body">
                     <section className="payment-section">
@@ -188,48 +167,6 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
                     </Subtitle>
                 </div>
             </div>
-
-            {showCashModal && (
-                <Modal
-                    open
-                    onClose={handleAcknowledge}
-                    title="Bayar di Kasir"
-                    footer={
-                        <Button block onClick={handleAcknowledge}>
-                            Mengerti
-                        </Button>
-                    }
-                >
-                    <div className="cash-modal">
-                        <div className="cash-modal__icon" aria-hidden="true">
-                            <Wallet size={30} strokeWidth={1.75} />
-                        </div>
-
-                        <BodyText className="cash-modal__desc">
-                            Silakan tunjukkan pesanan ini ke kasir dan lakukan pembayaran tunai.
-                        </BodyText>
-
-                        <div className="cash-modal__order">
-                            <SectionLabel as="span" className="cash-modal__label">
-                                No. Pesanan
-                            </SectionLabel>
-                            <CardTitle as="span" className="cash-modal__code">
-                                {cashOrderCode}
-                            </CardTitle>
-                            <SectionLabel as="span" className="cash-modal__label">
-                                Total Pembayaran
-                            </SectionLabel>
-                            <span className="type-price type-price--xl type-price--strong cash-modal__amount">
-                                <MoneyText className="type-price--strong" value={order.total_amount} />
-                            </span>
-                        </div>
-
-                        <BodyText className="cash-modal__note">
-                            Pantau status pesananmu di tab <strong>Riwayat</strong> untuk melihat update dari kasir.
-                        </BodyText>
-                    </div>
-                </Modal>
-            )}
         </CustomerLayout>
     );
 }

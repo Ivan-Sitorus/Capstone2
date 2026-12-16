@@ -66,7 +66,7 @@ class CustomerPaymentController extends Controller
 
         // Submitted/pending yang belum diterima tetap dapat mengunggah bukti
         // (termasuk unggah ulang setelah ditolak). Pesanan yang sudah diterima,
-        // diproses, selesai, atau dibatalkan menampilkan halaman status.
+        // diproses, selesai, atau dibatalkan dialihkan ke halaman status kanonik.
         $isTerminal = in_array($order->status, [
             OrderStatus::Processing,
             OrderStatus::Completed,
@@ -77,7 +77,7 @@ class CustomerPaymentController extends Controller
             && $order->qris_status === QrisStatus::Accepted;
 
         if ($isTerminal || $isAcceptedPending) {
-            return Inertia::render('Customer/Payment/QrisStatus', ['order' => $this->orderData($order)]);
+            return redirect()->route('customer.order.status', ['order' => $order->public_id]);
         }
 
         $rejectedMessage = ($order->payment_method === PaymentMethod::Qris && $order->rejection_note && ! $order->payment_proof)
@@ -96,18 +96,5 @@ class CustomerPaymentController extends Controller
     public function uploadQrisProof(Request $request, Order $order): JsonResponse
     {
         return app(UploadQrisProofAction::class)->handle($request, $order);
-    }
-
-    private function orderData(Order $order): array
-    {
-        return [
-            'id' => $order->id,
-            'public_id' => $order->public_id,
-            'order_code' => $order->order_code,
-            'status' => $order->status,
-            'total_amount' => $order->total_amount,
-            'payment_method' => $order->payment_method,
-            'rejection_note' => $order->rejection_note,
-        ];
     }
 }

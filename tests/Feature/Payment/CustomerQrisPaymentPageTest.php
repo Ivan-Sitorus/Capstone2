@@ -4,7 +4,11 @@ namespace Tests\Feature\Payment;
 
 use App\Enums\OrderStatus;
 use App\Enums\QrisStatus;
+use App\Models\CafeTable;
+use App\Models\Category;
+use App\Models\Menu;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Services\Orders\SubmittedOrderReaper;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,7 +40,7 @@ class CustomerQrisPaymentPageTest extends TestCase
         ])->get(route('customer.payment.qris', $order));
     }
 
-    public function test_accepted_pending_qris_order_renders_the_status_page(): void
+    public function test_accepted_pending_qris_order_redirects_to_the_status_page(): void
     {
         $order = $this->makeOrder([
             'status' => OrderStatus::Pending->value,
@@ -44,15 +48,10 @@ class CustomerQrisPaymentPageTest extends TestCase
         ]);
 
         $this->getQrisPage($order)
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Customer/Payment/QrisStatus')
-                ->where('order.id', $order->id)
-                ->where('order.status', OrderStatus::Pending->value)
-            );
+            ->assertRedirect(route('customer.order.status', ['order' => $order->public_id]));
     }
 
-    public function test_processing_and_completed_qris_orders_render_the_status_page(): void
+    public function test_processing_and_completed_qris_orders_redirect_to_the_status_page(): void
     {
         foreach ([OrderStatus::Processing, OrderStatus::Completed] as $status) {
             $order = $this->makeOrder([
@@ -61,15 +60,11 @@ class CustomerQrisPaymentPageTest extends TestCase
             ]);
 
             $this->getQrisPage($order)
-                ->assertOk()
-                ->assertInertia(fn (Assert $page) => $page
-                    ->component('Customer/Payment/QrisStatus')
-                    ->where('order.status', $status->value)
-                );
+                ->assertRedirect(route('customer.order.status', ['order' => $order->public_id]));
         }
     }
 
-    public function test_cancelled_expired_submitted_qris_order_renders_status_with_rejection_note(): void
+    public function test_cancelled_expired_submitted_qris_order_redirects_to_status_with_rejection_note(): void
     {
         $order = $this->makeOrder([
             'status' => OrderStatus::Submitted->value,
@@ -83,9 +78,14 @@ class CustomerQrisPaymentPageTest extends TestCase
         $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
 
         $this->getQrisPage($order)
+            ->assertRedirect(route('customer.order.status', ['order' => $order->public_id]));
+
+        $this->withSession([
+            CustomerSession::ORDERS_KEY => [(string) $order->id],
+        ])->get(route('customer.order.status', $order))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Customer/Payment/QrisStatus')
+                ->component('Customer/Order/Status')
                 ->where('order.status', OrderStatus::Cancelled->value)
                 ->where('order.rejection_note', SubmittedOrderReaper::REJECTION_NOTE)
             );
@@ -119,6 +119,50 @@ class CustomerQrisPaymentPageTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/QrisUpload')
                 ->where('rejectedMessage', 'Bukti kurang jelas.')
+            );
+    }
+
+    public function test_status_page_payload_exposes_items_table_and_payment_state(): void
+    {
+        $table = CafeTable::create(['table_number' => 5]);
+        $menu = Menu::create([
+            'category_id' => Category::create(['name' => 'Kopi'])->id,
+            'name' => 'Kopi Susu',
+            'price' => 18000,
+            'status' => 'active',
+        ]);
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Pending->value,
+            'qris_status' => QrisStatus::Accepted->value,
+            'table_id' => $table->id,
+            'total_amount' => 36000,
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order->id,
+            'menu_id' => $menu->id,
+            'quantity' => 2,
+            'unit_price' => 18000,
+            'subtotal' => 36000,
+        ]);
+
+        $this->withSession([
+            CustomerSession::ORDERS_KEY => [(string) $order->id],
+        ])->get(route('customer.order.status', $order))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Order/Status')
+                ->where('order.id', $order->id)
+                ->where('order.public_id', $order->public_id)
+                ->where('order.status', OrderStatus::Pending->value)
+                ->where('order.payment_method', 'qris')
+                ->where('order.qris_status', QrisStatus::Accepted->value)
+                ->where('order.rejection_note', null)
+                ->where('order.table_number', 5)
+                ->where('order.total_amount', 36000)
+                ->where('order.items.0.name', 'Kopi Susu')
+                ->where('order.items.0.quantity', 2)
+                ->where('order.items.0.subtotal', 36000)
             );
     }
 }

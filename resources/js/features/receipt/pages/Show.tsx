@@ -97,7 +97,7 @@ export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProp
 
                         {/* ── Order meta ── */}
                         <div className="receipt__section">
-                            <Row label="No. Pesanan" value={order.order_code} strong />
+                            <Row label="No. Pesanan" value={order.order_code} />
                             <Row
                                 label="Waktu"
                                 value={`${formatDate(order.created_at)}, ${formatTime(order.created_at)}`}
@@ -176,8 +176,8 @@ export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProp
                         </div>
 
                         {/* ── WhatsApp ── */}
-                        <div className="receipt__section">
-                            {whatsappHref ? (
+                        {whatsappHref && (
+                            <div className="receipt__section">
                                 <Button
                                     as="a"
                                     variant="whatsapp"
@@ -189,12 +189,8 @@ export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProp
                                     <MessageCircle size={17} aria-hidden="true" />
                                     Bagikan Struk via WhatsApp
                                 </Button>
-                            ) : (
-                                <Subtitle className="receipt-page__note">
-                                    Nomor WhatsApp cafe belum diatur. Hubungi kasir untuk mendapatkan salinan struk.
-                                </Subtitle>
-                            )}
-                        </div>
+                            </div>
+                        )}
 
                         <div className="receipt__foot">
                             {cafe.receipt_footer && (

@@ -58,7 +58,7 @@ class CustomerOrderController extends Controller
                 'items' => fn ($q) => $q->select(['id', 'order_id', 'menu_id', 'quantity', 'subtotal']),
                 'items.menu' => fn ($q) => $q->select(['id', 'name']),
             ])
-                ->select(['id', 'public_id', 'order_code', 'status', 'total_amount', 'created_at', 'payment_method', 'customer_name', 'phone'])
+                ->select(['id', 'public_id', 'order_code', 'receipt_token', 'status', 'total_amount', 'created_at', 'payment_method', 'customer_name', 'phone'])
                 ->where('phone', $phone)
                 ->where('status', '!=', OrderStatus::Draft->value)
                 ->when($request->filled('from'), fn ($q) => $q->where(
@@ -83,6 +83,7 @@ class CustomerOrderController extends Controller
                     'created_at' => $o->created_at->toISOString(),
                     'payment_method' => $o->payment_method,
                     'customer_name' => $o->customer_name,
+                    'receipt_url' => $o->receipt_url,
                     'itemsSummary' => $o->items
                         ->map(fn ($i) => "{$i->quantity}x ".($i->menu?->name ?? 'Menu dihapus'))
                         ->join(', '),
@@ -96,15 +97,13 @@ class CustomerOrderController extends Controller
         return Inertia::render('Customer/History/Index', ['orders' => $orders]);
     }
 
-    public function status(string $code): Response|RedirectResponse
+    public function showStatus(Order $order): Response|RedirectResponse
     {
-        $order = Order::select(['id', 'public_id', 'order_code', 'status', 'total_amount', 'payment_method', 'created_at'])
-            ->where('order_code', $code)
-            ->firstOrFail();
-
         if ($order->status === OrderStatus::Draft) {
             return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
         }
+
+        $order->load(['items.menu', 'cafeTable']);
 
         return Inertia::render('Customer/Order/Status', [
             'order' => [
@@ -115,12 +114,15 @@ class CustomerOrderController extends Controller
                 'total_amount' => $order->total_amount,
                 'payment_method' => $order->payment_method,
                 'created_at' => $order->created_at->toISOString(),
+                'qris_status' => $order->qris_status,
+                'rejection_note' => $order->rejection_note,
+                'table_number' => $order->cafeTable?->table_number,
+                'items' => $order->items->map(fn ($item) => [
+                    'name' => $item->menu?->name ?? 'Menu dihapus',
+                    'quantity' => (int) $item->quantity,
+                    'subtotal' => (int) $item->subtotal,
+                ])->values(),
             ],
         ]);
-    }
-
-    public function showStatus(Order $order): Response|RedirectResponse
-    {
-        return $this->status($order->order_code);
     }
 }

@@ -11,9 +11,7 @@ interface StatusBadge {
 const STATUS_MAP: Record<string, StatusBadge> = {
     submitted: { label: 'Menunggu Kasir', tone: 'warning' },
     pending: { label: 'Pending', tone: 'warning' },
-    diproses: { label: 'Diproses', tone: 'info' },
     processing: { label: 'Diproses', tone: 'info' },
-    selesai: { label: 'Selesai', tone: 'success' },
     completed: { label: 'Selesai', tone: 'success' },
     cancelled: { label: 'Dibatalkan', tone: 'danger' },
 };
@@ -26,10 +24,9 @@ function getPaymentLabel(method: PaymentMethod | null): string {
 
 export interface HistoryCardProps {
     order: CustomerHistoryRow;
-    onDetail: (order: CustomerHistoryRow) => void;
 }
 
-export default function HistoryCard({ order, onDetail }: HistoryCardProps) {
+export default function HistoryCard({ order }: HistoryCardProps) {
     const status: StatusBadge = STATUS_MAP[order.status] ?? {
         label: order.status,
         tone: 'neutral',
@@ -78,9 +75,13 @@ export default function HistoryCard({ order, onDetail }: HistoryCardProps) {
                         <MoneyText className="type-price--strong" value={order.total_amount} />
                     </p>
                 </div>
-                <button type="button" className="history-card__detail" onClick={() => onDetail(order)}>
+                <a
+                    href={order.receipt_url}
+                    className="history-card__detail"
+                    aria-label={`Detail struk pesanan ${order.order_code}`}
+                >
                     Detail
-                </button>
+                </a>
             </div>
         </Card>
     );

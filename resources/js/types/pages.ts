@@ -231,6 +231,7 @@ export interface CustomerHistoryRow {
     created_at: ISODateString;
     payment_method: PaymentMethod | null;
     customer_name: string | null;
+    receipt_url: string;
     itemsSummary: string;
     items: CustomerHistoryItem[];
 }
@@ -239,13 +240,7 @@ export interface CustomerHistoryPageProps extends SharedProps {
     orders: PaginatedResponse<CustomerHistoryRow>;
 }
 
-/**
- * `CustomerOrderController::status()` — hanya field ini yang dikirim.
- *
- * Halaman JSX lama juga membaca `order.itemsSummary`; field itu tidak ada di
- * payload server dan harus diselesaikan saat konversi halaman, bukan dengan
- * menambahkannya ke kontrak ini.
- */
+/** `CustomerOrderController::showStatus()` — status pesanan kanonik. */
 export interface CustomerOrderStatusOrder {
     /** Primary key internal; bukan route param. */
     id: number;
@@ -256,6 +251,10 @@ export interface CustomerOrderStatusOrder {
     total_amount: number;
     payment_method: PaymentMethod | null;
     created_at: ISODateString;
+    qris_status: QrisStatus | null;
+    rejection_note: string | null;
+    table_number: string | null;
+    items: CustomerHistoryItem[];
 }
 
 export interface CustomerOrderStatusPageProps extends SharedProps {
@@ -301,23 +300,6 @@ export interface CustomerQrisUploadPageProps extends SharedProps {
     qrisName: string;
     totalAmount: number;
     rejectedMessage: string | null;
-}
-
-/** `CustomerPaymentController::orderData()`. */
-export interface QrisStatusOrder {
-    /** Primary key internal; bukan route param. */
-    id: number;
-    /** Route key publik (`ULID`) untuk upload ulang bukti. */
-    public_id: string;
-    order_code: string;
-    status: OrderStatus;
-    total_amount: number;
-    payment_method: PaymentMethod | null;
-    rejection_note: string | null;
-}
-
-export interface CustomerQrisStatusPageProps extends SharedProps {
-    order: QrisStatusOrder;
 }
 
 /** Halaman Tentang pelanggan hanya memakai shared `about`/`cafe`. */

@@ -10,6 +10,7 @@ use App\Enums\ReservationStatus;
 use App\Exports\ProfitExport;
 use App\Exports\SalesExport;
 use App\Filament\Resources\OrderResource;
+use App\Models\CafeTable;
 use App\Models\Category;
 use App\Models\Menu;
 use App\Models\Order;
@@ -140,8 +141,19 @@ class SubmittedOrderLifecycleTest extends TestCase
 
     public function test_customer_status_and_qris_pages_render_for_a_submitted_order(): void
     {
+        $table = CafeTable::create(['table_number' => 4]);
+        $menu = $this->menu();
         $submitted = $this->submittedOrder([
             'payment_method' => PaymentMethod::Qris->value,
+            'table_id' => $table->id,
+            'total_amount' => 12000,
+        ]);
+        OrderItem::create([
+            'order_id' => $submitted->id,
+            'menu_id' => $menu->id,
+            'quantity' => 1,
+            'unit_price' => 12000,
+            'subtotal' => 12000,
         ]);
         $session = [
             CustomerSession::PHONE_KEY => '081200000001',
@@ -154,6 +166,12 @@ class SubmittedOrderLifecycleTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Order/Status')
                 ->where('order.status', OrderStatus::Submitted->value)
+                ->where('order.qris_status', null)
+                ->where('order.rejection_note', null)
+                ->where('order.table_number', 4)
+                ->where('order.items.0.name', 'Kopi Susu')
+                ->where('order.items.0.quantity', 1)
+                ->where('order.items.0.subtotal', 12000)
             );
 
         $this->withSession($session)

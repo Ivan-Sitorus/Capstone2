@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const poll = vi.hoisted(() => ({
     start: vi.fn(),
@@ -29,7 +29,6 @@ vi.mock('@/Layouts/CustomerLayout', async () => {
 });
 
 import CustomerHistory from '@/features/customer/pages/History/Index';
-import { CUSTOMER_SESSION_KEY } from '@/features/customer/lib/customerSession';
 import { rememberPendingOrder } from '@/features/customer/lib/pendingOrder';
 import useCartStore from '@/features/customer/store/cartStore';
 import type { CustomerHistoryRow } from '@/types/pages';
@@ -44,6 +43,7 @@ function order(overrides: Partial<CustomerHistoryRow> = {}): CustomerHistoryRow 
         created_at: new Date().toISOString(),
         payment_method: 'cash',
         customer_name: 'Budi',
+        receipt_url: 'https://example.test/struk-pesanan/receipt-token-1',
         itemsSummary: '2x Kopi Susu',
         items: [
             { name: 'Kopi Susu', quantity: 2, subtotal: 36000 },
@@ -145,14 +145,18 @@ describe('Customer History page', () => {
         expect(screen.queryByText('ORD-DONE')).not.toBeInTheDocument();
     });
 
-    it('opens a receipt modal with order, customer, payment, and item details', () => {
-        window.sessionStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify({ name: 'Sesi Budi' }));
-
+    it('links Detail to the canonical public receipt page without a modal', () => {
         render(
             <CustomerHistory
                 orders={
                     {
-                        data: [order({ customer_name: null })],
+                        data: [
+                            order({
+                                order_code: 'ORD-1',
+                                customer_name: null,
+                                receipt_url: 'https://example.test/struk-pesanan/receipt-token-1',
+                            }),
+                        ],
                         current_page: 1,
                         last_page: 1,
                         total: 1,
@@ -161,23 +165,14 @@ describe('Customer History page', () => {
             />,
         );
 
-        fireEvent.click(screen.getByRole('button', { name: 'Detail' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-        const dialog = screen.getByRole('dialog', { name: 'Struk Pesanan' });
-        expect(dialog).toHaveAttribute('aria-modal', 'true');
-
-        expect(within(dialog).getByText('No. Pesanan')).toBeInTheDocument();
-        expect(within(dialog).getByText('ORD-1')).toBeInTheDocument();
-        expect(within(dialog).getByText('Sesi Budi')).toBeInTheDocument();
-        expect(within(dialog).getByText('Tunai')).toBeInTheDocument();
-        expect(within(dialog).getByText('Kopi Susu')).toBeInTheDocument();
-        expect(dialog.querySelector('.receipt-item__subtotal')).toHaveTextContent('Rp36.000');
-
-        fireEvent.click(
-            within(dialog.querySelector('.ds-modal__footer') as HTMLElement).getByRole('button', { name: 'Tutup' }),
-        );
-
-        expect(screen.queryByRole('dialog', { name: 'Struk Pesanan' })).not.toBeInTheDocument();
+        const detail = screen.getByRole('link', { name: /Detail/ });
+        expect(detail).toHaveTextContent('Detail');
+        expect(detail).toHaveAttribute('href', 'https://example.test/struk-pesanan/receipt-token-1');
+        expect(detail).toHaveAttribute('aria-label', 'Detail struk pesanan ORD-1');
+        expect(detail).toHaveClass('history-card__detail');
+        expect(detail).not.toHaveAttribute('target');
     });
 
     it('falls back to the item summary when an order has no item rows', () => {

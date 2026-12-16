@@ -1,6 +1,6 @@
 /*
- * MinePOS customer receipt — receipt page and the history receipt modal.
- * Selectors are unchanged from the P8-14 split.
+ * MinePOS customer receipt — public receipt page. Selectors are unchanged
+ * from the P8-14 split.
  */
 
 /* ── Receipt page ───────────────────────────────────────────── */
@@ -83,7 +83,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: 3px 0;
+    padding: 5px 0;
     font-size: var(--text-base);
 }
 
@@ -176,7 +176,7 @@
     display: flex;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: 3px 0;
+    padding: 5px 0;
     font-size: var(--text-sm);
 }
 
@@ -207,20 +207,6 @@
 }
 
 .receipt-page__note {
-    margin: var(--space-4) 0 0;
-    text-align: center;
-}
-
-/* ── Receipt modal (riwayat) ────────────────────────────────── */
-.receipt-modal__total {
-    padding: var(--space-3);
-    margin-top: var(--space-3);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--surface-page);
-}
-
-.receipt-modal__thanks {
     margin: var(--space-4) 0 0;
     text-align: center;
 }

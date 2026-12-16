@@ -339,41 +339,6 @@
     text-align: center;
 }
 
-.qris-success {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-    padding: 0 var(--space-6);
-    text-align: center;
-}
-
-.qris-success__icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 72px;
-    height: 72px;
-    border: 1px solid rgba(74, 222, 128, 0.25);
-    border-radius: var(--radius-2xl);
-    background: rgba(74, 222, 128, 0.12);
-    color: var(--color-green-500);
-}
-
-.qris-success__title {
-    margin: 0 0 var(--space-2);
-}
-
-
-
-.qris-success__note {
-    width: 100%;
-    padding: var(--space-3) var(--space-4);
-    text-align: left;
-}
-
 .qris-drop__title,
 .qris-drop__hint {
     display: block;

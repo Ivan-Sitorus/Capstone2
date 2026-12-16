@@ -8,7 +8,10 @@ vi.mock('@inertiajs/react', () => ({
 import ReceiptShow from '@/features/receipt/pages/Show';
 import type { ReceiptPageProps } from '@/types/pages';
 
-function receiptProps(status: ReceiptPageProps['order']['status'] = 'submitted'): ReceiptPageProps {
+function receiptProps(
+    status: ReceiptPageProps['order']['status'] = 'submitted',
+    overrides: { whatsappNumber?: string; receiptFooter?: string; orderCode?: string } = {},
+): ReceiptPageProps {
     const cafe = {
         name: 'MinePOS',
         logo_path: null,
@@ -19,11 +22,11 @@ function receiptProps(status: ReceiptPageProps['order']['status'] = 'submitted')
         phone: '081200000000',
         instagram: '',
         whatsapp: '',
-        whatsapp_number: '',
+        whatsapp_number: overrides.whatsappNumber ?? '',
         email: '',
         receipt_title: 'Struk MinePOS',
         receipt_header: '',
-        receipt_footer: '',
+        receipt_footer: overrides.receiptFooter ?? '',
     };
 
     return {
@@ -44,7 +47,7 @@ function receiptProps(status: ReceiptPageProps['order']['status'] = 'submitted')
             id: 42,
             public_id: '01JRECEIPTPUBLIC00000000',
             receipt_token: 'token',
-            order_code: 'ORD-42',
+            order_code: overrides.orderCode ?? 'ORD-42',
             status,
             status_label: status === 'submitted' ? 'Menunggu Kasir' : 'Selesai',
             payment_method: 'cash',
@@ -76,5 +79,47 @@ describe('ReceiptShow', () => {
         render(<ReceiptShow {...receiptProps('completed')} />);
 
         expect(screen.getByText('Selesai')).toHaveAttribute('data-tone', 'success');
+    });
+
+    it('omits the WhatsApp notice and section when no number is configured', () => {
+        const { container } = render(<ReceiptShow {...receiptProps('completed')} />);
+
+        expect(screen.queryByText(/Nomor WhatsApp cafe belum diatur/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Bagikan Struk via WhatsApp/ })).not.toBeInTheDocument();
+        expect(container.querySelectorAll('.receipt__section')).toHaveLength(4);
+        expect(screen.getByText('Struk digital ini dapat dibuka kapan saja melalui tautan yang sama.')).toBeInTheDocument();
+        expect(screen.getByText(/MinePOS · ORD-42/)).toBeInTheDocument();
+    });
+
+    it('renders the WhatsApp button section when a number is configured', () => {
+        const { container } = render(
+            <ReceiptShow
+                {...receiptProps('completed', {
+                    whatsappNumber: '628123456789',
+                    orderCode: 'ORD-99',
+                    receiptFooter: 'Terima kasih sudah berkunjung',
+                })}
+            />,
+        );
+
+        const link = screen.getByRole('link', { name: /Bagikan Struk via WhatsApp/ });
+        expect(link).toHaveAttribute('href', expect.stringContaining('https://wa.me/628123456789?text='));
+        expect(link.className).toContain('ds-btn');
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link.getAttribute('href')).toContain(encodeURIComponent('ORD-99'));
+        expect(container.querySelectorAll('.receipt__section')).toHaveLength(5);
+        expect(screen.getByText('Terima kasih sudah berkunjung')).toBeInTheDocument();
+    });
+
+    it('renders No. Pesanan like a regular row while keeping the Total row strong', () => {
+        render(<ReceiptShow {...receiptProps('completed', { orderCode: 'ORD-42' })} />);
+
+        const codeRow = screen.getByText('ORD-42').closest('.receipt-row');
+        expect(codeRow).not.toBeNull();
+        expect(codeRow).not.toHaveAttribute('data-strong');
+
+        const totalRow = screen.getByText('Total').closest('.receipt-row');
+        expect(totalRow).not.toBeNull();
+        expect(totalRow).toHaveAttribute('data-strong', 'true');
     });
 });

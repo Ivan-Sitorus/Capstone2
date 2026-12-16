@@ -169,7 +169,11 @@ class OrderPublicIdContractTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Order/Status')
                 ->where('order.id', $order->id)
-                ->where('order.public_id', $order->public_id));
+                ->where('order.public_id', $order->public_id)
+                ->where('order.qris_status', null)
+                ->where('order.rejection_note', null)
+                ->where('order.table_number', null)
+                ->has('order.items', 0));
 
         $this->get(route('customer.payment.choose', ['order' => $order->id]))
             ->assertNotFound();

@@ -6,7 +6,7 @@
  * tipe di file ini. Tipe di sini sengaja tidak memakai `any`.
  */
 
-import type { ISODateString, Menu, OrderStatus, PaymentMethod } from './models';
+import type { Menu } from './models';
 
 /** Nilai error validasi Laravel: string tunggal atau daftar pesan. */
 export type ValidationErrorValue = string | string[];
@@ -145,23 +145,6 @@ export interface ActiveOrderFilters {
     date: string | null;
     method: ActiveOrderMethod | null;
     status: ActiveOrderStatus | null;
-}
-
-/**
- * Response status pesanan pelanggan yang tidak memakai envelope.
- *
- * `CustomerOrderController::status()` mengembalikan objek order langsung di
- * props, bukan response API; alias ini dipakai untuk dokumentasi bentuk yang
- * sama pada endpoint terkait.
- */
-export interface OrderStatusPayload {
-    id: number;
-    public_id: string;
-    order_code: string;
-    status: OrderStatus;
-    total_amount: number;
-    payment_method: PaymentMethod | null;
-    created_at: ISODateString;
 }
 
 /** Filter aktif endpoint data menu pelanggan. */

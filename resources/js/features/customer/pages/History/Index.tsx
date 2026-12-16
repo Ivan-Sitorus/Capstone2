@@ -9,21 +9,10 @@ import { ClipboardList } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
 import useCart from '@/features/customer/hooks/useCart';
-import { readCustomerSession } from '@/features/customer/lib/customerSession';
 import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
-import { formatDate, formatTime } from '@/helpers';
-import {
-    Button,
-    EmptyState,
-    FilterChips,
-    MoneyText,
-    PageHeader,
-    PageTitle,
-    SectionLabel,
-    Subtitle,
-} from '@/Components/ui/ds';
+import { formatDate } from '@/helpers';
+import { EmptyState, FilterChips, PageHeader, SectionLabel } from '@/Components/ui/ds';
 import type { FilterChipItem } from '@/Components/ui/ds';
-import Modal from '@/Components/ui/ds/Modal';
 import Pagination from '@/Components/Common/Pagination';
 import type { PaginatedResponse } from '@/types/api';
 import type { CustomerHistoryPageProps, CustomerHistoryRow } from '@/types/pages';
@@ -34,8 +23,6 @@ const STATUS_FILTERS: readonly FilterChipItem[] = [
     { key: 'processing', label: 'Diproses' },
     { key: 'completed', label: 'Selesai' },
 ];
-
-const METHOD_LABEL: Record<string, string> = { cash: 'Tunai', qris: 'QRIS' };
 
 type CustomerHistoryProps = Omit<CustomerHistoryPageProps, 'orders'> & {
     orders?: PaginatedResponse<CustomerHistoryRow> | null;
@@ -74,14 +61,11 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
     const orders = useMemo(() => paginatorData ?? [], [paginatorData]);
     const totalOrders = paginator?.total ?? 0;
     const [activeTab, setActiveTab] = useState('all');
-    const [receiptOrder, setReceiptOrder] = useState<CustomerHistoryRow | null>(null);
     const { clearCart } = useCart();
 
     useEffect(() => {
         reconcilePendingOrder(orders, clearCart);
     }, [orders, clearCart]);
-
-    const sessionName = readCustomerSession()?.name ?? null;
 
     const shouldPoll = orders.some((order) => order.status !== 'completed');
     const { start, stop } = usePoll(30_000, { only: ['orders'] }, { autoStart: false, keepAlive: false });
@@ -141,7 +125,7 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
                             </SectionLabel>
 
                             {groupOrders.map((order) => (
-                                <HistoryCard key={order.id} order={order} onDetail={setReceiptOrder} />
+                                <HistoryCard key={order.id} order={order} />
                             ))}
                         </div>
                     ))
@@ -149,89 +133,6 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
 
                 <Pagination paginator={paginator} />
             </div>
-
-            {receiptOrder && (
-                <Modal
-                    open
-                    onClose={() => setReceiptOrder(null)}
-                    title="Struk Pesanan"
-                    presentation="sheet"
-                    footer={
-                        <Button block onClick={() => setReceiptOrder(null)}>
-                            Tutup
-                        </Button>
-                    }
-                >
-                    <div className="receipt__head">
-                        <PageTitle as="span" compact>
-                            MinePOS
-                        </PageTitle>
-                    </div>
-
-                    <div className="receipt__divider" />
-
-                    <div className="about-meta">
-                        {[
-                            { label: 'No. Pesanan', value: receiptOrder.order_code },
-                            {
-                                label: 'Tanggal',
-                                value: `${formatDate(receiptOrder.created_at)}, ${formatTime(receiptOrder.created_at)}`,
-                            },
-                            {
-                                label: 'Pelanggan',
-                                value: receiptOrder.customer_name ?? sessionName ?? '-',
-                            },
-                            {
-                                label: 'Pembayaran',
-                                value: receiptOrder.payment_method
-                                    ? (METHOD_LABEL[receiptOrder.payment_method] ?? '-')
-                                    : '-',
-                            },
-                        ].map((row) => (
-                            <div className="receipt-row" key={row.label}>
-                                <span className="receipt-row__label">{row.label}</span>
-                                <span className="receipt-row__value">{row.value}</span>
-                            </div>
-                        ))}
-                    </div>
-
-                    <div className="receipt__divider" />
-
-                    <div className="receipt__items">
-                        <div className="receipt-row" aria-hidden="true">
-                            <span className="receipt-row__label">ITEM</span>
-                            <span className="receipt-row__label">QTY · HARGA</span>
-                        </div>
-                        {(receiptOrder.items ?? []).map((item, index) => (
-                            <div className="receipt-item" key={`${item.name}-${index}`}>
-                                <div className="receipt-item__line">
-                                    <span className="receipt-item__name">{item.name}</span>
-                                    <span className="receipt-item__subtotal">
-                                        <MoneyText value={item.subtotal} />
-                                    </span>
-                                </div>
-                                <div className="receipt-item__meta">{item.quantity}×</div>
-                            </div>
-                        ))}
-                    </div>
-
-                    <div className="receipt__divider" />
-
-                    <div className="receipt-row" data-muted="true">
-                        <span className="receipt-row__label">Subtotal</span>
-                        <span className="receipt-row__value">
-                            <MoneyText value={receiptOrder.total_amount} />
-                        </span>
-                    </div>
-
-                    <div className="summary__total receipt-modal__total">
-                        <span>Total</span>
-                        <MoneyText value={receiptOrder.total_amount} />
-                    </div>
-
-                    <Subtitle className="receipt-modal__thanks">Terima kasih sudah memesan!</Subtitle>
-                </Modal>
-            )}
         </CustomerLayout>
     );
 }

@@ -31,7 +31,7 @@ vi.stubGlobal(
 import PaymentChoose from '@/features/customer/pages/Payment/Choose';
 
 describe('customer payment choose draft cue', () => {
-    it('shows the unconfirmed cue and helper text under the disabled confirm button', () => {
+    it('shows helper text under the disabled confirm button without an unconfirmed badge', () => {
         render(
             <PaymentChoose
                 order={{
@@ -46,7 +46,7 @@ describe('customer payment choose draft cue', () => {
             />,
         );
 
-        expect(screen.getByText('Belum dikonfirmasi')).toBeInTheDocument();
+        expect(screen.queryByText('Belum dikonfirmasi')).not.toBeInTheDocument();
 
         const button = screen.getByRole('button', { name: 'Konfirmasi Pembayaran' });
         expect(button).toBeDisabled();
