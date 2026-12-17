@@ -155,7 +155,8 @@ class OrderPublicIdContractTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/Choose')
                 ->where('order.id', $order->id)
-                ->where('order.public_id', $order->public_id));
+                ->where('order.public_id', $order->public_id)
+                ->where('qrisProofEnabled', true));
 
         $this->get(route('customer.payment.qris', ['order' => $order->public_id]))
             ->assertOk()
@@ -174,6 +175,9 @@ class OrderPublicIdContractTest extends TestCase
                 ->where('order.rejection_note', null)
                 ->where('order.table_number', null)
                 ->where('isOwner', true)
+                ->where('qrisProofEnabled', true)
+                ->where('whatsappShareEnabled', true)
+                ->missing('order.phone')
                 ->missing('order.receipt_token')
                 ->has('order.items', 0));
 
@@ -215,7 +219,8 @@ class OrderPublicIdContractTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/Choose')
-                ->where('order.public_id', $order->public_id));
+                ->where('order.public_id', $order->public_id)
+                ->where('qrisProofEnabled', true));
 
         $this->get(route('customer.payment.choose', ['order' => $order->id]))
             ->assertNotFound();

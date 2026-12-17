@@ -48,7 +48,7 @@ class ReceiptSettingsPageTest extends TestCase
             ->assertSee('Rp44.000')
             ->assertSee('Pratinjau WhatsApp')
             ->assertSee('Struk pesanan:')
-            ->assertSee('https://minepos.com/struk/a1b2c3d4-e5f6-7890-abcd-ef1234567890');
+            ->assertSee('https://minepos.com/pesanan/a1b2c3d4-e5f6-4a7b-8c9d-ef1234567890');
     }
 
     public function test_refresh_actions_use_the_current_form_state(): void

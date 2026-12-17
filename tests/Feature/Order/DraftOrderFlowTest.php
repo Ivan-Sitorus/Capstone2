@@ -263,6 +263,7 @@ class DraftOrderFlowTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/Choose')
                 ->where('order.public_id', $order->public_id)
+                ->where('qrisProofEnabled', true)
             );
     }
 

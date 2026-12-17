@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Profiles\ProfileManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -27,7 +28,21 @@ class ReceiptWhatsAppGateTest extends TestCase
         $order = Order::factory()->completed()->create();
 
         $this->get('/pesanan/'.$order->public_id)
-            ->assertOk();
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Receipt/Show')
+                ->where('whatsappShareEnabled', false));
+    }
+
+    public function test_whatsapp_share_prop_is_true_by_default(): void
+    {
+        $order = Order::factory()->completed()->create();
+
+        $this->get('/pesanan/'.$order->public_id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Receipt/Show')
+                ->where('whatsappShareEnabled', true));
     }
 
     public function test_receipt_route_uses_receipt_capability_without_whatsapp_feature(): void

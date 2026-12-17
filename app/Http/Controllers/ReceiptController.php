@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Services\CafeProfileService;
 use App\Support\CustomerSession;
+use App\Support\Feature;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -60,7 +61,6 @@ class ReceiptController extends Controller
                 'subtotal' => $subtotal,
                 'discount' => $discount,
                 'customer_name' => $order->customer_name,
-                'phone' => $order->phone,
                 'created_at' => $order->created_at?->toISOString(),
                 'cashier_name' => $order->cashier?->name,
                 'table_number' => $order->cafeTable?->table_number,
@@ -83,6 +83,8 @@ class ReceiptController extends Controller
             ]),
             'receiptUrl' => $order->receipt_url,
             'isOwner' => $isOwner,
+            'qrisProofEnabled' => Feature::enabled('qris_proof'),
+            'whatsappShareEnabled' => Feature::enabled('receipt_whatsapp'),
         ]);
     }
 }

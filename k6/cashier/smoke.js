@@ -10,6 +10,8 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { ensureLoggedIn, h, BASE_URL } from './auth.js';
 
+const K6_ORDER_PUBLIC_ID = __ENV.K6_ORDER_PUBLIC_ID || '';
+
 export const options = {
     vus:      1,
     duration: '1m',
@@ -24,13 +26,21 @@ export default function () {
     ensureLoggedIn();
 
     const endpoints = [
-        { name: 'Dashboard',      url: `${BASE_URL}/kasir/dashboard` },
+        { name: 'Dashboard',      url: `${BASE_URL}/kasir/dasbor` },
         { name: 'Pesanan Baru',   url: `${BASE_URL}/kasir/pesanan-baru` },
         { name: 'Pesanan Aktif',  url: `${BASE_URL}/kasir/pesanan-aktif` },
         { name: 'Riwayat',        url: `${BASE_URL}/kasir/riwayat-pesanan` },
         { name: 'Profil',         url: `${BASE_URL}/kasir/profil` },
-        { name: 'Detail Pesanan', url: `${BASE_URL}/kasir/pesanan/7396` },
     ];
+
+    // Route detail memakai UUID public_id, bukan id numerik. Hanya diuji bila
+    // ID pesanan yang valid disediakan lewat environment.
+    if (K6_ORDER_PUBLIC_ID) {
+        endpoints.push({
+            name: 'Detail Pesanan',
+            url: `${BASE_URL}/kasir/pesanan/${K6_ORDER_PUBLIC_ID}`,
+        });
+    }
 
     for (const ep of endpoints) {
         const res = http.get(ep.url, { headers: h(), redirects: 5 });

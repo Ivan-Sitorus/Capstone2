@@ -50,7 +50,7 @@ class PublicReceiptTest extends TestCase
         Setting::set('cafe_address', 'Jl. Melati 1');
         Setting::set('cafe_phone', '08123456789');
 
-        $order = $this->makeOrder();
+        $order = $this->makeOrder(['phone' => '081200000001']);
 
         $this->get(route('order.show', ['order' => $order->public_id]))
             ->assertOk()
@@ -70,6 +70,9 @@ class PublicReceiptTest extends TestCase
                 ->where('cafe.address', 'Jl. Melati 1')
                 ->where('isOwner', false)
                 ->where('receiptUrl', $order->receipt_url)
+                ->where('qrisProofEnabled', true)
+                ->where('whatsappShareEnabled', true)
+                ->missing('order.phone')
                 ->missing('order.receipt_token')
                 ->missing('cafe.receipt_footer'));
     }

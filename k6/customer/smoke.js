@@ -32,9 +32,9 @@ export default function () {
     var menuId  = randomMenu();
     var phone   = randomPhone();
 
-    // 1. Halaman identitas
+    // 1. Halaman identitas (titik masuk kanonik hasil pindai QR)
     var resIdentitas = http.get(
-        BASE_URL + '/pelanggan/identitas?table=' + tableId,
+        BASE_URL + '/pelanggan?meja=' + tableId,
         { headers: webHeaders(), redirects: 5 }
     );
     check(resIdentitas, {
@@ -71,17 +71,19 @@ export default function () {
     });
     sleep(0.5);
 
-    // Status pesanan dijaga customer.order; VU ini memakai cookie sesi yang sama.
+    // Halaman pesanan publik terpadu (/pesanan/{public_id}); VU ini memakai
+    // cookie sesi yang sama sehingga draft miliknya diarahkan ke pembayaran.
     if (orderOk) {
-        var orderId = JSON.parse(resOrder.body).order_id;
-        var resStatus = http.get(
-            BASE_URL + '/pelanggan/pesanan/' + orderId + '/status',
-            { headers: webHeaders(), redirects: 0 }
+        var orderBody = JSON.parse(resOrder.body);
+        var orderPublicId = orderBody.public_id || orderBody.order_id;
+        var resOrderPage = http.get(
+            BASE_URL + '/pesanan/' + orderPublicId,
+            { headers: webHeaders(), redirects: 5 }
         );
-        check(resStatus, {
-            '[Smoke] Status Pesanan -- status 200':    function (r) { return r.status === 200; },
-            '[Smoke] Status Pesanan -- bukan 500':     function (r) { return r.status !== 500; },
-            '[Smoke] Status Pesanan -- response < 3s': function (r) { return r.timings.duration < 3000; },
+        check(resOrderPage, {
+            '[Smoke] Halaman Pesanan -- status 200':    function (r) { return r.status === 200; },
+            '[Smoke] Halaman Pesanan -- bukan 500':     function (r) { return r.status !== 500; },
+            '[Smoke] Halaman Pesanan -- response < 3s': function (r) { return r.timings.duration < 3000; },
         });
         sleep(0.5);
     }

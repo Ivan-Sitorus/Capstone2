@@ -3,6 +3,7 @@
 namespace Tests\Feature\Payment;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
 use App\Models\CafeTable;
 use App\Models\Category;
@@ -165,6 +166,48 @@ class CustomerQrisPaymentPageTest extends TestCase
                 ->where('order.items.0.quantity', 2)
                 ->where('order.items.0.subtotal', 36000)
                 ->where('isOwner', true)
+                ->where('qrisProofEnabled', true)
+                ->missing('order.phone')
             );
+    }
+
+    public function test_qris_proof_kill_switch_hides_proof_route_but_qris_payment_still_works(): void
+    {
+        config(['features.qris_proof' => false]);
+
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Draft->value,
+            'payment_method' => null,
+        ]);
+
+        $session = [CustomerSession::ORDERS_KEY => [(string) $order->id]];
+
+        $this->withSession($session)
+            ->get(route('customer.payment.choose', $order))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Payment/Choose')
+                ->where('order.public_id', $order->public_id)
+                ->where('qrisProofEnabled', false));
+
+        $this->withSession($session)
+            ->get(route('customer.payment.qris', $order))
+            ->assertNotFound();
+
+        $this->withSession($session)
+            ->postJson(route('customer.payment.qris-init', $order))
+            ->assertOk();
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
+
+        $this->withSession($session)
+            ->get(route('order.show', ['order' => $order->public_id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Receipt/Show')
+                ->where('order.public_id', $order->public_id)
+                ->where('qrisProofEnabled', false));
     }
 }

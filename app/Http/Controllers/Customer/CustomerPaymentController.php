@@ -11,6 +11,7 @@ use App\Enums\QrisStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Setting;
+use App\Support\Feature;
 use App\Support\StorageUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -46,7 +47,9 @@ class CustomerPaymentController extends Controller
             ];
         });
 
-        return Inertia::render('Customer/Payment/Choose', $payload);
+        return Inertia::render('Customer/Payment/Choose', array_merge($payload, [
+            'qrisProofEnabled' => Feature::enabled('qris_proof'),
+        ]));
     }
 
     public function chooseCash(Request $request, Order $order): JsonResponse

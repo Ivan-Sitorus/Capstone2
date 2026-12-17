@@ -173,6 +173,9 @@ class SubmittedOrderLifecycleTest extends TestCase
                 ->where('order.items.0.quantity', 1)
                 ->where('order.items.0.subtotal', 12000)
                 ->where('isOwner', true)
+                ->where('qrisProofEnabled', true)
+                ->where('whatsappShareEnabled', true)
+                ->missing('order.phone')
             );
 
         $this->withSession($session)
@@ -181,6 +184,7 @@ class SubmittedOrderLifecycleTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/Choose')
                 ->where('order.public_id', $submitted->public_id)
+                ->where('qrisProofEnabled', true)
             );
 
         $this->withSession($session)
