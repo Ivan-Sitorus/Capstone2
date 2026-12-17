@@ -547,10 +547,14 @@ test.describe('customer compact mobile cart', () => {
       const info = element.querySelector('.cart-item__info') as HTMLElement;
       const actions = element.querySelector('.cart-item__actions') as HTMLElement;
       const qty = element.querySelector('.cart-qty') as HTMLElement;
+      const name = element.querySelector('.cart-item__name') as HTMLElement;
+      const pricing = element.querySelector('.cart-item__pricing') as HTMLElement;
       const itemRect = element.getBoundingClientRect();
       const thumbRect = thumb.getBoundingClientRect();
       const infoRect = info.getBoundingClientRect();
       const qtyRect = qty.getBoundingClientRect();
+      const nameRect = name.getBoundingClientRect();
+      const pricingRect = pricing.getBoundingClientRect();
 
       return {
         display: getComputedStyle(element).display,
@@ -566,6 +570,8 @@ test.describe('customer compact mobile cart', () => {
         qtyCenterY: qtyRect.top + qtyRect.height / 2,
         qtyTop: qtyRect.top,
         qtyBottom: qtyRect.bottom,
+        nameMarginBottom: getComputedStyle(name).marginBottom,
+        nameToPricingGap: pricingRect.top - nameRect.bottom,
       };
     });
 
@@ -582,6 +588,11 @@ test.describe('customer compact mobile cart', () => {
     // qty>1 with a discount wraps the three pricing parts inside the 117px
     // info column; the card stays compact (no hint row, no two-row layout).
     expect(metrics.height).toBeLessThanOrEqual(100);
+    // Mobile card keeps a real 4px gap between the name and pricing block
+    // (base .cart-item__name margin is not overridden to 0 at <480px).
+    expect(metrics.nameMarginBottom).toBe('4px');
+    expect(metrics.nameToPricingGap).toBeGreaterThanOrEqual(3.5);
+    expect(metrics.nameToPricingGap).toBeLessThanOrEqual(4.5);
     await expect(item.locator('.cart-item__hint')).toHaveCount(0);
 
     const pricing = await item.locator('.cart-item__pricing').evaluate((element) => {
