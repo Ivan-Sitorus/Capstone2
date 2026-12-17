@@ -6,10 +6,9 @@
  * pages have no stable numbers. Every link preserves the current query string,
  * so search and filters survive page changes.
  */
-import type { CSSProperties } from 'react';
 import { Link, usePage } from '@inertiajs/react';
+import { cx } from '@/Components/ui/ds/utils';
 import { ELLIPSIS, pageHref, pageItems, withPreservedQuery } from '@/lib/pagination';
-import { BLUE, SLATE_200, SLATE_500, SLATE_700, WHITE } from '@/theme';
 import type { PaginatedResponse } from '@/types/api';
 
 /**
@@ -30,54 +29,6 @@ export interface PaginationProps {
     className?: string;
 }
 
-const NAV_STYLE: CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-    marginTop: 18,
-};
-
-const LINK_STYLE: CSSProperties = {
-    minWidth: 34,
-    height: 34,
-    padding: '0 10px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    border: `1px solid ${SLATE_200}`,
-    background: WHITE,
-    color: SLATE_700,
-    fontSize: 12,
-    fontWeight: 600,
-    textDecoration: 'none',
-};
-
-const ACTIVE_STYLE: CSSProperties = {
-    ...LINK_STYLE,
-    borderColor: BLUE,
-    background: BLUE,
-    color: WHITE,
-};
-
-const DISABLED_STYLE: CSSProperties = {
-    ...LINK_STYLE,
-    color: SLATE_500,
-    cursor: 'not-allowed',
-    opacity: 0.6,
-};
-
-const ELLIPSIS_STYLE: CSSProperties = {
-    minWidth: 24,
-    height: 34,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: SLATE_500,
-    fontSize: 12,
-};
-
 export default function Pagination({ paginator, variant, className = '' }: PaginationProps) {
     const { url } = usePage();
 
@@ -85,6 +36,7 @@ export default function Pagination({ paginator, variant, className = '' }: Pagin
 
     const isOffset = Number.isFinite(Number(paginator.current_page)) && Number.isFinite(Number(paginator.last_page));
     const mode = variant ?? (isOffset ? 'offset' : 'cursor');
+    const navClassName = cx('ds-pagination', className);
 
     if (mode === 'cursor') {
         const prevUrl = withPreservedQuery(paginator.prev_page_url, url);
@@ -93,22 +45,22 @@ export default function Pagination({ paginator, variant, className = '' }: Pagin
         if (!prevUrl && !nextUrl) return null;
 
         return (
-            <nav aria-label="Pagination" className={className} style={NAV_STYLE}>
+            <nav aria-label="Pagination" className={navClassName}>
                 {prevUrl ? (
-                    <Link href={prevUrl} style={LINK_STYLE} preserveScroll>
+                    <Link href={prevUrl} className="ds-pagination__link ds-pagination__label" preserveScroll>
                         ← Sebelumnya
                     </Link>
                 ) : (
-                    <span aria-disabled="true" style={DISABLED_STYLE}>
+                    <span className="ds-pagination__disabled ds-pagination__label" aria-disabled="true">
                         ← Sebelumnya
                     </span>
                 )}
                 {nextUrl ? (
-                    <Link href={nextUrl} style={LINK_STYLE} preserveScroll>
+                    <Link href={nextUrl} className="ds-pagination__link ds-pagination__label" preserveScroll>
                         Berikutnya →
                     </Link>
                 ) : (
-                    <span aria-disabled="true" style={DISABLED_STYLE}>
+                    <span className="ds-pagination__disabled ds-pagination__label" aria-disabled="true">
                         Berikutnya →
                     </span>
                 )}
@@ -122,11 +74,11 @@ export default function Pagination({ paginator, variant, className = '' }: Pagin
     if (last <= 1) return null;
 
     return (
-        <nav aria-label="Pagination" className={className} style={NAV_STYLE}>
+        <nav aria-label="Pagination" className={navClassName}>
             {pageItems(current, last).map((item, index) => {
                 if (item === ELLIPSIS) {
                     return (
-                        <span key={`${ELLIPSIS}-${index}`} aria-hidden="true" style={ELLIPSIS_STYLE}>
+                        <span key={`${ELLIPSIS}-${index}`} aria-hidden="true" className="ds-pagination__ellipsis">
                             …
                         </span>
                     );
@@ -134,14 +86,14 @@ export default function Pagination({ paginator, variant, className = '' }: Pagin
 
                 if (item === current) {
                     return (
-                        <span key={item} aria-current="page" style={ACTIVE_STYLE}>
+                        <span key={item} aria-current="page" className="ds-pagination__current">
                             {item}
                         </span>
                     );
                 }
 
                 return (
-                    <Link key={item} href={pageHref(url, item)} style={LINK_STYLE} preserveScroll>
+                    <Link key={item} href={pageHref(url, item)} className="ds-pagination__link" preserveScroll>
                         {item}
                     </Link>
                 );

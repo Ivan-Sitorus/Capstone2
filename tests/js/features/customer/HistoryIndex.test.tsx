@@ -6,6 +6,10 @@ const poll = vi.hoisted(() => ({
     stop: vi.fn(),
 }));
 
+const routerMock = vi.hoisted(() => ({
+    get: vi.fn(),
+}));
+
 vi.mock('@inertiajs/react', async () => {
     const React = await import('react');
 
@@ -14,8 +18,18 @@ vi.mock('@inertiajs/react', async () => {
             React.createElement(React.Fragment, null, children),
         usePage: () => ({ url: '/' }),
         usePoll: () => poll,
-        Link: ({ href, children, ...rest }: { href: string; children?: import('react').ReactNode }) =>
-            React.createElement('a', { href, ...rest }, children),
+        router: routerMock,
+        Link: ({
+            href,
+            children,
+            preserveScroll: _preserveScroll,
+            ...rest
+        }: {
+            href: string;
+            children?: import('react').ReactNode;
+            preserveScroll?: boolean;
+            [key: string]: unknown;
+        }) => React.createElement('a', { href, ...rest }, children),
     };
 });
 
@@ -28,10 +42,12 @@ vi.mock('@/Layouts/CustomerLayout', async () => {
     };
 });
 
+const routeMock = vi.hoisted(() => vi.fn((name: string) => `/route/${name}`));
+
 import CustomerHistory from '@/features/customer/pages/History/Index';
 import { rememberPendingOrder } from '@/features/customer/lib/pendingOrder';
 import useCartStore from '@/features/customer/store/cartStore';
-import type { CustomerHistoryRow } from '@/types/pages';
+import type { CustomerHistoryPageProps, CustomerHistoryRow } from '@/types/pages';
 
 function order(overrides: Partial<CustomerHistoryRow> = {}): CustomerHistoryRow {
     return {
@@ -42,7 +58,7 @@ function order(overrides: Partial<CustomerHistoryRow> = {}): CustomerHistoryRow 
         total_amount: 36000,
         created_at: new Date().toISOString(),
         payment_method: 'cash',
-        receipt_url: 'https://example.test/struk-pesanan/receipt-token-1',
+        receipt_url: '/pesanan/01JORDER000000000000000001',
         itemsSummary: '2x Kopi Susu',
         items: [
             { name: 'Kopi Susu', quantity: 2, subtotal: 36000 },
@@ -54,20 +70,30 @@ function order(overrides: Partial<CustomerHistoryRow> = {}): CustomerHistoryRow 
 
 const emptyPaginator = { data: [], current_page: 1, last_page: 1, total: 0 };
 
+function allFilters(
+    status: CustomerHistoryPageProps['filters']['status'] = 'all',
+): CustomerHistoryPageProps['filters'] {
+    return { status };
+}
+
+beforeEach(() => {
+    window.sessionStorage.clear();
+    useCartStore.setState({ items: [], tableCode: null, hydrated: false });
+    poll.start.mockClear();
+    poll.stop.mockClear();
+    routerMock.get.mockClear();
+    routeMock.mockClear();
+    vi.stubGlobal('route', routeMock);
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+});
+
 describe('Customer History page', () => {
-    beforeEach(() => {
-        window.sessionStorage.clear();
-        useCartStore.setState({ items: [], tableCode: null, hydrated: false });
-        poll.start.mockClear();
-        poll.stop.mockClear();
-    });
-
-    afterEach(() => {
-        window.sessionStorage.clear();
-    });
-
-    it('renders the empty state with zero orders', () => {
-        render(<CustomerHistory orders={emptyPaginator as never} />);
+    it('renders the empty state with zero orders and controlled filters', () => {
+        render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
 
         expect(screen.getByRole('heading', { name: 'Riwayat' })).toBeInTheDocument();
         expect(screen.getByText('Total Pesanan: 0')).toBeInTheDocument();
@@ -80,7 +106,42 @@ describe('Customer History page', () => {
         expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
     });
 
-    it('renders orders grouped by today/yesterday and filters them by status', () => {
+    it('renders orders grouped by today/yesterday and preserves pagination', () => {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+
+        const paginator = {
+            data: [
+                order({ id: 1, order_code: 'ORD-TODAY', status: 'completed' }),
+                order({
+                    id: 2,
+                    order_code: 'ORD-YESTERDAY',
+                    status: 'pending',
+                    created_at: yesterday.toISOString(),
+                    payment_method: 'qris',
+                }),
+            ],
+            current_page: 1,
+            last_page: 2,
+            total: 12,
+        };
+
+        render(<CustomerHistory orders={paginator as never} filters={allFilters()} />);
+
+        expect(screen.getByText('Total Pesanan: 12')).toBeInTheDocument();
+        expect(screen.getByText('HARI INI')).toBeInTheDocument();
+        expect(screen.getByText('KEMARIN')).toBeInTheDocument();
+        expect(screen.getByText('ORD-TODAY')).toBeInTheDocument();
+        expect(screen.getByText('ORD-YESTERDAY')).toBeInTheDocument();
+        expect(document.querySelector('.ds-badge')).toHaveTextContent('Selesai');
+        expect(screen.getAllByText('Pending').some((element) => element.classList.contains('ds-badge'))).toBe(true);
+
+        const nav = screen.getByRole('navigation', { name: 'Pagination' });
+        expect(nav).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('href', '/?page=2');
+    });
+
+    it('requests server-side status filtering instead of filtering rows locally', () => {
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
 
@@ -100,48 +161,87 @@ describe('Customer History page', () => {
             total: 2,
         };
 
-        render(<CustomerHistory orders={paginator as never} />);
-
-        expect(screen.getByText('HARI INI')).toBeInTheDocument();
-        expect(screen.getByText('KEMARIN')).toBeInTheDocument();
-        expect(screen.getByText('ORD-TODAY')).toBeInTheDocument();
-        expect(screen.getByText('ORD-YESTERDAY')).toBeInTheDocument();
-        expect(document.querySelector('.ds-badge')).toHaveTextContent('Selesai');
-        expect(screen.getAllByText('Pending').some((element) => element.classList.contains('ds-badge'))).toBe(true);
-        expect(screen.getByRole('navigation', { name: 'Pagination' })).toBeInTheDocument();
+        const { rerender } = render(<CustomerHistory orders={paginator as never} filters={allFilters()} />);
 
         fireEvent.click(screen.getByRole('button', { name: 'Pending' }));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.history');
+        expect(routerMock.get).toHaveBeenCalledWith(
+            '/route/customer.history',
+            { status: 'pending' },
+            { preserveState: true, preserveScroll: true, replace: true, only: ['orders', 'filters'] },
+        );
+        // Controlled by server props: no optimistic local filter or selection.
+        expect(screen.getByRole('button', { name: 'Semua' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('button', { name: 'Pending' })).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByText('ORD-TODAY')).toBeInTheDocument();
+        expect(screen.getByText('ORD-YESTERDAY')).toBeInTheDocument();
+
+        rerender(
+            <CustomerHistory
+                orders={
+                    {
+                        data: [
+                            order({
+                                id: 2,
+                                order_code: 'ORD-YESTERDAY',
+                                status: 'pending',
+                                created_at: yesterday.toISOString(),
+                            }),
+                        ],
+                        current_page: 1,
+                        last_page: 1,
+                        total: 1,
+                    } as never
+                }
+                filters={allFilters('pending')}
+            />,
+        );
 
         expect(screen.getByRole('button', { name: 'Pending' })).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByRole('button', { name: 'Semua' })).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByText('ORD-YESTERDAY')).toBeInTheDocument();
         expect(screen.queryByText('ORD-TODAY')).not.toBeInTheDocument();
+        expect(screen.getByText('Total Pesanan: 1')).toBeInTheDocument();
     });
 
-    it('shows submitted orders as Menunggu Kasir under the Pending tab', () => {
+    it('sends status undefined when the Semua filter is selected', () => {
+        render(
+            <CustomerHistory
+                orders={{ data: [order({ status: 'processing' })], current_page: 1, last_page: 1, total: 1 } as never}
+                filters={allFilters('processing')}
+            />,
+        );
+
+        expect(screen.getByRole('button', { name: 'Diproses' })).toHaveAttribute('aria-pressed', 'true');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Semua' }));
+
+        expect(routerMock.get).toHaveBeenCalledWith(
+            '/route/customer.history',
+            { status: undefined },
+            { preserveState: true, preserveScroll: true, replace: true, only: ['orders', 'filters'] },
+        );
+    });
+
+    it('renders submitted orders as Menunggu Kasir from server-filtered data', () => {
         const paginator = {
             data: [
                 order({ id: 1, order_code: 'ORD-SUBMITTED', status: 'submitted' }),
                 order({ id: 2, order_code: 'ORD-PENDING', status: 'pending' }),
-                order({ id: 3, order_code: 'ORD-DONE', status: 'completed' }),
             ],
             current_page: 1,
             last_page: 1,
-            total: 3,
+            total: 2,
         };
 
-        render(<CustomerHistory orders={paginator as never} />);
-
-        expect(screen.getByText('ORD-SUBMITTED')).toBeInTheDocument();
-        expect(screen.getAllByText('Menunggu Kasir').some((element) => element.classList.contains('ds-badge'))).toBe(
-            true,
-        );
-
-        fireEvent.click(screen.getByRole('button', { name: 'Pending' }));
+        render(<CustomerHistory orders={paginator as never} filters={allFilters('pending')} />);
 
         expect(screen.getByText('ORD-SUBMITTED')).toBeInTheDocument();
         expect(screen.getByText('ORD-PENDING')).toBeInTheDocument();
-        expect(screen.queryByText('ORD-DONE')).not.toBeInTheDocument();
+        expect(screen.getAllByText('Menunggu Kasir').some((element) => element.classList.contains('ds-badge'))).toBe(
+            true,
+        );
     });
 
     it('links Detail to the canonical public receipt page without a modal', () => {
@@ -152,7 +252,7 @@ describe('Customer History page', () => {
                         data: [
                             order({
                                 order_code: 'ORD-1',
-                                receipt_url: 'https://example.test/struk-pesanan/receipt-token-1',
+                                receipt_url: '/pesanan/01JORDER000000000000000001',
                             }),
                         ],
                         current_page: 1,
@@ -160,6 +260,7 @@ describe('Customer History page', () => {
                         total: 1,
                     } as never
                 }
+                filters={allFilters()}
             />,
         );
 
@@ -167,7 +268,7 @@ describe('Customer History page', () => {
 
         const detail = screen.getByRole('link', { name: /Detail/ });
         expect(detail).toHaveTextContent('Detail');
-        expect(detail).toHaveAttribute('href', 'https://example.test/struk-pesanan/receipt-token-1');
+        expect(detail).toHaveAttribute('href', '/pesanan/01JORDER000000000000000001');
         expect(detail).toHaveAttribute('aria-label', 'Detail struk pesanan ORD-1');
         expect(detail).toHaveClass('history-card__detail');
         expect(detail).not.toHaveAttribute('target');
@@ -184,6 +285,7 @@ describe('Customer History page', () => {
                         total: 1,
                     } as never
                 }
+                filters={allFilters()}
             />,
         );
 
@@ -195,6 +297,7 @@ describe('Customer History page', () => {
         const { rerender } = render(
             <CustomerHistory
                 orders={{ data: [order({ status: 'processing' })], current_page: 1, last_page: 1, total: 1 } as never}
+                filters={allFilters()}
             />,
         );
 
@@ -204,6 +307,7 @@ describe('Customer History page', () => {
         rerender(
             <CustomerHistory
                 orders={{ data: [order({ status: 'completed' })], current_page: 1, last_page: 1, total: 1 } as never}
+                filters={allFilters()}
             />,
         );
 
@@ -232,6 +336,7 @@ describe('Customer History page', () => {
         render(
             <CustomerHistory
                 orders={{ data: [order({ status: 'processing' })], current_page: 1, last_page: 1, total: 1 } as never}
+                filters={allFilters()}
             />,
         );
 
@@ -239,7 +344,7 @@ describe('Customer History page', () => {
     });
 
     it('treats a missing paginator as an empty history', () => {
-        render(<CustomerHistory orders={null} />);
+        render(<CustomerHistory orders={null} filters={allFilters()} />);
 
         expect(screen.getByText('Total Pesanan: 0')).toBeInTheDocument();
         expect(screen.getByText('Belum ada pesanan')).toBeInTheDocument();

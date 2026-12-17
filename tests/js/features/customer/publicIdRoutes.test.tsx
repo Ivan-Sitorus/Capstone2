@@ -14,12 +14,12 @@ const poll = vi.hoisted(() => ({
 }));
 
 vi.mock('@inertiajs/react', async () => {
-    type LinkProps = { href: string; children?: ReactNode };
+    type LinkProps = { href: string; children?: ReactNode; className?: string };
     const React = await import('react');
 
     return {
         Head: () => null,
-        Link: ({ href, children }: LinkProps) => React.createElement('a', { href }, children),
+        Link: ({ href, children, className }: LinkProps) => React.createElement('a', { href, className }, children),
         router: inertia,
         usePoll: () => poll,
     };
@@ -51,11 +51,11 @@ const routeMock = vi.hoisted(() =>
 
 import axios from 'axios';
 import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel';
-import OrderStatus from '@/features/customer/pages/Order/Status';
 import PaymentChoose from '@/features/customer/pages/Payment/Choose';
 import QrisUpload from '@/features/customer/pages/Payment/QrisUpload';
+import ReceiptShow from '@/features/receipt/pages/Show';
 import useCartStore from '@/features/customer/store/cartStore';
-import type { CustomerOrderStatusOrder } from '@/types/pages';
+import type { ReceiptPageProps } from '@/types/pages';
 
 function chooseOrder() {
     return {
@@ -76,20 +76,63 @@ function qrisUploadOrder() {
     };
 }
 
-function orderStatus(overrides: Partial<CustomerOrderStatusOrder> = {}): CustomerOrderStatusOrder {
+function receiptProps(
+    overrides: Partial<ReceiptPageProps['order']> = {},
+    options: { isOwner?: boolean } = {},
+): ReceiptPageProps {
     return {
-        id: 42,
-        public_id: PUBLIC_ID,
-        order_code: 'ORD-42',
-        status: 'submitted',
-        total_amount: 25000,
-        payment_method: 'qris',
-        created_at: '2026-12-16T10:00:00+07:00',
-        qris_status: null,
-        rejection_note: null,
-        table_number: null,
-        items: [],
-        ...overrides,
+        auth: { user: null },
+        flash: { success: null, error: null, order_id: null, order_total: null },
+        cafe: {
+            name: 'MinePOS',
+            logo_path: null,
+            logo_url: null,
+            hero_path: null,
+            hero_url: null,
+            address: 'Jl. Contoh',
+            phone: '081200000000',
+            instagram: '',
+            whatsapp: '',
+            whatsapp_number: '',
+            email: '',
+            receipt_title: 'Struk MinePOS',
+            receipt_header: '',
+        },
+        about: {
+            description: '',
+            app_name: 'MinePOS',
+            version: '1.0',
+            developer: '',
+            contacts: [],
+        },
+        limits: { customer_max_item_quantity: 10 },
+        pendingOrderCount: 0,
+        receiptUrl: `https://example.test/pesanan/${PUBLIC_ID}`,
+        isOwner: options.isOwner ?? true,
+        order: {
+            id: 42,
+            public_id: PUBLIC_ID,
+            order_code: 'ORD-42',
+            status: 'submitted',
+            status_label: 'Menunggu Kasir',
+            payment_method: 'qris',
+            payment_label: 'QRIS',
+            total_amount: 25000,
+            paid_amount: 0,
+            remaining_amount: 25000,
+            subtotal: 25000,
+            discount: 0,
+            customer_name: 'Budi',
+            phone: '081200000000',
+            created_at: '2026-12-16T10:00:00+07:00',
+            cashier_name: null,
+            table_number: null,
+            qris_status: null,
+            rejection_note: null,
+            items: [],
+            payments: [],
+            ...overrides,
+        },
     };
 }
 
@@ -129,7 +172,7 @@ afterEach(() => {
 });
 
 describe('customer order route params', () => {
-    it('uses public_id for payment choose QRIS action and unified status navigation', async () => {
+    it('uses public_id for payment choose QRIS action and QRIS upload navigation', async () => {
         vi.mocked(axios.post).mockResolvedValueOnce({
             data: { qris_image: '/qris.png', qris_name: 'MinePOS', total_amount: 25000 },
         });
@@ -139,17 +182,17 @@ describe('customer order route params', () => {
         fireEvent.click(screen.getByRole('radio', { name: /QRIS/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
 
-        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`));
 
         expect(axios.post).toHaveBeenCalledWith(`/route/customer.payment.qris-init/${PUBLIC_ID}`);
         expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-init', { order: PUBLIC_ID });
-        expect(routeMock).toHaveBeenCalledWith('customer.order.status', { order: PUBLIC_ID });
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
         expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-init', { order: 42 });
-        expect(routeMock).not.toHaveBeenCalledWith('customer.order.status', { order: 42 });
-        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris', expect.anything());
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris', { order: 42 });
+        expect(routeMock).not.toHaveBeenCalledWith('order.show', expect.anything());
     });
 
-    it('uses public_id for payment choose cash action and unified status navigation without a modal', async () => {
+    it('uses public_id for payment choose cash action and unified receipt navigation', async () => {
         vi.mocked(axios.post).mockResolvedValueOnce({
             data: { message: 'ok', order_code: 'ORD-42' },
         });
@@ -159,13 +202,13 @@ describe('customer order route params', () => {
         fireEvent.click(screen.getByRole('radio', { name: /Bayar ke Kasir/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
 
-        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
 
         expect(axios.post).toHaveBeenCalledWith(`/route/customer.payment.cash/${PUBLIC_ID}`);
         expect(routeMock).toHaveBeenCalledWith('customer.payment.cash', { order: PUBLIC_ID });
-        expect(routeMock).toHaveBeenCalledWith('customer.order.status', { order: PUBLIC_ID });
+        expect(routeMock).toHaveBeenCalledWith('order.show', { order: PUBLIC_ID });
         expect(routeMock).not.toHaveBeenCalledWith('customer.payment.cash', { order: 42 });
-        expect(routeMock).not.toHaveBeenCalledWith('customer.order.status', { order: 42 });
+        expect(routeMock).not.toHaveBeenCalledWith('order.show', { order: 42 });
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(screen.queryByText('Bayar di Kasir')).not.toBeInTheDocument();
     });
@@ -189,9 +232,9 @@ describe('customer order route params', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Lewati unggah bukti' }));
 
-        expect(routeMock).toHaveBeenCalledWith('customer.order.status', { order: PUBLIC_ID });
-        expect(routeMock).not.toHaveBeenCalledWith('customer.order.status', { order: 42 });
-        expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`);
+        expect(routeMock).toHaveBeenCalledWith('order.show', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('order.show', { order: 42 });
+        expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`);
 
         inertia.visit.mockClear();
         vi.mocked(axios.post).mockResolvedValueOnce({
@@ -203,17 +246,17 @@ describe('customer order route params', () => {
         fireEvent.change(input, { target: { files: [file] } });
         fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
 
-        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
 
         expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-proof', { order: PUBLIC_ID });
         expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-proof', { order: 42 });
         expect(screen.queryByText('Bukti Dikirim!')).not.toBeInTheDocument();
     });
 
-    it('uses public_id for the rejected status re-upload link', () => {
+    it('uses public_id for the rejected receipt re-upload link', () => {
         render(
-            <OrderStatus
-                order={orderStatus({
+            <ReceiptShow
+                {...receiptProps({
                     status: 'submitted',
                     qris_status: 'rejected',
                     rejection_note: 'Bukti tidak jelas',
@@ -234,8 +277,8 @@ describe('customer order route params', () => {
 
     it('uses public_id for the optional QRIS proof upload action and routes Oke to history', () => {
         render(
-            <OrderStatus
-                order={orderStatus({
+            <ReceiptShow
+                {...receiptProps({
                     status: 'submitted',
                     payment_method: 'qris',
                     qris_status: null,
@@ -343,7 +386,7 @@ describe('customer order route params', () => {
         fireEvent.click(screen.getByRole('radio', { name: /Bayar ke Kasir/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
 
-        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
 
         const loadingButton = screen.getByRole('button', { name: 'Memproses...' });
         expect(loadingButton).toBeDisabled();
@@ -372,7 +415,7 @@ describe('customer order route params', () => {
         });
         fireEvent.click(retryButton);
 
-        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
         expect(axios.post).toHaveBeenCalledTimes(2);
     });
 
@@ -396,7 +439,7 @@ describe('customer order route params', () => {
         fireEvent.change(input, { target: { files: [file] } });
         fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
 
-        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
 
         const uploadingButton = screen.getByRole('button', { name: 'Mengupload...' });
         expect(uploadingButton).toBeDisabled();
@@ -439,7 +482,7 @@ describe('customer order route params', () => {
         });
         fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
 
-        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.order.status/${PUBLIC_ID}`));
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
         expect(axios.post).toHaveBeenCalledTimes(2);
     });
 });

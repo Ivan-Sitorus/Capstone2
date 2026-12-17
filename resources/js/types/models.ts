@@ -225,7 +225,6 @@ export interface Order {
     cashier_id: number | null;
     processed_by: number | null;
     total_amount: number;
-    receipt_token: string;
     payment_proof: string | null;
     rejection_note: string | null;
     qris_note: string | null;

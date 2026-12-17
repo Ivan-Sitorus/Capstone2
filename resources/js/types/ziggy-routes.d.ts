@@ -234,18 +234,11 @@ declare module 'ziggy-js' {
             "binding": "public_id"
         }
     ],
-    "customer.order.status": [
+    "order.show": [
         {
             "name": "order",
             "required": true,
             "binding": "public_id"
-        }
-    ],
-    "receipt.show-by-token": [
-        {
-            "name": "order",
-            "required": true,
-            "binding": "receipt_token"
         }
     ],
     "customer.order.store": [],

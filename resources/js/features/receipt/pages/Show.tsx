@@ -1,17 +1,23 @@
 /**
- * Halaman struk publik untuk pesanan pelanggan.
+ * Halaman struk/status pesanan terpadu untuk pemilik pesanan maupun tautan
+ * publik (`/pesanan/{order}`).
  *
- * Data: props Inertia (order, cafe, receiptUrl) sesuai `ReceiptPageProps`.
- * Side effects: none (render-only).
+ * Data: props Inertia (order, cafe, receiptUrl, isOwner) sesuai
+ * `ReceiptPageProps`.
+ * Side effects: polling 15 detik untuk pemilik pada status aktif, rekonsiliasi
+ * keranjang untuk pemilik, navigasi aksi.
  */
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { Head } from '@inertiajs/react';
-import { MessageCircle, MapPin, Phone } from 'lucide-react';
+import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { ChevronLeft, MapPin, MessageCircle, Phone } from 'lucide-react';
 import CafeLogo from '@/Components/Common/CafeLogo';
+import useCart from '@/features/customer/hooks/useCart';
+import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { formatDate, formatRupiah, formatTime } from '@/helpers';
 import { BodyText, Button, Card, CardTitle, MoneyText, PageTitle, SectionLabel, Subtitle } from '@/Components/ui/ds';
 import type { OrderStatus } from '@/types/models';
-import type { ReceiptPageProps } from '@/types/pages';
+import type { ReceiptOrder, ReceiptPageProps } from '@/types/pages';
 
 type StatusTone = 'warning' | 'info' | 'success' | 'danger' | 'neutral';
 
@@ -50,9 +56,111 @@ function Row({ label, value, strong = false, muted = false, tone }: RowProps) {
     );
 }
 
-export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProps) {
+interface StatusPresentation {
+    label: string;
+    description: string;
+    tone: StatusTone;
+}
+
+/**
+ * Banner status hanya relevan untuk status aktif atau bukti yang ditolak.
+ * completed/cancelled mengembalikan null karena baris Status pada struk sudah
+ * mewakili keadaan akhir; cancelled tetap dapat menampilkan alasan terpisah.
+ */
+function resolveStatusPresentation(
+    order: ReceiptOrder,
+    isRejected: boolean,
+    isAwaitingConfirmation: boolean,
+): StatusPresentation | null {
+    if (isRejected) {
+        return {
+            label: 'Bukti Pembayaran Ditolak',
+            description: 'Silakan upload ulang bukti pembayaran yang valid.',
+            tone: 'danger',
+        };
+    }
+
+    switch (order.status) {
+        case 'submitted':
+            return order.payment_method === 'cash'
+                ? {
+                      label: 'Menunggu Konfirmasi Kasir',
+                      description:
+                          'Silakan tunjukkan pesanan ini ke kasir dan lakukan pembayaran tunai. Mohon tunggu konfirmasi kasir.',
+                      tone: 'warning',
+                  }
+                : {
+                      label: 'Menunggu Konfirmasi Kasir',
+                      description: 'Pesanan Anda sedang menunggu konfirmasi kasir. Mohon tunggu beberapa saat.',
+                      tone: 'warning',
+                  };
+        case 'pending':
+            return isAwaitingConfirmation
+                ? {
+                      label: 'Menunggu Konfirmasi Kasir',
+                      description: 'Pesanan Anda sedang menunggu konfirmasi kasir. Mohon tunggu beberapa saat.',
+                      tone: 'warning',
+                  }
+                : {
+                      label: 'Menunggu Diproses',
+                      description:
+                          'Pesanan Anda telah diterima kasir dan akan segera diproses. Mohon tunggu beberapa saat.',
+                      tone: 'info',
+                  };
+        case 'processing':
+            return {
+                label: 'Pembayaran Dikonfirmasi!',
+                description: 'Pesanan Anda sedang diproses.',
+                tone: 'info',
+            };
+        case 'unpaid':
+            return {
+                label: 'Menunggu Pembayaran',
+                description: 'Pesanan ini menunggu pembayaran.',
+                tone: 'warning',
+            };
+        case 'completed':
+        case 'cancelled':
+            return null;
+        default:
+            return {
+                label: 'Menunggu Pembayaran',
+                description: 'Status pesanan Anda akan segera diperbarui.',
+                tone: 'warning',
+            };
+    }
+}
+
+export default function ReceiptShow({ order, cafe, receiptUrl, isOwner }: ReceiptPageProps) {
+    const { clearCart } = useCart();
+
     const statusTone: StatusTone = order.status ? (STATUS_TONE[order.status] ?? 'neutral') : 'neutral';
     const hasPayments = Array.isArray(order.payments) && order.payments.length > 0;
+
+    const isAwaitingAcceptance = order.status === 'submitted' || order.status === 'pending';
+    const isAccepted = order.qris_status === 'accepted';
+    const isRejected =
+        isAwaitingAcceptance && !isAccepted && (order.qris_status === 'rejected' || Boolean(order.rejection_note));
+    const isQrisUnaccepted = order.payment_method === 'qris' && isAwaitingAcceptance && !isAccepted && !isRejected;
+    const isAwaitingConfirmation = order.status === 'submitted' || (order.status === 'pending' && isQrisUnaccepted);
+    const proofSubmitted = isQrisUnaccepted && order.qris_status === 'proof_submitted';
+    const isTerminal = order.status === 'completed' || order.status === 'cancelled';
+    const shouldPoll = isOwner && !isTerminal && !isRejected;
+
+    const statusPresentation = resolveStatusPresentation(order, isRejected, isAwaitingConfirmation);
+    const showReasonNotice = Boolean(order.rejection_note) && (isRejected || order.status === 'cancelled');
+
+    useEffect(() => {
+        if (!isOwner) return;
+        reconcilePendingOrder([order], clearCart);
+    }, [isOwner, order, clearCart]);
+
+    const { start, stop } = usePoll(15_000, { only: ['order'] }, { autoStart: false, keepAlive: false });
+
+    useEffect(() => {
+        if (shouldPoll) start();
+        else stop();
+    }, [shouldPoll, start, stop]);
 
     const whatsappText = `Struk Pesanan ${order.order_code}\n${cafe.name || 'MinePOS'}\nTotal: ${formatRupiah(order.total_amount)}\n${receiptUrl}`;
     const whatsappHref = cafe.whatsapp_number
@@ -67,6 +175,38 @@ export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProp
                 <div className="app-shell__backdrop" aria-hidden="true" />
 
                 <div className="receipt-page__inner">
+                    {isOwner && (
+                        <div className="receipt-page__top">
+                            <Link href={route('customer.history')} className="receipt-page__back">
+                                <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
+                                Kembali
+                            </Link>
+                        </div>
+                    )}
+
+                    {statusPresentation && (
+                        <section className="receipt-status" data-tone={statusPresentation.tone}>
+                            <CardTitle as="h2" inheritColor className="receipt-status__title">
+                                {statusPresentation.label}
+                            </CardTitle>
+                            <BodyText inheritColor className="receipt-status__desc">
+                                {statusPresentation.description}
+                            </BodyText>
+                            {isOwner && shouldPoll && (
+                                <Subtitle inheritColor className="receipt-status__hint">
+                                    Halaman ini otomatis update setiap 15 detik
+                                </Subtitle>
+                            )}
+                        </section>
+                    )}
+
+                    {showReasonNotice && order.rejection_note && (
+                        <div className="notice receipt-page__notice" data-tone="danger" role="alert">
+                            <p className="notice__title">Alasan:</p>
+                            <p>{order.rejection_note}</p>
+                        </div>
+                    )}
+
                     <Card className="receipt" padding="none">
                         {/* ── Cafe identity ── */}
                         <div className="receipt__head">
@@ -100,7 +240,11 @@ export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProp
                             <Row label="No. Pesanan" value={order.order_code} />
                             <Row
                                 label="Waktu"
-                                value={`${formatDate(order.created_at)}, ${formatTime(order.created_at)}`}
+                                value={
+                                    order.created_at
+                                        ? `${formatDate(order.created_at)}, ${formatTime(order.created_at)}`
+                                        : '-'
+                                }
                             />
                             {order.customer_name && <Row label="Pelanggan" value={order.customer_name} />}
                             {order.table_number && <Row label="Meja" value={`Meja ${order.table_number}`} />}
@@ -191,16 +335,58 @@ export default function ReceiptShow({ order, cafe, receiptUrl }: ReceiptPageProp
                                 </Button>
                             </div>
                         )}
-
-                        <div className="receipt__foot">
-                            {cafe.receipt_footer && (
-                                <BodyText className="receipt__footer-text">{cafe.receipt_footer}</BodyText>
-                            )}
-                            <p className="receipt__code">
-                                {cafe.name || 'MinePOS'} · {order.order_code}
-                            </p>
-                        </div>
                     </Card>
+
+                    {isOwner && (
+                        <div className="receipt-page__actions">
+                            {isRejected ? (
+                                <Button
+                                    size="lg"
+                                    block
+                                    onClick={() =>
+                                        router.visit(route('customer.payment.qris', { order: order.public_id }))
+                                    }
+                                >
+                                    Upload Ulang Bukti
+                                </Button>
+                            ) : isAwaitingConfirmation ? (
+                                <>
+                                    <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
+                                        Oke
+                                    </Button>
+                                    {isQrisUnaccepted && !proofSubmitted && (
+                                        <Button
+                                            variant="secondary"
+                                            size="lg"
+                                            block
+                                            onClick={() =>
+                                                router.visit(route('customer.payment.qris', { order: order.public_id }))
+                                            }
+                                        >
+                                            Upload Bukti Pembayaran (opsional)
+                                        </Button>
+                                    )}
+                                    {proofSubmitted && (
+                                        <Subtitle as="p" className="receipt-page__proof-note" role="status">
+                                            Bukti pembayaran sudah dikirim. Menunggu verifikasi kasir.
+                                        </Subtitle>
+                                    )}
+                                </>
+                            ) : order.status === 'completed' ? (
+                                <Button size="lg" block onClick={() => router.visit(route('customer.menu'))}>
+                                    Pesan Lagi
+                                </Button>
+                            ) : order.status === 'cancelled' ? (
+                                <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
+                                    Kembali ke Riwayat
+                                </Button>
+                            ) : (
+                                <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
+                                    Lihat Riwayat
+                                </Button>
+                            )}
+                        </div>
+                    )}
 
                     <Subtitle className="receipt-page__note">
                         Struk digital ini dapat dibuka kapan saja melalui tautan yang sama.

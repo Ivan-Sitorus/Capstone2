@@ -35,11 +35,18 @@ describe('Pagination', () => {
 
         const nav = screen.getByRole('navigation', { name: 'Pagination' });
 
-        expect(within(nav).getByText('5')).toHaveAttribute('aria-current', 'page');
-        expect(within(nav).getByRole('link', { name: '1' })).toHaveAttribute(
-            'href',
-            '/kasir/order-history?search=budi',
-        );
+        expect(nav).toHaveClass('ds-pagination');
+        expect(nav).not.toHaveAttribute('style');
+
+        const current = within(nav).getByText('5');
+        expect(current).toHaveAttribute('aria-current', 'page');
+        expect(current).toHaveClass('ds-pagination__current');
+        expect(current).not.toHaveAttribute('style');
+
+        const first = within(nav).getByRole('link', { name: '1' });
+        expect(first).toHaveClass('ds-pagination__link');
+        expect(first).not.toHaveAttribute('style');
+        expect(first).toHaveAttribute('href', '/kasir/order-history?search=budi');
         expect(within(nav).getByRole('link', { name: '4' })).toHaveAttribute(
             'href',
             '/kasir/order-history?search=budi&page=4',
@@ -48,7 +55,18 @@ describe('Pagination', () => {
             'href',
             '/kasir/order-history?search=budi&page=6',
         );
-        expect(within(nav).getAllByText('…')).toHaveLength(2);
+        const ellipses = within(nav).getAllByText('…');
+        expect(ellipses).toHaveLength(2);
+        expect(ellipses[0]).toHaveClass('ds-pagination__ellipsis');
+    });
+
+    it('keeps a caller className alongside the DS pagination classes', () => {
+        page.url = '/kasir/piutang';
+
+        render(<Pagination paginator={{ current_page: 1, last_page: 2 }} className="cashier-pagination" />);
+
+        const nav = screen.getByRole('navigation', { name: 'Pagination' });
+        expect(nav).toHaveClass('ds-pagination', 'cashier-pagination');
     });
 
     it('clamps an out-of-range current page to the last page', () => {
@@ -84,12 +102,14 @@ describe('Pagination', () => {
         );
 
         const prev = screen.getByText('← Sebelumnya');
-        expect(prev).toHaveAttribute('aria-disabled', 'true');
+        expect(prev).toHaveClass('ds-pagination__label');
+        expect(prev.closest('.ds-pagination__disabled')).toHaveAttribute('aria-disabled', 'true');
+        expect(prev.closest('.ds-pagination__disabled')).not.toHaveAttribute('style');
 
-        expect(screen.getByRole('link', { name: 'Berikutnya →' })).toHaveAttribute(
-            'href',
-            '/kasir?cursor=next&search=target&method=cash',
-        );
+        const next = screen.getByRole('link', { name: 'Berikutnya →' });
+        expect(next).toHaveClass('ds-pagination__link');
+        expect(next).toHaveAttribute('href', '/kasir?cursor=next&search=target&method=cash');
+        expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveClass('ds-pagination');
     });
 
     it('renders nothing for cursor pagination without either link', () => {
@@ -113,10 +133,9 @@ describe('Pagination', () => {
             />,
         );
 
-        expect(screen.getByRole('link', { name: '← Sebelumnya' })).toHaveAttribute(
-            'href',
-            '/kasir?cursor=prev&search=budi',
-        );
+        const prev = screen.getByRole('link', { name: '← Sebelumnya' });
+        expect(prev).toHaveClass('ds-pagination__link');
+        expect(prev).toHaveAttribute('href', '/kasir?cursor=prev&search=budi');
         expect(screen.queryByText('2')).not.toBeInTheDocument();
     });
 });

@@ -161,7 +161,7 @@
 }
 
 .cart-item__name {
-    margin: 0 0 2px;
+    margin: 0 0 4px;
     overflow-wrap: anywhere;
 }
 
@@ -170,7 +170,7 @@
     min-width: 0;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px var(--space-2);
+    gap: 4px var(--space-2);
 }
 
 .cart-item__original {

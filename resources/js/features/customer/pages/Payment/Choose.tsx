@@ -2,7 +2,8 @@
  * Halaman pilih metode pembayaran pelanggan (tunai atau QRIS).
  *
  * Data: props Inertia (order) + cart store.
- * Side effects: POST pilihan pembayaran, Inertia navigation ke status pesanan.
+ * Side effects: POST pilihan pembayaran, Inertia navigation ke struk (tunai)
+ * atau halaman upload QRIS.
  */
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
@@ -11,16 +12,7 @@ import { ChevronLeft, Banknote, QrCode } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import { extractApiErrorMessage } from '@/features/customer/lib/validationErrors';
-import {
-    Button,
-    Card,
-    CardTitle,
-    IconButton,
-    MoneyText,
-    PageHeader,
-    SectionLabel,
-    Subtitle,
-} from '@/Components/ui/ds';
+import { Button, Card, CardTitle, IconButton, MoneyText, PageHeader, SectionLabel, Subtitle } from '@/Components/ui/ds';
 import type { CustomerPaymentChoosePageProps } from '@/types/pages';
 
 type PaymentChoice = 'cash' | 'qris';
@@ -59,10 +51,11 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
         try {
             if (selected === 'cash') {
                 await axios.post(route('customer.payment.cash', { order: order.public_id }));
+                router.visit(route('order.show', { order: order.public_id }));
             } else {
                 await axios.post(route('customer.payment.qris-init', { order: order.public_id }));
+                router.visit(route('customer.payment.qris', { order: order.public_id }));
             }
-            router.visit(route('customer.order.status', { order: order.public_id }));
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Terjadi kesalahan. Coba lagi.'));
             // Loading hanya di-reset saat gagal; selama navigasi Inertia

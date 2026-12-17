@@ -2,7 +2,7 @@
  * Halaman unggah bukti QRIS pelanggan.
  *
  * Data: props Inertia (order, qrisImage, qrisName, totalAmount).
- * Side effects: POST multipart bukti QRIS, Inertia navigation ke status pesanan.
+ * Side effects: POST multipart bukti QRIS, Inertia navigation ke struk pesanan.
  */
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
@@ -11,15 +11,7 @@ import axios from 'axios';
 import { ChevronLeft, Camera, Send } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import { extractApiErrorMessage } from '@/features/customer/lib/validationErrors';
-import {
-    Button,
-    Card,
-    CardTitle,
-    IconButton,
-    MoneyText,
-    PageHeader,
-    Subtitle,
-} from '@/Components/ui/ds';
+import { Button, Card, CardTitle, IconButton, MoneyText, PageHeader, Subtitle } from '@/Components/ui/ds';
 import type { QrisProofResponse } from '@/types/api';
 import type { CustomerQrisUploadPageProps } from '@/types/pages';
 
@@ -74,7 +66,7 @@ export default function QrisUpload({
                     headers: { 'Content-Type': 'multipart/form-data' },
                 },
             );
-            router.visit(route('customer.order.status', { order: order.public_id }));
+            router.visit(route('order.show', { order: order.public_id }));
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Upload gagal. Coba lagi.'));
             // Uploading hanya di-reset saat gagal; selama navigasi Inertia
@@ -189,7 +181,7 @@ export default function QrisUpload({
                     <Button
                         variant="secondary"
                         block
-                        onClick={() => router.visit(route('customer.order.status', { order: order.public_id }))}
+                        onClick={() => router.visit(route('order.show', { order: order.public_id }))}
                         disabled={uploading}
                     >
                         Lewati unggah bukti

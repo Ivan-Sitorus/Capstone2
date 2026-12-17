@@ -1,17 +1,72 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 
-vi.mock('@inertiajs/react', () => ({
-    Head: () => null,
+const PUBLIC_ID = '01JRECEIPTPUBLIC00000000';
+
+const inertia = vi.hoisted(() => ({
+    visit: vi.fn(),
 }));
 
+const poll = vi.hoisted(() => ({
+    start: vi.fn(),
+    stop: vi.fn(),
+}));
+
+const usePollMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@inertiajs/react', async () => {
+    const React = await import('react');
+
+    type LinkProps = {
+        href: string;
+        children?: ReactNode;
+        className?: string;
+        preserveScroll?: boolean;
+    };
+
+    return {
+        Head: () => null,
+        Link: ({ href, children, className, preserveScroll: _preserveScroll, ...rest }: LinkProps) =>
+            React.createElement('a', { href, className, ...rest }, children),
+        router: inertia,
+        usePoll: (...args: unknown[]) => {
+            usePollMock(...args);
+            return poll;
+        },
+    };
+});
+
+const routeMock = vi.hoisted(() =>
+    vi.fn((name: string, params?: Record<string, unknown>) =>
+        params?.order == null ? `/route/${name}` : `/route/${name}/${String(params.order)}`,
+    ),
+);
+
 import ReceiptShow from '@/features/receipt/pages/Show';
+import { rememberPendingOrder } from '@/features/customer/lib/pendingOrder';
+import useCartStore from '@/features/customer/store/cartStore';
 import type { ReceiptPageProps } from '@/types/pages';
+
+const STATUS_LABELS: Record<string, string> = {
+    submitted: 'Menunggu Kasir',
+    pending: 'Pending',
+    processing: 'Diproses',
+    completed: 'Selesai',
+    cancelled: 'Dibatalkan',
+    unpaid: 'Belum Bayar',
+};
 
 function receiptProps(
     status: ReceiptPageProps['order']['status'] = 'submitted',
-    overrides: { whatsappNumber?: string; receiptFooter?: string; orderCode?: string } = {},
+    overrides: Partial<ReceiptPageProps['order']> & {
+        whatsappNumber?: string;
+        isOwner?: boolean;
+        orderCode?: string;
+    } = {},
 ): ReceiptPageProps {
+    const { whatsappNumber, isOwner, orderCode, ...orderOverrides } = overrides;
+
     const cafe = {
         name: 'MinePOS',
         logo_path: null,
@@ -22,11 +77,10 @@ function receiptProps(
         phone: '081200000000',
         instagram: '',
         whatsapp: '',
-        whatsapp_number: overrides.whatsappNumber ?? '',
+        whatsapp_number: whatsappNumber ?? '',
         email: '',
         receipt_title: 'Struk MinePOS',
         receipt_header: '',
-        receipt_footer: overrides.receiptFooter ?? '',
     };
 
     return {
@@ -42,14 +96,14 @@ function receiptProps(
         },
         limits: { customer_max_item_quantity: 10 },
         pendingOrderCount: 0,
-        receiptUrl: 'https://example.test/struk/token',
+        receiptUrl: `https://example.test/pesanan/${PUBLIC_ID}`,
+        isOwner: isOwner ?? false,
         order: {
             id: 42,
-            public_id: '01JRECEIPTPUBLIC00000000',
-            receipt_token: 'token',
-            order_code: overrides.orderCode ?? 'ORD-42',
+            public_id: PUBLIC_ID,
+            order_code: orderCode ?? 'ORD-42',
             status,
-            status_label: status === 'submitted' ? 'Menunggu Kasir' : 'Selesai',
+            status_label: status ? (STATUS_LABELS[status] ?? status) : null,
             payment_method: 'cash',
             payment_label: 'Tunai',
             total_amount: 18000,
@@ -62,13 +116,31 @@ function receiptProps(
             created_at: '2026-12-07T10:30:00+07:00',
             cashier_name: null,
             table_number: '5',
+            qris_status: null,
+            rejection_note: null,
             items: [{ name: 'Kopi Susu', unit_price: 18000, quantity: 1, subtotal: 18000 }],
             payments: [],
+            ...orderOverrides,
         },
     };
 }
 
-describe('ReceiptShow', () => {
+beforeEach(() => {
+    window.sessionStorage.clear();
+    useCartStore.setState({ items: [], tableCode: null, hydrated: false });
+    inertia.visit.mockClear();
+    poll.start.mockClear();
+    poll.stop.mockClear();
+    usePollMock.mockClear();
+    routeMock.mockClear();
+    vi.stubGlobal('route', routeMock);
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+describe('ReceiptShow unified receipt page', () => {
     it('renders a submitted order status with the warning tone', () => {
         render(<ReceiptShow {...receiptProps('submitted')} />);
 
@@ -87,8 +159,11 @@ describe('ReceiptShow', () => {
         expect(screen.queryByText(/Nomor WhatsApp cafe belum diatur/)).not.toBeInTheDocument();
         expect(screen.queryByRole('link', { name: /Bagikan Struk via WhatsApp/ })).not.toBeInTheDocument();
         expect(container.querySelectorAll('.receipt__section')).toHaveLength(4);
-        expect(screen.getByText('Struk digital ini dapat dibuka kapan saja melalui tautan yang sama.')).toBeInTheDocument();
-        expect(screen.getByText(/MinePOS · ORD-42/)).toBeInTheDocument();
+        expect(
+            screen.getByText('Struk digital ini dapat dibuka kapan saja melalui tautan yang sama.'),
+        ).toBeInTheDocument();
+        expect(container.querySelector('.receipt')?.lastElementChild).toHaveClass('receipt__section');
+        expect(screen.queryByText(/MinePOS · ORD-42/)).not.toBeInTheDocument();
     });
 
     it('renders the WhatsApp button section when a number is configured', () => {
@@ -97,7 +172,6 @@ describe('ReceiptShow', () => {
                 {...receiptProps('completed', {
                     whatsappNumber: '628123456789',
                     orderCode: 'ORD-99',
-                    receiptFooter: 'Terima kasih sudah berkunjung',
                 })}
             />,
         );
@@ -108,7 +182,6 @@ describe('ReceiptShow', () => {
         expect(link).toHaveAttribute('target', '_blank');
         expect(link.getAttribute('href')).toContain(encodeURIComponent('ORD-99'));
         expect(container.querySelectorAll('.receipt__section')).toHaveLength(5);
-        expect(screen.getByText('Terima kasih sudah berkunjung')).toBeInTheDocument();
     });
 
     it('renders No. Pesanan like a regular row while keeping the Total row strong', () => {
@@ -121,5 +194,339 @@ describe('ReceiptShow', () => {
         const totalRow = screen.getByText('Total').closest('.receipt-row');
         expect(totalRow).not.toBeNull();
         expect(totalRow).toHaveAttribute('data-strong', 'true');
+    });
+
+    it('renders public active status read-only without back, buttons, hint, or polling', () => {
+        render(<ReceiptShow {...receiptProps('submitted')} />);
+
+        expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
+        expect(screen.getByText(/Silakan tunjukkan pesanan ini ke kasir/)).toBeInTheDocument();
+
+        expect(screen.queryByRole('link', { name: 'Kembali' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
+        expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+    });
+
+    it('renders owner back link and submitted cash state with Oke CTA and 15s polling', () => {
+        render(<ReceiptShow {...receiptProps('submitted', { isOwner: true, table_number: '7' })} />);
+
+        const back = screen.getByRole('link', { name: 'Kembali' });
+        expect(back).toHaveAttribute('href', '/route/customer.history');
+        expect(routeMock).toHaveBeenCalledWith('customer.history');
+
+        expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
+        expect(screen.getByText(/Silakan tunjukkan pesanan ini ke kasir/)).toBeInTheDocument();
+        expect(screen.getByText('Meja 7')).toBeInTheDocument();
+        expect(screen.getByText('Tunai')).toBeInTheDocument();
+        expect(screen.getByText('Halaman ini otomatis update setiap 15 detik')).toBeInTheDocument();
+
+        expect(usePollMock).toHaveBeenCalledWith(15_000, { only: ['order'] }, { autoStart: false, keepAlive: false });
+        expect(poll.start).toHaveBeenCalledTimes(1);
+        expect(poll.stop).not.toHaveBeenCalled();
+
+        expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Oke' }));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.history');
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
+    });
+
+    it('renders accepted pending QRIS orders as Menunggu Diproses with Lihat Riwayat', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('pending', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: 'accepted',
+                })}
+            />,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Menunggu Diproses' })).toBeInTheDocument();
+        expect(screen.getByText(/telah diterima kasir/)).toBeInTheDocument();
+        expect(screen.getByText('QRIS')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
+        expect(poll.start).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Lihat Riwayat' }));
+
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
+    });
+
+    it('renders processing with Bayar Nanti method label and Lihat Riwayat CTA', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('processing', {
+                    isOwner: true,
+                    payment_method: 'pay_later',
+                    payment_label: 'Bayar Nanti',
+                    table_number: null,
+                })}
+            />,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Pembayaran Dikonfirmasi!' })).toBeInTheDocument();
+        expect(screen.getByText('Bayar Nanti')).toBeInTheDocument();
+        expect(screen.getByText('Halaman ini otomatis update setiap 15 detik')).toBeInTheDocument();
+        expect(poll.start).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Lihat Riwayat' }));
+
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
+    });
+
+    it('renders completed without a waiting banner and with Pesan Lagi, stopping polling', () => {
+        render(<ReceiptShow {...receiptProps('completed', { isOwner: true })} />);
+
+        expect(screen.queryByRole('heading', { name: 'Pesanan Selesai!' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Silakan ambil pesanan Anda di kasir.')).not.toBeInTheDocument();
+        expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+        expect(screen.getByText('Selesai')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Pesan Lagi' }));
+
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.menu');
+    });
+
+    it('renders completed public receipt read-only without banner, polling, or actions', () => {
+        render(<ReceiptShow {...receiptProps('completed')} />);
+
+        expect(screen.queryByRole('heading', { name: 'Pesanan Selesai!' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Kembali' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Pesan Lagi' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+    });
+
+    it('renders cancelled with its rejection/expiry note and Kembali ke Riwayat without polling', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('cancelled', {
+                    isOwner: true,
+                    rejection_note: 'Tidak diterima kasir (kedaluwarsa)',
+                })}
+            />,
+        );
+
+        expect(screen.queryByRole('heading', { name: 'Pesanan Dibatalkan' })).not.toBeInTheDocument();
+        expect(screen.getByText('Alasan:')).toBeInTheDocument();
+        expect(screen.getByText('Tidak diterima kasir (kedaluwarsa)')).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Riwayat' }));
+
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
+    });
+
+    it('renders cancelled without a note and still stops polling', () => {
+        render(<ReceiptShow {...receiptProps('cancelled', { isOwner: true, rejection_note: null })} />);
+
+        expect(screen.queryByRole('heading', { name: 'Pesanan Dibatalkan' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Alasan:')).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+    });
+
+    it('keeps cancelled public notice visible without buttons or polling', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('cancelled', {
+                    rejection_note: 'Pesanan dibatalkan otomatis',
+                })}
+            />,
+        );
+
+        expect(screen.getByText('Alasan:')).toBeInTheDocument();
+        expect(screen.getByText('Pesanan dibatalkan otomatis')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+    });
+
+    it('renders rejected QRIS proof with reason and owner-only Upload Ulang Bukti', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: 'rejected',
+                    rejection_note: 'Bukti buram.',
+                })}
+            />,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
+        expect(screen.getByText('Alasan:')).toBeInTheDocument();
+        expect(screen.getByText('Bukti buram.')).toBeInTheDocument();
+        expect(screen.getByText(/Silakan upload ulang bukti pembayaran yang valid/)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Upload Ulang Bukti' }));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
+        expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
+    });
+
+    it('shows the rejection notice to public viewers but hides the upload action', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: 'rejected',
+                    rejection_note: 'Bukti buram.',
+                })}
+            />,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
+        expect(screen.getByText('Alasan:')).toBeInTheDocument();
+        expect(screen.getByText('Bukti buram.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Kembali' })).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+    });
+
+    it('offers optional proof upload for unaccepted QRIS and shows a waiting note after proof submission', () => {
+        const { rerender } = render(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: null,
+                })}
+            />,
+        );
+
+        expect(screen.getByText('QRIS')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+        const upload = screen.getByRole('button', { name: 'Upload Bukti Pembayaran (opsional)' });
+        expect(screen.queryByText(/Bukti pembayaran sudah dikirim/)).not.toBeInTheDocument();
+
+        fireEvent.click(upload);
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
+        expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
+
+        rerender(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: 'proof_submitted',
+                })}
+            />,
+        );
+
+        expect(screen.getByText('Bukti pembayaran sudah dikirim. Menunggu verifikasi kasir.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Upload Bukti Pembayaran (opsional)' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+
+        rerender(
+            <ReceiptShow
+                {...receiptProps('pending', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: null,
+                })}
+            />,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Upload Bukti Pembayaran (opsional)' })).toBeInTheDocument();
+    });
+
+    it('stops polling when the order transitions to completed or rejected', () => {
+        const { rerender } = render(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    qris_status: null,
+                })}
+            />,
+        );
+        expect(poll.start).toHaveBeenCalledTimes(1);
+
+        poll.start.mockClear();
+        poll.stop.mockClear();
+
+        rerender(<ReceiptShow {...receiptProps('completed', { isOwner: true })} />);
+        expect(screen.getByRole('button', { name: 'Pesan Lagi' })).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+
+        poll.start.mockClear();
+        poll.stop.mockClear();
+
+        rerender(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    qris_status: 'proof_submitted',
+                })}
+            />,
+        );
+        expect(poll.start).toHaveBeenCalledTimes(1);
+
+        poll.start.mockClear();
+        poll.stop.mockClear();
+
+        rerender(
+            <ReceiptShow
+                {...receiptProps('pending', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    qris_status: 'rejected',
+                    rejection_note: 'Bukti tidak jelas',
+                })}
+            />,
+        );
+        expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+        expect(poll.stop).toHaveBeenCalled();
+    });
+
+    it('reconciles a settled pending order by clearing the cart for the owner only', () => {
+        rememberPendingOrder({ public_id: PUBLIC_ID, order_code: 'ORD-42' });
+        useCartStore.setState({
+            items: [
+                {
+                    menuId: 1,
+                    name: 'Kopi Susu',
+                    price: 18000,
+                    discountedPrice: null,
+                    quantity: 2,
+                    image: null,
+                    availableServings: 5,
+                    isAvailable: true,
+                },
+            ],
+            tableCode: 'T01',
+            hydrated: true,
+        });
+
+        const { rerender } = render(<ReceiptShow {...receiptProps('processing')} />);
+        expect(useCartStore.getState().items).toHaveLength(1);
+
+        rerender(<ReceiptShow {...receiptProps('processing', { isOwner: true })} />);
+
+        expect(useCartStore.getState().items).toEqual([]);
     });
 });

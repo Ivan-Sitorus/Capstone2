@@ -219,6 +219,9 @@ export interface CustomerHistoryItem {
     subtotal: number;
 }
 
+/** Filter status riwayat pelanggan yang dinormalisasi server. */
+export type CustomerHistoryStatusFilter = 'all' | 'pending' | 'processing' | 'completed';
+
 /** Satu baris `CustomerOrderController::history()`. */
 export interface CustomerHistoryRow {
     /** Primary key internal untuk key daftar; bukan route param. */
@@ -237,27 +240,9 @@ export interface CustomerHistoryRow {
 
 export interface CustomerHistoryPageProps extends SharedProps {
     orders: PaginatedResponse<CustomerHistoryRow>;
-}
-
-/** `CustomerOrderController::showStatus()` — status pesanan kanonik. */
-export interface CustomerOrderStatusOrder {
-    /** Primary key internal; bukan route param. */
-    id: number;
-    /** Route key publik (`ULID`) untuk navigasi pembayaran ulang. */
-    public_id: string;
-    order_code: string;
-    status: OrderStatus;
-    total_amount: number;
-    payment_method: PaymentMethod | null;
-    created_at: ISODateString;
-    qris_status: QrisStatus | null;
-    rejection_note: string | null;
-    table_number: string | null;
-    items: CustomerHistoryItem[];
-}
-
-export interface CustomerOrderStatusPageProps extends SharedProps {
-    order: CustomerOrderStatusOrder;
+    filters: {
+        status: CustomerHistoryStatusFilter;
+    };
 }
 
 export interface PaymentChooseOrder {
@@ -322,13 +307,12 @@ export interface ReceiptOrderItem {
     subtotal: number;
 }
 
-/** `ReceiptController::showByReceiptToken()`. */
+/** `ReceiptController::show()` — payload struk/status pesanan terpadu. */
 export interface ReceiptOrder {
-    /** Primary key internal; bukan route param (URL struk memakai token). */
+    /** Primary key internal; bukan route param (URL memakai `public_id`). */
     id: number;
-    /** Route key publik (`ULID`) yang disertakan payload struk. */
+    /** Route key publik (`ULID`) untuk URL `/pesanan/{order}`. */
     public_id: string;
-    receipt_token: string;
     order_code: string;
     status: OrderStatus | null;
     status_label: string | null;
@@ -344,6 +328,8 @@ export interface ReceiptOrder {
     created_at: ISODateString | null;
     cashier_name: string | null;
     table_number: string | null;
+    qris_status: QrisStatus | null;
+    rejection_note: string | null;
     items: ReceiptOrderItem[];
     payments: ReceiptPayment[];
 }
@@ -352,4 +338,5 @@ export interface ReceiptPageProps extends SharedProps {
     order: ReceiptOrder;
     cafe: ReceiptCafeProfile;
     receiptUrl: string;
+    isOwner: boolean;
 }

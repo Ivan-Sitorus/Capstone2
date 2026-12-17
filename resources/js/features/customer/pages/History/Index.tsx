@@ -1,10 +1,11 @@
 /**
- * Riwayat pesanan pelanggan dengan polling status.
+ * Riwayat pesanan pelanggan dengan filter status server dan polling.
  *
- * Data: props Inertia + poll 30 detik + sessionStorage.
+ * Data: props Inertia (orders, filters) + poll 30 detik + sessionStorage.
+ * Side effects: Inertia GET filter status (server-side), Inertia polling.
  */
-import { useState, useEffect, useMemo } from 'react';
-import { Head, usePoll } from '@inertiajs/react';
+import { useEffect, useMemo } from 'react';
+import { Head, router, usePoll } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
@@ -24,8 +25,9 @@ const STATUS_FILTERS: readonly FilterChipItem[] = [
     { key: 'completed', label: 'Selesai' },
 ];
 
-type CustomerHistoryProps = Omit<CustomerHistoryPageProps, 'orders'> & {
+type CustomerHistoryProps = Omit<CustomerHistoryPageProps, 'orders' | 'filters'> & {
     orders?: PaginatedResponse<CustomerHistoryRow> | null;
+    filters?: CustomerHistoryPageProps['filters'];
 };
 
 function groupByDate(
@@ -56,11 +58,11 @@ function groupByDate(
     return groups;
 }
 
-export default function CustomerRiwayat({ orders: paginator = null }: CustomerHistoryProps) {
+export default function CustomerRiwayat({ orders: paginator = null, filters }: CustomerHistoryProps) {
     const paginatorData = paginator?.data;
     const orders = useMemo(() => paginatorData ?? [], [paginatorData]);
     const totalOrders = paginator?.total ?? 0;
-    const [activeTab, setActiveTab] = useState('all');
+    const activeFilter = filters?.status ?? 'all';
     const { clearCart } = useCart();
 
     useEffect(() => {
@@ -75,17 +77,15 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
         else stop();
     }, [shouldPoll, start, stop]);
 
-    // Filter status bersifat page-local: hanya menyaring baris pada halaman
-    // paginator saat ini. `Total Pesanan` dan pagination tetap global.
-    const filteredOrders = orders.filter((order) => {
-        if (activeTab === 'all') return true;
-        // Tab Pending mencakup pesanan yang belum diterima kasir (submitted)
-        // maupun yang sudah diterima dan menunggu diproses (pending).
-        if (activeTab === 'pending') return order.status === 'submitted' || order.status === 'pending';
-        return order.status === activeTab;
-    });
+    function handleFilterChange(key: string): void {
+        router.get(
+            route('customer.history'),
+            { status: key === 'all' ? undefined : key },
+            { preserveState: true, preserveScroll: true, replace: true, only: ['orders', 'filters'] },
+        );
+    }
 
-    const grouped = groupByDate(filteredOrders, formatDate);
+    const grouped = groupByDate(orders, formatDate);
 
     return (
         <CustomerLayout activeTab="riwayat">
@@ -104,14 +104,14 @@ export default function CustomerRiwayat({ orders: paginator = null }: CustomerHi
 
                 <FilterChips
                     items={STATUS_FILTERS}
-                    value={activeTab}
-                    onChange={setActiveTab}
+                    value={activeFilter}
+                    onChange={handleFilterChange}
                     layout="equal"
                     className="history-tabs"
                     label="Filter status pesanan"
                 />
 
-                {filteredOrders.length === 0 ? (
+                {orders.length === 0 ? (
                     <EmptyState
                         icon={<ClipboardList size={30} strokeWidth={1.5} />}
                         title="Belum ada pesanan"

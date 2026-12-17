@@ -57,7 +57,6 @@ export interface CafeProfile {
 export interface ReceiptCafeProfile extends CafeProfile {
     receipt_title: string;
     receipt_header: string;
-    receipt_footer: string;
 }
 
 /** Satu baris kontak pada halaman Tentang. */
