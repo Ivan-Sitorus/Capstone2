@@ -71,7 +71,18 @@ Pengecualian yang masih ada:
 
 Refactor A2 yang sudah mendarat:
 
-- Public ID dipakai konsisten pada route dan tautan backend/frontend.
+- Public ID memakai satu kontrak UUID v4 36 karakter (`App\Support\PublicId`,
+  `generate()` = `Str::uuid()`, `isValid()` = `Str::isUuid()`) untuk 14 tabel
+  bisnis, menggantikan ULID. `HasPublicId` mengisi `public_id` saat `creating`
+  dan memakainya sebagai route key. `receipt_token` sudah dihapus dari schema,
+  model/fillable/retry, route, seed, factory, test, offline, dan operasi;
+  `Order::receipt_url` = `/pesanan/{public_id}`. Seeder demo memakai UUID v4
+  deterministik lewat `Str::createUuidsUsing(fn () => $this->nextUuid())`;
+  `public_ids:backfill`/`public_ids:verify` serta Manifest/offline export/import
+  memakai UUID. Create-only `create_orders_table` tidak lagi membuat
+  `receipt_token` dan additive `2026_12_07_000002` memakai `public_id` length
+  36; database existing perlu reset penuh `migrate:fresh --seed` (tanpa data
+  migration/legacy).
 - `OrderStateMachine` menjadi pemilik transisi status order; controller tidak
   lagi menduplikasi peta transisi.
 - Use case order request-free diekstrak ke `app/Services/Orders`:
@@ -151,7 +162,7 @@ Alur order pelanggan, draft, dan submitted:
   menetapkan kode order unik.
 - Penerimaan kasir: `acceptSubmitted` memindahkan `submitted → pending` hanya
   untuk tunai (QRIS ditolak); endpoint terima QRIS (`POST
-  /kasir/pesanan/{order}/qris/accept`) memanggil `OrderStateMachine::acceptQris`
+  /kasir/pesanan/{order}/qris/terima`) memanggil `OrderStateMachine::acceptQris`
   dan memindahkan `submitted`/`pending` → `pending` dengan
   `qris_status = accepted`. `startProcessing` memindahkan `pending → processing`
   dan untuk QRIS mensyaratkan `qris_status = accepted`.
@@ -172,19 +183,48 @@ Alur order pelanggan, draft, dan submitted:
   (`OrderStateMachine`). Draft tidak terlihat di riwayat pelanggan, daftar
   kasir/aktif, dashboard, export, resource Filament, maupun piutang.
 
-Status pesanan pelanggan kanonik (`65c21680`):
+Halaman pesanan/struk terpadu, riwayat, dan route Indonesia (`4f782c77`,
+`07b120c3`):
 
-- `CustomerOrderController::showStatus(Order $order)` merender
-  `Customer/Order/Status` untuk tunai maupun QRIS dan mengirim payload order
-  dengan `items`, `table_number`, `qris_status`, dan `rejection_note`; draft
-  diarahkan ke halaman pilih pembayaran. Method lama `status(string $code)`
-  sudah dihapus.
-- `CustomerOrderController::history()` mengirim `receipt_url` dari accessor
-  `Order::receipt_url`; tautan Detail di riwayat membuka struk publik.
-- `CustomerPaymentController::showQrisUpload()` hanya merender form unggah untuk
-  `submitted`/`pending` yang belum diterima atau `rejected`; `pending` accepted
-  dan status `processing`/`completed`/`cancelled` dialihkan ke
-  `customer.order.status` (`orderData()` dihapus).
+- `GET /pesanan/{order}` (`order.show`, middleware `profile.capability:receipt`)
+  memanggil `ReceiptController::show(Order $order)` dan merender Inertia
+  `Receipt/Show` untuk publik maupun pemilik. Payload: `order` (field struk/
+  status termasuk `qris_status`, `rejection_note`, `items`, `payments`; tanpa
+  `receipt_token`), `cafe` (`receipt_title`, `receipt_header`; tanpa
+  `receipt_footer`), `receiptUrl` (`/pesanan/{public_id}`), dan `isOwner` dari
+  `CustomerSession::owns($order)`. Draft pemilik diarahkan ke
+  `customer.payment.choose`; publik mendapat 404. Tampilan publik read-only;
+  aksi/polling hanya untuk pemilik di frontend.
+- Route lama `/struk-pesanan/{order:receipt_token}` (`receipt.show-by-token`),
+  `/pelanggan/pesanan/{order}/status` (`customer.order.status`),
+  `CustomerOrderController::showStatus()`, dan `Customer/Order/Status` sudah
+  dihapus tanpa alias. `ReceiptSettingsPage`, `SettingSeeder`,
+  `RebrandPersistedData`, dan partial Blade tidak lagi memuat `receipt_footer`.
+- `CustomerOrderController::history()` memvalidasi `status`
+  (`all|pending|processing|completed`; default `all`), selalu mengecualikan
+  draft, memetakan `pending` ke `submitted` + `pending`, memfilter
+  `processing`/`completed`, memakai `paginate()` 10 baris/halaman
+  (`limits.customer_history_per_page`) dengan `withQueryString()`, dan
+  mengirim props `orders` + `filters.status`. Total/pagination mengikuti hasil
+  filter. Setiap baris membawa `receipt_url` dari `Order::receipt_url`
+  (`/pesanan/{public_id}`).
+- `CustomerPaymentController::showChoose()` melayani draft/submitted/pending
+  dan mengalihkan status terminal ke `order.show`.
+  `showQrisUpload()` merender `QrisUpload` hanya untuk `submitted`/`pending`
+  belum diterima atau `rejected`; draft diarahkan ke
+  `customer.payment.choose`, sedangkan `pending` accepted/`processing`/
+  `completed`/`cancelled` diarahkan ke `order.show`.
+- Path Indonesia tanpa alias: `GET /pelanggan/pesanan/{order}/pembayaran`,
+  `GET /pelanggan/pesanan/{order}/pembayaran/qris`,
+  `POST /api/pesanan/{order}/bayar/tunai`, `POST /api/pesanan/{order}/bayar/qris`,
+  `POST /api/pesanan/{order}/bukti-qris`, `GET /kasir/dasbor`,
+  `GET /kasir/pesanan/{order}/qris/bukti`,
+  `POST /kasir/pesanan/{order}/qris/terima`,
+  `POST /kasir/pesanan/{order}/qris/tolak`,
+  `PATCH /kasir/pesanan/{order}/batal`, dan
+  `GET /kasir/autentikasi-tidak-tersedia`. Nama route internal sebagian besar
+  dipertahankan (`customer.payment.*`, `customer.order.store`, `kasir.*`);
+  `order.show` baru menggantikan `receipt.show-by-token`.
 
 `RecordReceivablePaymentAction`:
 

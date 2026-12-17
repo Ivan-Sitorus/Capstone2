@@ -72,8 +72,15 @@ dengan exception; format nama bulan di PHP.
   squash.
 - Tiga data migration lama diarsipkan di `database/migrations-archive/` dan
   diganti command idempoten.
-- Saat ini ada 6 migrasi additive setelah baseline; total 29 file.
-- Tidak ada data-writing migration di `database/migrations/`.
+- Saat ini ada 6 migrasi additive setelah baseline; total 29 file (23 + 6),
+  `check-migrations` exit 0, 0 data-writing, 0 legacy names.
+- `create_orders_table` di baseline tidak lagi membuat kolom `receipt_token`;
+  additive `2026_12_07_000002` memakai `public_id` `string(36)` nullable (UUID
+  v4) untuk 14 tabel bisnis. Tidak ada data-writing migration di
+  `database/migrations/`.
+- Database existing yang dibuat sebelum batch single-UUID (masih memiliki
+  `receipt_token` dan/atau `public_id` ULID) tidak memiliki jalur migrasi data
+  atau legacy; reset penuh dengan `migrate:fresh --seed` diperlukan.
 - Future schema migration harus additive/non-destruktif. Destructive change
   memerlukan gate dan rollback plan terpisah.
 - `migrate:fresh --seed` hanya local/testing/demo. Produksi memakai
@@ -90,9 +97,9 @@ Detail ada di [ADR-0003](../adr/0003-b-clean-23-create-only.md) dan
 - Backup terenkripsi disimpan terpisah dari host.
 - Retensi: 7 harian + 4 mingguan + 12 bulanan; uji restore wajib.
 - Turso memakai mekanisme backup platform; belum diverifikasi live.
-- Android memakai backup app storage; jalur upgrade tablet→VPS direncanakan
-  lewat command `offline:export`/`offline:import`, tetapi command tersebut
-  belum ada di repo dan UI-nya dipotong.
+- Android memakai backup app storage; jalur upgrade tablet→VPS memakai command
+  `offline:export`/`offline:import` (tersedia di repo; Manifest/JSONL
+  memvalidasi `public_id` UUID) dan UI-nya dipotong.
 
 Detail ada di [`docs/backup-restore.md`](../backup-restore.md) dan
 [ADR-0012](../adr/0012-retention.md).
@@ -145,16 +152,26 @@ atau `submitted`; kolom status yang sudah ada menerima nilai baru.
   `stock:release-expired-reservations`.
 - **Draft tidak pernah terlihat.** Draft dikecualikan dari riwayat pelanggan,
   daftar/query kasir dan aktif, dashboard, widget, laporan export (Penjualan
-  dan Pendapatan & Laba), resource Filament, dan daftar piutang. Halaman status
-  draft diarahkan kembali ke halaman pilih pembayaran. Submitted tampil di
-  riwayat pelanggan dan daftar aktif/hitungan pending kasir, tetapi belum
-  dihitung sebagai pendapatan dashboard dan dikecualikan dari export
-  Penjualan/Pendapatan & Laba sampai diterima kasir.
-- **Halaman status pelanggan kanonik.** Tunai dan QRIS memakai satu route
-  `/pelanggan/pesanan/{order}/status` (`CustomerOrderController::showStatus`)
-  dengan payload `items`, `table_number`, `qris_status`, dan `rejection_note`;
-  tidak ada perubahan skema atau migrasi untuk batch UI ini. Riwayat membawa
-  `receipt_url` dari accessor `Order::receipt_url` untuk struk publik.
+  dan Pendapatan & Laba), resource Filament, dan daftar piutang. Form unggah
+  QRIS dan halaman pesanan untuk draft mengarahkan pemilik ke halaman pilih
+  pembayaran; publik yang membuka `/pesanan/{order}` untuk draft mendapat 404.
+  Submitted tampil di riwayat pelanggan dan daftar aktif/hitungan pending
+  kasir, tetapi belum dihitung sebagai pendapatan dashboard dan dikecualikan
+  dari export Penjualan/Pendapatan & Laba sampai diterima kasir.
+- **Halaman pesanan/struk terpadu dan riwayat.** Tunai dan QRIS memakai satu
+  route publik `/pesanan/{order}` (`order.show`, `ReceiptController::show`,
+  `Receipt/Show`) yang di-resolve dari `public_id` UUID v4 36 karakter;
+  halaman status lama `/pelanggan/pesanan/{order}/status` dan `QrisStatus`
+  sudah dihapus. Payload memuat data struk/status termasuk `qris_status` dan
+  `rejection_note`, `receiptUrl`, dan `isOwner`; `receipt_token` dan
+  `receipt_footer` sudah dihapus dari skema/kontrak. Riwayat memakai filter
+  status server-side (`all|pending|processing|completed`; `pending` =
+  `submitted` + `pending`; draft dikecualikan; 10 baris/halaman; query string
+  dipertahankan) dan membawa `receipt_url` dari accessor `Order::receipt_url`
+  (`/pesanan/{public_id}`). Tidak ada perubahan skema atau migrasi untuk batch
+  UI/filter ini; perubahan skema berasal dari penghapusan `receipt_token` dan
+  panjang `public_id` UUID 36 di migrasi create-only/additive yang sudah ada,
+  sehingga database existing perlu reset penuh.
 - **Reaping.** `DraftOrderReaper` menghapus draft yang usianya melewati TTL
   reservasi + 5 menit dan lebih dulu melepas reservasi aktifnya. Kedua reaper
   berjalan oportunistik dari pembuatan order dan pembacaan ketersediaan menu;

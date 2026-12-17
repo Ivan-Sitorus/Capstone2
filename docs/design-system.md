@@ -113,6 +113,18 @@ Lokasi: `resources/js/Components/ui/ds/`. Semua diekspor dari `index.ts`.
 | `QuantityStepper` | `size`: sm, md · `min`, `max` | `role="group"`, label per tombol |
 | `FilterChips` | `layout`: equal, scroll · `disabled` | `role="group"` + `aria-pressed`; panah kiri/kanan/Home/End memindahkan seleksi dan fokus; menggantikan `Tabs` (`equal` untuk Riwayat, `scroll` untuk kategori Menu); item nonaktif `--surface-glass` + `--shadow-sm`, aktif `--action-primary-bg` |
 
+Pagination bersama (`resources/js/Components/Common/Pagination.tsx`) memakai
+kelas DS `.ds-pagination`, `.ds-pagination__link`, `.ds-pagination__current`,
+`.ds-pagination__disabled`, `.ds-pagination__ellipsis`, dan
+`.ds-pagination__label` di `primitives.css`. Gaya hanya memakai token netral
+(`--surface-raised`, `--border-subtle`, `--text-secondary`, active
+`--action-primary-bg`/`--action-primary-fg`), target 36px (44px pada
+`pointer: coarse`), tanpa inline style atau impor tema biru/`BLUE`; mendukung
+mode offset dan cursor, `aria-current="page"`, `aria-disabled`, serta link
+yang mempertahankan query string. Halaman kasir memakai komponen yang sama
+dengan `className="cashier-pagination"` sehingga gaya netral DS tetap
+terkomposisi di samping wrapper kasir.
+
 `PasswordField` (`resources/js/Components/Shared/PasswordField.tsx`, bukan
 primitive `ds`) memakai `.password-field`, `.password-field__input`, dan
 `.password-field__toggle`. Input dipertahankan sebagai satu elemen saat toggle
@@ -156,10 +168,13 @@ Shell: `.app-shell` → `.app-shell__backdrop` → `.app-shell__inner` → `.app
 `menu-page`, `chips-wrap`/`ds-filter-chips__item`, `menu-grid`/`menu-card`, `cart-bar`, `cart-aside`,
 `cart-page`/`cart-item`/`summary`, `history-page`/`history-card`, `identity-page`/
 `identity-hero`/`identity-card`, `about-page`, `payment-page`/`method`,
-`qris-page`/`qris-card`, `receipt-page`/`receipt`, `order-status`.
+`qris-page`/`qris-card`, `receipt-page`/`receipt`, `receipt-page__top`/
+`receipt-page__back`, `receipt-status`, `receipt-page__actions`/
+`receipt-page__notice`/`receipt-page__proof-note`/`receipt-page__note`.
 
-Status pembayaran pelanggan (tunai maupun QRIS) memakai satu halaman
-`order-status`; kelas halaman status QRIS terpisah sudah dihapus.
+Halaman pesanan/struk terpadu (tunai maupun QRIS, publik maupun pemilik)
+memakai `receipt-page`/`receipt` di `/pesanan/{order}`. Kelas `order-status*`
+dan kelas halaman `QrisStatus` terpisah sudah dihapus.
 
 ### Perilaku pelanggan terkini
 
@@ -167,7 +182,9 @@ Status pembayaran pelanggan (tunai maupun QRIS) memakai satu halaman
   hierarki harga yang sama: harga efektif bold di kiri lebih dulu, meta
   `unit × N` setelahnya hanya bila qty > 1, lalu harga asli dicoret di kanan
   paling akhir bila ada diskon. Qty 1 menampilkan harga final sekali (tanpa
-  duplikat `× 1`); menu non-diskon qty 1 juga tampil sekali.
+  duplikat `× 1`); menu non-diskon qty 1 juga tampil sekali. Jarak nama→harga
+  memakai margin `.cart-item__name` 4px dan row-gap `.cart-item__pricing` 4px
+  (berlaku di halaman keranjang maupun aside desktop).
 - Di `<480px`, `.cart-item` menjadi kartu ringkas satu baris:
   `grid-template-columns: 42px minmax(0, 1fr) auto`, padding 12px, gap 8px/10px,
   thumbnail 42px, dan stepper dengan tombol 36px di kolom 3 lewat
@@ -188,10 +205,23 @@ Status pembayaran pelanggan (tunai maupun QRIS) memakai satu halaman
   `--space-5` (20px) dan gutter About pada ≥768px disamakan dengan History lewat
   `--shell-gutter-lg` di `responsive.css` (dipindah dari `identity.css` di
   `0afef8de` dengan computed layout sama).
-- Struk publik: `.receipt-row`/`.receipt-payment` memakai padding 5px, nilai
-  `No. Pesanan` sama besar dengan nilai metadata lain, dan bagian WhatsApp hanya
-  dirender bila `cafe.whatsapp_number` diatur. Tautan Detail di Riwayat membuka
-  struk publik di tab yang sama (tanpa modal).
+- Halaman pesanan/struk terpadu `/pesanan/{order}`: tampilan publik read-only
+  tanpa tautan kembali, aksi, polling, atau navigasi pelanggan; pemilik memakai
+  `.receipt-page__top`/`.receipt-page__back` (**Kembali** ke Riwayat), banner
+  `.receipt-status` dan aksi `.receipt-page__actions`, serta polling 15 detik
+  hanya pada status aktif non-rejected. Baris **Status** struk selalu ada;
+  banner menunggu/polling tidak tampil pada `completed`/`cancelled`; footer
+  struk (`receipt_footer`, dua baris footer, `.receipt__foot*`,
+  `.receipt__code`, `.receipt__footer-text`) sudah dihapus dan catatan luar
+  "Struk digital ini dapat dibuka kapan saja melalui tautan yang sama." tetap
+  ada. `.receipt-row`/`.receipt-payment` memakai padding 5px, nilai `No.
+  Pesanan` sama besar dengan nilai metadata lain, dan bagian WhatsApp hanya
+  dirender bila `cafe.whatsapp_number` diatur.
+- Riwayat memakai filter status server-side (`all|pending|processing|completed`,
+  `pending` = `submitted`+`pending`, draft dikecualikan, 10 baris/halaman) via
+  `FilterChips`; tautan **Detail** membuka `/pesanan/{public_id}` di tab yang
+  sama (tanpa modal); `Pagination` memakai kelas DS `.ds-pagination*` netral
+  dengan query string dipertahankan.
 - Top nav ≥768px: `.top-nav__link` nonaktif berbentuk tombol (`--surface-glass`,
   border `--border-subtle`, `--radius-lg`, `--shadow-sm`); aktif memakai
   `--surface-inverse`/`--text-inverse`; pada `(pointer: coarse)` minimal 44px.

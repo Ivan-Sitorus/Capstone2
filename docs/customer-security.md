@@ -29,9 +29,9 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 
 ## 3. API pelanggan
 
-- Semua route POST pelanggan (`/api/pesanan`, `/api/pesanan/{order}/pay/*`,
-  `/api/pesanan/{order}/qris-proof`) memakai `throttle:60,1` dan middleware
-  `customer.origin`.
+- Semua route POST pelanggan (`/api/pesanan`, `/api/pesanan/{order}/bayar/*`,
+  `/api/pesanan/{order}/bukti-qris`) memakai limiter identitas `customer-api`
+  (60/menit) dan middleware `customer.origin`.
 - `customer.origin` menolak request dengan header `Origin`/`Referer` yang
   host-nya berbeda dari host aplikasi (403). Request non-browser tanpa kedua
   header tetap diizinkan karena tidak membawa cookie sesi korban.
@@ -42,11 +42,13 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   melepas reservasi dan menghapus draft sebelumnya; order non-draft tidak
   disentuh, dan kegagalan checkout baru me-rollback sehingga draft lama tetap
   ada.
-- `POST /api/pesanan/{order}/pay/cash` dan `/pay/qris` mengonfirmasi draft:
+- `POST /api/pesanan/{order}/bayar/tunai` dan `/bayar/qris` mengonfirmasi draft:
   `draft → submitted` dengan metode bayar terpilih lewat conditional update
   (`WHERE status = draft`); pemilihan tunai juga menetapkan kode order unik.
   Konfirmasi bersamaan hanya menghasilkan satu pemenang; order non-draft
-  mendapat 409.
+  mendapat 409. Klien mengarahkan pemilihan QRIS ke halaman unggah
+  `/pelanggan/pesanan/{order}/pembayaran/qris` terlebih dahulu dan pemilihan
+  tunai ke halaman pesanan `/pesanan/{order}`.
 - Pesanan `submitted` menunggu penerimaan kasir dalam
   `limits.customer_acceptance_ttl_minutes` (default 15 menit,
   `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`). Tunai diterima lewat
@@ -58,11 +60,12 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   `SubmittedOrderReaper` membatalkannya dengan catatan
   `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi aktifnya.
 - Draft tidak muncul di riwayat pelanggan, daftar/query kasir dan aktif,
-  dashboard, export, Filament, maupun piutang. Halaman status dan QRIS untuk
-  draft diarahkan kembali ke halaman "Pilih Cara Bayar". Submitted tampil di
-  riwayat pelanggan serta daftar/hitungan pending kasir, tetapi dikecualikan
-  dari penjualan dashboard dan export Penjualan/Pendapatan & Laba sampai
-  diterima kasir.
+  dashboard, export, Filament, maupun piutang. Form unggah QRIS dan halaman
+  pesanan untuk draft mengarahkan pemilik ke halaman "Pilih Cara Bayar";
+  publik yang membuka `/pesanan/{order}` untuk draft mendapat 404. Submitted
+  tampil di riwayat pelanggan serta daftar/hitungan pending kasir, tetapi
+  dikecualikan dari penjualan dashboard dan export Penjualan/Pendapatan & Laba
+  sampai diterima kasir.
 - Draft yang ditinggalkan dihapus `DraftOrderReaper` setelah TTL reservasi +
   5 menit (reservasi aktif dilepas lebih dulu). Kedua reaper berjalan
   oportunistik dari pembuatan order dan pembacaan ketersediaan menu;
@@ -89,16 +92,24 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   unggahan ditolak 409 bila bukti sudah diterima, maksimal 3 pengunggahan
   ulang, dan unggah/tolak bukti tidak memperpanjang TTL penerimaan kasir. File
   lama dihapus saat diganti atau saat bukti diterima/ditolak.
-- Route `GET /pelanggan/pesanan/{order}/status` (`customer.order.status`,
-  halaman `Customer/Order/Status`) adalah halaman status kanonik untuk tunai
-  maupun QRIS; payload `showStatus` memuat `items`, `table_number`,
-  `qris_status`, dan `rejection_note`. Halaman `QrisStatus` terpisah sudah
-  dihapus.
-- Route `GET /pelanggan/pesanan/{order}/payment/qris` hanya merender form
-  unggah `QrisUpload` untuk `submitted`/`pending` yang belum diterima atau
-  `rejected`; `pending` yang sudah `accepted`, `processing`, `completed`, dan
-  `cancelled` dialihkan ke `customer.order.status`.
-- Lihat `docs/qris.md` untuk state machine dan alur halaman status.
+- Route `GET /pelanggan/pesanan/{order}/pembayaran` (`customer.payment.choose`)
+  adalah halaman pilih pembayaran; `GET /pelanggan/pesanan/{order}/pembayaran/qris`
+  (`customer.payment.qris`) hanya merender form unggah `QrisUpload` untuk
+  `submitted`/`pending` yang belum diterima atau `rejected`; `pending` yang
+  sudah `accepted`, `processing`, `completed`, dan `cancelled` dialihkan ke
+  `/pesanan/{order}`.
+- Route `GET /pesanan/{order}` (`order.show`, `ReceiptController::show`,
+  middleware `profile.capability:receipt`) adalah halaman pesanan/struk terpadu
+  untuk tunai maupun QRIS, publik maupun pemilik. `order` di-resolve dari
+  `public_id` UUID v4 36 karakter; tidak ada `receipt_token`. Payload memuat
+  data struk/status termasuk `qris_status` dan `rejection_note`, `receiptUrl`
+  (`/pesanan/{public_id}`), serta `isOwner` dari `CustomerSession::owns()`.
+  Tampilan publik read-only tanpa back/aksi/polling; pemilik mendapat aksi dan
+  polling 15 detik hanya pada status aktif non-rejected. Halaman status lama
+  `/pelanggan/pesanan/{order}/status`, `customer.order.status`, `showStatus`,
+  dan `QrisStatus` sudah dihapus; footer struk (`receipt_footer`) juga dihapus.
+- Lihat [`qris.md`](qris.md) untuk state machine dan [`receipt.md`](receipt.md)
+  untuk kontrak halaman pesanan/struk.
 
 ## 6. Diskon
 

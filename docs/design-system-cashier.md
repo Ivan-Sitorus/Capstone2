@@ -125,11 +125,12 @@ Struktur di `CashierLayout.tsx`:
 ## 6. Primitives yang dipakai ulang
 
 Kasir hampir seluruhnya memakai kelas CSS sendiri, bukan komponen React bersama.
-Di halaman kasir, satu-satunya primitive design system yang diimpor adalah:
+Di halaman kasir, primitive/komponen bersama yang diimpor adalah:
 
 | Primitive | Dipakai di | Catatan |
 |---|---|---|
 | `Modal` (`resources/js/Components/ui/ds/Modal.tsx`) | `resources/js/features/cashier/components/WhatsAppShareModal.tsx` | presentasi dialog, Escape dan scrim menutup, fokus awal |
+| `Pagination` (`resources/js/Components/Common/Pagination.tsx`) | `ActiveOrders.tsx`, `Receivables/Index.tsx` | merender kelas DS netral `.ds-pagination*` dari `primitives.css`; halaman kasir mengomposisikan `className="cashier-pagination"`. `OrderHistory.tsx` masih memakai kontrol prev/next kustom `.cashier-pagination__*`; tidak ada inline style atau impor tema biru di komponen `Pagination` |
 
 Komponen shadcn lama (`button.jsx`, `card.jsx`, `badge.jsx`, `input.jsx`, `table.jsx`)
 **sudah dihapus** dari repo. `resources/js/Components/Shared/LoginPage.tsx` memakai primitive

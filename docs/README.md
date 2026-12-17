@@ -23,31 +23,31 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`docs/README.md`](README.md) | Tech Writer | current | 2026-12-17 | Indeks owner/status/last_verified |
 | [`README.md`](../README.md) | Tech Writer | current | 2026-12-07 | Fakta stack, 3 profil, quickstart |
 | [`CLAUDE.md`](../CLAUDE.md) | Tech Writer | current | 2026-12-07 | Aturan proyek untuk agen/kontributor |
-| [`architecture.md`](architecture.md) | Tech Lead | current | 2026-12-17 | Ringkasan arsitektur + pintu masuk ADR dan dokumen detail; final PHPUnit 1674/20148 (06:16.911) di `0afef8de`, Vitest 317/33, Playwright 114/114 di `0afef8de`; sebelumnya lokal 1674/20148 (10:08.255) di `6819403b` (historis), 1667/20069 di `1af814f9` (historis) |
-| [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-15 | Indeks 3 profil; Vercel WAIVED — Hobby smoke only, Android WAIVED — testing only, VPS UNVERIFIED LIVE |
-| [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-15 | Runbook VPS; **UNVERIFIED LIVE** |
-| [`deployment/vercel.md`](deployment/vercel.md) | DevOps | draft | 2026-12-15 | Hobby smoke dengan Turso; WAIVED — Hobby smoke only; export/mining sinkron; S3/R2, queue/scheduler, PITR belum |
-| [`deployment/turso.md`](deployment/turso.md) | DevOps | draft | 2026-12-15 | Runbook operasi Turso: provisioning, rotasi, migrasi rilis, PITR, kuota, insiden; **UNVERIFIED TURSO CLOUD** |
-| [`deployment/android.md`](deployment/android.md) | Android + Security | draft | 2026-12-15 | WAIVED — testing only; release APK terverifikasi (v2→v3, 16 KB) di SM-T225; kiosk/DPC, production keystore, lost-device procedure pending |
+| [`architecture.md`](architecture.md) | Tech Lead | current | 2026-12-17 | Ringkasan arsitektur + pintu masuk ADR dan dokumen detail; final PHPUnit 1684/20642 di `757de2e4`/`4f782c77`, Vitest 323/32, Playwright 114/114 di `757de2e4` (340 s, CSS 20,601 B gzip); sebelumnya lokal 1674/20148 (06:16.911) di `0afef8de`, 1674/20148 (10:08.255) di `6819403b` (historis), 1667/20069 di `1af814f9` (historis) |
+| [`deployment/README.md`](deployment/README.md) | DevOps | current | 2026-12-17 | Indeks 3 profil; Vercel WAIVED — Hobby smoke only, Android WAIVED — testing only, VPS UNVERIFIED LIVE; catatan reset penuh batch single-UUID |
+| [`deployment/vps.md`](deployment/vps.md) | DevOps | draft | 2026-12-17 | Runbook VPS; **UNVERIFIED LIVE**; env `LIMIT_CUSTOMER_HISTORY_PER_PAGE`, fresh reset batch UUID |
+| [`deployment/vercel.md`](deployment/vercel.md) | DevOps | draft | 2026-12-17 | Hobby smoke dengan Turso; WAIVED — Hobby smoke only; export/mining sinkron; S3/R2, queue/scheduler, PITR belum; sampel ULID §7–§11 historis; reset penuh batch UUID |
+| [`deployment/turso.md`](deployment/turso.md) | DevOps | draft | 2026-12-17 | Runbook operasi Turso: provisioning, rotasi, migrasi rilis, PITR, kuota, insiden; **UNVERIFIED TURSO CLOUD**; fresh reset batch UUID |
+| [`deployment/android.md`](deployment/android.md) | Android + Security | draft | 2026-12-17 | WAIVED — testing only; release APK terverifikasi (v2→v3, 16 KB) di SM-T225; cut route `/pesanan/*`, `receipt_token` dihapus, fresh reset; kiosk/DPC, production keystore, lost-device procedure pending |
 | [`deployment/datamining-api-security.md`](deployment/datamining-api-security.md) | Security | current | 2026-12-15 | Kontrak FastAPI stateless; mining Vercel sinkron |
-| [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-15 | SQLite/libSQL, PRAGMA, dialect; driver Turso vendor + patch terpasang |
-| [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-07 | B-clean 23 create-only + additive |
+| [`database-portability.md`](database-portability.md) | Backend | current | 2026-12-17 | SQLite/libSQL, PRAGMA, dialect; `public_id` UUID v4 36 karakter, `receipt_token` dihapus, fresh reset, driver Turso vendor + patch terpasang |
+| [`migrations-baseline.md`](migrations-baseline.md) | DB Engineer | current | 2026-12-17 | B-clean 23 create-only + 6 additive = 29; `create_orders_table` tanpa `receipt_token`, `public_id` UUID 36, fresh reset tanpa data migration/legacy |
 | [`backup-restore.md`](backup-restore.md) | DevOps + DB Engineer | draft | 2026-12-15 | RPO/RTO per profil; drill belum live; Turso PITR belum diuji |
-| [`testing.md`](testing.md) | QA | current | 2026-12-17 | Perintah, CI, coverage, runtime, evidence, status guard; Vitest 317/33; full suite final lokal 1674/20148 (6 skipped, 06:16.911) di `0afef8de` Debian PHP 8.4.27; sebelumnya lokal `6819403b` (1674/20148, 10:08.255, historis) dan 1667/20069 di `1af814f9` (historis); historis 1663/20025 di `47cc7266` dan 1614/18999 di `a19552f0`; Playwright final 114/114 di `0afef8de` (sebelumnya `6819403b` historis; historis 107/107 di `d09e9103`) |
-| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-17 | Release acceptance record: tabel audit 19 finding putaran 1 + 4 item putaran 2 (§5) + post-acceptance hardening 36 recorded commit (§12); bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; full suite final lokal 1674 test / 20148 assertion (6 skipped, 06:16.911) di `0afef8de`, Vitest 317/33, dan Playwright final 114/114 di `0afef8de`; sebelumnya lokal `6819403b` (1674/20148 10:08.255, Playwright 114/114, historis), `1af814f9` (1667/20069, historis), 1663/20025 di `47cc7266`, historis 1614/18999 di `a19552f0`; blok tanda tangan pemilik kosong — bukan klaim rilis |
+| [`testing.md`](testing.md) | QA | current | 2026-12-17 | Perintah, CI, coverage, runtime, evidence, status guard; Vitest 323/32; full suite final lokal 1684/20642 (6 skipped, file-DB 05:35.029 di `757de2e4`; memory ±5m03s di `4f782c77`) Debian PHP 8.4.27; sebelumnya lokal `0afef8de` (1674/20148, 06:16.911, historis), `6819403b` (1674/20148, 10:08.255, historis) dan 1667/20069 di `1af814f9` (historis); historis 1663/20025 di `47cc7266` dan 1614/18999 di `a19552f0`; Playwright final 114/114 di `757de2e4` (340 s, CSS 20,601 B gzip; sebelumnya `0afef8de` dan `6819403b` historis; historis 107/107 di `d09e9103`) |
+| [`acceptance.md`](acceptance.md) | Tech Lead + QA | blocked | 2026-12-17 | Release acceptance record: tabel audit 19 finding putaran 1 + 4 item putaran 2 (§5) + post-acceptance hardening 40 recorded commit (§12); bukti di `.omo/evidence/**` (gitignored, tidak ada di clean clone); 6 waiver eksplisit, 12 open risk; full suite final lokal 1684 test / 20642 assertion (6 skipped, file-DB 05:35.029 di `757de2e4`; memory ±5m03s di `4f782c77`), Vitest 323/32, dan Playwright final 114/114 di `757de2e4`; sebelumnya lokal `0afef8de` (1674/20148 06:16.911, Vitest 317/33, Playwright 114/114, historis), `6819403b` (1674/20148 10:08.255, Playwright 114/114, historis), `1af814f9` (1667/20069, historis), 1663/20025 di `47cc7266`, historis 1614/18999 di `a19552f0`; blok tanda tangan pemilik kosong — bukan klaim rilis |
 | [`limit-runbook.md`](limit-runbook.md) | DevOps + Backend | current | 2026-12-15 | Mode degradasi per profil; Vercel queue/scheduler false |
 | [`export.md`](export.md) | Backend | current | 2026-12-15 | Export streaming sinkron (path=null, 100k baris, 3/menit), retensi, draft & submitted dikecualikan |
 | [`security-hardening.md`](security-hardening.md) | Security | current | 2026-12-07 | Header/CSP/env/container |
 | [`security/secrets.md`](security/secrets.md) | Security + Tech Lead | current | 2026-12-15 | Matriks secret, rotasi, least privilege; bukan rotasi live |
-| [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-15 | Threat model 3 profil + PII/retensi; status WAIVED; bukan audit live |
+| [`security/threat-model.md`](security/threat-model.md) | Security + Tech Lead | draft | 2026-12-17 | Threat model 3 profil + PII/retensi; kapabilitas publik `public_id` UUID `/pesanan/{uuid}`; status WAIVED; bukan audit live |
 | [`security/risk-acceptance-android.md`](security/risk-acceptance-android.md) | Security + Tech Lead | blocked | 2026-12-09 | accepted-with-conditions — test use only until preconditions met; 12 risiko ACCEPTED (owner, 2026-12-09), berlaku s.d. 2027-06-09; §13.3 unsigned |
 | [`security/incident-response.md`](security/incident-response.md) | Security + Tech Lead | draft | 2026-12-15 | Runbook insiden; drill belum |
 | [`security/advisories.md`](security/advisories.md) | Security + Backend Lead | current | 2026-12-08 | Audit `b19b08d`: 0 advisory; Filament 5.12.5 dari re-resolve P7-00 (insidental) |
 | [`operations/README.md`](operations/README.md) | DevOps + Tech Writer | draft | 2026-12-15 | Indeks operasi/on-call; **UNVERIFIED LIVE** |
 | [`operations/runbook.md`](operations/runbook.md) | DevOps + Tech Writer | draft | 2026-12-15 | Health/log/alert/backup/WAL/disk/queue/insiden; statis |
 | [`comment-style.md`](comment-style.md) | Backend Lead | needs-review | 2026-12-15 | Contoh lama; konsolidasi menyusul; contoh job diselaraskan ke RunDataMiningJob |
-| [`design-system.md`](design-system.md) | Frontend Lead | needs-review | 2026-12-17 | Pure CSS + token; FilterChips, PasswordField, hierarki harga/keranjang mobile ringkas satu baris, halaman `order-status` terpadu, stabilitas kartu menu, perataan header Riwayat/Tentang (gutter About di `responsive.css`), top nav tombol, scoping `.cashier-shell` |
-| [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-15 | Modul CSS kasir + login theme; scoping `.cart-item*` di bawah `.cashier-shell` |
+| [`design-system.md`](design-system.md) | Frontend Lead | needs-review | 2026-12-17 | Pure CSS + token; FilterChips, PasswordField, `.ds-pagination*` netral, hierarki harga/keranjang mobile ringkas satu baris + jarak nama→harga 4px, halaman pesanan/struk terpadu `receipt-page` (footer/token struk lama dihapus), stabilitas kartu menu, perataan header Riwayat/Tentang (gutter About di `responsive.css`), top nav tombol, scoping `.cashier-shell` |
+| [`design-system-cashier.md`](design-system-cashier.md) | Frontend Lead | needs-review | 2026-12-17 | Modul CSS kasir + login theme; scoping `.cart-item*` di bawah `.cashier-shell`; `Pagination` DS netral dikomposisikan dengan `cashier-pagination` |
 | [`dependency-upgrades.md`](dependency-upgrades.md) | Backend Lead | current | 2026-12-08 | Versi current, upgrade ditunda, rollback |
 | [`datamining/runtime-lazy-imports.md`](datamining/runtime-lazy-imports.md) | Data Mining | needs-review | 2026-12-07 (inventory) | Runtime/lazy import Python |
 
@@ -55,13 +55,13 @@ berarti klaim harus dibuktikan sebelum dipakai.
 
 | Dokumen | Owner | Status | last_verified | Catatan |
 |---|---|---|---|---|
-| [`architecture/admin-lite.md`](architecture/admin-lite.md) | Filament Engineer + Product | draft | 2026-12-08 | Kontrak fallback admin-lite; ambang 3 GB proposal menunggu sign-off |
-| [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-15 | 3 profil, 13 capability, gate route, order pelanggan draft/submitted + reaper per profil, status/gap |
-| [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-17 | Layering Controller→FormRequest→Action→Service→Model, use case order request-free, draft/submitted + penerimaan kasir, status kanonik `showStatus` (payload items/table/qris/rejection) & `status($code)` dihapus, cache menu v2 & halaman default 50 + fallback meja sesi, ownership, gap |
-| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-17 | React/Inertia/TS strict, CSS token, Vitest 317/33, Playwright final 114/114 (`0afef8de`) + previous 114/114 (`6819403b`, historis) + historis 107/107 (`d09e9103`, `201e01ed`) & 105/105 (`a19552f0`), status pembayaran/receipt terpadu + loading guard, menu 50 default + cache/fast path + snapshot 60 detik, FilterChips, top nav ≥768px |
-| [`architecture/database.md`](architecture/database.md) | DB Engineer | current | 2026-12-17 | SQLite/Turso, PRAGMA, migrasi, single-writer, siklus status order/draft/submitted, halaman status pelanggan kanonik tanpa perubahan skema, gap |
-| [`architecture/security.md`](architecture/security.md) | Security + Tech Lead | current | 2026-12-15 | Trust boundary, auth/session, secret, Android risk, gap |
-| [`architecture/testing.md`](architecture/testing.md) | QA + Tech Lead | current | 2026-12-17 | Strategi test lintas lapisan, ownership, kondisi terukur (final PHPUnit 1674/20148 di `0afef8de`, Vitest 317/33, Playwright 114/114 di `0afef8de`), gap |
+| [`architecture/admin-lite.md`](architecture/admin-lite.md) | Filament Engineer + Product | draft | 2026-12-17 | Kontrak fallback admin-lite; ambang 3 GB proposal menunggu sign-off; `public_id` UUID tetap ada, `receipt_token` dihapus |
+| [`architecture/profiles.md`](architecture/profiles.md) | Tech Lead + DevOps | current | 2026-12-17 | 3 profil, 13 capability, gate route cut `/pesanan/*` Android, order pelanggan draft/submitted + reaper + QRIS-first/unified page per profil, status/gap |
+| [`architecture/backend.md`](architecture/backend.md) | Backend Lead | current | 2026-12-17 | Layering Controller→FormRequest→Action→Service→Model, use case order request-free, draft/submitted + penerimaan kasir, `public_id` UUID v4 & `receipt_token`/`receipt_footer` dihapus, halaman pesanan/struk terpadu `Receipt/Show` + `isOwner`, filter riwayat server-side, route Indonesia, cache menu v2 & halaman default 50 + fallback meja sesi, ownership, gap |
+| [`architecture/frontend.md`](architecture/frontend.md) | Frontend Lead | current | 2026-12-17 | React/Inertia/TS strict, CSS token, Vitest 323/32, Playwright final 114/114 (`757de2e4`) + previous 114/114 (`0afef8de`, `6819403b`, historis) + historis 107/107 (`d09e9103`, `201e01ed`) & 105/105 (`a19552f0`), halaman pesanan/struk terpadu publik/pemilik + QRIS-first + filter riwayat server-side + `Pagination` `.ds-pagination*`, menu 50 default + cache/fast path + snapshot 60 detik, FilterChips, top nav ≥768px |
+| [`architecture/database.md`](architecture/database.md) | DB Engineer | current | 2026-12-17 | SQLite/Turso, PRAGMA, 29 migrasi (23+6), `public_id` UUID 36, `receipt_token` dihapus, fresh reset, single-writer, siklus status order/draft/submitted, halaman pesanan/struk terpadu + filter riwayat tanpa perubahan skema, gap |
+| [`architecture/security.md`](architecture/security.md) | Security + Tech Lead | current | 2026-12-17 | Trust boundary, auth/session, secret, kapabilitas publik `public_id` `/pesanan/{order}`, Android risk, gap |
+| [`architecture/testing.md`](architecture/testing.md) | QA + Tech Lead | current | 2026-12-17 | Strategi test lintas lapisan, ownership, kondisi terukur (final PHPUnit 1684/20642 di `757de2e4`/`4f782c77`, Vitest 323/32, Playwright 114/114 di `757de2e4`), gap |
 | [`adr/README.md`](adr/README.md) | Tech Lead | current | 2026-12-15 | Indeks ADR MADR dan aturan keputusan |
 
 ## Architecture Decision Records
@@ -75,7 +75,7 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`adr/0005-typescript-strict.md`](adr/0005-typescript-strict.md) | Frontend Lead + Tech Lead | current | 2026-12-08 | ADR accepted: TypeScript strict |
 | [`adr/0006-native-css-tokens.md`](adr/0006-native-css-tokens.md) | Frontend Lead + Tech Lead | current | 2026-12-08 | ADR accepted: CSS native/token; Tailwind hanya Filament |
 | [`adr/0007-android-13-no-login-risk.md`](adr/0007-android-13-no-login-risk.md) | Security + Tech Lead | current | 2026-12-15 | ADR accepted: Android 13+ tanpa login (risiko diterima) |
-| [`adr/0008-customer-server-only.md`](adr/0008-customer-server-only.md) | Tech Lead + Backend Lead | current | 2026-12-15 | ADR accepted: fitur pelanggan server-only |
+| [`adr/0008-customer-server-only.md`](adr/0008-customer-server-only.md) | Tech Lead + Backend Lead | current | 2026-12-17 | ADR accepted: fitur pelanggan server-only; cut `/pelanggan/*`, `/api/pesanan*`, `/pesanan/{order}` |
 | [`adr/0009-filament-whitelist-admin-lite.md`](adr/0009-filament-whitelist-admin-lite.md) | Tech Lead + Filament Engineer | current | 2026-12-08 | ADR accepted: Filament whitelist + admin-lite |
 | [`adr/0010-vps-single-writer.md`](adr/0010-vps-single-writer.md) | Tech Lead + DB Engineer | current | 2026-12-15 | ADR accepted: VPS single-writer |
 | [`adr/0011-vercel-daemons-turso-blocked.md`](adr/0011-vercel-daemons-turso-blocked.md) | Tech Lead + DevOps | current | 2026-12-15 | ADR accepted (historis); status kini Vercel **WAIVED — Hobby smoke only** |
@@ -89,11 +89,11 @@ berarti klaim harus dibuktikan sebelum dipakai.
 | [`about.md`](about.md) | Product | needs-review | 2026-12-07 (inventory) | Halaman tentang kafe |
 | [`agentation.md`](agentation.md) | Tooling | needs-review | 2026-12-07 (inventory) | Integrasi agentation |
 | [`cafe-profile.md`](cafe-profile.md) | Product | needs-review | 2026-12-07 (inventory) | Profil kafe |
-| [`customer-security.md`](customer-security.md) | Security | needs-review | 2026-12-17 | Keamanan pelanggan; alur order draft/submitted + penerimaan kasir/TTL; halaman status kanonik tunai/QRIS dan redirect unggah QRIS; katalog menu 50 default, fallback meja sesi, cache v2, snapshot ID |
+| [`customer-security.md`](customer-security.md) | Security | needs-review | 2026-12-17 | Keamanan pelanggan; alur order draft/submitted + penerimaan kasir/TTL; halaman pesanan/struk terpadu `/pesanan/{order}` publik/pemilik (UUID `public_id`), redirect QRIS-first, route Indonesia; katalog menu 50 default, fallback meja sesi, cache v2, snapshot ID |
 | [`discount.md`](discount.md) | Product | needs-review | 2026-12-07 (inventory) | Diskon |
 | [`password-reset-recovery.md`](password-reset-recovery.md) | Security | needs-review | 2026-12-15 | Reset/pemulihan akun; queue VPS vs notifyNow Vercel |
-| [`qris.md`](qris.md) | Product | needs-review | 2026-12-17 | QRIS manual; draft → submitted; penerimaan kasir, bukti, TTL; halaman status kanonik terpadu (`QrisStatus` dihapus), upload opsional dari status, tanpa layar sukses terpisah |
-| [`receipt.md`](receipt.md) | Product | needs-review | 2026-12-17 | Struk digital; tone status `submitted` warning; tautan Detail riwayat ke struk publik (tanpa modal), WhatsApp hanya bila nomor diatur, ukuran `No. Pesanan` dan padding baris 5px |
+| [`qris.md`](qris.md) | Product | needs-review | 2026-12-17 | QRIS manual; draft → submitted; penerimaan kasir, bukti, TTL; memilih QRIS ke halaman unggah `/pelanggan/pesanan/{order}/pembayaran/qris` dulu, tunai ke `/pesanan/{order}`; halaman terpadu `Receipt/Show` publik/pemilik, tanpa layar sukses terpisah, route Indonesia |
+| [`receipt.md`](receipt.md) | Product | needs-review | 2026-12-17 | Halaman pesanan/struk terpadu `/pesanan/{order}` publik/pemilik; `public_id` UUID v4, `receipt_token`/`receipt_footer` dihapus; publik read-only tanpa back/aksi/polling, pemilik `Kembali`/aksi/polling 15s; catatan luar tetap, WhatsApp kondisional, baris Status selalu, `No. Pesanan` reguler, padding 5px |
 | [`receivables.md`](receivables.md) | Product + Backend | needs-review | 2026-12-15 | Piutang; draft bukan piutang |
 
 ## Plan
@@ -145,7 +145,7 @@ sebagai prosedur aktif. Lihat [`archive/README.md`](archive/README.md).
 - Hasil pemeriksaan A7 (2026-12-08): `check-docs: OK`, 0 link rusak, 0
   forbidden database term, 0 stale stack/profile claim. Recon 2026-12-15:
   `bash tools/check-docs.sh` exit 0. Recon 2026-12-17: `bash tools/check-docs.sh`
-  exit 0 (60 active docs, 371 links, 0 broken, 439 inline paths).
+  exit 0 (60 active docs, 374 links, 0 broken, 439 inline paths).
 - Bukti audit/pengukuran ada di `.omo/evidence/A1/`, `.omo/evidence/A4/`,
   `.omo/evidence/A5a/`, `.omo/evidence/A6/`, dan `.omo/evidence/A7/`; angka
   di evidence bukan klaim deployment live.

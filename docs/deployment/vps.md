@@ -82,6 +82,7 @@ Isi `.env` di root repo. Jangan commit nilai rahasia.
 | `QUEUE_CONNECTION` | `database` | tidak |
 | `DB_QUEUE_RETRY_AFTER` | `1900` | tidak |
 | `LIMIT_CUSTOMER_MENU_PER_PAGE` | `50` (opsional; default 50, nilai non-positif dijepit ke 1) | tidak |
+| `LIMIT_CUSTOMER_HISTORY_PER_PAGE` | `10` (opsional; ukuran halaman riwayat pelanggan) | tidak |
 | `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES` | `15` (opsional; TTL penerimaan pesanan submitted) | tidak |
 | `FILESYSTEM_DISK` | `local` | tidak |
 | `EXPORT_DISK` | `exports` | tidak |
@@ -152,10 +153,15 @@ Jangan menjalankan `DatabaseSeeder`, `DemoCafeSeeder`, atau `UserSeeder` di
 instalasi kafe. `ProductionSeeder` membutuhkan `MINE_OWNER_PASSWORD` dan
 menolak membuat password default.
 
-Migrasi saat ini adalah **23 create-only baseline** ditambah migrasi additive
-setelah `2026_12_07_*`. Tidak ada data-writing migration di
-`database/migrations/`; tiga data migration lama ada di
-`database/migrations-archive/` dan diganti command/seeder. Detail:
+Migrasi saat ini adalah **29 file = 23 create-only baseline + 6 additive**
+setelah `2026_12_07_*`; 0 data-writing migration dan 0 legacy names. Tiga data
+migration lama ada di `database/migrations-archive/` dan diganti command/
+seeder. Batch single-UUID menghapus `receipt_token` dari
+`create_orders_table`, memakai `public_id` UUID v4 36 karakter, dan menghapus
+`receipt_footer`; database existing dari sebelum batch itu tidak memiliki jalur
+migrasi data/legacy dan wajib reset penuh dengan `php artisan migrate:fresh --seed`
+sebelum seed produksi (hanya untuk instalasi pre-live/local/testing/demo; jangan
+pada database produksi berisi data tanpa backup dan keputusan owner). Detail:
 [`docs/migrations-baseline.md`](../migrations-baseline.md).
 
 ## 5. Health check dan smoke
@@ -186,8 +192,11 @@ insiden ada di [`docs/operations/runbook.md`](../operations/runbook.md).
 Smoke manual minimum:
 
 1. Login admin Filament dan kasir.
-2. Buat order kasir, bayar tunai, buka struk dan riwayat.
-3. Buka menu pelanggan lewat QR meja, buat satu order pelanggan.
+2. Buat order kasir, bayar tunai, buka halaman pesanan `/pesanan/{public_id}`
+   dan riwayat.
+3. Buka menu pelanggan lewat QR meja, buat satu order pelanggan; pilih tunai
+   menuju `/pesanan/{public_id}`, pilih QRIS menuju halaman unggah
+   `/pelanggan/pesanan/{order}/pembayaran/qris` lalu `/pesanan/{public_id}`.
 4. Dua order simultan dari dua perangkat; pastikan stok tidak minus.
 5. Upload satu gambar menu; pastikan tampil setelah refresh.
 6. Jika QRIS aktif, unggah satu bukti dan cek file di disk `private`.

@@ -274,10 +274,16 @@ php artisan db:doctor --connection=libsql
 ```
 
 Baru setelah langkah 4 sukses, deploy kode baru ke Vercel dan lakukan smoke
-login, satu order, dan satu pembayaran. Migrasi harus **expand-only**: kode
-lama harus tetap dapat membaca schema baru selama jendela deploy. Jangan
-menjalankan `migrate:rollback` di produksi; rollback data adalah restore
-PITR/backup.
+login, satu order, halaman pesanan `/pesanan/{public_id}`, dan satu
+pembayaran. Migrasi harus **expand-only**: kode lama harus tetap dapat membaca
+schema baru selama jendela deploy. Jangan menjalankan `migrate:rollback` di
+produksi; rollback data adalah restore PITR/backup.
+
+> **Batch single-UUID (2026-12-17).** `create_orders_table` tidak lagi membuat
+> `receipt_token`, `public_id` memakai UUID v4 `string(36)`, dan `receipt_footer`
+> dihapus. Database Turso existing yang masih memiliki `receipt_token`/ULID
+> tidak memiliki jalur migrasi data atau legacy; reset penuh dengan
+> `migrate:fresh --seed` diperlukan (tanpa data migration/legacy).
 
 `php artisan migrate --pretend` boleh dipakai di CI untuk memeriksa DDL, tetapi
 bukan pengganti migrasi nyata.

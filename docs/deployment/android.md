@@ -511,8 +511,8 @@ Catatan:
 
 | Fitur | Alasan |
 |---|---|
-| Customer web `/pelanggan/*` dan customer API `/api/pesanan*` | server-only; route tidak didaftarkan dan diblokir middleware |
-| Struk digital publik dan WhatsApp | route/print/PDF cut; `receipt_token` tetap dibuat untuk import ke VPS |
+| Customer web `/pelanggan/*`, halaman pesanan publik `/pesanan/{order}`, dan customer API `/api/pesanan*` | server-only; route tidak didaftarkan (`order.show`/capability `receipt` false) dan diblokir middleware; `/pesanan/*` 404 |
+| Struk digital publik dan WhatsApp | route/print/PDF cut; `receipt_token` sudah dihapus (batch single-UUID); import ke VPS memakai `public_id` UUID v4 |
 | Upload gambar menu/logo/hero | bundle Android tanpa `gd`/`imagick`/`exif`; image processing tidak dipanggil |
 | Upload bukti QRIS | tidak ada object storage; QRIS manual accept tetap ada |
 | Export XLSX | tanpa worker/queue; export streaming sinkron di VPS/Vercel |
@@ -538,9 +538,16 @@ menjadi bagian target v1; dokumen historisnya ada di
 - Backup tanpa uji restore bukan backup.
 - Android tidak memakai sync dua arah pada v1. Migrasi ke VPS:
   `offline:export`/`offline:import` dijalankan di VPS; UI Android cut.
-  Opsi aman lain: salin file SQLite hanya bila versi aplikasi/skema sama,
-  verifikasi checksum + `PRAGMA integrity_check` + `foreign_key_check`, lalu
-  `migrate --force` dan smoke.
+  Manifest/JSONL offline memvalidasi `public_id` UUID v4 (36 karakter) dan
+  menolak nilai non-UUID. Opsi aman lain: salin file SQLite hanya bila versi
+  aplikasi/skema sama, verifikasi checksum + `PRAGMA integrity_check` +
+  `foreign_key_check`, lalu `migrate --force` dan smoke.
+- Batch single-UUID (2026-12-17) menghapus `receipt_token` dari
+  `create_orders_table`, memakai `public_id` UUID v4 36 karakter, dan menghapus
+  `receipt_footer`. Database Android existing dari sebelum batch itu (masih
+  memiliki `receipt_token` dan/atau `public_id` ULID) tidak memiliki jalur
+  migrasi data atau legacy; reset penuh `migrate:fresh --seed` (atau instal
+  ulang/bersihkan data aplikasi pada perangkat testing) diperlukan.
 - Enkripsi backup dan SQLite adalah dua hal berbeda. Jangan mengklaim SQLite
   terenkripsi.
 

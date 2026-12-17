@@ -28,6 +28,11 @@ adalah status dokumen dan gate, bukan status produksi.
 5. Android memakai Filament whitelist eksplisit, bukan auto-discovery.
 6. Chart data mining adalah spec JSON data-only di payload; tidak ada file
    gambar chart dan tidak ada disk `datamining`.
+7. Batch single-UUID (2026-12-17) menghapus `receipt_token` dari
+   `create_orders_table` dan memakai `public_id` UUID v4 36 karakter; database
+   existing dari sebelum batch itu tidak memiliki data migration/legacy dan
+   wajib reset penuh `migrate:fresh --seed` (hanya pre-live/local/testing/demo;
+   jangan pada database produksi berisi data tanpa backup dan keputusan owner).
 
 ## Perintah pemeriksaan umum
 

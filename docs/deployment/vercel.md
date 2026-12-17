@@ -53,6 +53,14 @@ Bukti mentah ada di `.omo/evidence/P6-16/` (terbaru), `.omo/evidence/P6-15/`,
 `.omo/evidence/P6-08/`, dan `.omo/evidence/P6-07/`. Pengukuran P6-04/P6-05
 tetap disimpan di `.omo/evidence/P6-04/` dan `.omo/evidence/P6-05/`.
 
+> **Catatan historis.** Nilai `public_id` ULID `01M...` yang muncul di §7–§11
+> adalah bukti smoke sebelum batch single-UUID 2026-12-17. Sejak batch itu
+> `public_id` memakai UUID v4 36 karakter untuk 14 tabel, `receipt_token` dan
+> `receipt_footer` sudah dihapus, halaman pesanan publik ada di
+> `/pesanan/{order}` (`order.show`), dan route mengikuti path Indonesia. Bukti
+> historis tidak ditulis ulang; database Turso existing memerlukan reset penuh
+> `migrate:fresh --seed` (tanpa data migration/legacy) sebelum seed produksi.
+
 ## 1. Batas unggah 100 MB
 
 Vercel mengunggah worktree sebelum membangun image, dan `.gitignore` tidak
@@ -141,7 +149,12 @@ dalam 34 s (WAN), `migrations` = 29 baris. `DatabaseSeeder` tidak dijalankan
 karena seeder itu demo-only dan menolak environment non-local; seed minimal yang
 dijalankan adalah `ProductionSeeder` (memanggil `SettingSeeder`): satu owner
 `admin@minepos.com` dan 7 baris `app_settings`. `public_ids:verify` melaporkan
-**0 NULL di 14 tabel**. Satu run pertama sempat `Segmentation fault` saat
+**0 NULL di 14 tabel**. Batch single-UUID 2026-12-17 mengubah
+`create_orders_table` (tanpa `receipt_token`) dan `public_id` menjadi UUID v4
+`string(36)`; database Turso existing dari sebelum batch itu (nilai ULID)
+memerlukan reset penuh `migrate:fresh --seed` (tanpa data migration/legacy)
+sebelum seed produksi, dan `public_ids:verify` sekarang juga menolak UUID
+invalid. Nilai ULID di paragraf ini adalah bukti historis. Satu run pertama sempat `Segmentation fault` saat
 teardown FFI setelah mencetak hasil OK; run ulang keluar 0 (lihat batasan FFI di
 `turso.md`). Jangan ulangi `migrate:fresh` setelah database berisi data.
 
@@ -290,7 +303,8 @@ tetapi belum diuji dan belum menjadi syarat boot container ini.
 4. Pastikan `TRUSTED_PROXIES` kosong. URL https sudah dipaksa profil `vercel`;
    jangan mengisi wildcard untuk mengejar skema URL.
 5. Verifikasi `/kasir/login` merender (bukan hanya 200), login admin/kasir,
-   satu order, satu mutasi, dan cek `X-Vercel-Id` menunjukkan `sin1`.
+   satu order, halaman pesanan `/pesanan/{public_id}`, riwayat dengan filter
+   status, satu mutasi, dan cek `X-Vercel-Id` menunjukkan `sin1`.
 6. Catat hasil di `.omo/evidence/`; jangan menulis PASS tanpa artefak.
 
 Rollback: promote deployment sebelumnya di Vercel, lalu restore branch/PITR
@@ -392,7 +406,7 @@ memiliki aksi:
 | `POST /kasir/pemulihan` | `login` | email ternormalisasi + guard `web` | 5/menit |
 | `POST /kasir/lupa-sandi`, `POST /kasir/reset-sandi` | `password-recovery` | email ternormalisasi | 5/menit |
 | `POST /ubah-sandi` | `password-change` | user id guard `web`/`admin` | 10/menit |
-| `POST /api/pesanan`, `POST /api/pesanan/{order}/pay/*`, `POST /api/pesanan/{order}/qris-proof` | `customer-api` | id meja dari sesi, fallback id sesi browser | 60/menit |
+| `POST /api/pesanan`, `POST /api/pesanan/{order}/bayar/*`, `POST /api/pesanan/{order}/bukti-qris` | `customer-api` | id meja dari sesi, fallback id sesi browser | 60/menit |
 | Login dan reset kata sandi Filament `/admin` | override key Livewire | email ternormalisasi + guard `admin` | 5/menit login, 2/menit reset |
 
 Email dinormalisasi (trim + lowercase) lalu di-hash, sehingga variasi huruf

@@ -73,17 +73,28 @@ untuk bercabang SQL. Gunakan `DbDialect` atau query Eloquent portabel.
 ## Migrasi dan seed
 
 - Baseline: **23 create-only** `2026_06_28_000001`–`000023`, tanpa squash.
-- Migrasi additive setelah baseline: index, `public_id`, tabel operasional,
-  `schema_version`, dan `expires_at` recovery code.
+  `create_orders_table` tidak lagi membuat `receipt_token`.
+- Migrasi additive setelah baseline: index, `public_id` `string(36)` nullable,
+  tabel operasional, `schema_version`, dan `expires_at` recovery code. Total
+  **29** migrasi = 23 create-only + 6 additive; 0 data-writing; 0 legacy names.
+- Kontrak identitas publik: `public_id` UUID v4 36 karakter
+  (`App\Support\PublicId`, `generate()` = `Str::uuid()`, `isValid()` =
+  `Str::isUuid()`) untuk 14 tabel bisnis. `receipt_token` sudah dihapus dari
+  schema/model/route/seed/offline/operasi; tidak ada URL legacy
+  `/struk-pesanan/{token}`.
 - **Tidak ada data-writing migration** di `database/migrations/`. Tiga data
   migration lama ada di `database/migrations-archive/` dan diganti command:
   `minepos:normalize-batch-codes`, `minepos:rebrand-files`,
   `minepos:backfill-menu-units`.
 - `migrate:fresh --seed` hanya untuk local/testing/demo. Produksi memakai
   `migrate --force`; rollback data memakai restore backup, bukan
-  `migrate:rollback`.
+  `migrate:rollback`. Database existing sebelum batch single-UUID (masih
+  memiliki `receipt_token`/`public_id` ULID) tidak punya jalur migrasi data atau
+  legacy dan wajib reset penuh `migrate:fresh --seed`.
 - Backfill `public_id` adalah command terpisah:
-  `public_ids:backfill` lalu `public_ids:verify`, baru unique index.
+  `public_ids:backfill` lalu `public_ids:verify` (keduanya UUID; `verify`
+  menolak NULL dan UUID invalid), baru unique index. Manifest/JSONL
+  `offline:export`/`offline:import` juga memvalidasi `public_id` UUID.
 - `migrate --pretend` dipakai di CI untuk memastikan DDL didukung libSQL.
 
 Detail: [`docs/migrations-baseline.md`](migrations-baseline.md).

@@ -1,7 +1,7 @@
 # Threat model MinePOS per profil
 
 Status: **DRAFT — REVIEW REPO, UNVERIFIED LIVE.**
-Owner: Security + Tech Lead. Last verified: 2026-12-07.
+Owner: Security + Tech Lead. Last verified: 2026-12-17.
 
 Dokumen ini adalah threat model berbasis kode, config, dan dokumen repo pada
 `modernization/integration`. Ini **bukan** hasil pentest, bukan audit keamanan
@@ -19,7 +19,8 @@ Yang diperiksa:
 
 - tiga profil: tablet `android`, `vps`, dan `vercel`;
 - aset data bisnis/finansial, PII pelanggan, kredensial staff, secret, backup,
-  bukti QRIS, export, audit, dan token struk;
+  bukti QRIS, export, audit, dan kapabilitas halaman pesanan (`public_id`
+  UUID v4);
 - kontrol yang benar-benar ada di repo: middleware, route, config, command,
   scheduler, dan script operasional;
 - status fitur yang sebelumnya menjadi gap: driver Turso (terpasang + patch),
@@ -79,7 +80,7 @@ Android tidak memakai sinkronisasi dua arah dan tidak memanggil API pelanggan.
 | A10 | `audit_events` | database | Audit | Append-only; retensi 365 hari |
 | A11 | Log aplikasi | file/stream | Operasional | 30 hari; tidak boleh memuat PII/secret |
 | A12 | `APP_KEY`, token Turso, kredensial S3/R2, mail, `CRON_SECRET`, `DATAMINING_API_KEY` | env/secret store | Secret | Android hanya `APP_KEY` lokal/non-secret |
-| A13 | `receipt_token` | URL struk | Token publik | Bearer capability, bukan PII; jangan dicampur dengan data pelanggan |
+| A13 | `public_id` order | URL `/pesanan/{uuid}` | Kapabilitas publik | UUID v4 36 karakter sebagai bearer capability tanpa expiry/signed URL; bukan PII, tetapi siapa pun yang memegang tautan dapat membaca data pesanan (nama pelanggan, item, pembayaran); perlakukan tautan sebagai rahasia kapabilitas dan jangan taruh PII di URL/query |
 | A14 | Database SQLite | file/volume | Rahasia bisnis + PII | Plaintext kecuali ada SQLCipher; v1 tidak mengklaim SQLCipher |
 
 ## 3. Aktor dan kemampuan
@@ -255,7 +256,7 @@ Aturan yang berlaku:
 
 | Data | Lokasi | Tujuan | Akses | Catatan |
 |---|---|---|---|---|
-| Nama pelanggan | order | Pesanan/struk | kasir/admin | Masking di tampilan publik/struk |
+| Nama pelanggan | order | Pesanan/struk | kasir/admin; pemilik via sesi; publik via tautan UUID | Tampil di halaman `/pesanan/{uuid}`; perlakukan tautan UUID sebagai kapabilitas, belum ada masking publik |
 | Nomor telepon pelanggan | order | Konfirmasi/struk | kasir/admin | Jangan di log |
 | Email/nama staff | `users` | Login/audit | admin | Kredensial; bukan data pelanggan |
 | IP/user agent | `audit_events` | Audit keamanan | admin/security | Retensi 365 hari |
@@ -278,7 +279,7 @@ Aturan yang berlaku:
 | Reset token | `password_reset_tokens` | 60 menit | `ops:prune` | — |
 | Bukti QRIS | file di disk `private` | 90 hari setelah order selesai | `qris:prune` | Record pembayaran tetap |
 | Backup | snapshot SQLite/Turso/Android | 7 harian + 4 mingguan + 12 bulanan | Rotasi | Wajib uji restore |
-| Struk | `receipt_token` | Selamanya | Tidak pernah | Token publik, bukan PII |
+| Halaman pesanan/struk | `public_id` UUID v4 order | Selamanya | Tidak pernah | Kapabilitas publik `/pesanan/{uuid}`, bukan PII; tautan membuka data pesanan |
 
 Catatan: plan §3.3 masih menulis opsi “12–24 bulan” untuk PII, sedangkan
 keputusan Q11 adalah **mask setelah 12 bulan**. Dokumen ini memakai Q11 dan

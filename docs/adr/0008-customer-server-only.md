@@ -43,8 +43,9 @@ lokal, dan mengaburkan batas kepercayaan.
   hanya aktif di `vps` dan `vercel`; seluruhnya `false` di `android`.
 - `customer_web` dan `customer_api` tetap flag terpisah di
   `config/features.php` dan capability terpisah di `config/profiles.php`.
-- Route `/pelanggan/*`, `/api/pesanan*`, dan `/struk-pesanan/*` tidak dimuat
-  atau diblokir eksplisit di Android sehingga menghasilkan 404.
+- Route `/pelanggan/*`, `/api/pesanan*`, dan `/pesanan/{order}` (halaman
+  pesanan/struk publik) tidak dimuat atau diblokir eksplisit di Android
+  sehingga menghasilkan 404.
 - Route customer memakai `profile.capability` dan `feature:*` sebagai dua
   lapisan. Origin check, customer session, throttle, dan `system.writable`
   tetap berlaku di server.

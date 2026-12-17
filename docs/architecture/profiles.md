@@ -45,7 +45,7 @@ Setiap profil wajib memuat seluruh 13 key di bawah secara eksplisit.
 |---|---:|---:|---:|---|
 | `customer_web` | true | true | false | Halaman pelanggan |
 | `customer_api` | true | true | false | API pesanan pelanggan |
-| `receipt` | true | true | false | Struk publik/server |
+| `receipt` | true | true | false | Halaman pesanan/struk publik `/pesanan/{order}` (UUID `public_id`) |
 | `qris_proof` | true | true | false | Unggah bukti QRIS |
 | `image_upload` | true | true | false | Upload gambar menu/cafe |
 | `exports` | true | true | false | Export streaming sinkron; tanpa worker/S3 |
@@ -97,6 +97,10 @@ Request
   tidak merender UI dan route-nya 404.
 - Route API pelanggan `/api/pesanan*` memakai guard yang sama, bukan hanya
   disembunyikan dari UI.
+- Android tidak memuat route `/pelanggan/*`, `/api/pesanan*`, maupun halaman
+  pesanan publik `/pesanan/{order}` (`order.show`, capability `receipt`):
+  semuanya 404. Tidak ada `receipt_token`; identitas publik memakai `public_id`
+  UUID v4 36 karakter.
 - Filament server memakai auto-discovery; Android memakai whitelist eksplisit
   (lihat [ADR-0009](../adr/0009-filament-whitelist-admin-lite.md)).
 - Storage/queue/session mengikuti profil: VPS database/local disk, Vercel
@@ -125,10 +129,15 @@ Request
   jadi hanya ada di `vps` dan `vercel`. Di `android` route customer 404 dan
   tidak ada draft yang dibuat.
 - Checkout membuat order QR `draft` beserta reservasi stok; memilih metode
-  bayar (`ChooseCash`/`ChooseQris`) memindahkan `draft → submitted`. Kasir
-  menerima tunai lewat `acceptSubmitted` (`submitted → pending`; QRIS ditolak)
-  dan QRIS lewat endpoint terima QRIS (`submitted`/`pending` → `pending` dengan
-  `qris_status = accepted`). Submitted yang melewati
+  bayar (`ChooseCash`/`ChooseQris`) memindahkan `draft → submitted`. Memilih
+  QRIS mengarah ke halaman unggah
+  `/pelanggan/pesanan/{order}/pembayaran/qris` terlebih dahulu, tunai ke
+  halaman pesanan/struk terpadu `/pesanan/{order}`; unggah/lewati bukti juga
+  menuju `/pesanan/{order}`. Kasir menerima tunai lewat `acceptSubmitted`
+  (`submitted → pending`; QRIS ditolak) dan QRIS lewat endpoint terima QRIS
+  (`submitted`/`pending` → `pending` dengan `qris_status = accepted`). Halaman
+  `/pesanan/{order}` dipakai publik (read-only) dan pemilik (aksi/polling);
+  `receipt_token` dan `receipt_footer` sudah dihapus. Submitted yang melewati
   `limits.customer_acceptance_ttl_minutes` (default 15 menit) tidak dapat
   diterima dan dibatalkan `SubmittedOrderReaper` dengan catatan
   `Tidak diterima kasir (kedaluwarsa)`; reservasi aktifnya dilepas. Draft

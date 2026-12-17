@@ -41,6 +41,10 @@ customer dan API sebagai pertahanan kedua, bukan hanya menyembunyikan UI
 - Panel admin memakai guard Filament dan middleware `EnsurePasswordChanged`.
 - Route web memakai middleware role/panel dan `profile.capability`.
 - Customer order memakai `EnsureCustomerOrderOwnership`.
+- Halaman pesanan/struk publik `GET /pesanan/{order}` memakai `public_id`
+  UUID v4 36 karakter sebagai bearer capability tanpa expiry/signed URL;
+  tampilan publik read-only dan `isOwner` dihitung dari sesi server. Tidak ada
+  `receipt_token`.
 - QRIS/export download memakai signed URL.
 - `system.writable` menolak request tulis saat mode READ_ONLY/MAINTENANCE.
 

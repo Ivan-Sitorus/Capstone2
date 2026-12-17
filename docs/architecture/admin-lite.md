@@ -195,7 +195,8 @@ Aturan cut:
    terdaftar karena drift konfigurasi, hasilnya tetap 404.
 3. Tidak ada 403, 401, 302 ke login, atau halaman "fitur tidak tersedia".
 4. Bookmark lama tidak diarahkan ke `/admin-lite`; bookmark tersebut 404.
-5. Cut tidak menghapus data. Tabel, `public_id`, dan receipt token tetap ada.
+5. Cut tidak menghapus data. Tabel dan `public_id` (UUID v4) tetap ada;
+   `receipt_token` sudah dihapus.
 6. `/kasir/*` tidak berubah dan tidak menjadi bagian dari kontrak ini.
 
 ## 6. Saklar capability `filament` vs `admin_lite`

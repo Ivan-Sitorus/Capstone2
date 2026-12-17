@@ -28,7 +28,7 @@ default) atau lewat gate rollback terpisah.
 | 6 | `2026_06_28_000006_create_menus_table` | `menus` |
 | 7 | `2026_06_28_000007_create_ingredient_batches_table` | `ingredient_batches` |
 | 8 | `2026_06_28_000008_create_menu_ingredients_table` | `menu_ingredients` |
-| 9 | `2026_06_28_000009_create_orders_table` | `orders` |
+| 9 | `2026_06_28_000009_create_orders_table` | `orders` (tanpa `receipt_token`; batch single-UUID menghapus kolom token struk dari create-only) |
 | 10 | `2026_06_28_000010_create_order_items_table` | `order_items` |
 | 11 | `2026_06_28_000011_create_order_payments_table` | `order_payments` |
 | 12 | `2026_06_28_000012_create_batch_payments_table` | `batch_payments` |
@@ -69,7 +69,7 @@ Aturan:
 | Migrasi | Isi |
 |---|---|
 | `2026_12_07_000001_add_missing_foreign_key_and_filament_query_indexes` | index child FK + index list/stock; hanya index |
-| `2026_12_07_000002_add_public_ids_and_order_identity_columns` | `public_id` nullable + index non-unik di 14 tabel; `orders.terminal_code`, `orders.device_id` |
+| `2026_12_07_000002_add_public_ids_and_order_identity_columns` | `public_id` nullable `string(36)` (UUID v4) + index non-unik di 14 tabel; `orders.terminal_code`, `orders.device_id` |
 | `2026_12_07_000003_create_operational_schema_tables` | `rate_limits`, `audit_events`, `idempotency_keys` |
 | `2026_12_07_000004_add_schema_version_and_case_insensitive_email_index` | `app_settings.schema_version` nullable; unique index `lower(email)` |
 | `2026_12_07_000005_add_unique_public_id_indexes` | unique index `public_id` setelah backfill |
@@ -77,8 +77,17 @@ Aturan:
 
 Semua additive dijaga idempoten. `public_id` tetap nullable di database;
 kewajiban diisi ada di application layer (trait/mutator/seeder/command).
-`public_ids:backfill` harus selesai dan `public_ids:verify` harus 0 NULL
-sebelum unique index dijalankan.
+`public_id` adalah UUID v4 36 karakter (`App\Support\PublicId::generate()` =
+`Str::uuid()`, `isValid()` = `Str::isUuid()`) untuk 14 tabel bisnis; ULID sudah
+diganti. `public_ids:backfill` harus selesai dan `public_ids:verify` harus 0
+NULL serta 0 UUID invalid sebelum unique index dijalankan. Seeder demo memakai
+UUID deterministik lewat `Str::createUuidsUsing(fn () => $this->nextUuid())`.
+
+Database existing yang dibuat sebelum batch single-UUID masih memiliki
+`receipt_token` dan/atau `public_id` ULID; tidak ada data migration atau jalur
+legacy. Database seperti itu wajib reset penuh dengan `migrate:fresh --seed`
+(lihat batasan produksi di §5). Batch ini tetap 29 migrasi = 23 baseline + 6
+additive, 0 data-writing migration.
 
 `schema_version` adalah versi rilis skema, bukan jumlah migrasi. Nilainya
 ditulis setelah migrasi oleh proses rilis; slot kolom sudah ada.
@@ -99,7 +108,7 @@ php artisan minepos:normalize-batch-codes
 php artisan minepos:rebrand-files
 php artisan minepos:backfill-menu-units
 
-# Backfill public_id (setelah schema additive, sebelum unique index)
+# Backfill public_id UUID (setelah schema additive, sebelum unique index)
 php artisan public_ids:backfill
 php artisan public_ids:verify
 php artisan migrate --force
@@ -108,7 +117,11 @@ php artisan migrate --force
 `migrate:fresh` **hanya** untuk local/testing/demo. Jangan menjalankannya di
 VPS, Vercel, atau Android produksi. Rollback produksi memakai restore backup
 (lihat [`docs/backup-restore.md`](backup-restore.md)), bukan
-`migrate:rollback`.
+`migrate:rollback`. Untuk database existing dari sebelum batch single-UUID
+(`receipt_token`/`public_id` ULID), satu-satunya jalur yang didukung adalah
+reset penuh `migrate:fresh --seed` (tanpa data migration/legacy); lakukan hanya
+pada database pre-live/local/testing/demo atau dengan backup dan keputusan
+owner.
 
 ## 6. Aturan migrasi baru
 
@@ -139,5 +152,7 @@ php artisan migrate:fresh --seed
 php artisan migrate:status
 ```
 
-Jumlah file migrasi saat ini **29** (23 baseline + 6 additive). Jangan menulis
-jumlah migrasi pra-B-clean sebagai current.
+Jumlah file migrasi saat ini **29** (23 baseline + 6 additive); hasil
+`bash tools/check-migrations.sh` (2026-12-17): exit 0, 29 migrasi, 0
+data-writing, 0 legacy names. Jangan menulis jumlah migrasi pra-B-clean sebagai
+current.
