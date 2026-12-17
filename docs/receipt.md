@@ -19,9 +19,9 @@ seed, factory, test, offline, dan operasi; tidak ada URL legacy
 `/struk-pesanan/{token}` maupun route `receipt.show-by-token`.
 
 Route hanya ada di `routes/customer-web.php` dengan middleware
-`profile.capability:receipt`; `feature:receipt_whatsapp` hanya mengatur
-tautan/share WhatsApp dan tidak mematikan halaman publik. Tidak memakai signed
-URL dan tidak kedaluwarsa.
+`profile.capability:receipt` (tanpa `feature:receipt_whatsapp`); flag
+`receipt_whatsapp` hanya mengatur visibilitas tautan/share WhatsApp dan tidak
+mematikan halaman publik. Tidak memakai signed URL dan tidak kedaluwarsa.
 
 Controller: `App\Http\Controllers\ReceiptController::show(Order $order)`
 merender Inertia `Receipt/Show` (halaman fitur
@@ -37,10 +37,12 @@ merender Inertia `Receipt/Show` (halaman fitur
 
 | Prop | Keterangan |
 |---|---|
-| `order` | Data pesanan: `id`, `public_id`, `order_code`, `status`, `status_label`, `payment_method`, `payment_label`, `total_amount`, `paid_amount`, `remaining_amount`, `subtotal`, `discount`, `customer_name`, `phone`, `created_at`, `cashier_name`, `table_number`, `qris_status`, `rejection_note`, `items`, `payments`; **tanpa** `receipt_token` |
+| `order` | Data pesanan: `id`, `public_id`, `order_code`, `status`, `status_label`, `payment_method`, `payment_label`, `total_amount`, `paid_amount`, `remaining_amount`, `subtotal`, `discount`, `customer_name`, `created_at`, `cashier_name`, `table_number` (`number \| null`), `qris_status`, `rejection_note`, `items`, `payments` (termasuk `payment_method: PaymentMethod \| null`); **tanpa** `receipt_token` dan **tanpa** `phone` (PII pelanggan tidak diekspos di payload publik) |
 | `cafe` | Profil cafe + `receipt_title`, `receipt_header`; **tanpa** `receipt_footer` |
 | `receiptUrl` | URL absolut struk: accessor `Order::receipt_url` → `/pesanan/{public_id}` |
 | `isOwner` | `true` bila sesi pelanggan memiliki pesanan; `false` untuk tampilan publik |
+| `qrisProofEnabled` | Top-level `Feature::enabled('qris_proof')`; mengatur visibilitas aksi unggah opsional/unggah ulang dan copy fallback bukti ditolak |
+| `whatsappShareEnabled` | Top-level `Feature::enabled('receipt_whatsapp')`; bersama `cafe.whatsapp_number` mengatur visibilitas bagian/tombol share WhatsApp |
 
 ## Isi struk
 
@@ -54,7 +56,8 @@ menampilkan:
 - Subtotal, diskon (bila ada), total
 - Metode pembayaran, jumlah dibayar, sisa, riwayat pembayaran (termasuk
   pembayaran bertahap untuk `pay_later`)
-- Tombol WhatsApp hanya bila `cafe.whatsapp_number` diatur
+- Bagian/tombol WhatsApp hanya bila `whatsappShareEnabled` true **dan**
+  `cafe.whatsapp_number` diatur
 
 Footer struk sudah dihapus end-to-end: tidak ada setting/seed/admin field/
 rebrand/controller/blade/CSS/tipe/test untuk footer; dua baris footer
@@ -78,21 +81,30 @@ design system (`Card`, `Button`, `MoneyText`, `PageTitle`, dll.) dan CSS
 ## Publik vs pemilik
 
 - **Publik (`isOwner=false`)**: read-only. Tidak ada tautan kembali, tombol
-  aksi, polling, teks polling, rekonsiliasi keranjang, atau navigasi pelanggan.
-  Banner/notice status (termasuk alasan penolakan bila ada) tetap tampil
-  sebagai informasi. `completed`/`cancelled` tidak menampilkan banner menunggu
-  dan tidak melakukan polling; baris Status di struk tetap ada.
+  aksi pemilik, polling, teks polling, rekonsiliasi keranjang, atau navigasi
+  pelanggan. Satu-satunya aksi opsional yang dapat tampil di publik adalah
+  tombol/bagian share WhatsApp (`wa.me`) bila `whatsappShareEnabled=true` dan
+  `cafe.whatsapp_number` diatur. Banner/notice status (termasuk heading dan
+  alasan penolakan bila ada) tetap tampil sebagai informasi. `completed`/
+  `cancelled` tidak menampilkan banner menunggu dan tidak melakukan polling;
+  baris Status di struk tetap ada.
 - **Pemilik (`isOwner=true`)**:
   - Tautan **Kembali** ke `/pelanggan/riwayat`.
   - Banner/aksi kondisional: status menunggu menampilkan **Oke** ke Riwayat;
     QRIS belum diterima dan belum `proof_submitted` menampilkan **Upload Bukti
-    Pembayaran (opsional)** ke `/pelanggan/pesanan/{order}/pembayaran/qris`;
-    `proof_submitted` menampilkan catatan "Bukti pembayaran sudah dikirim.
-    Menunggu verifikasi kasir."; bukti ditolak menampilkan **Upload Ulang
-    Bukti**; `pending` accepted/`processing` menampilkan **Lihat Riwayat**;
-    `completed` menampilkan **Pesan Lagi** (menu); `cancelled` menampilkan
-    **Kembali ke Riwayat**; notice **Alasan** tampil untuk bukti ditolak atau
-    pembatalan yang memiliki `rejection_note`.
+    Pembayaran (opsional)** ke `/pelanggan/pesanan/{order}/pembayaran/qris`
+    hanya bila `qrisProofEnabled=true` (bila false tombol opsional
+    disembunyikan); `proof_submitted` menampilkan catatan "Bukti pembayaran
+    sudah dikirim. Menunggu verifikasi kasir."; bukti ditolak menampilkan
+    **Upload Ulang Bukti** bila `qrisProofEnabled=true`, sedangkan bila
+    `qrisProofEnabled=false` menampilkan fallback **Kembali ke Riwayat** dengan
+    deskripsi banner `Hubungi kasir untuk bantuan lebih lanjut.`; heading
+    penolakan dan notice **Alasan** tetap tampil untuk publik maupun pemilik;
+    `pending` accepted/`processing` menampilkan **Lihat Riwayat**; `completed`
+    menampilkan **Pesan Lagi** (menu); `cancelled` menampilkan **Kembali ke
+    Riwayat** tanpa banner "Pesanan Dibatalkan" (hanya baris Status + notice
+    **Alasan** opsional bila ada `rejection_note`); notice **Alasan** tampil
+    untuk bukti ditolak atau pembatalan yang memiliki `rejection_note`.
   - Polling 15 detik (`usePoll(15_000, { only: ['order'] })`, teks "Halaman ini
     otomatis update setiap 15 detik") hanya berjalan untuk pemilik pada status
     aktif dan bukan bukti ditolak; berhenti untuk `completed`, `cancelled`, dan
@@ -125,8 +137,11 @@ https://wa.me/<nomor>?text=<pesan ter-encode>
   `encodeURIComponent`.
 - Tidak ada route ber-auth kasir yang dipanggil.
 - Bagian WhatsApp (termasuk tombol) hanya dirender bila
-  `cafe.whatsapp_number` diatur; bila belum diatur, section tidak dirender dan
-  tidak ada teks petunjuk tambahan.
+  `whatsappShareEnabled` (`Feature::enabled('receipt_whatsapp')`) true **dan**
+  `cafe.whatsapp_number` diatur; bila flag false atau nomor belum diatur,
+  section tidak dirender dan tidak ada teks petunjuk tambahan. Saat dirender,
+  tombol tersedia untuk tampilan publik maupun pemilik (satu-satunya aksi
+  opsional di tampilan publik).
 
 `App\Services\WhatsAppReceiptService` tetap dipakai oleh alur kasir lama dan
 kontrak encoding-nya diuji bersama halaman publik.
@@ -138,10 +153,18 @@ vendor/bin/phpunit -c phpunit.xml tests/Feature/Receipt
 ```
 
 Test mencakup akses publik tanpa auth, resolusi UUID v4 (`public_id`), UUID
-tidak dikenal/ID numerik (404), payload tanpa `receipt_token`/`receipt_footer`,
-`isOwner` untuk sesi pemilik, draft pemilik redirect vs publik 404, route lama
+tidak dikenal/ID numerik (404), payload tanpa `receipt_token`/`receipt_footer`
+dan tanpa `phone` (`missing('order.phone')`), default `qrisProofEnabled=true`
+dan `whatsappShareEnabled=true`, flag `qris_proof`/`receipt_whatsapp` low
+(halaman publik tetap 200, share/aksi tersembunyi, fallback rejected), `isOwner`
+untuk sesi pemilik, draft pemilik redirect vs publik 404, route lama
 `/struk-pesanan` dan status pelanggan 404, WhatsApp dengan/tanpa nomor, serta
 rincian pembayaran `pay_later`. Test frontend/Playwright mencakup tampilan
-publik read-only (tanpa back/aksi/polling/footer, catatan luar tetap), aksi
-pemilik, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran
-`No. Pesanan`, dan padding baris 5px.
+publik read-only (tanpa back/aksi pemilik/polling/footer, catatan luar tetap,
+opsional share WhatsApp sesuai flag+nomor), aksi pemilik dan fallback rejected
+saat flag QRIS off, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran
+`No. Pesanan`, padding baris 5px, dan spacing mobile kartu keranjang.
+
+Verifikasi final 2026-12-17: PHPUnit **1686 test / 20724 assertion** (6 skipped,
+`c92ff373`); Vitest **328 test / 32 file** (`452ba01e`); Playwright Chromium
+**114/114** (`987b0b7b`, CSS budget 20,602 B gzip).

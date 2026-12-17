@@ -25,7 +25,7 @@ sama.
 | `cafe_hero_path` | Path relatif di disk `public`, mis. `cafe/hero-d4e5f6.webp` |
 | `cafe_address` | Alamat |
 | `cafe_phone` | Telepon |
-| `cafe_whatsapp` | Nomor WhatsApp; dipakai tombol struk |
+| `cafe_whatsapp` | Nomor WhatsApp; dipakai tombol struk hanya bila `whatsappShareEnabled` (`FEATURE_RECEIPT_WHATSAPP`) true |
 | `cafe_instagram` | Instagram |
 | `cafe_email` | Email |
 

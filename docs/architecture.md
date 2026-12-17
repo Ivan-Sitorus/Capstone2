@@ -178,20 +178,32 @@ resources/js/
   `Receipt/Show`) melayani publik dan pemilik untuk tunai maupun QRIS;
   `public_id` adalah UUID v4 36 karakter dan tidak ada `receipt_token`,
   `receipt_footer`, halaman `QrisStatus`, atau halaman `Customer/Order/Status`
-  terpisah. Tampilan publik read-only tanpa back/aksi/polling; pemilik mendapat
-  tautan `Kembali`, aksi kondisional, dan polling 15 detik hanya pada status
-  aktif non-rejected. Memilih QRIS mengarah ke halaman unggah
-  `/pelanggan/pesanan/{order}/pembayaran/qris` terlebih dahulu, tunai ke
-  `/pesanan/{order}`; setelah unggah/lewati bukti klien menuju
+  terpisah. Payload `order` publik tidak memuat `phone` pelanggan; props
+  top-level `qrisProofEnabled`/`whatsappShareEnabled` mengikuti flag
+  `qris_proof`/`receipt_whatsapp`. Tampilan publik read-only tanpa back/aksi
+  pemilik/polling; satu-satunya aksi opsional adalah tombol share WhatsApp
+  (`wa.me`) bila `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur.
+  Pemilik mendapat tautan `Kembali`, aksi kondisional (upload opsional/unggah
+  ulang QRIS hanya bila `qrisProofEnabled`; rejected fallback **Kembali ke
+  Riwayat** saat flag mati), dan polling 15 detik hanya pada status aktif
+  non-rejected; `cancelled` tanpa banner "Pesanan Dibatalkan" (Status + notice
+  `Alasan` opsional + **Kembali ke Riwayat**). Memilih QRIS selalu memanggil
+  `POST /api/pesanan/{order}/bayar/qris`; bila `qrisProofEnabled=true` klien
+  menuju halaman unggah `/pelanggan/pesanan/{order}/pembayaran/qris` terlebih
+  dahulu, bila false langsung ke `/pesanan/{order}` (route unggah tetap 404);
+  tunai ke `/pesanan/{order}`; setelah unggah/lewati bukti klien menuju
   `/pesanan/{order}`. Setelah submit/upload sukses, `Choose`/`QrisUpload`
   menjaga kontrol tetap loading dan nonaktif selama navigasi Inertia (reset
   hanya saat error) (`0afef8de`). Riwayat memakai filter status server-side
   (`all|pending|processing|completed`, 10 baris/halaman, query string
-  dipertahankan) dengan `Pagination` DS `.ds-pagination*` netral; Detail
-  membuka halaman pesanan di tab yang sama. Cart mobile memakai kartu ringkas
-  satu baris dengan urutan harga efektif, meta qty, lalu harga asli dicoret;
-  jarak nama→harga 4px pada halaman dan aside; kartu menu stabil saat menambah
-  item pada pointer kasar.
+  dipertahankan) dengan `Pagination` DS `.ds-pagination*` netral (tanpa
+  `cashier-pagination` di nav; wrapper `.cashier-pagination` hanya
+  `OrderHistory`); Detail membuka halaman pesanan di tab yang sama. Cart mobile
+  memakai kartu ringkas satu baris padding `var(--space-2) var(--space-3)` (8px
+  vertikal/12px horizontal) dengan urutan harga efektif, meta qty, lalu harga
+  asli dicoret; jarak nama→harga 4px pada halaman dan aside (tinggi kartu
+  diskon qty=2 ~95.84px, ≤100px test Playwright); kartu menu stabil saat
+  menambah item pada pointer kasar.
 - Chart data mining adalah spec JSON yang dirender widget Filament, bukan file
   gambar dan bukan surface React terpisah.
 
@@ -242,8 +254,11 @@ Detail: [ADR-0004](adr/0004-datamining-payload-v2.md).
   di produksi server; Android `SESSION_SECURE_COOKIE=false` karena HTTP lokal.
 - Rate limit login/API, CSRF, signed URL QRIS/export.
 - Halaman pesanan/struk publik `/pesanan/{order}` memakai `public_id` UUID v4
-  sebagai bearer capability tanpa expiry/signed URL; tidak ada `receipt_token`,
-  dan tampilan publik read-only (`isOwner` dari sesi server).
+  sebagai bearer capability tanpa expiry/signed URL; tidak ada `receipt_token`;
+  payload publik tidak memuat `phone` pelanggan dan tampilan publik read-only
+  (`isOwner` dari sesi server) dengan satu-satunya aksi opsional share WhatsApp
+  bila flag `receipt_whatsapp` aktif dan `cafe.whatsapp_number` diatur; aksi
+  QRIS mengikuti flag `qris_proof`.
 - Secret hanya dari env/secret store: `APP_KEY`, `TURSO_AUTH_TOKEN`,
   `DATAMINING_API_KEY`, kredensial S3/R2, `CRON_SECRET`.
 - SQLite tidak terenkripsi; enkripsi volume/host dan backup.
@@ -257,18 +272,20 @@ Detail: [`docs/architecture/security.md`](architecture/security.md),
 
 | Lapisan | Tool | Status |
 |---|---|---|
-| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final lokal 2026-12-17 `4f782c77`/`757de2e4`: 1684 test / 20642 assertion / 0 failure / 0 error / 6 skipped (file-DB at `757de2e4` 05:35.029, memory 230.50 MB; full memory suite at `4f782c77` ±5m03s; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); sebelumnya lokal `0afef8de` (historis): 1674 test / 20148 assertion / 6 skipped, 06:16.911, memory 228.50 MB; sebelumnya lokal `6819403b` (historis): 1674 test / 20148 assertion / 6 skipped, 10:08.255, memory 230.50 MB; sebelumnya lokal `1af814f9` (historis): 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB; historis `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB; historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
+| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite final lokal 2026-12-17 `c92ff373`: 1686 test / 20724 assertion / 0 failure / 0 error / 6 skipped (memory at `c92ff373` 05:47.382, file-DB at `c92ff373` 07:28.716 saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); sebelumnya lokal `757de2e4`/`4f782c77` (historis): 1684 test / 20642 assertion / 6 skipped (file-DB 05:35.029, memory 230.50 MB, memory suite ±5m03s); sebelumnya lokal `0afef8de` (historis): 1674 test / 20148 assertion / 6 skipped, 06:16.911, memory 228.50 MB; sebelumnya lokal `6819403b` (historis): 1674 test / 20148 assertion / 6 skipped, 10:08.255, memory 230.50 MB; sebelumnya lokal `1af814f9` (historis): 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB; historis `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB; historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
 | PHPUnit SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite sama |
-| Vitest/RTL | `npm run test:unit` | 323 test di 32 file (diukur 2026-12-17 pada frontend `07b120c3`/final `757de2e4`; mencakup `Receipt/Show` publik/pemilik, filter status server-side, `Pagination` DS, loading guard; sebelumnya 317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan 299/32 pada 2026-12-15 historis); typecheck lulus; peringatan stderr React `preserveScroll` pre-existing/non-failing; threshold aktif; belum job CI |
-| Playwright | `npm run test:e2e` | Final lokal: 114 passed / 0 failed / 0 skipped Chromium di `757de2e4` (340 s / 5.6m); e2e-critical 8/8 (QRIS-first → unggah → halaman terpadu → Oke → riwayat filter server); 8 baseline disegarkan; axe 0 critical / 0 serious (32 skenario visual); CSS budget 20,601 B gzip (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route); evidence `.omo/evidence/ux/playwright-final-unify/`. Previous lokal `0afef8de` (historis): 114/114 (~415 s / 6.9m), no spec/baseline changes, CSS budget 20,544 B gzip, e2e-critical alur QRIS/pembayaran terpadu lulus. Historis `6819403b`: 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; PR Chromium, nightly semua browser |
+| Vitest/RTL | `npm run test:unit` | 328 test di 32 file (diukur 2026-12-17 pada `452ba01e`, 53.21s; mencakup `Receipt/Show` publik/pemilik dengan flag `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` flag QRIS, filter status server-side, `Pagination` DS dengan kelas caller arbitrer, loading guard; sebelumnya 323/32 di `757de2e4` historis, 317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan 299/32 pada 2026-12-15 historis); typecheck lulus; eslint/stylelint/prettier lulus per lane (hanya warning file ignored pre-existing); peringatan stderr React `preserveScroll` pre-existing/non-failing; threshold aktif; belum job CI |
+| Playwright | `npm run test:e2e` | Final lokal: 114 passed / 0 failed / 0 skipped Chromium di `987b0b7b` (366.19 s / 6.1m); e2e-critical 8/8 dalam full run; spec `customer-menu-ux.spec.ts` +11 baris (computed margin-bottom 4px, gap nama→harga 3.5–4.5px pada 360px, tinggi ≤100px); baseline berubah tepat 1 `customer-cart-360.png`; axe 0 critical / 0 serious (32 skenario visual); console errors kosong; CSS budget 20,602 B gzip (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route), Filament theme excluded 71,340 B gzip (69.67 KB); evidence `.omo/evidence/ux/playwright-review-fixes/`. Previous lokal `757de2e4` (historis): 114/114 (340 s / 5.6m), e2e-critical 8/8, 8 baseline disegarkan, CSS budget 20,601 B gzip. Previous lokal `0afef8de` (historis): 114/114 (~415 s / 6.9m), no spec/baseline changes, CSS budget 20,544 B gzip, e2e-critical alur QRIS/pembayaran terpadu lulus. Historis `6819403b`: 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; PR Chromium, nightly semua browser |
 | Turso contract | `phpunit.turso.xml` | Driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS kontrak remote |
 | Python mining | pytest | Stateless + parity |
 
-Suite final lokal `4f782c77` (±5m03s memory; 1684 test / 20642 assertion),
-sebelumnya lokal `0afef8de` (06:16.911), `6819403b` (10:08.255), `1af814f9`
-(04:21.285), dan `47cc7266` (06:26.618), serta historis `a19552f0` (12:44.708)
-berada di bawah budget 900 s; evidence JUnit ada di operator machine
-(gitignored). Backend coverage gate berjalan di CI (PCOV, 80% critical path).
+Suite final lokal `c92ff373` (05:47.382 memory; 07:28.716 file-DB saat CSS-only
+`452ba01e` mendarat di tengah run; 1686 test / 20724 assertion), sebelumnya
+lokal `757de2e4`/`4f782c77` (05:35.029 / ±5m03s; 1684 test / 20642 assertion),
+`0afef8de` (06:16.911), `6819403b` (10:08.255), `1af814f9` (04:21.285), dan
+`47cc7266` (06:26.618), serta historis `a19552f0` (12:44.708) berada di bawah
+budget 900 s; evidence JUnit ada di operator machine (gitignored). Backend
+coverage gate berjalan di CI (PCOV, 80% critical path).
 Detail strategi dan gap ada di
 [`docs/architecture/testing.md`](architecture/testing.md) dan perintah/gate
 di [`docs/testing.md`](testing.md).

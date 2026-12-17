@@ -15,21 +15,33 @@
   satu pemenang. Halaman pilih pembayaran tidak menampilkan badge status belum
   dikonfirmasi maupun modal tunai.
 - Setelah memilih:
-  - **QRIS** → klien menavigasi ke halaman unggah
+  - **QRIS** → klien selalu memanggil `POST /api/pesanan/{order}/bayar/qris`
+    (`customer.payment.qris-init`). Bila `qrisProofEnabled=true`
+    (`FEATURE_QRIS_PROOF=true`), klien menavigasi ke halaman unggah
     `GET /pelanggan/pesanan/{order}/pembayaran/qris` (`customer.payment.qris`)
-    terlebih dahulu, bukan langsung ke halaman pesanan.
+    terlebih dahulu, bukan langsung ke halaman pesanan. Bila
+    `qrisProofEnabled=false`, klien langsung menavigasi ke `/pesanan/{order}`
+    dan tidak memanggil/menavigasi ke route unggah; route
+    `GET .../pembayaran/qris` tetap digate `feature:qris_proof` (404 saat flag
+    mati).
   - **Tunai** → klien menavigasi ke halaman pesanan/struk terpadu
-    `GET /pesanan/{order}` (`order.show`).
+    `GET /pesanan/{order}` (`order.show`); alur tunai tidak berubah.
   - Draft yang membuka halaman pilih pembayaran tetap di halaman tersebut;
     draft yang membuka halaman unggah QRIS diarahkan ke halaman pilih
     pembayaran; draft yang dibuka pemilik pada `/pesanan/{order}` diarahkan ke
     halaman pilih pembayaran, sedangkan publik mendapat 404.
-- Halaman unggah QRIS (`QrisUpload`) hanya dirender untuk status
-  `submitted`/`pending` yang belum diterima atau `rejected`. Status `pending`
-  dengan `qris_status = accepted`, `processing`, `completed`, dan `cancelled`
-  dialihkan ke `/pesanan/{order}`. Setelah unggah berhasil atau memilih
-  **Lewati unggah bukti**, klien menavigasi ke `/pesanan/{order}`; tidak ada
-  layar sukses terpisah ("Bukti Dikirim!" tidak ada).
+- `CustomerPaymentController::showChoose()` mengirim `order`/`items` dari cache
+  dan menambahkan top-level `qrisProofEnabled` = `Feature::enabled('qris_proof')`
+  di luar `Cache::remember` (tidak ikut stale), serta `table_number` bertipe
+  integer atau null.
+- Halaman unggah QRIS (`QrisUpload`, route `GET
+  /pelanggan/pesanan/{order}/pembayaran/qris` dengan middleware
+  `feature:qris_proof`, 404 saat `FEATURE_QRIS_PROOF=false`) hanya dirender
+  untuk status `submitted`/`pending` yang belum diterima atau `rejected`. Status
+  `pending` dengan `qris_status = accepted`, `processing`, `completed`, dan
+  `cancelled` dialihkan ke `/pesanan/{order}`. Setelah unggah berhasil atau
+  memilih **Lewati unggah bukti**, klien menavigasi ke `/pesanan/{order}`; tidak
+  ada layar sukses terpisah ("Bukti Dikirim!" tidak ada).
 - Pesanan `submitted` menunggu penerimaan kasir dalam batas
   `limits.customer_acceptance_ttl_minutes` (default 15 menit,
   `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`). Penerimaan tunai lewat
@@ -95,30 +107,51 @@ tipe, dan test-nya.
 Payload `ReceiptController::show()`:
 
 - `order`: data struk/status termasuk `qris_status` dan `rejection_note`,
-  `items`, `table_number`, `payments`; tanpa `receipt_token`.
+  `items`, `table_number` (`number | null`), `payments` (termasuk
+  `payment_method: PaymentMethod | null`); tanpa `receipt_token` dan tanpa
+  `phone` (PII pelanggan tidak diekspos di payload publik).
 - `cafe`: profil cafe + `receipt_title`, `receipt_header`; tanpa
   `receipt_footer`.
 - `receiptUrl`: `/pesanan/{public_id}`.
 - `isOwner`: `CustomerSession::owns($order)`.
+- `qrisProofEnabled`: `Feature::enabled('qris_proof')` (top-level).
+- `whatsappShareEnabled`: `Feature::enabled('receipt_whatsapp')` (top-level).
+
+`CustomerPaymentController::showChoose()` mengirim `order`/`items` dan
+`table_number` (integer|null) dari cache, ditambah top-level
+`qrisProofEnabled` = `Feature::enabled('qris_proof')` yang dihitung di luar
+cache.
 
 Perilaku halaman:
 
-- **Publik (`isOwner=false`)**: read-only, tanpa tautan kembali, tombol aksi,
-  polling, teks polling, atau navigasi pelanggan. Banner/notice status tampil
-  sebagai informasi.
+- **Publik (`isOwner=false`)**: read-only, tanpa tautan kembali, tombol aksi
+  pemilik, polling, teks polling, atau navigasi pelanggan. Banner/notice status
+  tampil sebagai informasi. Satu-satunya aksi opsional yang dapat tampil di
+  publik adalah tombol/bagian share WhatsApp (`wa.me`) bila
+  `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur; tanpa
+  pengecualian WhatsApp tersebut tidak ada tombol aksi di tampilan publik.
 - **Pemilik (`isOwner=true`)**: tautan **Kembali** ke `/pelanggan/riwayat`;
   `submitted` (tunai maupun QRIS belum diterima) dan `pending` QRIS belum
   diterima menampilkan "Menunggu Konfirmasi Kasir" dengan tombol utama
   **Oke** ke `/pelanggan/riwayat` dan tombol sekunder opsional **Upload Bukti
   Pembayaran (opsional)** ke
-  `/pelanggan/pesanan/{order}/pembayaran/qris` (bila bukti belum dikirim);
+  `/pelanggan/pesanan/{order}/pembayaran/qris` hanya bila `qrisProofEnabled`
+  true dan bukti belum dikirim (bila flag false tombol opsional disembunyikan);
   `proof_submitted` menampilkan "Bukti pembayaran sudah dikirim. Menunggu
   verifikasi kasir."; `rejected` menampilkan "Bukti Pembayaran Ditolak" +
-  **Upload Ulang Bukti** ke halaman unggah QRIS; `pending` accepted →
+  **Upload Ulang Bukti** ke halaman unggah QRIS bila `qrisProofEnabled` true,
+  atau fallback **Kembali ke Riwayat** dengan deskripsi banner `Hubungi kasir
+  untuk bantuan lebih lanjut.` bila flag false; heading penolakan dan notice
+  **Alasan** tetap tampil untuk publik maupun pemilik; `pending` accepted →
   "Menunggu Diproses"; `processing` → "Pembayaran Dikonfirmasi!"; `completed`
-  → **Pesan Lagi** (menu); `cancelled` → "Pesanan Dibatalkan" +
-  **Kembali ke Riwayat**. Notice **Alasan** (`rejection_note`) tampil untuk
-  bukti ditolak atau pembatalan.
+  → **Pesan Lagi** (menu); `cancelled` hanya menampilkan baris Status + notice
+  **Alasan** opsional bila ada `rejection_note` (tanpa banner "Pesanan
+  Dibatalkan") dan tombol pemilik **Kembali ke Riwayat**.
+- `whatsappShareEnabled=false` (`FEATURE_RECEIPT_WHATSAPP=false`) tidak
+  mematikan halaman publik `/pesanan/{order}` (route tetap hanya capability
+  `receipt`); tombol/bagian share WhatsApp disembunyikan. Saat flag true dan
+  `cafe.whatsapp_number` diisi, tombol share tampil untuk publik maupun
+  pemilik.
 - Polling berjalan tiap 15 detik dengan teks "Halaman ini otomatis update
   setiap 15 detik" hanya untuk pemilik pada status aktif dan bukan bukti
   ditolak; polling berhenti untuk `completed`/`cancelled`/bukti ditolak.
@@ -139,7 +172,7 @@ path lama. Nama route internal sebagian besar dipertahankan.
 | Halaman pilih pembayaran | `GET /pelanggan/pesanan/{order}/pembayaran` | `customer.payment.choose` |
 | Pilih tunai | `POST /api/pesanan/{order}/bayar/tunai` | `customer.payment.cash` |
 | Pilih QRIS | `POST /api/pesanan/{order}/bayar/qris` | `customer.payment.qris-init` |
-| Form unggah bukti QRIS pelanggan | `GET /pelanggan/pesanan/{order}/pembayaran/qris` | `customer.payment.qris` |
+| Form unggah bukti QRIS pelanggan (404 saat `FEATURE_QRIS_PROOF=false`) | `GET /pelanggan/pesanan/{order}/pembayaran/qris` | `customer.payment.qris` |
 | Unggah bukti | `POST /api/pesanan/{order}/bukti-qris` | `customer.payment.qris-proof` |
 | Halaman pesanan/struk terpadu (tunai & QRIS, pemilik & publik) | `GET /pesanan/{order}` | `order.show` |
 | Lihat bukti (signed, 5 menit) | `GET /kasir/pesanan/{order}/qris/bukti` | `kasir.order.qris.proof` |
@@ -166,3 +199,15 @@ legacy `konfirmasi-qris`, `tolak-qris`, `qris/resubmit`, `/struk-pesanan/*`,
   proxy).
 - Maksimal 3 unggahan ulang; file lama dihapus saat diganti atau saat bukti
   diterima/ditolak.
+
+## Test
+
+Test backend (`tests/Feature/Payment/CustomerQrisPaymentPageTest.php`,
+`tests/Feature/Receipt/PublicReceiptTest.php`) mencakup default flag true dan
+flag low `features.qris_proof=false`: Choose tetap 200 dengan
+`qrisProofEnabled=false`, route unggah QRIS 404, `qris-init` tetap berhasil
+(`draft → submitted` QRIS), `/pesanan/{order}` 200 dengan
+`qrisProofEnabled=false`, tombol upload opsional/unggah ulang tersembunyi,
+fallback rejected, serta payload tanpa `order.phone`. Verifikasi final
+2026-12-17: PHPUnit **1686/20724** (`c92ff373`), Vitest **328/32**
+(`452ba01e`), Playwright **114/114** (`987b0b7b`).

@@ -39,12 +39,12 @@ adapter, atau query untuk engine lain.
 | Profil | Database | Status | Dokumen |
 |---|---|---|---|
 | `vps` | SQLite `/data/database.sqlite` | **UNVERIFIED LIVE** | `docs/deployment/vps.md` |
-| `vercel` | Turso/libSQL remote | **BLOCKED** | `docs/deployment/vercel.md` |
-| `android` | SQLite app storage | **BLOCKED** | `docs/deployment/android.md` |
+| `vercel` | Turso/libSQL remote | **WAIVED — Hobby smoke only** | `docs/deployment/vercel.md` |
+| `android` | SQLite app storage | **WAIVED — testing only** | `docs/deployment/android.md` |
 
 Jangan menulis klaim live deploy, TLS, restore, APK, atau Turso tanpa bukti.
 Status gate yang belum dijalankan ditulis `UNVERIFIED LIVE`, `BLOCKED`, atau
-`[PERLU VERIFIKASI]`.
+`[PERLU VERIFIKASI]`; waiver eksplisit ditulis `WAIVED` beserta alasannya.
 
 ## 4. Aturan profil dan fitur
 
@@ -56,8 +56,7 @@ Status gate yang belum dijalankan ditulis `UNVERIFIED LIVE`, `BLOCKED`, atau
 - Jangan membaca `env('FEATURE_*')` langsung di controller/service. Gunakan
   `App\Support\Feature`.
 - Route customer hanya dimuat di VPS/Vercel. Android memblokir
-  `/pelanggan/*`, `/api/pesanan*`, dan `/struk-pesanan/*` sebagai pertahanan
-  kedua.
+  `/pelanggan/*`, `/api/pesanan*`, dan `/pesanan/*` sebagai pertahanan kedua.
 - Panel Android memakai whitelist eksplisit di `AdminPanelProvider`; VPS/Vercel
   memakai auto-discovery penuh.
 
@@ -138,8 +137,8 @@ Detail: `docs/database-portability.md`, `docs/migrations-baseline.md`.
   `icu=true`). Build host 8.5 tanpa pin akan menghasilkan artifact 8.5.
 - Filament whitelist: 7 resource, 3 page + snapshot, 5 widget. Cut 7 resource,
   2 page, 22 widget mining + `AccountWidget`.
-- Cut: customer web/API, struk publik/WhatsApp, upload gambar, QRIS proof,
-  export, run mining, QR meja, user management, printer.
+- Cut: customer web/API, halaman pesanan publik `/pesanan/*`/WhatsApp, upload
+  gambar, QRIS proof, export, run mining, QR meja, user management, printer.
 - **Tanpa login/PIN aplikasi (D8).** Auto-login owner. Siapa pun dengan tablet
   unlocked punya akses admin/kasir penuh. Ini risiko diterima, bukan kontrol
   keamanan. Jangan menyebut Android “secure”.

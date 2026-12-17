@@ -117,7 +117,7 @@ Struktur di `CashierLayout.tsx`:
 | POS / pesanan baru | `pos`, `pos__menu-panel`, `pos__toolbar`, `pos__search`, `pos__chip`, `menu-tile`, `pos__cart`, `pos__cart-list`, `pos__summary`, `.cashier-shell .cart-item`, `.cashier-shell .cart-item__qty-btn` |
 | Pesanan aktif | `active-orders__grid`, `active-orders__empty`, `order-card` dan seluruh `order-card__*` (`__code`, `__method`, `__items`, `__total`, `__actions`, `__pay-popover`) |
 | Detail pesanan | `order-show__header`, `order-show__grid`, `order-show__items-col`, `order-show__info-col`, `order-show__qris-banner`, `order-show__qris-actions`, `pay-modal`, `cancel-modal` |
-| Riwayat | `history__toolbar`, `history__field`, `history__title`, `cashier-pagination` |
+| Riwayat | `history__toolbar`, `history__field`, `history__title`, wrapper `cashier-pagination` (`__info`, `__actions`, `__link`; hanya OrderHistory) |
 | Piutang | `rec__labels`, `rec__scroll`, `rec__summary`, `rec__details`, `rec__page-btn`, `rec-pay__actions` |
 | Profil & tentang | `profile__grid`, `profile__card`, `profile__identity`, `profile__logout`, `profile__info`, `info-card`, `info-row` |
 | WhatsApp share | `wa-share` (modal memakai primitive `Modal`) |
@@ -130,7 +130,7 @@ Di halaman kasir, primitive/komponen bersama yang diimpor adalah:
 | Primitive | Dipakai di | Catatan |
 |---|---|---|
 | `Modal` (`resources/js/Components/ui/ds/Modal.tsx`) | `resources/js/features/cashier/components/WhatsAppShareModal.tsx` | presentasi dialog, Escape dan scrim menutup, fokus awal |
-| `Pagination` (`resources/js/Components/Common/Pagination.tsx`) | `ActiveOrders.tsx`, `Receivables/Index.tsx` | merender kelas DS netral `.ds-pagination*` dari `primitives.css`; halaman kasir mengomposisikan `className="cashier-pagination"`. `OrderHistory.tsx` masih memakai kontrol prev/next kustom `.cashier-pagination__*`; tidak ada inline style atau impor tema biru di komponen `Pagination` |
+| `Pagination` (`resources/js/Components/Common/Pagination.tsx`) | `ActiveOrders.tsx`, `Receivables/Index.tsx` | merender kelas DS netral `.ds-pagination*` dari `primitives.css` langsung tanpa `cashier-pagination`; nav dikelompokkan ke kiri tanpa `justify-content: space-between` warisan. `OrderHistory.tsx` tetap memakai wrapper `.cashier-pagination` + kontrol prev/next kustom `.cashier-pagination__info`/`__actions`/`__link`; wrapper ini satu-satunya pengguna CSS `.cashier-pagination`. `Pagination.test` menguji kelas caller arbitrer `custom-pagination`; tidak ada inline style atau impor tema biru di komponen `Pagination` |
 
 Komponen shadcn lama (`button.jsx`, `card.jsx`, `badge.jsx`, `input.jsx`, `table.jsx`)
 **sudah dihapus** dari repo. `resources/js/Components/Shared/LoginPage.tsx` memakai primitive

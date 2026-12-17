@@ -139,16 +139,18 @@ Threshold aktif di `vitest.config.ts`:
 | `lib` | 90% |
 | Customer store | 90% |
 
-Suite Vitest saat ini: **323 test di 32 file** (diukur 2026-12-17 pada
-frontend `07b120c3`/final `757de2e4`; mencakup `Receipt/Show` publik/pemilik,
-filter status riwayat server-side, `Pagination` DS, dan loading guard;
-sebelumnya 317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan
-299/32 pada 2026-12-15 historis); `npm run typecheck` lulus (2026-12-17),
-stylelint file CSS terdampak lulus 2026-12-17 (full stylelint terakhir
-2026-12-15), dan peringatan stderr React `preserveScroll` sudah ada sebelumnya
-(non-failing). Coverage terakhir terukur di `b7bb07b9`: total lines **79,83%**
-dan design-system lines **100%** (belum diukur ulang setelah gelombang ini).
-Angka ini evidence lokal di operator machine (gitignored), bukan job CI.
+Suite Vitest saat ini: **328 test di 32 file** (diukur 2026-12-17 pada
+`452ba01e`, 53.21s; mencakup `Receipt/Show` publik/pemilik dengan flag
+`qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` flag QRIS, filter
+status riwayat server-side, `Pagination` DS dengan kelas caller arbitrer, dan
+loading guard; sebelumnya 323/32 di `757de2e4` historis, 317/33 di `0afef8de`
+historis, 313/33 di `6819403b` historis, dan 299/32 pada 2026-12-15 historis);
+`npm run typecheck` lulus (2026-12-17), eslint/stylelint/prettier lulus per
+lane (hanya warning file ignored pre-existing), dan peringatan stderr React
+`preserveScroll` sudah ada sebelumnya (non-failing). Coverage terakhir terukur
+di `b7bb07b9`: total lines **79,83%** dan design-system lines **100%** (belum
+diukur ulang setelah gelombang ini). Angka ini evidence lokal di operator
+machine (gitignored), bukan job CI.
 
 ### Backend
 
@@ -161,28 +163,35 @@ persentase aktual; lihat artefak CI/evidence A5b.
 ## 6. Runtime dan performa
 
 - Budget suite penuh: **900 detik**. Suite penuh final lokal terakhir tercatat
-  (`4f782c77`/`757de2e4`, Debian PHP 8.4.27): **1684 test / 20642 assertion /
-  0 failure / 0 error / 6 skipped** (semua
+  (`c92ff373`, Debian PHP 8.4.27): **1686 test / 20724 assertion / 0 failure /
+  0 error / 6 skipped** (semua
   `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in
-  `RUN_RACE_TESTS=1`): file-DB at `757de2e4` **05:35.029** (memory 230.50 MB),
-  full memory suite at `4f782c77` (±5m03s). Evidence lokal
-  `.omo/evidence/final-suite-uuid/` (file-DB) dan
-  `.omo/evidence/ux/uuid-unify-backend/summary.md` (memory) (gitignored). Pengukuran lokal sebelumnya
-  `0afef8de`: **06:16.911** (376,911 s) untuk 1674 test / 20148 assertion / 6
-  skipped, memory 228.50 MB (`.omo/evidence/final-suite-batch2-low/`, historis);
-  `6819403b`: **10:08.255** (608,255 s) untuk 1674 test / 20148 assertion / 6
-  skipped, memory 230.50 MB (`.omo/evidence/final-suite-batch2/`, historis);
-  `1af814f9`: **04:21.285** (261,285 s) untuk 1667 test / 20069 assertion / 6
-  skipped, memory 230.50 MB (`.omo/evidence/final-suite-debian-4/`, historis);
-  `47cc7266`: **06:26.618** (386,618 s) untuk 1663 test / 20025 assertion / 6
-  skipped, memory 228.50 MB (`.omo/evidence/final-suite-debian-2/`, historis).
-  Hasil historis `a19552f0` tetap **12:44.708** (764,708 s) untuk 1614 test /
-  18999 assertion / 0 failure / 0 error / 19 skipped
-  (`.omo/evidence/final-suite/`, historis).
+  `RUN_RACE_TESTS=1`): memory at `c92ff373` **05:47.382** (347,382 s), file-DB
+  at `c92ff373` **07:28.716** (448,716 s; diukur saat CSS-only `452ba01e`
+  mendarat di tengah run, dengan Vitest/typecheck di `452ba01e`), memory 228.50
+  MB. Evidence lokal `.omo/evidence/final-suite-uuid-fixes/` (file-DB) dan
+  `.omo/evidence/ux/review-fix-backend/summary.md` (memory) (gitignored).
+  Pengukuran lokal sebelumnya `757de2e4`/`4f782c77` (historis): 1684 test /
+  20642 assertion / 6 skipped, file-DB **05:35.029** (memory 230.50 MB), memory
+  suite ±5m03s (`.omo/evidence/final-suite-uuid/`,
+  `.omo/evidence/ux/uuid-unify-backend/summary.md`); `0afef8de` (historis):
+  **06:16.911** (376,911 s) untuk 1674 test / 20148 assertion / 6 skipped,
+  memory 228.50 MB (`.omo/evidence/final-suite-batch2-low/`, historis);
+  `6819403b` (historis): **10:08.255** (608,255 s) untuk 1674 test / 20148
+  assertion / 6 skipped, memory 230.50 MB
+  (`.omo/evidence/final-suite-batch2/`, historis); `1af814f9` (historis):
+  **04:21.285** (261,285 s) untuk 1667 test / 20069 assertion / 6 skipped,
+  memory 230.50 MB (`.omo/evidence/final-suite-debian-4/`, historis);
+  `47cc7266` (historis): **06:26.618** (386,618 s) untuk 1663 test / 20025
+  assertion / 6 skipped, memory 228.50 MB
+  (`.omo/evidence/final-suite-debian-2/`, historis). Hasil historis `a19552f0`
+  tetap **12:44.708** (764,708 s) untuk 1614 test / 18999 assertion / 0 failure
+  / 0 error / 19 skipped (`.omo/evidence/final-suite/`, historis).
 - Baseline A4 (1.051,7 s) dan A6 (test export 590k → 50k baris, 142,2 s →
   16,4 s) adalah riwayat; full suite historis tercatat dijalankan ulang di
   `a19552f0`, pengukuran lokal sebelumnya di `47cc7266`, `1af814f9`,
-  `6819403b`, dan `0afef8de`, dan final lokal di `4f782c77`/`757de2e4`.
+  `6819403b`, dan `0afef8de`, sebelumnya lokal final di `757de2e4`/`4f782c77`,
+  dan final lokal di `c92ff373`.
 - Test tunggal tidak boleh >60 s tanpa waiver/perf group.
 - `SeedCorrectnessTest` pernah menggantung; watchdog/time limit belum menjadi
   jaminan.
@@ -229,15 +238,16 @@ Evidence task arsitektur/test terbaru:
 - `tools/check-tests.sh` menegakkan aturan placeholder/skip.
 - `tools/check-legacy-names.sh` menolak nama versi/temporal di path aplikasi.
 
-Status guard per 2026-12-17 di `757de2e4`: `tools/check-tests.sh`,
+Status guard per 2026-12-17 di `987b0b7b`: `tools/check-tests.sh`,
 `tools/check-docs.sh`, `tools/check-migrations.sh`, dan
 `tools/turso/check-install.sh` exit 0 (evidence
-`.omo/evidence/ux/docs-final/summary.md`; `check-docs`: 60 active docs, 374
-links, 0 broken; `check-migrations`: 29 migrations = 23 baseline + 6 additive,
-0 data-writing, 0 legacy names). Historical evidence
-`.omo/evidence/final-suite-batch2-low/`. `tools/check-legacy-names.sh` masih
-exit 1 (masih ada hit nama legacy, pemeriksaan 2026-12-15); ini pekerjaan
-terpisah dan tidak diklaim hijau.
+`.omo/evidence/final-suite-uuid-fixes/guard-*.log`; `check-docs`: 60 active
+docs, 374 links, 0 broken, 439 inline paths; `check-migrations`: 29 migrations
+= 23 baseline + 6 additive, 0 data-writing, 0 legacy names). Docs sync re-run
+dicatat di `.omo/evidence/ux/docs-review-fixes/summary.md`. Historical evidence
+`.omo/evidence/final-suite-batch2-low/`, `.omo/evidence/ux/docs-final/summary.md`.
+`tools/check-legacy-names.sh` masih exit 1 (masih ada hit nama legacy,
+pemeriksaan 2026-12-15); ini pekerjaan terpisah dan tidak diklaim hijau.
 
 ## 9. Gate rilis
 
@@ -257,15 +267,15 @@ G9.
 
 | Item | Status | Catatan |
 |---|---|---|
-| Suite PHP penuh | **TERUKUR (final lokal)** | `4f782c77`/`757de2e4`: 1684 test / 20642 assertion / 0 failure / 0 error / 6 skipped (file-DB at `757de2e4` 05:35.029, memory 230.50 MB; full memory suite at `4f782c77`, ±5m03s; PHP 8.4.27 Debian; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); evidence `.omo/evidence/final-suite-uuid/` dan `.omo/evidence/ux/uuid-unify-backend/summary.md` (lokal operator, gitignored). Sebelumnya lokal `0afef8de` (historis): 1674 test / 20148 assertion / 6 skipped, 06:16.911, memory 228.50 MB (`.omo/evidence/final-suite-batch2-low/`). Sebelumnya lokal `6819403b` (historis): 1674 test / 20148 assertion / 6 skipped, 10:08.255, memory 230.50 MB (`.omo/evidence/final-suite-batch2/`). Sebelumnya lokal `1af814f9` (historis): 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB (`.omo/evidence/final-suite-debian-4/`). Sebelumnya lokal `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB (`.omo/evidence/final-suite-debian-2/`, historis). Historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (`.omo/evidence/final-suite/`). Bukan klaim rilis |
+| Suite PHP penuh | **TERUKUR (final lokal)** | `c92ff373`: 1686 test / 20724 assertion / 0 failure / 0 error / 6 skipped (memory at `c92ff373` 05:47.382, file-DB at `c92ff373` 07:28.716 saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`; memory 228.50 MB; PHP 8.4.27 Debian; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); evidence `.omo/evidence/final-suite-uuid-fixes/` dan `.omo/evidence/ux/review-fix-backend/summary.md` (lokal operator, gitignored). Sebelumnya lokal `757de2e4`/`4f782c77` (historis): 1684 test / 20642 assertion / 6 skipped, file-DB 05:35.029, memory 230.50 MB, memory suite ±5m03s (`.omo/evidence/final-suite-uuid/`, `.omo/evidence/ux/uuid-unify-backend/summary.md`). Sebelumnya lokal `0afef8de` (historis): 1674 test / 20148 assertion / 6 skipped, 06:16.911, memory 228.50 MB (`.omo/evidence/final-suite-batch2-low/`). Sebelumnya lokal `6819403b` (historis): 1674 test / 20148 assertion / 6 skipped, 10:08.255, memory 230.50 MB (`.omo/evidence/final-suite-batch2/`). Sebelumnya lokal `1af814f9` (historis): 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB (`.omo/evidence/final-suite-debian-4/`). Sebelumnya lokal `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB (`.omo/evidence/final-suite-debian-2/`, historis). Historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (`.omo/evidence/final-suite/`). Bukan klaim rilis |
 | `phpunit.xml` SQLite file | Tersedia | butuh `database/testing.sqlite` |
 | `phpunit.memory.xml` | Tersedia | testsuite Unit + Feature yang sama |
 | Turso contract | Belum ada bukti PASS kontrak remote | `phpunit.turso.xml` ada; driver libSQL vendor + patch terpasang; butuh `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` |
-| Vitest/RTL | 323 test di 32 file (diukur 2026-12-17 pada frontend `07b120c3`/final `757de2e4`; mencakup `Receipt/Show` publik/pemilik, filter status server-side, `Pagination` DS, loading guard; sebelumnya 317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan 299/32 historis); `npm run typecheck` lulus; peringatan stderr React `preserveScroll` pre-existing/non-failing; stylelint file terdampak lulus 2026-12-17 (full 2026-12-15); coverage terakhir `b7bb07b9`: 79,83% lines, design system 100% | `npx vitest run`; `.omo/evidence/ux/uuid-unify-frontend/summary.md`; historical `.omo/evidence/final-suite-batch2-low/vitest.log`; coverage evidence `.omo/evidence/P10-01/vitest.log`; threshold aktif; belum job CI |
-| Playwright | Final lokal: 114 passed / 0 failed / 0 skipped Chromium di `757de2e4` (340 s / 5.6m), e2e-critical 8/8 (QRIS-first → halaman unggah → halaman terpadu pemilik → Oke → riwayat filter server), 8 baseline `customer-cart-{360,768,1024,1440}.png` dan `public-receipt-{360,768,1024,1440}.png` disegarkan, axe 0 critical / 0 serious (32 skenario visual), CSS budget 20,601 B gzip (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route); evidence `.omo/evidence/ux/playwright-final-unify/`. Previous lokal `0afef8de` (historis): 114/114 (~415 s / 6.9m), no spec/baseline changes, CSS budget 20,544 B gzip, e2e-critical alur QRIS/pembayaran terpadu lulus; evidence `.omo/evidence/ux/playwright-batch2-final/`. Historis `6819403b`: 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu; evidence `.omo/evidence/ux/playwright-batch2/`. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; e2e-critical 8/8 terisolasi di `127.0.0.1:8010` dengan `database/playwright-critical.sqlite` | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium`; PR Chromium, nightly semua browser |
+| Vitest/RTL | 328 test di 32 file (diukur 2026-12-17 pada `452ba01e`, 53.21s; mencakup `Receipt/Show` publik/pemilik dengan flag `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` flag QRIS, filter status server-side, `Pagination` DS dengan kelas caller arbitrer, loading guard; sebelumnya 323/32 di `757de2e4` historis, 317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan 299/32 historis); `npm run typecheck` lulus; eslint/stylelint/prettier lulus per lane (hanya warning file ignored pre-existing); peringatan stderr React `preserveScroll` pre-existing/non-failing; stylelint file terdampak lulus 2026-12-17 (full 2026-12-15); coverage terakhir `b7bb07b9`: 79,83% lines, design system 100% | `npx vitest run`; `.omo/evidence/final-suite-uuid-fixes/vitest.log`, `typecheck.log`; `.omo/evidence/ux/review-fix-frontend/summary.md`; historical `.omo/evidence/ux/uuid-unify-frontend/summary.md`, `.omo/evidence/final-suite-batch2-low/vitest.log`; coverage evidence `.omo/evidence/P10-01/vitest.log`; threshold aktif; belum job CI |
+| Playwright | Final lokal: 114 passed / 0 failed / 0 skipped Chromium di `987b0b7b` (366.19 s / 6.1m), e2e-critical 8/8 dalam full run, spec `customer-menu-ux.spec.ts` +11 baris (computed margin-bottom 4px, gap nama→harga 3.5–4.5px pada 360px, tinggi ≤100px), baseline berubah tepat 1 `customer-cart-360.png`, axe 0 critical / 0 serious (32 skenario visual), console errors kosong, CSS budget 20,602 B gzip (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route), Filament theme excluded 71,340 B gzip (69.67 KB); evidence `.omo/evidence/ux/playwright-review-fixes/`. Previous lokal `757de2e4` (historis): 114/114 (340 s / 5.6m), e2e-critical 8/8 (QRIS-first → halaman unggah → halaman terpadu pemilik → Oke → riwayat filter server), 8 baseline `customer-cart-{360,768,1024,1440}.png` dan `public-receipt-{360,768,1024,1440}.png` disegarkan, axe 0 critical / 0 serious (32 skenario visual), CSS budget 20,601 B gzip; evidence `.omo/evidence/ux/playwright-final-unify/`. Previous lokal `0afef8de` (historis): 114/114 (~415 s / 6.9m), no spec/baseline changes, CSS budget 20,544 B gzip, e2e-critical alur QRIS/pembayaran terpadu lulus; evidence `.omo/evidence/ux/playwright-batch2-final/`. Historis `6819403b`: 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu; evidence `.omo/evidence/ux/playwright-batch2/`. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; e2e-critical 8/8 terisolasi di `127.0.0.1:8010` dengan `database/playwright-critical.sqlite` | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium`; PR Chromium, nightly semua browser |
 | k6 | Tersedia | manual/terpisah; belum job CI |
 | Security scans | Tersedia di CI | hasil terbaru lihat artefak CI |
-| `check-tests` / `check-docs` / `check-migrations` | OK (exit 0) | dijalankan 2026-12-17 di `757de2e4`; `check-docs`: 60 active docs, 374 links, 0 broken; `check-migrations`: 29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names; `tools/turso/check-install.sh` juga exit 0; evidence `.omo/evidence/ux/docs-final/summary.md` |
+| `check-tests` / `check-docs` / `check-migrations` | OK (exit 0) | dijalankan 2026-12-17 pada `987b0b7b`; `check-docs`: 60 active docs, 374 links, 0 broken, 439 inline paths; `check-migrations`: 29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names; `tools/turso/check-install.sh` juga exit 0; evidence `.omo/evidence/final-suite-uuid-fixes/guard-*.log`; docs sync re-run `.omo/evidence/ux/docs-review-fixes/summary.md` |
 | `check-legacy-names` | **GAGAL** (exit 1) | masih ada hit nama legacy per 2026-12-15 |
 | APK/device test | **WAIVED — testing only** | release APK terverifikasi di SM-T225 (16 KB aligned); kiosk/DPC, production keystore, lost-device procedure belum ada |
 | Demo seeder | 90 hari × 12 order/hari (default) | dijalankan lewat use case aplikasi dengan lifecycle `draft → submitted → pending → ...` (`a3548832`, `79671eee`); UUID v4 deterministik lewat `Str::createUuidsUsing(fn () => $this->nextUuid())`; audit **0 High / 1 Medium** (M11 factory-only); evidence lokal `.omo/evidence/ux/seed-audit/report.md` |

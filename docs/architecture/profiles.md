@@ -69,8 +69,8 @@ menggagalkan validasi. Profil `vercel` memakai `queue=false` dan
 |---|---|
 | `customer_web` | `customer_web` |
 | `customer_api` | `customer_api` |
-| `qris_proof` | `qris_proof` |
-| `receipt_whatsapp` | `receipt` (hanya tautan/share WhatsApp) |
+| `qris_proof` | `qris_proof` (route unggah 404; prop `qrisProofEnabled` menyembunyikan aksi upload/unggah ulang dan Choose QRIS langsung ke halaman pesanan) |
+| `receipt_whatsapp` | hanya share/link WhatsApp (prop `whatsappShareEnabled`); route `/pesanan/{order}` tetap capability `receipt` |
 | `datamining` | `datamining_run` |
 | `exports` | `exports` |
 
@@ -106,6 +106,10 @@ Request
 - Storage/queue/session mengikuti profil: VPS database/local disk, Vercel
   Turso/S3, Android SQLite/local storage/sync queue.
 - `system.writable` dipasang pada route tulis; auth/logout dikecualikan.
+- Halaman pesanan publik `/pesanan/{order}` hanya memakai capability `receipt`
+  (bukan flag `receipt_whatsapp`); prop top-level `qrisProofEnabled` dan
+  `whatsappShareEnabled` mengatur aksi UI/berbagi di halaman tanpa mematikan
+  halaman publik.
 
 ## 5. Perbedaan profil
 
@@ -130,14 +134,22 @@ Request
   tidak ada draft yang dibuat.
 - Checkout membuat order QR `draft` beserta reservasi stok; memilih metode
   bayar (`ChooseCash`/`ChooseQris`) memindahkan `draft → submitted`. Memilih
-  QRIS mengarah ke halaman unggah
-  `/pelanggan/pesanan/{order}/pembayaran/qris` terlebih dahulu, tunai ke
-  halaman pesanan/struk terpadu `/pesanan/{order}`; unggah/lewati bukti juga
-  menuju `/pesanan/{order}`. Kasir menerima tunai lewat `acceptSubmitted`
-  (`submitted → pending`; QRIS ditolak) dan QRIS lewat endpoint terima QRIS
-  (`submitted`/`pending` → `pending` dengan `qris_status = accepted`). Halaman
-  `/pesanan/{order}` dipakai publik (read-only) dan pemilik (aksi/polling);
-  `receipt_token` dan `receipt_footer` sudah dihapus. Submitted yang melewati
+  QRIS selalu memanggil `POST /api/pesanan/{order}/bayar/qris`; bila
+  `FEATURE_QRIS_PROOF=true` (`qrisProofEnabled=true`) klien menuju halaman
+  unggah `/pelanggan/pesanan/{order}/pembayaran/qris` terlebih dahulu, bila
+  flag false langsung ke `/pesanan/{order}` (route unggah tetap 404). Tunai
+  selalu ke halaman pesanan/struk terpadu `/pesanan/{order}`; unggah/lewati
+  bukti juga menuju `/pesanan/{order}`. Kasir menerima tunai lewat
+  `acceptSubmitted` (`submitted → pending`; QRIS ditolak) dan QRIS lewat
+  endpoint terima QRIS (`submitted`/`pending` → `pending` dengan `qris_status =
+  accepted`). Halaman `/pesanan/{order}` dipakai publik dan pemilik; payload
+  publik tidak memuat `phone` pelanggan; tampilan publik read-only tanpa
+  back/aksi pemilik/polling tetapi dapat menampilkan tombol share WhatsApp bila
+  `FEATURE_RECEIPT_WHATSAPP=true` dan `cafe.whatsapp_number` diatur
+  (`FEATURE_RECEIPT_WHATSAPP=false` tidak mematikan halaman). Aksi pemilik
+  (upload opsional/unggah ulang) mengikuti `qrisProofEnabled`; rejected owner
+  mendapat fallback **Kembali ke Riwayat** saat flag QRIS mati. `receipt_token`
+  dan `receipt_footer` sudah dihapus. Submitted yang melewati
   `limits.customer_acceptance_ttl_minutes` (default 15 menit) tidak dapat
   diterima dan dibatalkan `SubmittedOrderReaper` dengan catatan
   `Tidak diterima kasir (kedaluwarsa)`; reservasi aktifnya dilepas. Draft

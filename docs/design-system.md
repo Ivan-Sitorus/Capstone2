@@ -121,9 +121,14 @@ kelas DS `.ds-pagination`, `.ds-pagination__link`, `.ds-pagination__current`,
 `--action-primary-bg`/`--action-primary-fg`), target 36px (44px pada
 `pointer: coarse`), tanpa inline style atau impor tema biru/`BLUE`; mendukung
 mode offset dan cursor, `aria-current="page"`, `aria-disabled`, serta link
-yang mempertahankan query string. Halaman kasir memakai komponen yang sama
-dengan `className="cashier-pagination"` sehingga gaya netral DS tetap
-terkomposisi di samping wrapper kasir.
+yang mempertahankan query string. Nav bersama dirender netral dan dikelompokkan
+ke kiri (tanpa `justify-content: space-between` warisan yang melebarkan nav).
+`ActiveOrders` dan `Receivables/Index` memakai `<Pagination>` tanpa
+`cashier-pagination`; wrapper `.cashier-pagination` dengan
+`__info`/`__actions`/`__link` hanya tersisa di `OrderHistory` dan menjadi
+satu-satunya pengguna CSS `.cashier-pagination`. `Pagination.test` menguji
+kelas caller arbitrer `custom-pagination` dan memastikan `cashier-pagination`
+tidak menempel di nav.
 
 `PasswordField` (`resources/js/Components/Shared/PasswordField.tsx`, bukan
 primitive `ds`) memakai `.password-field`, `.password-field__input`, dan
@@ -184,12 +189,15 @@ dan kelas halaman `QrisStatus` terpisah sudah dihapus.
   paling akhir bila ada diskon. Qty 1 menampilkan harga final sekali (tanpa
   duplikat `× 1`); menu non-diskon qty 1 juga tampil sekali. Jarak nama→harga
   memakai margin `.cart-item__name` 4px dan row-gap `.cart-item__pricing` 4px
-  (berlaku di halaman keranjang maupun aside desktop).
+  (berlaku di halaman keranjang maupun aside desktop, termasuk pada `<480px`
+  setelah override `.cart-item__name { margin-bottom: 0 }` dihapus).
 - Di `<480px`, `.cart-item` menjadi kartu ringkas satu baris:
-  `grid-template-columns: 42px minmax(0, 1fr) auto`, padding 12px, gap 8px/10px,
-  thumbnail 42px, dan stepper dengan tombol 36px di kolom 3 lewat
-  `.cart-item__actions { display: contents; }`. Tinggi kartu qty 1 tanpa diskon
-  sekitar 68px; tidak ada overflow horizontal pada 320/360/390px. Aturan kartu
+  `grid-template-columns: 42px minmax(0, 1fr) auto`, padding
+  `var(--space-2) var(--space-3)` (vertikal 8px / horizontal 12px), gap
+  8px/10px, thumbnail 42px, dan stepper dengan tombol 36px di kolom 3 lewat
+  `.cart-item__actions { display: contents; }`. Kartu diskon qty=2 tetap
+  kompak sekitar **95.84px** (≤100px pada test Playwright) dengan jarak 4px
+  nama→harga; tidak ada overflow horizontal pada 320/360/390px. Aturan kartu
   mobile lama sudah dihapus; override aside desktop tidak berubah. Cart bar
   tidak menampilkan badge jumlah terduplikasi.
 - Penambahan item di kartu menu tidak menggeser tinggi kartu/baris: pada
@@ -206,22 +214,29 @@ dan kelas halaman `QrisStatus` terpisah sudah dihapus.
   `--shell-gutter-lg` di `responsive.css` (dipindah dari `identity.css` di
   `0afef8de` dengan computed layout sama).
 - Halaman pesanan/struk terpadu `/pesanan/{order}`: tampilan publik read-only
-  tanpa tautan kembali, aksi, polling, atau navigasi pelanggan; pemilik memakai
-  `.receipt-page__top`/`.receipt-page__back` (**Kembali** ke Riwayat), banner
-  `.receipt-status` dan aksi `.receipt-page__actions`, serta polling 15 detik
-  hanya pada status aktif non-rejected. Baris **Status** struk selalu ada;
-  banner menunggu/polling tidak tampil pada `completed`/`cancelled`; footer
-  struk (`receipt_footer`, dua baris footer, `.receipt__foot*`,
-  `.receipt__code`, `.receipt__footer-text`) sudah dihapus dan catatan luar
-  "Struk digital ini dapat dibuka kapan saja melalui tautan yang sama." tetap
-  ada. `.receipt-row`/`.receipt-payment` memakai padding 5px, nilai `No.
-  Pesanan` sama besar dengan nilai metadata lain, dan bagian WhatsApp hanya
-  dirender bila `cafe.whatsapp_number` diatur.
+  tanpa tautan kembali, aksi pemilik, polling, atau navigasi pelanggan; satu-
+  satunya aksi opsional di publik adalah tombol share WhatsApp (`wa.me`) bila
+  `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Pemilik
+  memakai `.receipt-page__top`/`.receipt-page__back` (**Kembali** ke Riwayat),
+  banner `.receipt-status` dan aksi `.receipt-page__actions` (unggah bukti
+  opsional/unggah ulang hanya bila `qrisProofEnabled=true`; rejected fallback
+  **Kembali ke Riwayat** dengan deskripsi `Hubungi kasir untuk bantuan lebih
+  lanjut.` bila flag false), serta polling 15 detik hanya pada status aktif
+  non-rejected. Baris **Status** struk selalu ada; banner menunggu/polling
+  tidak tampil pada `completed`/`cancelled` (cancelled tanpa banner "Pesanan
+  Dibatalkan", hanya Status + notice **Alasan** opsional + **Kembali ke
+  Riwayat** pemilik); footer struk (`receipt_footer`, dua baris footer,
+  `.receipt__foot*`, `.receipt__code`, `.receipt__footer-text`) sudah dihapus
+  dan catatan luar "Struk digital ini dapat dibuka kapan saja melalui tautan
+  yang sama." tetap ada. `.receipt-row`/`.receipt-payment` memakai padding 5px,
+  nilai `No. Pesanan` sama besar dengan nilai metadata lain, dan bagian
+  WhatsApp hanya dirender bila `whatsappShareEnabled` true **dan**
+  `cafe.whatsapp_number` diatur.
 - Riwayat memakai filter status server-side (`all|pending|processing|completed`,
   `pending` = `submitted`+`pending`, draft dikecualikan, 10 baris/halaman) via
   `FilterChips`; tautan **Detail** membuka `/pesanan/{public_id}` di tab yang
   sama (tanpa modal); `Pagination` memakai kelas DS `.ds-pagination*` netral
-  dengan query string dipertahankan.
+  dengan query string dipertahankan (tanpa `cashier-pagination` di nav).
 - Top nav ≥768px: `.top-nav__link` nonaktif berbentuk tombol (`--surface-glass`,
   border `--border-subtle`, `--radius-lg`, `--shadow-sm`); aktif memakai
   `--surface-inverse`/`--text-inverse`; pada `(pointer: coarse)` minimal 44px.

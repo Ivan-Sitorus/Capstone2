@@ -43,7 +43,11 @@ customer dan API sebagai pertahanan kedua, bukan hanya menyembunyikan UI
 - Customer order memakai `EnsureCustomerOrderOwnership`.
 - Halaman pesanan/struk publik `GET /pesanan/{order}` memakai `public_id`
   UUID v4 36 karakter sebagai bearer capability tanpa expiry/signed URL;
-  tampilan publik read-only dan `isOwner` dihitung dari sesi server. Tidak ada
+  tampilan publik read-only dan `isOwner` dihitung dari sesi server. Payload
+  `order` publik tidak memuat `phone` pelanggan; aksi pemilik (upload
+  bukti/unggah ulang QRIS) mengikuti `qrisProofEnabled`, dan tombol share
+  WhatsApp opsional untuk publik/pemilik hanya muncul bila
+  `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Tidak ada
   `receipt_token`.
 - QRIS/export download memakai signed URL.
 - `system.writable` menolak request tulis saat mode READ_ONLY/MAINTENANCE.
@@ -63,7 +67,10 @@ API baru. Jangan menganggap setiap Action sudah memiliki policy.
   `Referrer-Policy`, dan `Permissions-Policy` pada response web/error.
 - Error produksi tidak menampilkan stack trace; `APP_DEBUG=false`.
 - Inertia props hanya memuat data yang dibutuhkan halaman; data sensitif
-  (token, secret, path internal) tidak dikirim ke browser.
+  (token, secret, path internal) tidak dikirim ke browser. Payload publik
+  `/pesanan/{order}` tidak menyertakan nomor telepon pelanggan; flag
+  `qris_proof`/`receipt_whatsapp` mengatur aksi UI dan share WhatsApp yang
+  boleh tampil.
 - Nama/telepon pelanggan adalah PII; masking 12–24 bulan masih menunggu
   keputusan produk Q11 (lihat [ADR-0012](../adr/0012-retention.md)).
 

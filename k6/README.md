@@ -177,6 +177,12 @@ for P10-03 records both the DB delta and the response/log scan.
 ## Legacy scripts
 
 `k6/cashier/**` and `k6/customer/**` predate P10-03 and are not used by it.
-Some of them still reference old `/cashier/...` routes or an outdated auth
-helper export. They are left untouched and must not be cited as P10-03
-evidence.
+The two smoke scripts were aligned with the current routes on 2026-12-17:
+`k6/cashier/smoke.js` uses `/kasir/dasbor` and appends the UUID detail URL
+`/kasir/pesanan/{public_id}` only when `K6_ORDER_PUBLIC_ID` is set, while
+`k6/customer/smoke.js` uses the canonical `/pelanggan?meja=` entry and the
+unified `/pesanan/{public_id||order_id}` page (no removed status route). The
+other load/stress/spike/store scripts under `k6/cashier/**` and
+`k6/customer/**` remain historical, may still reference old `/cashier/...`
+routes or an outdated auth helper export, are left untouched, and must not be
+cited as P10-03 evidence.

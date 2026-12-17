@@ -35,14 +35,15 @@ spec JSON di `datamining_runs.payload`, bukan file gambar.
 | Profil | Database | Runtime | Status | Dokumen |
 |---|---|---|---|---|
 | `vps` | SQLite `/data/database.sqlite` | NGINX + PHP-FPM 8.5.12 | **UNVERIFIED LIVE** | [docs/deployment/vps.md](docs/deployment/vps.md) |
-| `vercel` | Turso/libSQL | FrankenPHP + daemon | **BLOCKED** | [docs/deployment/vercel.md](docs/deployment/vercel.md) |
-| `android` | SQLite app storage | NativePHP 4.9.0 / PHP 8.4.28 | **BLOCKED** | [docs/deployment/android.md](docs/deployment/android.md) |
+| `vercel` | Turso/libSQL | FrankenPHP + daemon | **WAIVED — Hobby smoke only** | [docs/deployment/vercel.md](docs/deployment/vercel.md) |
+| `android` | SQLite app storage | NativePHP 4.9.0 / PHP 8.4.28 | **WAIVED — testing only** | [docs/deployment/android.md](docs/deployment/android.md) |
 
 `APP_PROFILE` wajib di produksi. Nilai valid: `vps`, `vercel`, `android`.
 Profil tidak dikenal fail closed saat boot.
 
-Status di atas adalah status gate, bukan klaim deploy. Belum ada host VPS,
-project Vercel, instance Turso, atau APK yang diverifikasi dari repo ini.
+Status di atas adalah status gate, bukan klaim deploy. VPS belum diprovision;
+Vercel hanya Hobby smoke dengan Turso; release APK Android terverifikasi di
+SM-T225 untuk testing saja.
 
 ---
 
@@ -101,8 +102,9 @@ npm run build
 composer lint
 ```
 
-Kontrak Turso (`phpunit.turso.xml`) berstatus **BLOCKED** sampai driver libSQL,
-extension, dan secret tersedia. Jangan melaporkannya sebagai PASS.
+Kontrak Turso (`phpunit.turso.xml`) belum punya bukti PASS; driver libSQL
+vendor + patch terpasang, tetapi secret/instance Turso belum tersedia. Jangan
+melaporkannya sebagai PASS.
 
 ---
 
@@ -122,7 +124,7 @@ resources/js/
 ├── features/         # cashier, customer, receipt
 └── components/       # design system + UI
 
-database/migrations/  # 23 create-only + additive
+database/migrations/  # 23 create-only + 6 additive (29)
 database/migrations-archive/  # 3 data migration lama
 datamining/           # FastAPI stateless
 docs/                 # dokumentasi + indeks
@@ -139,15 +141,16 @@ dokumentasi dengan owner/status/last_verified: [docs/README.md](docs/README.md).
 |---|---|
 | Admin Filament | `/admin` |
 | Login kasir | `/kasir/login` |
-| Dashboard kasir | `/kasir/dashboard` |
+| Dashboard kasir | `/kasir/dasbor` |
 | Pesanan baru | `/kasir/pesanan-baru` |
 | Pesanan aktif | `/kasir/pesanan-aktif` |
 | Riwayat pesanan | `/kasir/riwayat-pesanan` |
 | Pelanggan | `/pelanggan/menu` |
-| Struk publik | `/struk-pesanan/{token}` |
+| Halaman pesanan/struk publik | `/pesanan/{public_id}` |
 
-Android memotong customer web/API, struk publik, upload gambar/QRIS proof,
-export, dan run data mining. Panel Android memakai Filament whitelist.
+Android memotong customer web/API, halaman pesanan publik `/pesanan/*`,
+upload gambar/QRIS proof, export, dan run data mining. Panel Android memakai
+Filament whitelist.
 
 ---
 

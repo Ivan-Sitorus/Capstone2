@@ -80,7 +80,7 @@ Android tidak memakai sinkronisasi dua arah dan tidak memanggil API pelanggan.
 | A10 | `audit_events` | database | Audit | Append-only; retensi 365 hari |
 | A11 | Log aplikasi | file/stream | Operasional | 30 hari; tidak boleh memuat PII/secret |
 | A12 | `APP_KEY`, token Turso, kredensial S3/R2, mail, `CRON_SECRET`, `DATAMINING_API_KEY` | env/secret store | Secret | Android hanya `APP_KEY` lokal/non-secret |
-| A13 | `public_id` order | URL `/pesanan/{uuid}` | Kapabilitas publik | UUID v4 36 karakter sebagai bearer capability tanpa expiry/signed URL; bukan PII, tetapi siapa pun yang memegang tautan dapat membaca data pesanan (nama pelanggan, item, pembayaran); perlakukan tautan sebagai rahasia kapabilitas dan jangan taruh PII di URL/query |
+| A13 | `public_id` order | URL `/pesanan/{uuid}` | Kapabilitas publik | UUID v4 36 karakter sebagai bearer capability tanpa expiry/signed URL; bukan PII, tetapi siapa pun yang memegang tautan dapat membaca data pesanan (nama pelanggan, item, pembayaran); payload publik tidak memuat nomor telepon pelanggan; tombol share WhatsApp dan aksi QRIS mengikuti flag `receipt_whatsapp`/`qris_proof`; perlakukan tautan sebagai rahasia kapabilitas dan jangan taruh PII di URL/query |
 | A14 | Database SQLite | file/volume | Rahasia bisnis + PII | Plaintext kecuali ada SQLCipher; v1 tidak mengklaim SQLCipher |
 
 ## 3. Aktor dan kemampuan
@@ -257,7 +257,7 @@ Aturan yang berlaku:
 | Data | Lokasi | Tujuan | Akses | Catatan |
 |---|---|---|---|---|
 | Nama pelanggan | order | Pesanan/struk | kasir/admin; pemilik via sesi; publik via tautan UUID | Tampil di halaman `/pesanan/{uuid}`; perlakukan tautan UUID sebagai kapabilitas, belum ada masking publik |
-| Nomor telepon pelanggan | order | Konfirmasi/struk | kasir/admin | Jangan di log |
+| Nomor telepon pelanggan | order | Konfirmasi/struk | kasir/admin; tidak dikirim di payload publik `/pesanan/{uuid}` | Jangan di log |
 | Email/nama staff | `users` | Login/audit | admin | Kredensial; bukan data pelanggan |
 | IP/user agent | `audit_events` | Audit keamanan | admin/security | Retensi 365 hari |
 | Bukti QRIS | disk `private` | Verifikasi pembayaran | kasir/admin | Bisa memuat nama/akun; 90 hari |
