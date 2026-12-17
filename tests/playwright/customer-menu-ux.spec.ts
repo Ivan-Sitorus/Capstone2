@@ -13,7 +13,7 @@ interface SeededTable {
 }
 
 let cachedTable: SeededTable | null = null;
-let cachedReceiptToken: string | null = null;
+let cachedOrderPublicId: string | null = null;
 
 function seededTable(): SeededTable {
   if (cachedTable) return cachedTable;
@@ -44,8 +44,8 @@ function seededTable(): SeededTable {
   }
 }
 
-function seededReceiptToken(): string {
-  if (cachedReceiptToken) return cachedReceiptToken;
+function seededOrderPublicId(): string {
+  if (cachedOrderPublicId) return cachedOrderPublicId;
 
   if (!fs.existsSync(E2E_DB_FILE)) {
     throw new Error(`E2E SQLite database not found at ${E2E_DB_FILE}`);
@@ -55,16 +55,16 @@ function seededReceiptToken(): string {
 
   try {
     const row = database
-      .prepare('select receipt_token from orders where receipt_token is not null order by id limit 1')
-      .get() as { receipt_token?: string } | undefined;
+      .prepare('select public_id from orders where public_id is not null order by id limit 1')
+      .get() as { public_id?: string } | undefined;
 
-    if (!row?.receipt_token) {
-      throw new Error(`No seeded order with a receipt_token in ${E2E_DB_FILE}`);
+    if (!row?.public_id) {
+      throw new Error(`No seeded order with a public_id in ${E2E_DB_FILE}`);
     }
 
-    cachedReceiptToken = row.receipt_token;
+    cachedOrderPublicId = row.public_id;
 
-    return cachedReceiptToken;
+    return cachedOrderPublicId;
   } finally {
     database.close();
   }
@@ -716,8 +716,11 @@ test.describe('customer table binding', () => {
       .getByRole('navigation', { name: 'Navigasi pelanggan' })
       .getByRole('link', { name: 'Menu' });
     await expect(menuLink).toBeVisible();
-    await menuLink.click();
+    await expect(menuLink).toHaveAttribute('href', /\/pelanggan\/menu$/);
 
+    // Navigate without the meja query; the server resolves the table from the
+    // session bound by the first visit.
+    await page.goto('/pelanggan/menu', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(/\/pelanggan\/menu$/);
     await expect(page.locator('.menu-hero__table')).toHaveText(`• Meja ${table.tableNumber}`);
     await expect(page.getByText(/Meja\s*-/)).toHaveCount(0);
@@ -770,17 +773,35 @@ test.describe('customer page header alignment', () => {
   }
 });
 
-test.describe('public receipt', () => {
-  test('omits unset WhatsApp notice and keeps order number metadata sizing uniform', async ({
+test.describe('public order receipt page', () => {
+  test('public page is read-only, omits footer/WhatsApp notice, and keeps order number sizing uniform', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
-    await page.goto(`/struk-pesanan/${seededReceiptToken()}`, { waitUntil: 'networkidle' });
+    await page.goto(`/pesanan/${seededOrderPublicId()}`, { waitUntil: 'networkidle' });
 
     await expect(page.locator('.receipt')).toBeVisible();
     await expect(page.getByText('No. Pesanan', { exact: true })).toBeVisible();
+    await expect(page.locator('.receipt__code')).toHaveCount(0);
+    await expect(page.getByText('Terima kasih telah berbelanja')).toHaveCount(0);
+    await expect(page.locator('.receipt-page__note')).toHaveText(
+      'Struk digital ini dapat dibuka kapan saja melalui tautan yang sama.',
+    );
     await expect(page.getByText(/Nomor WhatsApp cafe belum diatur/)).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Bagikan Struk via WhatsApp/ })).toHaveCount(0);
+
+    // Public/shared link is read-only: no customer nav/layout, no owner back
+    // link or actions, and no polling hint.
+    await expect(page.locator('.receipt-page__top')).toHaveCount(0);
+    await expect(page.locator('.receipt-page__back')).toHaveCount(0);
+    await expect(page.locator('.receipt-page__actions')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Navigasi pelanggan' })).toHaveCount(0);
+    await expect(page.getByText('Halaman ini otomatis update setiap 15 detik')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: /Oke|Pesan Lagi|Upload Ulang Bukti|Kembali ke Riwayat|Lihat Riwayat/,
+      }),
+    ).toHaveCount(0);
 
     const receiptRows = await page.evaluate(() => {
       const rows = Array.from(document.querySelectorAll('.receipt__section .receipt-row'));

@@ -26,7 +26,7 @@ interface VisualScenario {
     ready: (page: Page, width: number) => Promise<void>;
 }
 
-let cachedReceiptToken: string | null = null;
+let cachedOrderPublicId: string | null = null;
 let cachedTableCode: string | null = null;
 
 function firstTableCode(): string {
@@ -58,8 +58,8 @@ function firstTableCode(): string {
     }
 }
 
-function firstReceiptToken(): string {
-    if (cachedReceiptToken) return cachedReceiptToken;
+function firstOrderPublicId(): string {
+    if (cachedOrderPublicId) return cachedOrderPublicId;
 
     if (!fs.existsSync(E2E_DB_FILE)) {
         throw new Error(
@@ -72,16 +72,16 @@ function firstReceiptToken(): string {
 
     try {
         const row = database
-            .prepare('select receipt_token from orders where receipt_token is not null order by id limit 1')
-            .get() as { receipt_token?: string } | undefined;
+            .prepare('select public_id from orders where public_id is not null order by id limit 1')
+            .get() as { public_id?: string } | undefined;
 
-        if (!row?.receipt_token) {
-            throw new Error(`No seeded order with a receipt_token in ${E2E_DB_FILE}`);
+        if (!row?.public_id) {
+            throw new Error(`No seeded order with a public_id in ${E2E_DB_FILE}`);
         }
 
-        cachedReceiptToken = row.receipt_token;
+        cachedOrderPublicId = row.public_id;
 
-        return cachedReceiptToken;
+        return cachedOrderPublicId;
     } finally {
         database.close();
     }
@@ -142,7 +142,7 @@ async function loginCashier(page: Page): Promise<void> {
     await page.locator('#email').fill(E2E_CASHIER_EMAIL);
     await page.locator('#password').fill(E2E_CASHIER_PASSWORD);
     await page.getByRole('button', { name: /masuk/i }).click();
-    await page.waitForURL(/\/kasir\/(pesanan-baru|dashboard)/, { timeout: 20_000 });
+    await page.waitForURL(/\/kasir\/(pesanan-baru|dasbor)/, { timeout: 20_000 });
 }
 
 const SCENARIOS: VisualScenario[] = [
@@ -157,7 +157,7 @@ const SCENARIOS: VisualScenario[] = [
     },
     {
         name: 'kasir-dashboard',
-        path: () => '/kasir/dashboard',
+        path: () => '/kasir/dasbor',
         needsCashierAuth: true,
         ready: async (page) => {
             await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
@@ -211,7 +211,7 @@ const SCENARIOS: VisualScenario[] = [
     },
     {
         name: 'public-receipt',
-        path: () => `/struk-pesanan/${firstReceiptToken()}`,
+        path: () => `/pesanan/${firstOrderPublicId()}`,
         ready: async (page) => {
             await expect(page.locator('.receipt')).toBeVisible();
             await expect(page.getByText('No. Pesanan', { exact: true })).toBeVisible();

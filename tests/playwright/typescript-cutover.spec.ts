@@ -46,7 +46,7 @@ function expectTsxPageModule(component: string): void {
     expect(fs.existsSync(jsx), `stale JSX page shim: ${jsx}`).toBe(false);
 }
 
-function firstReceiptToken(): string {
+function firstOrderPublicId(): string {
     if (!fs.existsSync(E2E_DB_FILE)) {
         throw new Error(
             `E2E SQLite database not found at ${E2E_DB_FILE}. ` +
@@ -58,14 +58,14 @@ function firstReceiptToken(): string {
 
     try {
         const row = database
-            .prepare('select receipt_token from orders where receipt_token is not null order by id limit 1')
-            .get() as { receipt_token?: string } | undefined;
+            .prepare('select public_id from orders where public_id is not null order by id limit 1')
+            .get() as { public_id?: string } | undefined;
 
-        if (!row?.receipt_token) {
-            throw new Error(`No seeded order with a receipt_token in ${E2E_DB_FILE}`);
+        if (!row?.public_id) {
+            throw new Error(`No seeded order with a public_id in ${E2E_DB_FILE}`);
         }
 
-        return row.receipt_token;
+        return row.public_id;
     } finally {
         database.close();
     }
@@ -79,7 +79,7 @@ async function loginCashier(page: Page): Promise<void> {
     await page.locator('#email').fill(E2E_CASHIER_EMAIL);
     await page.locator('#password').fill(E2E_CASHIER_PASSWORD);
     await page.getByRole('button', { name: /masuk/i }).click();
-    await page.waitForURL(/\/kasir\/(pesanan-baru|dashboard)/, { timeout: 20_000 });
+    await page.waitForURL(/\/kasir\/(pesanan-baru|dasbor)/, { timeout: 20_000 });
 }
 
 test.describe('TypeScript cutover', () => {
@@ -113,9 +113,9 @@ test.describe('TypeScript cutover', () => {
         await expectInertiaComponent(page, 'Cashier/CreateOrder');
         await expect(page.getByPlaceholder('Cari menu...')).toBeVisible();
 
-        const dashboard = await page.goto('/kasir/dashboard', { waitUntil: 'domcontentloaded' });
-        expect(dashboard, 'no HTTP response for /kasir/dashboard').not.toBeNull();
-        expect(dashboard!.status(), 'unexpected HTTP status for /kasir/dashboard').toBeLessThan(400);
+        const dashboard = await page.goto('/kasir/dasbor', { waitUntil: 'domcontentloaded' });
+        expect(dashboard, 'no HTTP response for /kasir/dasbor').not.toBeNull();
+        expect(dashboard!.status(), 'unexpected HTTP status for /kasir/dasbor').toBeLessThan(400);
 
         await expectInertiaComponent(page, 'Cashier/Dashboard');
         await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
@@ -144,15 +144,15 @@ test.describe('TypeScript cutover', () => {
         await expect(page.getByPlaceholder('Cari menu favoritmu...')).toBeVisible();
     });
 
-    test('public receipt resolves Pages/Receipt/Show.tsx', async ({ page }) => {
+    test('public order/receipt page resolves Pages/Receipt/Show.tsx', async ({ page }) => {
         expectTsxPageModule('Receipt/Show');
 
-        const token = firstReceiptToken();
-        const response = await page.goto(`/struk-pesanan/${token}`, {
+        const publicId = firstOrderPublicId();
+        const response = await page.goto(`/pesanan/${publicId}`, {
             waitUntil: 'domcontentloaded',
         });
-        expect(response, `no HTTP response for /struk-pesanan/${token}`).not.toBeNull();
-        expect(response!.status(), `unexpected HTTP status for /struk-pesanan/${token}`).toBeLessThan(400);
+        expect(response, `no HTTP response for /pesanan/${publicId}`).not.toBeNull();
+        expect(response!.status(), `unexpected HTTP status for /pesanan/${publicId}`).toBeLessThan(400);
 
         await expectInertiaComponent(page, 'Receipt/Show');
         await expect(page.locator('.receipt')).toBeVisible();

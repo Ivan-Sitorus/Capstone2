@@ -85,7 +85,7 @@ async function loginCashier(page: Page): Promise<void> {
     await page.locator('#email').fill(CASHIER_EMAIL);
     await page.locator('#password').fill(CASHIER_PASSWORD);
     await page.getByRole('button', { name: /^masuk$/i }).click();
-    await page.waitForURL(/\/kasir\/(pesanan-baru|dashboard)/, { timeout: 20_000 });
+    await page.waitForURL(/\/kasir\/(pesanan-baru|dasbor)/, { timeout: 20_000 });
 }
 
 async function loginAdmin(page: Page): Promise<void> {
@@ -178,7 +178,7 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
     test('cashier logs in with valid credentials', async ({ page }) => {
         await loginCashier(page);
 
-        await expect(page).toHaveURL(/\/kasir\/(pesanan-baru|dashboard)/);
+        await expect(page).toHaveURL(/\/kasir\/(pesanan-baru|dasbor)/);
         await expect(page).toHaveTitle(/Pesanan Baru|Dashboard/);
         await expect(page.getByPlaceholder('Cari menu...')).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Keranjang Pesanan', level: 2 })).toBeVisible();
@@ -244,25 +244,18 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
             .locator('.cart-aside')
             .getByRole('button', { name: /Lanjut Pembayaran/ })
             .click();
-        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/payment/);
+        await customerPage.waitForURL(/\/pelanggan\/pesanan\/[^/]+\/pembayaran$/);
 
         await customerPage.getByRole('radio', { name: /QRIS/i }).click();
         await customerPage.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
-        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/status/);
 
-        // Unified status page for an unaccepted QRIS order: waiting for
-        // cashier confirmation with an optional proof-upload action.
+        // QRIS goes straight to the upload page; cash would go straight to
+        // the unified order page.
+        await customerPage.waitForURL(/\/pelanggan\/pesanan\/[^/]+\/pembayaran\/qris$/);
         await expect(
-            customerPage.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' }),
-        ).toBeVisible({ timeout: 20_000 });
-        await expect(customerPage.getByRole('button', { name: 'Oke', exact: true })).toBeVisible();
-        const uploadProofButton = customerPage.getByRole('button', {
-            name: 'Upload Bukti Pembayaran (opsional)',
-            exact: true,
-        });
-        await expect(uploadProofButton).toBeVisible();
-        await uploadProofButton.click();
-        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/payment\/qris/);
+            customerPage.getByRole('heading', { name: 'Pembayaran QRIS', level: 1 }),
+        ).toBeVisible();
+        await expect(customerPage.locator('#proof-upload')).toBeAttached();
 
         await customerPage.locator('#proof-upload').setInputFiles({
             name: 'p10-02-proof.png',
@@ -270,16 +263,24 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
             buffer: PROOF_PNG,
         });
         await customerPage.getByRole('button', { name: /Kirim Bukti Pembayaran/ }).click();
-        await customerPage.waitForURL(/\/pelanggan\/pesanan\/.+\/status/, { timeout: 30_000 });
+        await customerPage.waitForURL(/\/pesanan\/[0-9a-f-]{36}$/, { timeout: 30_000 });
 
-        // Proof upload returns to the unified status page (no one-off
-        // "Bukti Dikirim!" screen) and marks the proof as submitted.
+        const submittedOrderUrl = customerPage.url();
+        const submittedPublicId = new URL(submittedOrderUrl).pathname.split('/').pop() ?? '';
+        expect(submittedPublicId).toMatch(/^[0-9a-f-]{36}$/);
+
+        // Owner view of the unified order page: back link, waiting banner,
+        // proof-submitted note, polling hint, and no one-off "Bukti Dikirim!".
+        const backLink = customerPage.getByRole('link', { name: 'Kembali' });
+        await expect(backLink).toBeVisible();
+        await expect(backLink).toHaveAttribute('href', /\/pelanggan\/riwayat$/);
         await expect(
             customerPage.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' }),
-        ).toBeVisible();
+        ).toBeVisible({ timeout: 20_000 });
         await expect(
             customerPage.getByText('Bukti pembayaran sudah dikirim. Menunggu verifikasi kasir.'),
         ).toBeVisible({ timeout: 20_000 });
+        await expect(customerPage.getByText('Halaman ini otomatis update setiap 15 detik')).toBeVisible();
         await expect(customerPage.getByText('Bukti Dikirim!')).toHaveCount(0);
         await expect(
             customerPage.getByRole('button', {
@@ -287,10 +288,11 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
                 exact: true,
             }),
         ).toHaveCount(0);
+        await expect(customerPage.getByRole('button', { name: 'Oke', exact: true })).toBeVisible();
 
-        // "Oke" leads from the waiting status page to customer history.
+        // "Oke" leads from the waiting order page to customer history.
         await customerPage.getByRole('button', { name: 'Oke', exact: true }).click();
-        await customerPage.waitForURL(/\/pelanggan\/riwayat/);
+        await customerPage.waitForURL(/\/pelanggan\/riwayat$/);
 
         // Read the generated order code from the real customer history UI.
         const historyCard = customerPage.locator('.history-card').first();
@@ -299,15 +301,31 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         const orderCode = (await historyCard.locator('.history-card__code').innerText()).trim();
         expect(orderCode.length).toBeGreaterThan(3);
 
-        // History "Detail" is a same-tab link to the public receipt, not a modal.
-        const detailLink = historyCard.locator('.history-card__detail');
+        // Status filters are server-side query requests and filter totals/cards.
+        const filterGroup = customerPage.getByRole('group', { name: 'Filter status pesanan' });
+        await filterGroup.getByRole('button', { name: 'Pending', exact: true }).click();
+        await expect(customerPage).toHaveURL(/\/pelanggan\/riwayat\?status=pending$/);
+        await expect(customerPage.locator('.history-card').filter({ hasText: orderCode })).toBeVisible();
+        await filterGroup.getByRole('button', { name: 'Selesai', exact: true }).click();
+        await expect(customerPage).toHaveURL(/\/pelanggan\/riwayat\?status=completed$/);
+        await expect(customerPage.getByText('Belum ada pesanan')).toBeVisible();
+        await expect(customerPage.locator('.history-card')).toHaveCount(0);
+        await filterGroup.getByRole('button', { name: 'Semua', exact: true }).click();
+        await expect(customerPage).toHaveURL(/\/pelanggan\/riwayat$/);
+        await expect(customerPage.locator('.history-card').filter({ hasText: orderCode })).toBeVisible();
+
+        // History "Detail" is a same-tab link to the unified order page, not a modal.
+        const detailLink = customerPage
+            .locator('.history-card')
+            .filter({ hasText: orderCode })
+            .locator('.history-card__detail');
         await expect(detailLink).toBeVisible();
         await expect(detailLink).toHaveText('Detail');
         const receiptHref = await detailLink.getAttribute('href');
-        expect(receiptHref).toMatch(/\/struk-pesanan\//);
+        expect(receiptHref).toMatch(new RegExp(`/pesanan/${submittedPublicId}$`));
         await expect(customerPage.getByRole('dialog')).toHaveCount(0);
         await detailLink.click();
-        await customerPage.waitForURL(/\/struk-pesanan\//);
+        await customerPage.waitForURL(new RegExp(`/pesanan/${submittedPublicId}$`));
         await expect(customerPage.locator('.receipt')).toBeVisible();
         await expect(customerPage.getByText('Struk Pesanan', { exact: true })).toHaveCount(0);
 
@@ -326,7 +344,7 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         await expect(qrisCard).toContainText('Menunggu Kasir');
         await expect(qrisCard.getByRole('button', { name: 'Lihat Bukti' })).toBeVisible();
 
-        const proofResponsePromise = cashierPage.waitForResponse((response) => response.url().includes('/qris/proof'), {
+        const proofResponsePromise = cashierPage.waitForResponse((response) => response.url().includes('/qris/bukti'), {
             timeout: 20_000,
         });
         await qrisCard.getByRole('button', { name: 'Lihat Bukti' }).click();

@@ -7,7 +7,7 @@ async function loginCashier(page: Page): Promise<void> {
     await page.locator('#email').fill('kasir@minepos.com');
     await page.locator('#password').fill('password');
     await page.getByRole('button', { name: /masuk/i }).click();
-    await page.waitForURL(/\/kasir\/(pesanan-baru|dashboard)/, { timeout: 20_000 });
+    await page.waitForURL(/\/kasir\/(pesanan-baru|dasbor)/, { timeout: 20_000 });
 }
 
 async function gotoReceivables(page: Page): Promise<void> {

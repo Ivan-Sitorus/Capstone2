@@ -32,12 +32,12 @@ type Manifest = Record<string, ManifestChunk>;
 
 const ROUTES: ReadonlyArray<{ route: string; entry: string | null }> = [
     { route: '/kasir/login', entry: 'resources/js/Pages/Auth/Login.tsx' },
-    { route: '/kasir/dashboard', entry: 'resources/js/Pages/Cashier/Dashboard.tsx' },
+    { route: '/kasir/dasbor', entry: 'resources/js/Pages/Cashier/Dashboard.tsx' },
     { route: '/kasir/pesanan-baru', entry: 'resources/js/Pages/Cashier/CreateOrder.tsx' },
     { route: '/pelanggan?meja=MEJA0001', entry: 'resources/js/Pages/Customer/Identity.tsx' },
     { route: '/pelanggan/menu', entry: 'resources/js/Pages/Customer/Menu/Index.tsx' },
     { route: '/pelanggan/keranjang', entry: 'resources/js/Pages/Customer/Cart/Index.tsx' },
-    { route: '/struk-pesanan/<token>', entry: 'resources/js/Pages/Receipt/Show.tsx' },
+    { route: '/pesanan/<uuid>', entry: 'resources/js/Pages/Receipt/Show.tsx' },
     // Filament admin login is intentionally outside the non-Filament budget.
     { route: '/admin/login', entry: null },
 ];

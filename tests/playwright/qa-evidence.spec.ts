@@ -52,7 +52,7 @@ async function loginCashier(page: Page, email: string, password: string): Promis
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: /masuk/i }).click();
-  await page.waitForURL(/\/kasir\/(pesanan-baru|dashboard)/, { timeout: 20_000 });
+  await page.waitForURL(/\/kasir\/(pesanan-baru|dasbor)/, { timeout: 20_000 });
 }
 
 async function capture(
@@ -148,8 +148,8 @@ test.describe('cashier evidence', () => {
       const issues = collectIssues(page);
       await page.setViewportSize({ width, height: 900 });
       await loginCashier(page, 'kasir@minepos.com', 'password');
-      await page.goto('/kasir/dashboard', { waitUntil: 'domcontentloaded' });
-      await expect(page).toHaveURL(/\/kasir\/dashboard/);
+      await page.goto('/kasir/dasbor', { waitUntil: 'domcontentloaded' });
+      await expect(page).toHaveURL(/\/kasir\/dasbor/);
       await capture(page, 'cashier-dashboard', width, issues);
       expect(issues.consoleErrors, `cashier dashboard @${width}`).toEqual([]);
     });
