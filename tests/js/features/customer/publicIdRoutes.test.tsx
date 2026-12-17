@@ -109,6 +109,8 @@ function receiptProps(
         pendingOrderCount: 0,
         receiptUrl: `https://example.test/pesanan/${PUBLIC_ID}`,
         isOwner: options.isOwner ?? true,
+        qrisProofEnabled: true,
+        whatsappShareEnabled: true,
         order: {
             id: 42,
             public_id: PUBLIC_ID,
@@ -123,7 +125,6 @@ function receiptProps(
             subtotal: 25000,
             discount: 0,
             customer_name: 'Budi',
-            phone: '081200000000',
             created_at: '2026-12-16T10:00:00+07:00',
             cashier_name: null,
             table_number: null,
@@ -177,7 +178,7 @@ describe('customer order route params', () => {
             data: { qris_image: '/qris.png', qris_name: 'MinePOS', total_amount: 25000 },
         });
 
-        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} />);
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} qrisProofEnabled={true} />);
 
         fireEvent.click(screen.getByRole('radio', { name: /QRIS/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
@@ -192,12 +193,28 @@ describe('customer order route params', () => {
         expect(routeMock).not.toHaveBeenCalledWith('order.show', expect.anything());
     });
 
+    it('routes QRIS payment choice to the receipt when proof upload is disabled', async () => {
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} qrisProofEnabled={false} />);
+
+        fireEvent.click(screen.getByRole('radio', { name: /QRIS/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
+
+        expect(axios.post).toHaveBeenCalledWith(`/route/customer.payment.qris-init/${PUBLIC_ID}`);
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-init', { order: PUBLIC_ID });
+        expect(routeMock).toHaveBeenCalledWith('order.show', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris', expect.anything());
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
+        expect(inertia.visit).not.toHaveBeenCalledWith(expect.stringContaining('/route/customer.payment.qris/'));
+    });
+
     it('uses public_id for payment choose cash action and unified receipt navigation', async () => {
         vi.mocked(axios.post).mockResolvedValueOnce({
             data: { message: 'ok', order_code: 'ORD-42' },
         });
 
-        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} />);
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} qrisProofEnabled={true} />);
 
         fireEvent.click(screen.getByRole('radio', { name: /Bayar ke Kasir/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
@@ -381,7 +398,7 @@ describe('customer order route params', () => {
             data: { message: 'ok', order_code: 'ORD-42' },
         });
 
-        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} />);
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} qrisProofEnabled={true} />);
 
         fireEvent.click(screen.getByRole('radio', { name: /Bayar ke Kasir/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));
@@ -399,7 +416,7 @@ describe('customer order route params', () => {
             response: { data: { message: 'Pembayaran gagal diproses' } },
         });
 
-        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} />);
+        render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} qrisProofEnabled={true} />);
 
         fireEvent.click(screen.getByRole('radio', { name: /Bayar ke Kasir/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pembayaran' }));

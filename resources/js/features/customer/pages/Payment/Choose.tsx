@@ -1,9 +1,9 @@
 /**
  * Halaman pilih metode pembayaran pelanggan (tunai atau QRIS).
  *
- * Data: props Inertia (order) + cart store.
- * Side effects: POST pilihan pembayaran, Inertia navigation ke struk (tunai)
- * atau halaman upload QRIS.
+ * Data: props Inertia (order, qrisProofEnabled) + cart store.
+ * Side effects: POST pilihan pembayaran, Inertia navigation ke struk (tunai
+ * atau QRIS tanpa unggah bukti) atau halaman upload QRIS.
  */
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
@@ -39,10 +39,21 @@ const METHODS: readonly PaymentMethodOption[] = [
     },
 ];
 
-export default function PaymentChoose({ order, items, table_number }: CustomerPaymentChoosePageProps) {
+const QRIS_WITHOUT_PROOF_DESC = 'Scan QR code untuk membayar';
+
+export default function PaymentChoose({
+    order,
+    items,
+    table_number,
+    qrisProofEnabled,
+}: CustomerPaymentChoosePageProps) {
     const [selected, setSelected] = useState<PaymentChoice | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+
+    const methods = qrisProofEnabled
+        ? METHODS
+        : METHODS.map((method) => (method.key === 'qris' ? { ...method, desc: QRIS_WITHOUT_PROOF_DESC } : method));
 
     async function handleSubmit(): Promise<void> {
         if (!selected || loading) return;
@@ -54,7 +65,11 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
                 router.visit(route('order.show', { order: order.public_id }));
             } else {
                 await axios.post(route('customer.payment.qris-init', { order: order.public_id }));
-                router.visit(route('customer.payment.qris', { order: order.public_id }));
+                router.visit(
+                    qrisProofEnabled
+                        ? route('customer.payment.qris', { order: order.public_id })
+                        : route('order.show', { order: order.public_id }),
+                );
             }
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Terjadi kesalahan. Coba lagi.'));
@@ -115,7 +130,7 @@ export default function PaymentChoose({ order, items, table_number }: CustomerPa
                         <SectionLabel className="section-label">Metode Pembayaran</SectionLabel>
 
                         <div className="method-list" role="radiogroup" aria-label="Metode pembayaran">
-                            {METHODS.map(({ key, title, desc, Icon }) => {
+                            {methods.map(({ key, title, desc, Icon }) => {
                                 const active = selected === key;
                                 return (
                                     <button

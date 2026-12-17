@@ -349,7 +349,7 @@ export default function ActiveOrders({ orders: initialOrders, counts, filters }:
                         </div>
                     )}
 
-                    <Pagination paginator={initialOrders} variant="cursor" className="cashier-pagination" />
+                    <Pagination paginator={initialOrders} variant="cursor" />
 
                     {/* ── Modal Konfirmasi Pembatalan ── */}
                     {cancelTarget && (

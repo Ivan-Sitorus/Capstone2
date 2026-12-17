@@ -26,7 +26,7 @@ export interface PendingOrder {
 export interface PendingOrderSource {
     /** Primary key internal; hanya fallback bila ID publik tidak tersedia. */
     id?: number | null;
-    /** Route-safe order identifier (`ULID`). */
+    /** Route-safe order identifier (`UUID`). */
     public_id?: string | null;
     /** Alias route-safe lama dari response checkout. */
     order_id?: string | null;

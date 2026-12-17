@@ -43,6 +43,7 @@ describe('customer payment choose draft cue', () => {
                 }}
                 items={[{ name: 'Espresso', qty: 1, subtotal: 25000 }]}
                 table_number={2}
+                qrisProofEnabled={true}
             />,
         );
 

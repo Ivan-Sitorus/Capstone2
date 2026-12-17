@@ -175,7 +175,7 @@ export interface ReceivableItem {
 export interface Receivable {
     /** Primary key internal untuk key/state React; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) untuk aksi pembayaran piutang. */
+    /** Route key publik (`UUID`) untuk aksi pembayaran piutang. */
     public_id: string;
     order_code: string;
     customer_name: string | null;
@@ -213,7 +213,7 @@ export interface OrderSummary {
 export interface Order {
     /** Primary key internal untuk key/join React; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) untuk semua URL pesanan. */
+    /** Route key publik (`UUID`) untuk semua URL pesanan. */
     public_id: string;
     order_code: string;
     status: OrderStatus;

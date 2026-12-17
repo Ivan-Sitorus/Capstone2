@@ -72,7 +72,7 @@ export interface ActiveOrderItem {
 export interface ActiveOrderRow {
     /** Primary key internal untuk key/state React; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) untuk link detail dan aksi kasir. */
+    /** Route key publik (`UUID`) untuk link detail dan aksi kasir. */
     public_id: string;
     order_code: string;
     status: OrderStatus;
@@ -116,7 +116,7 @@ export interface CashierActiveOrdersPageProps extends SharedProps {
 export interface OrderHistoryRow {
     /** Primary key internal untuk key tabel; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) untuk link detail. */
+    /** Route key publik (`UUID`) untuk link detail. */
     public_id: string;
     order_code: string;
     created_at: ISODateString;
@@ -157,7 +157,7 @@ export interface CashierOrderItem {
 export interface CashierOrderDetail {
     /** Primary key internal untuk key/join React; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) untuk aksi status/QRIS/WhatsApp. */
+    /** Route key publik (`UUID`) untuk aksi status/QRIS/WhatsApp. */
     public_id: string;
     order_code: string;
     status: OrderStatus;
@@ -226,7 +226,7 @@ export type CustomerHistoryStatusFilter = 'all' | 'pending' | 'processing' | 'co
 export interface CustomerHistoryRow {
     /** Primary key internal untuk key daftar; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) bila baris dipakai untuk navigasi status. */
+    /** Route key publik (`UUID`) bila baris dipakai untuk navigasi status. */
     public_id: string;
     order_code: string;
     status: OrderStatus;
@@ -248,7 +248,7 @@ export interface CustomerHistoryPageProps extends SharedProps {
 export interface PaymentChooseOrder {
     /** Primary key internal; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) untuk aksi pembayaran. */
+    /** Route key publik (`UUID`) untuk aksi pembayaran. */
     public_id: string;
     order_code: string;
     total_amount: number;
@@ -265,13 +265,14 @@ export interface PaymentChooseItem {
 export interface CustomerPaymentChoosePageProps extends SharedProps {
     order: PaymentChooseOrder;
     items: PaymentChooseItem[];
-    table_number: string | null;
+    table_number: number | null;
+    qrisProofEnabled: boolean;
 }
 
 export interface QrisUploadOrder {
     /** Primary key internal; bukan route param. */
     id: number;
-    /** Route key publik (`ULID`) untuk tautan pembayaran/status. */
+    /** Route key publik (`UUID`) untuk tautan pembayaran/status. */
     public_id: string;
     order_code: string;
     total_amount: number;
@@ -298,6 +299,7 @@ export interface ReceiptPayment {
     amount: number;
     payment_date: ISODateString | null;
     payment_label: string | null;
+    payment_method: PaymentMethod | null;
 }
 
 export interface ReceiptOrderItem {
@@ -311,7 +313,7 @@ export interface ReceiptOrderItem {
 export interface ReceiptOrder {
     /** Primary key internal; bukan route param (URL memakai `public_id`). */
     id: number;
-    /** Route key publik (`ULID`) untuk URL `/pesanan/{order}`. */
+    /** Route key publik (`UUID`) untuk URL `/pesanan/{order}`. */
     public_id: string;
     order_code: string;
     status: OrderStatus | null;
@@ -324,10 +326,9 @@ export interface ReceiptOrder {
     subtotal: number;
     discount: number;
     customer_name: string | null;
-    phone: string | null;
     created_at: ISODateString | null;
     cashier_name: string | null;
-    table_number: string | null;
+    table_number: number | null;
     qris_status: QrisStatus | null;
     rejection_note: string | null;
     items: ReceiptOrderItem[];
@@ -339,4 +340,6 @@ export interface ReceiptPageProps extends SharedProps {
     cafe: ReceiptCafeProfile;
     receiptUrl: string;
     isOwner: boolean;
+    qrisProofEnabled: boolean;
+    whatsappShareEnabled: boolean;
 }

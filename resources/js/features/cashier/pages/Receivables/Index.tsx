@@ -82,7 +82,7 @@ export default function ReceivablesIndex({ orders, filters }: CashierReceivables
                         </>
                     )}
 
-                    <Pagination paginator={orders} className="cashier-pagination" />
+                    <Pagination paginator={orders} />
                 </div>
             </div>
 

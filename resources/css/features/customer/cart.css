@@ -234,10 +234,6 @@
         height: 42px;
     }
 
-    .cart-item__name {
-        margin-bottom: 0;
-    }
-
     .cart-item__actions {
         display: contents;
     }

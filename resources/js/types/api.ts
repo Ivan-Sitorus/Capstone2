@@ -43,7 +43,7 @@ export interface OrderStoreResponse {
      * route pesanan memakai `public_id` sebagai route key.
      */
     id?: number;
-    /** Route key publik (`ULID`) untuk halaman pembayaran/status. */
+    /** Route key publik (`UUID`) untuk halaman pembayaran/status. */
     public_id?: string;
     /**
      * Alias lama yang dipertahankan backend untuk klien checkout. Nilainya

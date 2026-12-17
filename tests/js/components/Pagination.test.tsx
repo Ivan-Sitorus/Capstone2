@@ -63,10 +63,11 @@ describe('Pagination', () => {
     it('keeps a caller className alongside the DS pagination classes', () => {
         page.url = '/kasir/piutang';
 
-        render(<Pagination paginator={{ current_page: 1, last_page: 2 }} className="cashier-pagination" />);
+        render(<Pagination paginator={{ current_page: 1, last_page: 2 }} className="custom-pagination" />);
 
         const nav = screen.getByRole('navigation', { name: 'Pagination' });
-        expect(nav).toHaveClass('ds-pagination', 'cashier-pagination');
+        expect(nav).toHaveClass('ds-pagination', 'custom-pagination');
+        expect(nav).not.toHaveClass('cashier-pagination');
     });
 
     it('clamps an out-of-range current page to the last page', () => {

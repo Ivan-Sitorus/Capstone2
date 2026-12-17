@@ -71,11 +71,14 @@ function resolveStatusPresentation(
     order: ReceiptOrder,
     isRejected: boolean,
     isAwaitingConfirmation: boolean,
+    qrisProofEnabled: boolean,
 ): StatusPresentation | null {
     if (isRejected) {
         return {
             label: 'Bukti Pembayaran Ditolak',
-            description: 'Silakan upload ulang bukti pembayaran yang valid.',
+            description: qrisProofEnabled
+                ? 'Silakan upload ulang bukti pembayaran yang valid.'
+                : 'Hubungi kasir untuk bantuan lebih lanjut.',
             tone: 'danger',
         };
     }
@@ -131,7 +134,14 @@ function resolveStatusPresentation(
     }
 }
 
-export default function ReceiptShow({ order, cafe, receiptUrl, isOwner }: ReceiptPageProps) {
+export default function ReceiptShow({
+    order,
+    cafe,
+    receiptUrl,
+    isOwner,
+    qrisProofEnabled,
+    whatsappShareEnabled,
+}: ReceiptPageProps) {
     const { clearCart } = useCart();
 
     const statusTone: StatusTone = order.status ? (STATUS_TONE[order.status] ?? 'neutral') : 'neutral';
@@ -147,7 +157,7 @@ export default function ReceiptShow({ order, cafe, receiptUrl, isOwner }: Receip
     const isTerminal = order.status === 'completed' || order.status === 'cancelled';
     const shouldPoll = isOwner && !isTerminal && !isRejected;
 
-    const statusPresentation = resolveStatusPresentation(order, isRejected, isAwaitingConfirmation);
+    const statusPresentation = resolveStatusPresentation(order, isRejected, isAwaitingConfirmation, qrisProofEnabled);
     const showReasonNotice = Boolean(order.rejection_note) && (isRejected || order.status === 'cancelled');
 
     useEffect(() => {
@@ -163,9 +173,10 @@ export default function ReceiptShow({ order, cafe, receiptUrl, isOwner }: Receip
     }, [shouldPoll, start, stop]);
 
     const whatsappText = `Struk Pesanan ${order.order_code}\n${cafe.name || 'MinePOS'}\nTotal: ${formatRupiah(order.total_amount)}\n${receiptUrl}`;
-    const whatsappHref = cafe.whatsapp_number
-        ? `https://wa.me/${cafe.whatsapp_number}?text=${encodeURIComponent(whatsappText)}`
-        : null;
+    const whatsappHref =
+        whatsappShareEnabled && cafe.whatsapp_number
+            ? `https://wa.me/${cafe.whatsapp_number}?text=${encodeURIComponent(whatsappText)}`
+            : null;
 
     return (
         <>
@@ -340,21 +351,27 @@ export default function ReceiptShow({ order, cafe, receiptUrl, isOwner }: Receip
                     {isOwner && (
                         <div className="receipt-page__actions">
                             {isRejected ? (
-                                <Button
-                                    size="lg"
-                                    block
-                                    onClick={() =>
-                                        router.visit(route('customer.payment.qris', { order: order.public_id }))
-                                    }
-                                >
-                                    Upload Ulang Bukti
-                                </Button>
+                                qrisProofEnabled ? (
+                                    <Button
+                                        size="lg"
+                                        block
+                                        onClick={() =>
+                                            router.visit(route('customer.payment.qris', { order: order.public_id }))
+                                        }
+                                    >
+                                        Upload Ulang Bukti
+                                    </Button>
+                                ) : (
+                                    <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
+                                        Kembali ke Riwayat
+                                    </Button>
+                                )
                             ) : isAwaitingConfirmation ? (
                                 <>
                                     <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
                                         Oke
                                     </Button>
-                                    {isQrisUnaccepted && !proofSubmitted && (
+                                    {qrisProofEnabled && isQrisUnaccepted && !proofSubmitted && (
                                         <Button
                                             variant="secondary"
                                             size="lg"

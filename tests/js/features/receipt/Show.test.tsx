@@ -63,9 +63,18 @@ function receiptProps(
         whatsappNumber?: string;
         isOwner?: boolean;
         orderCode?: string;
+        qrisProofEnabled?: boolean;
+        whatsappShareEnabled?: boolean;
     } = {},
 ): ReceiptPageProps {
-    const { whatsappNumber, isOwner, orderCode, ...orderOverrides } = overrides;
+    const {
+        whatsappNumber,
+        isOwner,
+        orderCode,
+        qrisProofEnabled = true,
+        whatsappShareEnabled = true,
+        ...orderOverrides
+    } = overrides;
 
     const cafe = {
         name: 'MinePOS',
@@ -98,6 +107,8 @@ function receiptProps(
         pendingOrderCount: 0,
         receiptUrl: `https://example.test/pesanan/${PUBLIC_ID}`,
         isOwner: isOwner ?? false,
+        qrisProofEnabled,
+        whatsappShareEnabled,
         order: {
             id: 42,
             public_id: PUBLIC_ID,
@@ -112,10 +123,9 @@ function receiptProps(
             subtotal: 18000,
             discount: 0,
             customer_name: 'Budi',
-            phone: '081200000000',
             created_at: '2026-12-07T10:30:00+07:00',
             cashier_name: null,
-            table_number: '5',
+            table_number: 5,
             qris_status: null,
             rejection_note: null,
             items: [{ name: 'Kopi Susu', unit_price: 18000, quantity: 1, subtotal: 18000 }],
@@ -184,6 +194,20 @@ describe('ReceiptShow unified receipt page', () => {
         expect(container.querySelectorAll('.receipt__section')).toHaveLength(5);
     });
 
+    it('hides the WhatsApp section when sharing is disabled even if a number is configured', () => {
+        const { container } = render(
+            <ReceiptShow
+                {...receiptProps('completed', {
+                    whatsappNumber: '628123456789',
+                    whatsappShareEnabled: false,
+                })}
+            />,
+        );
+
+        expect(screen.queryByRole('link', { name: /Bagikan Struk via WhatsApp/ })).not.toBeInTheDocument();
+        expect(container.querySelectorAll('.receipt__section')).toHaveLength(4);
+    });
+
     it('renders No. Pesanan like a regular row while keeping the Total row strong', () => {
         render(<ReceiptShow {...receiptProps('completed', { orderCode: 'ORD-42' })} />);
 
@@ -211,7 +235,7 @@ describe('ReceiptShow unified receipt page', () => {
     });
 
     it('renders owner back link and submitted cash state with Oke CTA and 15s polling', () => {
-        render(<ReceiptShow {...receiptProps('submitted', { isOwner: true, table_number: '7' })} />);
+        render(<ReceiptShow {...receiptProps('submitted', { isOwner: true, table_number: 7 })} />);
 
         const back = screen.getByRole('link', { name: 'Kembali' });
         expect(back).toHaveAttribute('href', '/route/customer.history');
@@ -379,6 +403,34 @@ describe('ReceiptShow unified receipt page', () => {
         expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
     });
 
+    it('keeps rejection visible but replaces upload actions with a history fallback when proof upload is disabled', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: 'rejected',
+                    rejection_note: 'Bukti buram.',
+                    qrisProofEnabled: false,
+                })}
+            />,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
+        expect(screen.getByText('Alasan:')).toBeInTheDocument();
+        expect(screen.getByText('Bukti buram.')).toBeInTheDocument();
+        expect(screen.getByText('Hubungi kasir untuk bantuan lebih lanjut.')).toBeInTheDocument();
+        expect(screen.queryByText(/Silakan upload ulang bukti pembayaran yang valid/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
+        expect(poll.start).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Riwayat' }));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.history');
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
+    });
+
     it('shows the rejection notice to public viewers but hides the upload action', () => {
         render(
             <ReceiptShow
@@ -449,6 +501,45 @@ describe('ReceiptShow unified receipt page', () => {
         expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Upload Bukti Pembayaran (opsional)' })).toBeInTheDocument();
+    });
+
+    it('hides the optional proof upload action when proof upload is disabled', () => {
+        render(
+            <ReceiptShow
+                {...receiptProps('submitted', {
+                    isOwner: true,
+                    payment_method: 'qris',
+                    payment_label: 'QRIS',
+                    qris_status: null,
+                    qrisProofEnabled: false,
+                })}
+            />,
+        );
+
+        expect(screen.getByText('QRIS')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
+    });
+
+    it('renders payment history rows with the payment_method contract field', () => {
+        const { container } = render(
+            <ReceiptShow
+                {...receiptProps('completed', {
+                    payments: [
+                        {
+                            payment_method: 'cash',
+                            payment_label: 'Tunai',
+                            payment_date: '2026-12-07T10:30:00+07:00',
+                            amount: 18000,
+                        },
+                    ],
+                })}
+            />,
+        );
+
+        expect(screen.getByText('Riwayat Pembayaran')).toBeInTheDocument();
+        expect(container.querySelector('.receipt-payment__label')?.textContent).toContain('Tunai');
     });
 
     it('stops polling when the order transitions to completed or rejected', () => {
