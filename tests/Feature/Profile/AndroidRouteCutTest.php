@@ -31,12 +31,11 @@ class AndroidRouteCutTest extends TestCase
         'customer.about',
         'customer.payment.choose',
         'customer.payment.qris',
-        'customer.order.status',
         'customer.order.store',
         'customer.payment.cash',
         'customer.payment.qris-init',
         'customer.payment.qris-proof',
-        'receipt.show-by-token',
+        'order.show',
     ];
 
     /**
@@ -79,8 +78,8 @@ class AndroidRouteCutTest extends TestCase
             $this->assertFalse(
                 $uri === 'pelanggan'
                 || str_starts_with($uri, 'pelanggan/')
-                || $uri === 'struk-pesanan'
-                || str_starts_with($uri, 'struk-pesanan/')
+                || $uri === 'pesanan'
+                || str_starts_with($uri, 'pesanan/')
                 || $uri === 'api/pesanan'
                 || str_starts_with($uri, 'api/pesanan/'),
                 "URI [{$uri}] must not be registered on Android.",
@@ -134,6 +133,7 @@ class AndroidRouteCutTest extends TestCase
             'customer.login' => 'profile.capability:customer_web',
             'customer.order.store' => 'profile.capability:customer_api',
             'customer.payment.qris-proof' => 'profile.capability:customer_api',
+            'order.show' => 'profile.capability:receipt',
         ];
 
         foreach ($expectations as $name => $middleware) {

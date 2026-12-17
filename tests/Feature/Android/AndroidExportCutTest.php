@@ -71,7 +71,7 @@ class AndroidExportCutTest extends TestCase
 
     public function test_android_export_downloads_and_cut_surfaces_return_not_found(): void
     {
-        $publicId = (string) Str::ulid();
+        $publicId = (string) Str::uuid();
 
         $signedUrl = URL::temporarySignedRoute(
             'filament.admin.exports.download',
@@ -141,7 +141,7 @@ class AndroidExportCutTest extends TestCase
             'path' => 'vps-probe.xlsx',
             'finished_at' => now(),
             'expires_at' => now()->addDay(),
-            'public_id' => (string) Str::ulid(),
+            'public_id' => (string) Str::uuid(),
         ]);
 
         $url = URL::temporarySignedRoute(

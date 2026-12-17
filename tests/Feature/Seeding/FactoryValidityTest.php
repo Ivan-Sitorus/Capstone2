@@ -10,6 +10,7 @@ use App\Models\Ingredient;
 use App\Models\IngredientBatch;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\PublicId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -70,8 +71,8 @@ class FactoryValidityTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^ORD-\d{6}-\d{4}$/', $order->order_code);
         $this->assertSame(now()->format('dmy'), substr($order->order_code, 4, 6));
-        $this->assertNotEmpty($order->receipt_token);
-        $this->assertNotEmpty($order->public_id);
+        $this->assertTrue(PublicId::isValid($order->public_id));
+        $this->assertSame(36, strlen($order->public_id));
 
         $firstSuffix = (int) substr($order->order_code, -4);
         $second = Order::factory()->create();

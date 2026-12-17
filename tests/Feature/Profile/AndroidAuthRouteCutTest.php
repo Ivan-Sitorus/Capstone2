@@ -100,8 +100,18 @@ class AndroidAuthRouteCutTest extends TestCase
         $this->assertContains('logout', $names);
         $this->assertContains('kasir.auth-unavailable', $names);
 
+        $routesByName = collect($routes)->keyBy('name');
+        $this->assertSame(
+            'kasir/autentikasi-tidak-tersedia',
+            ltrim((string) $routesByName['kasir.auth-unavailable']['uri'], '/'),
+        );
+
         // Route kasir tetap ada; hanya permukaan login/reset yang dipangkas.
         $this->assertContains('kasir.dashboard', $names);
+        $this->assertSame(
+            'kasir/dasbor',
+            ltrim((string) $routesByName['kasir.dashboard']['uri'], '/'),
+        );
         $this->assertContains('kasir.order.create', $names);
     }
 
@@ -140,7 +150,7 @@ class AndroidAuthRouteCutTest extends TestCase
             $this->assertTrue($results->has($key), "Probe did not run [{$key}].");
             $this->assertSame(302, $results[$key]['status'], "[{$key}] must redirect safely on Android.");
             $this->assertSame(
-                '/kasir/dashboard',
+                '/kasir/dasbor',
                 parse_url((string) $results[$key]['location'], PHP_URL_PATH),
                 "[{$key}] must redirect to the dashboard, not a login route.",
             );
@@ -151,16 +161,16 @@ class AndroidAuthRouteCutTest extends TestCase
         // owner (admin) ditolak oleh daftar role yang hanya berisi cashier.
         $this->assertSame(302, $results['GET /__probe/role']['status']);
         $this->assertSame(
-            '/kasir/auth-unavailable',
+            '/kasir/autentikasi-tidak-tersedia',
             parse_url((string) $results['GET /__probe/role']['location'], PHP_URL_PATH),
         );
 
         // Owner auto-login harus lolos auth:web dan tidak diarahkan oleh
         // role:cashier/password.changed ke route yang sudah tidak ada.
         $this->assertTrue($probe['must_change_password']);
-        $this->assertSame(200, $results['GET /kasir/dashboard']['status']);
+        $this->assertSame(200, $results['GET /kasir/dasbor']['status']);
         $this->assertSame(200, $results['GET /kasir/profil']['status']);
-        $this->assertNull($results['GET /kasir/dashboard']['location']);
+        $this->assertNull($results['GET /kasir/dasbor']['location']);
         $this->assertNull($results['GET /kasir/profil']['location']);
 
         $dashboard = collect($this->routeList('android'))->firstWhere('name', 'kasir.dashboard');
@@ -240,7 +250,7 @@ class AndroidAuthRouteCutTest extends TestCase
         $this->assertIsArray($flow);
         $this->assertSame(302, $flow['status']);
         $this->assertSame(
-            '/kasir/dashboard',
+            '/kasir/dasbor',
             parse_url((string) $flow['location'], PHP_URL_PATH),
         );
         $this->assertSame(200, $flow['dashboard_after_status']);
@@ -263,16 +273,16 @@ class AndroidAuthRouteCutTest extends TestCase
             static fn (array $result): string => $result['method'].' '.$result['uri'],
         );
 
-        $dashboard = $results['GET /kasir/dashboard'];
+        $dashboard = $results['GET /kasir/dasbor'];
         $this->assertSame(302, $dashboard['status'], 'Auto-login failure must not become a 500.');
         $this->assertSame(
-            '/kasir/auth-unavailable',
+            '/kasir/autentikasi-tidak-tersedia',
             parse_url((string) $dashboard['location'], PHP_URL_PATH),
             'Auth redirect must use the registered Android fallback route.',
         );
         $this->assertStringNotContainsString('/kasir/login', (string) $dashboard['location']);
 
-        $fallback = $results['GET /kasir/auth-unavailable'];
+        $fallback = $results['GET /kasir/autentikasi-tidak-tersedia'];
         $this->assertSame(503, $fallback['status']);
         $this->assertStringNotContainsString('/kasir/login', (string) $fallback['body']);
         $this->assertStringNotContainsString('<form', strtolower((string) $fallback['body']));
@@ -280,7 +290,7 @@ class AndroidAuthRouteCutTest extends TestCase
         $roleFallback = $results['GET /__probe/role'];
         $this->assertSame(302, $roleFallback['status']);
         $this->assertSame(
-            '/kasir/auth-unavailable',
+            '/kasir/autentikasi-tidak-tersedia',
             parse_url((string) $roleFallback['location'], PHP_URL_PATH),
         );
 
@@ -291,7 +301,7 @@ class AndroidAuthRouteCutTest extends TestCase
         foreach (['GET /logout', 'POST /logout'] as $key) {
             $this->assertSame(302, $results[$key]['status'], "[{$key}] must not fail when auto-login fails.");
             $this->assertSame(
-                '/kasir/dashboard',
+                '/kasir/dasbor',
                 parse_url((string) $results[$key]['location'], PHP_URL_PATH),
             );
         }

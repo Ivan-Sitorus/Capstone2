@@ -18,7 +18,7 @@ class CashierCustomerPagesSmokeTest extends TestCase
         $customer = User::factory()->create(['role' => 'customer']);
 
         $cashierPages = [
-            '/kasir/dashboard',
+            '/kasir/dasbor',
             '/kasir/pesanan-baru',
             '/kasir/pesanan-aktif',
             '/kasir/riwayat-pesanan',

@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Support\Str;
 
 /**
- * Kontrak `public_id`: ULID 26 karakter untuk identitas publik 14 tabel.
+ * Kontrak `public_id`: UUID v4 36 karakter untuk identitas publik 14 tabel.
  *
  * Nilai dibuat di application layer saat model `creating`; kolom database
  * tetap nullable agar P2-04 tidak perlu rebuild tabel. Backfill command
@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
  */
 final class PublicId
 {
-    /** Panjang ULID kanonik (Crockford Base32). */
-    public const LENGTH = 26;
+    /** Panjang UUID kanonik (8-4-4-4-12). */
+    public const LENGTH = 36;
 
     /** Nama kolom yang dipakai semua model. */
     public const COLUMN = 'public_id';
@@ -42,18 +42,18 @@ final class PublicId
     ];
 
     /**
-     * ULID baru yang bisa langsung dipakai sebagai route key.
+     * UUID v4 baru yang bisa langsung dipakai sebagai route key.
      */
     public static function generate(): string
     {
-        return (string) Str::ulid();
+        return (string) Str::uuid();
     }
 
     /**
-     * Apakah nilai yang diberikan berbentuk ULID 26 karakter.
+     * Apakah nilai yang diberikan berbentuk UUID kanonik.
      */
     public static function isValid(?string $value): bool
     {
-        return is_string($value) && Str::isUlid($value);
+        return is_string($value) && Str::isUuid($value);
     }
 }

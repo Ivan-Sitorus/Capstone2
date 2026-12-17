@@ -276,7 +276,7 @@ class P204AdditiveSchemaTest extends TestCase
             database_path('migrations/2026_12_07_000002_add_public_ids_and_order_identity_columns.php'),
         );
 
-        $this->assertStringContainsString("string('public_id', 26)->nullable()", $contents);
+        $this->assertStringContainsString("string('public_id', 36)->nullable()", $contents);
         $this->assertStringContainsString("string('terminal_code', 16)->nullable()", $contents);
         $this->assertStringContainsString("string('device_id', 64)->nullable()", $contents);
     }

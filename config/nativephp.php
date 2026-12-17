@@ -120,14 +120,14 @@ return [
     |      shell reads this key directly from the extracted .env, so a
     |      packaged build must include it if the dashboard must be the very
     |      first URL (the committed android landing route is the fallback).
-    |   2. The android profile default: /kasir/dashboard. Android does not
+    |   2. The android profile default: /kasir/dasbor. Android does not
     |      register the customer-web "/" route, so the web root is a 404.
     |   3. Every other profile keeps the historical "/" default.
     |
     */
 
     'start_url' => env('NATIVEPHP_START_URL')
-        ?: (env('APP_PROFILE') === 'android' ? '/kasir/dashboard' : '/'),
+        ?: (env('APP_PROFILE') === 'android' ? '/kasir/dasbor' : '/'),
 
     /*
     |--------------------------------------------------------------------------

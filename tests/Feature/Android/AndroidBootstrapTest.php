@@ -22,7 +22,7 @@ class AndroidBootstrapTest extends TestCase
     {
         $probe = $this->probe('android_first_boot_probe.php', 'first-boot');
 
-        $this->assertSame('/kasir/dashboard', $probe['start_url']);
+        $this->assertSame('/kasir/dasbor', $probe['start_url']);
         $this->assertSame(200, $probe['first']['status']);
         $this->assertNull($probe['first']['location']);
         $this->assertSame('Cashier/Dashboard', $probe['first']['component']);
@@ -38,7 +38,7 @@ class AndroidBootstrapTest extends TestCase
         $this->assertSame('active', $first['owner_status']);
         $this->assertSame(0, (int) $first['owner_must_change_password'], 'Owner must not be sent to a password screen.');
 
-        $this->assertSame(10, $first['app_settings'], 'Seven settings + device_id + terminal claim + first-boot marker.');
+        $this->assertSame(9, $first['app_settings'], 'Six settings + device_id + terminal claim + first-boot marker.');
         $this->assertContains('cafe_name', $first['setting_keys']);
         $this->assertContains('receipt_title', $first['setting_keys']);
         $this->assertContains('receipt_whatsapp_template', $first['setting_keys']);
@@ -63,7 +63,7 @@ class AndroidBootstrapTest extends TestCase
 
         $this->assertSame(302, $probe['dashboard']['status']);
         $this->assertSame(
-            '/kasir/auth-unavailable',
+            '/kasir/autentikasi-tidak-tersedia',
             parse_url((string) $probe['dashboard']['location'], PHP_URL_PATH),
             'Auto-login failure must use the registered Android fallback route.',
         );
@@ -106,7 +106,7 @@ class AndroidBootstrapTest extends TestCase
     public static function startUrlCases(): array
     {
         return [
-            'android profile default' => ['android', null, '/kasir/dashboard'],
+            'android profile default' => ['android', null, '/kasir/dasbor'],
             'vps keeps web root' => ['vps', null, '/'],
             'vercel keeps web root' => ['vercel', null, '/'],
             'explicit override wins on android' => ['android', '/kasir/pesanan-aktif', '/kasir/pesanan-aktif'],

@@ -18,7 +18,6 @@ class RebrandPersistedDataMigrationTest extends TestCase
         'setting_qris_image',
         'setting_receipt_title',
         'setting_receipt_header',
-        'setting_receipt_footer',
         'setting_receipt_whatsapp_template',
         'cafe_profile',
     ];
@@ -75,7 +74,6 @@ class RebrandPersistedDataMigrationTest extends TestCase
         $this->insertSetting('qris_image', 'qris/qris-posmine.png');
         $this->insertSetting('receipt_title', 'POSMine');
         $this->insertSetting('receipt_header', 'POSMine Cabang');
-        $this->insertSetting('receipt_footer', 'Terima kasih dari POSMine');
         $this->insertSetting(
             'receipt_whatsapp_template',
             "Terima kasih telah berbelanja di POSMine.\nStruk: (link)",
@@ -92,7 +90,6 @@ class RebrandPersistedDataMigrationTest extends TestCase
         $this->assertSame('qris/qris-minepos.png', $this->setting('qris_image'));
         $this->assertSame('MinePOS', $this->setting('receipt_title'));
         $this->assertSame('MinePOS Cabang', $this->setting('receipt_header'));
-        $this->assertSame('Terima kasih dari MinePOS', $this->setting('receipt_footer'));
         $this->assertSame(
             "Terima kasih telah berbelanja di MinePOS.\nStruk: (link)",
             $this->setting('receipt_whatsapp_template'),

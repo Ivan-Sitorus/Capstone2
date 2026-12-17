@@ -554,7 +554,7 @@ class OfflineImport extends Command
         $publicId = $reference['public_id'] ?? null;
 
         if (! is_string($publicId) || ! PublicId::isValid($publicId)) {
-            throw new RuntimeException("Referensi {$table}.public_id harus ULID.");
+            throw new RuntimeException("Referensi {$table}.public_id harus UUID.");
         }
 
         $key = 'public_id:'.$publicId;

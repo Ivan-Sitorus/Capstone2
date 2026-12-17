@@ -83,60 +83,76 @@ class CustomerOrderAuthorizationTest extends TestCase
             );
     }
 
-    // ── Order detail / status ───────────────────────────────────────────
+    // ── Unified order page (publik, capability receipt) ─────────────────
 
-    public function test_status_page_forbids_a_foreign_order_without_a_session(): void
+    public function test_unified_order_page_is_public_without_owner_flag_for_anonymous_viewers(): void
     {
         $foreign = $this->makeOrder(['phone' => self::PHONE_OTHER]);
 
-        $this->get(route('customer.order.status', $foreign))->assertForbidden();
+        $this->get(route('order.show', ['order' => $foreign->public_id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Receipt/Show')
+                ->where('order.id', $foreign->id)
+                ->where('order.public_id', $foreign->public_id)
+                ->where('isOwner', false)
+            );
     }
 
-    public function test_status_page_forbids_a_session_with_a_different_phone(): void
+    public function test_unified_order_page_marks_owner_bound_by_phone(): void
     {
-        $foreign = $this->makeOrder(['phone' => self::PHONE_OTHER]);
+        $mine = $this->makeOrder(['phone' => self::PHONE_OWNER]);
 
         $this->withSession([CustomerSession::PHONE_KEY => self::PHONE_OWNER])
-            ->get(route('customer.order.status', $foreign))
-            ->assertForbidden();
+            ->get(route('order.show', ['order' => $mine->public_id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('isOwner', true)
+                ->where('order.public_id', $mine->public_id)
+            );
     }
 
-    public function test_phone_less_orders_are_isolated_by_the_session_order_list(): void
+    public function test_unified_order_page_marks_owner_bound_by_session_order_list(): void
     {
         $mine = $this->makeOrder(['phone' => null]);
         $foreign = $this->makeOrder(['phone' => null]);
 
         $this->withSession([CustomerSession::ORDERS_KEY => [(string) $mine->id]])
-            ->get(route('customer.order.status', $mine))
-            ->assertOk();
+            ->get(route('order.show', ['order' => $mine->public_id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('isOwner', true));
 
         // Dua pesanan tanpa telepon tidak boleh saling cocok.
         $this->withSession([CustomerSession::ORDERS_KEY => [(string) $mine->id]])
-            ->get(route('customer.order.status', $foreign))
-            ->assertForbidden();
+            ->get(route('order.show', ['order' => $foreign->public_id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('isOwner', false));
     }
 
-    public function test_status_page_allows_the_owner_bound_by_phone(): void
+    public function test_draft_order_page_redirects_owner_and_is_hidden_from_public(): void
     {
-        $mine = $this->makeOrder(['phone' => self::PHONE_OWNER]);
+        $draft = $this->makeOrder([
+            'phone' => null,
+            'status' => 'draft',
+            'payment_method' => null,
+        ]);
 
-        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE_OWNER])
-            ->get(route('customer.order.status', $mine))
-            ->assertOk();
+        $this->withSession([CustomerSession::ORDERS_KEY => [(string) $draft->id]])
+            ->get(route('order.show', ['order' => $draft->public_id]))
+            ->assertRedirect(route('customer.payment.choose', ['order' => $draft->public_id]));
+
+        $this->flushSession();
+
+        $this->get(route('order.show', ['order' => $draft->public_id]))
+            ->assertNotFound();
     }
 
-    public function test_status_page_allows_the_order_the_session_created(): void
+    public function test_unknown_or_numeric_order_id_returns_not_found(): void
     {
-        $mine = $this->makeOrder(['phone' => null]);
+        $order = $this->makeOrder();
 
-        $this->withSession([CustomerSession::ORDERS_KEY => [(string) $mine->id]])
-            ->get(route('customer.order.status', $mine))
-            ->assertOk();
-    }
-
-    public function test_unknown_order_still_returns_not_found(): void
-    {
-        $this->get(route('customer.order.status', ['order' => 999999]))->assertNotFound();
+        $this->get(route('order.show', ['order' => 999999]))->assertNotFound();
+        $this->get(route('order.show', ['order' => $order->id]))->assertNotFound();
     }
 
     // ── Payment / QRIS proof API ────────────────────────────────────────

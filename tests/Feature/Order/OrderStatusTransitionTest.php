@@ -67,7 +67,7 @@ class OrderStatusTransitionTest extends TestCase
 
         DB::table('orders')->where('id', $order->id)->update(['status' => 'processing']);
 
-        $request = Request::create('/kasir/pesanan/'.$order->id.'/cancel', 'PATCH', [
+        $request = Request::create('/kasir/pesanan/'.$order->id.'/batal', 'PATCH', [
             'reason' => 'Salah pesan',
         ]);
 

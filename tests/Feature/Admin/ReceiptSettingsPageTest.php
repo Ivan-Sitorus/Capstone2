@@ -37,7 +37,6 @@ class ReceiptSettingsPageTest extends TestCase
 
         Setting::set('receipt_title', 'Kopi Nusantara');
         Setting::set('receipt_header', 'Jl. Merdeka 1');
-        Setting::set('receipt_footer', 'Terima kasih');
         Setting::set('receipt_whatsapp_template', 'Struk pesanan: (link)');
 
         Livewire::test(ReceiptSettingsPage::class)
@@ -45,7 +44,6 @@ class ReceiptSettingsPageTest extends TestCase
             ->assertSee('Pratinjau Struk')
             ->assertSee('Kopi Nusantara')
             ->assertSee('Jl. Merdeka 1')
-            ->assertSee('Terima kasih')
             ->assertSee('Kopi Robusta')
             ->assertSee('Rp44.000')
             ->assertSee('Pratinjau WhatsApp')
@@ -59,12 +57,12 @@ class ReceiptSettingsPageTest extends TestCase
 
         Livewire::test(ReceiptSettingsPage::class)
             ->set('data.receipt_title', 'Struk Baru')
-            ->set('data.receipt_footer', 'Footer Baru')
+            ->set('data.receipt_header', 'Header Baru')
             ->set('data.receipt_whatsapp_template', 'Pesanan baru: (link)')
             ->call('refreshReceiptPreview')
             ->call('refreshWhatsappPreview')
             ->assertSee('Struk Baru')
-            ->assertSee('Footer Baru')
+            ->assertSee('Header Baru')
             ->assertSee('Pesanan baru:');
     }
 

@@ -48,12 +48,11 @@ class ProfileCheck extends Command
         'customer.about',
         'customer.payment.choose',
         'customer.payment.qris',
-        'customer.order.status',
         'customer.order.store',
         'customer.payment.cash',
         'customer.payment.qris-init',
         'customer.payment.qris-proof',
-        'receipt.show-by-token',
+        'order.show',
     ];
 
     /**
@@ -61,7 +60,7 @@ class ProfileCheck extends Command
      */
     private const CUSTOMER_URI_PREFIXES = [
         'pelanggan',
-        'struk-pesanan',
+        'pesanan',
         'api/pesanan',
     ];
 
@@ -413,7 +412,10 @@ class ProfileCheck extends Command
         }
 
         if ($forbiddenNames === []) {
-            $this->recordPass('Route cut Android: 0 dari 17 nama route pelanggan/struk/api terdaftar.');
+            $this->recordPass(sprintf(
+                'Route cut Android: 0 dari %d nama route pelanggan/struk/api terdaftar.',
+                count(self::CUSTOMER_ROUTE_NAMES),
+            ));
         } else {
             $this->recordFailure(
                 'Route cut Android: nama route terlarang masih terdaftar: '.implode(', ', $forbiddenNames).'.',
@@ -422,7 +424,7 @@ class ProfileCheck extends Command
         }
 
         if ($forbiddenUris === []) {
-            $this->recordPass('Route cut Android: 0 URI /pelanggan, /struk-pesanan, atau /api/pesanan.');
+            $this->recordPass('Route cut Android: 0 URI /pelanggan, /pesanan, atau /api/pesanan.');
         } else {
             $this->recordFailure(
                 'Route cut Android: URI terlarang masih terdaftar: '.implode(', ', array_values(array_unique($forbiddenUris))).'.',
@@ -454,10 +456,10 @@ class ProfileCheck extends Command
             );
         }
 
-        if ($expected['receipt'] && ! in_array('receipt.show-by-token', $names, true)) {
+        if ($expected['receipt'] && ! in_array('order.show', $names, true)) {
             $this->recordFailure(
                 sprintf('Route struk publik tidak terdaftar padahal capability receipt aktif di [%s].', $target->value),
-                'Periksa route receipt.show-by-token di routes/customer-web.php dan loader route di bootstrap/app.php.',
+                'Periksa route order.show di routes/customer-web.php dan loader route di bootstrap/app.php.',
             );
         }
     }

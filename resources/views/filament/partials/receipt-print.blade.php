@@ -61,10 +61,5 @@
             <span>Rp44.000</span>
         </div>
 
-        {{-- Footer --}}
-        <div style="border-top: 1px dashed #9ca3af; margin: 10px 0 8px;"></div>
-        <div style="text-align: center; font-size: 11px; color: #6b7280; white-space: pre-line;">
-            {{ $data['receipt_footer'] ?? '' }}
-        </div>
     </div>
 </div>

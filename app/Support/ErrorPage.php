@@ -171,7 +171,7 @@ final class ErrorPage
         if ($area === self::AREA_KASIR) {
             if ($role === UserRole::Cashier) {
                 return array_merge(
-                    self::routeAction('Buka Dashboard', 'kasir.dashboard', '/kasir/dashboard', true),
+                    self::routeAction('Buka Dashboard', 'kasir.dashboard', '/kasir/dasbor', true),
                     self::routeAction('Pesanan Baru', 'kasir.order.create', '/kasir/pesanan-baru', false),
                 );
             }

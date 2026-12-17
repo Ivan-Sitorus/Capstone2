@@ -11,7 +11,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use PDOException;
 use RuntimeException;
 use Tests\TestCase;
@@ -264,7 +263,6 @@ class CodeFormatTest extends TestCase
             'order_code' => $code,
             'status' => 'pending',
             'order_type' => 'cashier',
-            'receipt_token' => (string) Str::uuid(),
             'total_amount' => 10_000,
             'created_at' => $this->at,
             'updated_at' => $this->at,

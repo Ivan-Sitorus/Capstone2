@@ -44,21 +44,17 @@ class PublicIdRouteBindingTest extends TestCase
         $this->getJson('/__p2_11/menus/'.PublicId::generate())->assertNotFound();
     }
 
-    public function test_order_with_has_uuids_also_binds_by_public_id(): void
+    public function test_order_binds_by_uuid_public_id(): void
     {
         $order = Order::factory()->create();
+
+        $this->assertTrue(PublicId::isValid($order->public_id));
 
         $this->getJson('/__p2_11/orders/'.$order->public_id)
             ->assertOk()
             ->assertJson(['id' => $order->id]);
 
+        $this->getJson('/__p2_11/orders/'.$order->id)->assertNotFound();
         $this->getJson('/__p2_11/orders/'.Str::uuid())->assertNotFound();
-    }
-
-    public function test_route_key_is_public_id_not_receipt_token(): void
-    {
-        $order = Order::factory()->create();
-
-        $this->getJson('/__p2_11/orders/'.$order->receipt_token)->assertNotFound();
     }
 }

@@ -87,7 +87,7 @@ $dispatch = function (string $method, string $uri, array $cookies = []) use ($ke
 
     // Body hanya dibutuhkan untuk halaman status/logout dan introspeksi sesi;
     // halaman Inertia lain tidak perlu ikut memenuhi output JSON probe.
-    $body = in_array($uri, ['/logout', '/kasir/auth-unavailable', '/__probe/session'], true)
+    $body = in_array($uri, ['/logout', '/kasir/autentikasi-tidak-tersedia', '/__probe/session'], true)
         ? (string) $response->getContent()
         : '';
 
@@ -117,7 +117,7 @@ if (! $failedOwner) {
     $after = $dispatch('GET', '/__probe/session', $cookies);
     $cookies = array_merge($cookies, $after['set_cookies']);
 
-    $dashboard = $dispatch('GET', '/kasir/dashboard', $cookies);
+    $dashboard = $dispatch('GET', '/kasir/dasbor', $cookies);
 
     $logoutFlow = [
         'before' => json_decode($before['body'], true, 512, JSON_THROW_ON_ERROR),
@@ -131,9 +131,9 @@ if (! $failedOwner) {
 
 $cases = $failedOwner
     ? [
-        ['GET', '/kasir/dashboard'],
+        ['GET', '/kasir/dasbor'],
         ['GET', '/kasir/profil'],
-        ['GET', '/kasir/auth-unavailable'],
+        ['GET', '/kasir/autentikasi-tidak-tersedia'],
         ['GET', '/__probe/role'],
         ['GET', '/logout'],
         ['POST', '/logout'],
@@ -142,7 +142,7 @@ $cases = $failedOwner
         ['GET', '/ubah-sandi'],
     ]
     : [
-        ['GET', '/kasir/dashboard'],
+        ['GET', '/kasir/dasbor'],
         ['GET', '/kasir/profil'],
         ['GET', '/__probe/role'],
         ['GET', '/kasir/login'],

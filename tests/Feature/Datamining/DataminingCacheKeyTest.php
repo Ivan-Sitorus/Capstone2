@@ -127,7 +127,6 @@ class DataminingCacheKeyTest extends TestCase
             'order_code' => 'ORD-'.Str::upper(Str::random(8)),
             'status' => 'completed',
             'order_type' => 'dine-in',
-            'receipt_token' => (string) Str::uuid(),
             'total_amount' => 10000,
             'created_at' => '2026-01-01 10:00:00',
             'updated_at' => '2026-01-01 10:00:00',

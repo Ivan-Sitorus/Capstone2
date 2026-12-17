@@ -517,7 +517,7 @@ class DemoCafeSeeder extends Seeder
 
     private object $rng;
 
-    private object $tokenRng;
+    private object $uuidRng;
 
     private object $supplierRng;
 
@@ -563,7 +563,7 @@ class DemoCafeSeeder extends Seeder
         $this->loadConfig();
         $this->resolveServices();
         $this->rng = $this->makeRng(20220101);
-        $this->tokenRng = $this->makeRng(0x5EED1234);
+        $this->uuidRng = $this->makeRng(0x5EED1234);
         $this->supplierRng = $this->makeRng(0xBEEF4321);
         $this->resolveUserIds();
 
@@ -576,10 +576,10 @@ class DemoCafeSeeder extends Seeder
         config(['stock.opportunistic_release.enabled' => false]);
 
         try {
-            // Deterministic receipt tokens come from the seeder RNG, matching
-            // the pre-refactor reproducible seed contract while still flowing
-            // through Order's own unique-id hook.
-            Str::createUuidsUsing(fn (): string => $this->nextReceiptToken());
+            // Deterministic UUID v4 public_id values come from the seeder RNG
+            // (PublicId::generate() uses Str::uuid()), keeping seeded rows
+            // reproducible across runs.
+            Str::createUuidsUsing(fn (): string => $this->nextUuid());
 
             $this->truncateTables();
 
@@ -2062,15 +2062,15 @@ class DemoCafeSeeder extends Seeder
     }
 
     /**
-     * UUID v4 deterministik dari RNG seed tetap agar receipt_token reproducible
-     * seperti kontrak seed sebelumnya. `Str::uuid()` normal tetap dipakai oleh
-     * production; seeder hanya memasang factory sementara selama seeding.
+     * UUID v4 deterministik dari RNG seed tetap agar public_id reproducible.
+     * `Str::uuid()` normal tetap dipakai oleh production; seeder hanya
+     * memasang factory sementara selama seeding.
      */
-    private function nextReceiptToken(): string
+    private function nextUuid(): string
     {
         $bytes = '';
         for ($i = 0; $i < 16; $i++) {
-            $bytes .= chr($this->tokenRng->int(0, 255));
+            $bytes .= chr($this->uuidRng->int(0, 255));
         }
 
         $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);

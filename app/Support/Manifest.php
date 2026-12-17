@@ -21,10 +21,10 @@ use RuntimeException;
  *
  * Bentuk satu baris JSONL:
  * {
- *   "public_id": "01J...",            // wajib untuk 14 tabel bisnis
+ *   "public_id": "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx", // wajib untuk 14 tabel bisnis
  *   "data": { ...kolom non-id... },
  *   "refs": {                          // foreign key via public_id/natural key
- *     "category_id": {"table": "menu_categories", "public_id": "01J..."}
+ *     "category_id": {"table": "menu_categories", "public_id": "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"}
  *   }
  * }
  *
@@ -624,7 +624,7 @@ final class Manifest
 
         if ($hasPublicId) {
             if (! isset($record['public_id']) || ! is_string($record['public_id']) || ! PublicId::isValid($record['public_id'])) {
-                throw new RuntimeException("Record {$table} wajib memiliki public_id ULID.");
+                throw new RuntimeException("Record {$table} wajib memiliki public_id UUID.");
             }
         } elseif (array_key_exists('public_id', $record)) {
             throw new RuntimeException("Record {$table} tidak boleh memiliki public_id.");
@@ -704,7 +704,7 @@ final class Manifest
             }
 
             if (! isset($ref['public_id']) || ! is_string($ref['public_id']) || ! PublicId::isValid($ref['public_id'])) {
-                throw new RuntimeException("Record {$table}.refs.{$column}.public_id harus ULID.");
+                throw new RuntimeException("Record {$table}.refs.{$column}.public_id harus UUID.");
             }
 
             if (array_diff(array_keys($ref), ['table', 'public_id']) !== []) {

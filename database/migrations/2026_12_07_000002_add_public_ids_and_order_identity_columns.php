@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * P2-04 (Release A): additive public_id columns and order terminal identity.
  *
- * `public_id` is a nullable ULID (26 characters) on the 14 business tables.
+ * `public_id` is a nullable UUID v4 (36 characters) on the 14 business tables.
  * This migration only creates the column and a NON-unique index. The unique
  * index is a separate P2-11 migration that runs only after the
  * `public_ids:backfill` command has filled every row. No row is read or
@@ -44,7 +44,7 @@ return new class extends Migration
 
             if (! Schema::hasColumn($tableName, 'public_id')) {
                 Schema::table($tableName, function (Blueprint $table): void {
-                    $table->string('public_id', 26)->nullable();
+                    $table->string('public_id', 36)->nullable();
                 });
             }
 

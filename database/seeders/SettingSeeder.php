@@ -18,7 +18,6 @@ class SettingSeeder extends Seeder
     public const DEFAULTS = [
         'receipt_title' => 'MinePOS',
         'receipt_header' => 'STIE Totalwin Semarang',
-        'receipt_footer' => 'Terima kasih telah berbelanja',
         'receipt_whatsapp_template' => "Terima kasih telah berbelanja di MinePOS.\nStruk: (link)",
         'qris_image' => 'qris/qris-minepos.png',
         'qris_name' => 'MinePOS',

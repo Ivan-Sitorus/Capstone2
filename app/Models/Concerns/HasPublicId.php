@@ -5,7 +5,7 @@ namespace App\Models\Concerns;
 use App\Support\PublicId;
 
 /**
- * Membuat `public_id` ULID saat model dibuat dan memakai kolom itu sebagai
+ * Membuat `public_id` UUID v4 saat model dibuat dan memakai kolom itu sebagai
  * route key.
  *
  * Nilai yang sudah ada tidak pernah ditimpa, sehingga baris hasil backfill

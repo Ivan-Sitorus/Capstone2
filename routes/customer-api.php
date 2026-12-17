@@ -35,9 +35,9 @@ Route::middleware($customerApiMiddleware)->group(function () {
     // Pemilihan metode pembayaran. Setiap route yang me-resolve id pesanan harus membuktikan
     // bahwa pesanan milik identitas pelanggan yang terikat di sesi.
     Route::middleware(['customer.session', 'customer.order', 'throttle:customer-api', 'customer.origin', 'system.writable'])->group(function () {
-        Route::post('/pesanan/{order}/pay/cash', [CustomerPaymentController::class, 'chooseCash'])->name('customer.payment.cash');
-        Route::post('/pesanan/{order}/pay/qris', [CustomerPaymentController::class, 'chooseQris'])->name('customer.payment.qris-init');
-        Route::post('/pesanan/{order}/qris-proof', [CustomerPaymentController::class, 'uploadQrisProof'])
+        Route::post('/pesanan/{order}/bayar/tunai', [CustomerPaymentController::class, 'chooseCash'])->name('customer.payment.cash');
+        Route::post('/pesanan/{order}/bayar/qris', [CustomerPaymentController::class, 'chooseQris'])->name('customer.payment.qris-init');
+        Route::post('/pesanan/{order}/bukti-qris', [CustomerPaymentController::class, 'uploadQrisProof'])
             ->middleware('feature:qris_proof')
             ->name('customer.payment.qris-proof');
     });

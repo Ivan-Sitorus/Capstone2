@@ -137,7 +137,7 @@ class DataFixCommandTest extends TestCase
 
         $this->setSetting('qris_name', 'POSMine Cafe');
         $this->setSetting('qris_image', 'qris/qris-posmine.png');
-        $this->setSetting('receipt_footer', 'Dibuat oleh POSMine');
+        $this->setSetting('receipt_title', 'Dibuat oleh POSMine');
         $this->setSetting('cafe_name', 'POSMine Cafe');
 
         Cache::put('qris_settings', 'old-qris', 3600);
@@ -163,7 +163,7 @@ class DataFixCommandTest extends TestCase
         $this->assertSame('Admin POSMine', $this->userName($otherDomain));
         $this->assertSame('MinePOS Cafe', $this->setting('qris_name'));
         $this->assertSame('qris/qris-minepos.png', $this->setting('qris_image'));
-        $this->assertSame('Dibuat oleh MinePOS', $this->setting('receipt_footer'));
+        $this->assertSame('Dibuat oleh MinePOS', $this->setting('receipt_title'));
         $this->assertSame('POSMine Cafe', $this->setting('cafe_name'), 'Unrelated settings must stay untouched');
         $this->assertFalse(Storage::disk('public')->exists('qris/qris-posmine.png'));
         $this->assertSame('legacy-qris-bytes', Storage::disk('public')->get('qris/qris-minepos.png'));

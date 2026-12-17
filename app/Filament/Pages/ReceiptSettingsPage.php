@@ -92,14 +92,12 @@ class ReceiptSettingsPage extends Page implements HasForms
         $this->form->fill([
             'receipt_title' => Setting::get('receipt_title') ?? '',
             'receipt_header' => Setting::get('receipt_header') ?? '',
-            'receipt_footer' => Setting::get('receipt_footer') ?? '',
             'receipt_whatsapp_template' => Setting::get('receipt_whatsapp_template') ?? '',
         ]);
 
         $this->previewData = [
             'receipt_title' => Setting::get('receipt_title') ?? '',
             'receipt_header' => Setting::get('receipt_header') ?? '',
-            'receipt_footer' => Setting::get('receipt_footer') ?? '',
         ];
 
         $this->whatsappPreview = Setting::get('receipt_whatsapp_template') ?? '';
@@ -115,11 +113,6 @@ class ReceiptSettingsPage extends Page implements HasForms
                     ->maxLength(255),
                 Textarea::make('receipt_header')
                     ->label('Header')
-                    ->rows(3)
-                    ->maxLength(255)
-                    ->helperText('Bisa diisi multi baris (Enter untuk baris baru).'),
-                Textarea::make('receipt_footer')
-                    ->label('Footer')
                     ->rows(3)
                     ->maxLength(255)
                     ->helperText('Bisa diisi multi baris (Enter untuk baris baru).'),
@@ -153,7 +146,6 @@ class ReceiptSettingsPage extends Page implements HasForms
         $this->previewData = [
             'receipt_title' => $state['receipt_title'] ?? '',
             'receipt_header' => $state['receipt_header'] ?? '',
-            'receipt_footer' => $state['receipt_footer'] ?? '',
         ];
     }
 

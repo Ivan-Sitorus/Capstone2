@@ -3,7 +3,6 @@
 namespace Tests\Feature\Datamining\Fixtures;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Dataset minimal (satu menu, satu pesanan selesai) agar runner dapat membaca
@@ -37,7 +36,6 @@ trait SeedsDataminingOrders
             'order_code' => 'ORD-001',
             'status' => 'completed',
             'order_type' => 'dine-in',
-            'receipt_token' => (string) Str::uuid(),
             'total_amount' => 40000,
             'created_at' => '2026-01-01 10:00:00',
             'updated_at' => '2026-01-01 10:00:00',

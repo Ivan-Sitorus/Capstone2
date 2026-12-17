@@ -12,7 +12,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Feature\Datamining\Fixtures\DataminingPayloadFixtures;
 use Tests\TestCase;
@@ -348,7 +347,6 @@ class DataMiningRunnerStatelessContractTest extends TestCase
                 'order_code' => 'ORD-001',
                 'status' => 'completed',
                 'order_type' => 'dine-in',
-                'receipt_token' => (string) Str::uuid(),
                 'total_amount' => 55000,
                 'created_at' => '2026-01-01 10:00:00',
                 'updated_at' => '2026-01-01 10:00:00',
@@ -358,7 +356,6 @@ class DataMiningRunnerStatelessContractTest extends TestCase
                 'order_code' => 'ORD-002',
                 'status' => 'completed',
                 'order_type' => 'dine-in',
-                'receipt_token' => (string) Str::uuid(),
                 'total_amount' => 20000,
                 'created_at' => '2026-01-02 10:00:00',
                 'updated_at' => '2026-01-02 10:00:00',
@@ -368,7 +365,6 @@ class DataMiningRunnerStatelessContractTest extends TestCase
                 'order_code' => 'ORD-003',
                 'status' => 'pending',
                 'order_type' => 'dine-in',
-                'receipt_token' => (string) Str::uuid(),
                 'total_amount' => 99999,
                 'created_at' => '2026-01-02 11:00:00',
                 'updated_at' => '2026-01-02 11:00:00',

@@ -63,7 +63,7 @@ final class QrisProofDeliveryTest extends TestCase
         $this->assertNotNull($url);
         $this->assertStringNotContainsString('://', $url, 'URL bukti harus relatif, bukan absolut https.');
         $this->assertStringStartsWith(
-            '/kasir/pesanan/'.$order->public_id.'/qris/proof?',
+            '/kasir/pesanan/'.$order->public_id.'/qris/bukti?',
             $url,
         );
 

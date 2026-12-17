@@ -10,9 +10,9 @@ use Inertia\Inertia;
 
 /*
  * Route web pelanggan. File ini hanya dimuat oleh bootstrap/app.php ketika
- * profile mengaktifkan capability `customer_web` (atau `receipt` untuk struk),
- * lalu setiap group tetap dijaga `profile.capability` sebagai pertahanan
- * berlapis. `feature:customer_web` tetap menjadi kill switch server.
+ * profile mengaktifkan capability `customer_web` (atau `receipt` untuk halaman
+ * pesanan/struk), lalu setiap group tetap dijaga `profile.capability` sebagai
+ * pertahanan berlapis. `feature:customer_web` tetap menjadi kill switch server.
  */
 Route::prefix('pelanggan')
     ->middleware(['profile.capability:customer_web', 'feature:customer_web'])
@@ -35,17 +35,17 @@ Route::prefix('pelanggan')
         // Alur pesanan: setiap route yang me-resolve id pesanan harus membuktikan pesanan
         // milik identitas pelanggan yang terikat di sesi.
         Route::middleware('customer.order')->group(function () {
-            Route::get('/pesanan/{order}/payment', [CustomerPaymentController::class, 'showChoose'])->name('customer.payment.choose');
-            Route::get('/pesanan/{order}/payment/qris', [CustomerPaymentController::class, 'showQrisUpload'])
+            Route::get('/pesanan/{order}/pembayaran', [CustomerPaymentController::class, 'showChoose'])->name('customer.payment.choose');
+            Route::get('/pesanan/{order}/pembayaran/qris', [CustomerPaymentController::class, 'showQrisUpload'])
                 ->middleware('feature:qris_proof')
                 ->name('customer.payment.qris');
-            Route::get('/pesanan/{order}/status', [CustomerOrderController::class, 'showStatus'])->name('customer.order.status');
         });
     });
 
-// Struk (publik, tanpa auth, token kapabilitas yang sulit ditebak). Route ini
-// sengaja hanya memakai capability `receipt`, bukan feature `receipt_whatsapp`:
-// mematikan link/share WhatsApp tidak boleh mematikan struk digital publik.
-Route::get('/struk-pesanan/{order:receipt_token}', [ReceiptController::class, 'showByReceiptToken'])
+// Halaman pesanan/struk terpadu (publik, tanpa auth, UUID v4 kapabilitas yang
+// sulit ditebak). Route ini sengaja hanya memakai capability `receipt`, bukan
+// feature `receipt_whatsapp`: mematikan link/share WhatsApp tidak boleh
+// mematikan halaman pesanan publik.
+Route::get('/pesanan/{order}', [ReceiptController::class, 'show'])
     ->middleware('profile.capability:receipt')
-    ->name('receipt.show-by-token');
+    ->name('order.show');

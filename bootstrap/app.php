@@ -42,7 +42,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
             // dan `receipt`, sehingga route tidak ada sama sekali dan semua
             // metode menghasilkan 404, bukan 405 dari route yang terdaftar.
             //
-            // File customer-web memuat route /pelanggan/* dan /struk-pesanan/*.
+            // File customer-web memuat route /pelanggan/*, /pesanan/{order},
+            // dan route API pelanggan /api/pesanan/*.
             // Muat bila salah satu capability yang dipakai file itu aktif;
             // setiap group tetap dijaga `profile.capability` sebagai lapisan
             // pertahanan kedua bila file suatu saat dimuat lebih luas.

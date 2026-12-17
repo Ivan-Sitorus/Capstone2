@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Customer;
 
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +134,123 @@ class CustomerHistoryPaginationTest extends TestCase
                 ->component('Customer/History/Index')
                 ->where('orders.data.0.id', $order->id)
                 ->where('orders.data.0.receipt_url', $order->receipt_url)
+                ->where('orders.data.0.receipt_url', url('/pesanan/'.$order->public_id))
+                ->where('filters.status', 'all')
             );
+    }
+
+    public function test_status_filter_pending_includes_submitted_and_pending_across_pages(): void
+    {
+        config(['limits.customer_history_per_page' => 2]);
+
+        $base = now();
+        $make = fn (string $status, int $minutesAgo): Order => $this->makeOrder([
+            'status' => $status,
+            'created_at' => $base->copy()->subMinutes($minutesAgo),
+            'updated_at' => $base->copy()->subMinutes($minutesAgo),
+        ]);
+
+        $submitted1 = $make(OrderStatus::Submitted->value, 0);
+        $pending1 = $make(OrderStatus::Pending->value, 1);
+        $make(OrderStatus::Processing->value, 2);
+        $submitted2 = $make(OrderStatus::Submitted->value, 3);
+        $pending2 = $make(OrderStatus::Pending->value, 4);
+        $make(OrderStatus::Completed->value, 5);
+        $make(OrderStatus::Draft->value, 6);
+
+        $first = $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['status' => 'pending']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/History/Index')
+                ->where('filters.status', 'pending')
+                ->has('orders.data', 2)
+                ->where('orders.current_page', 1)
+                ->where('orders.last_page', 2)
+                ->where('orders.total', 4)
+                ->where('orders.data.0.id', $submitted1->id)
+                ->where('orders.data.1.id', $pending1->id)
+            );
+
+        $paginator = $first->inertiaProps('orders');
+        $query = [];
+        parse_str((string) parse_url($paginator['next_page_url'], PHP_URL_QUERY), $query);
+
+        $this->assertSame('pending', $query['status'] ?? null);
+        $this->assertSame('2', $query['page'] ?? null);
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['status' => 'pending', 'page' => 2]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'pending')
+                ->has('orders.data', 2)
+                ->where('orders.current_page', 2)
+                ->where('orders.total', 4)
+                ->where('orders.data.0.id', $submitted2->id)
+                ->where('orders.data.1.id', $pending2->id)
+            );
+    }
+
+    public function test_status_filter_processing_completed_and_all(): void
+    {
+        $base = now();
+        $make = fn (string $status, int $minutesAgo): Order => $this->makeOrder([
+            'status' => $status,
+            'created_at' => $base->copy()->subMinutes($minutesAgo),
+            'updated_at' => $base->copy()->subMinutes($minutesAgo),
+        ]);
+
+        $processing = $make(OrderStatus::Processing->value, 0);
+        $completed = $make(OrderStatus::Completed->value, 1);
+        $submitted = $make(OrderStatus::Submitted->value, 2);
+        $pending = $make(OrderStatus::Pending->value, 3);
+        $make(OrderStatus::Draft->value, 4);
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['status' => 'processing']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'processing')
+                ->where('orders.total', 1)
+                ->where('orders.data.0.id', $processing->id)
+            );
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['status' => 'completed']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'completed')
+                ->where('orders.total', 1)
+                ->where('orders.data.0.id', $completed->id)
+            );
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history', ['status' => 'all']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'all')
+                ->where('orders.total', 4)
+                ->where('orders.data.0.id', $processing->id)
+                ->where('orders.data.1.id', $completed->id)
+                ->where('orders.data.2.id', $submitted->id)
+                ->where('orders.data.3.id', $pending->id)
+            );
+
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->get(route('customer.history'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'all')
+                ->where('orders.total', 4)
+            );
+    }
+
+    public function test_status_filter_rejects_an_unknown_status(): void
+    {
+        $this->withSession([CustomerSession::PHONE_KEY => self::PHONE])
+            ->getJson(route('customer.history', ['status' => 'archived']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('status');
     }
 }

@@ -140,7 +140,7 @@ class SeedCorrectnessTest extends TestCase
 
         $countsBefore = $this->businessCounts();
         $batchCodesBefore = DB::table('ingredient_batches')->orderBy('id')->pluck('batch_code')->all();
-        $receiptTokensBefore = DB::table('orders')->orderBy('id')->pluck('receipt_token')->all();
+        $publicIdsBefore = DB::table('orders')->orderBy('id')->pluck('public_id')->all();
         $shortCodesBefore = DB::table('cafe_tables')->orderBy('id')->pluck('short_code')->all();
 
         $this->artisan('db:seed', ['--force' => true])->assertExitCode(0);
@@ -152,9 +152,9 @@ class SeedCorrectnessTest extends TestCase
             'Kode batch harus reproducible.',
         );
         $this->assertSame(
-            $receiptTokensBefore,
-            DB::table('orders')->orderBy('id')->pluck('receipt_token')->all(),
-            'Receipt token seed harus reproducible.',
+            $publicIdsBefore,
+            DB::table('orders')->orderBy('id')->pluck('public_id')->all(),
+            'Public ID seed harus reproducible.',
         );
         $this->assertSame(
             count($shortCodesBefore),

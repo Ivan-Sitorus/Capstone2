@@ -191,7 +191,7 @@ class OpsPruneTest extends TestCase
         $this->assertSame($businessCounts, $this->businessRowCounts());
         $this->assertDatabaseHas('orders', [
             'id' => $business['order_id'],
-            'receipt_token' => $business['receipt_token'],
+            'public_id' => $business['public_id'],
             'total_amount' => 40000,
         ]);
         $this->assertDatabaseHas('order_items', ['id' => $business['order_item_id']]);
@@ -241,7 +241,7 @@ class OpsPruneTest extends TestCase
         $this->assertOperationalTableCounts(1);
     }
 
-    public function test_receipt_token_and_order_remain_valid_after_prune(): void
+    public function test_public_id_and_order_remain_valid_after_prune(): void
     {
         $business = $this->seedBusinessRows();
         $this->seedOperationalRows(oldCount: 2, freshCount: 1);
@@ -249,17 +249,17 @@ class OpsPruneTest extends TestCase
         $this->artisan('ops:prune')->assertExitCode(0);
 
         $order = DB::table('orders')
-            ->where('receipt_token', $business['receipt_token'])
+            ->where('public_id', $business['public_id'])
             ->first();
 
         $this->assertNotNull($order, 'Baris order tidak boleh ikut terhapus.');
         $this->assertSame($business['order_id'], (int) $order->id);
 
-        $this->get('/struk-pesanan/'.$business['receipt_token'])
+        $this->get('/pesanan/'.$business['public_id'])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Receipt/Show')
-                ->where('order.receipt_token', $business['receipt_token'])
+                ->where('order.public_id', $business['public_id'])
                 ->where('order.order_code', $business['order_code'])
                 ->where('order.total_amount', 40000));
     }
@@ -504,7 +504,7 @@ class OpsPruneTest extends TestCase
      * @return array{
      *     order_id: int,
      *     order_code: string,
-     *     receipt_token: string,
+     *     public_id: string,
      *     order_item_id: int,
      *     order_payment_id: int,
      *     stock_movement_id: int,
@@ -578,16 +578,16 @@ class OpsPruneTest extends TestCase
         ]);
 
         $orderCode = 'ORD-20261207-0001';
-        $receiptToken = (string) Str::uuid();
+        $publicId = (string) Str::uuid();
 
         $orderId = DB::table('orders')->insertGetId([
+            'public_id' => $publicId,
             'customer_name' => 'Budi',
             'order_code' => $orderCode,
             'table_id' => $cafeTableId,
             'cashier_id' => $userId,
             'status' => 'completed',
             'order_type' => 'cashier',
-            'receipt_token' => $receiptToken,
             'total_amount' => 40000,
             'payment_method' => 'cash',
             'completed_at' => $now,
@@ -700,7 +700,7 @@ class OpsPruneTest extends TestCase
         return [
             'order_id' => $orderId,
             'order_code' => $orderCode,
-            'receipt_token' => $receiptToken,
+            'public_id' => $publicId,
             'order_item_id' => $orderItemId,
             'order_payment_id' => $orderPaymentId,
             'stock_movement_id' => $stockMovementId,

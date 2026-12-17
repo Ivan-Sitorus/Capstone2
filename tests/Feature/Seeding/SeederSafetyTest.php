@@ -103,7 +103,7 @@ class SeederSafetyTest extends TestCase
                 ->assertExitCode(0);
 
             $this->assertSame(1, DB::table('users')->count());
-            $this->assertSame(7, DB::table('app_settings')->count());
+            $this->assertSame(6, DB::table('app_settings')->count());
             $this->assertSame(
                 $hashBefore,
                 (string) DB::table('users')->where('email', 'owner@example.com')->value('password'),
@@ -174,7 +174,7 @@ class SeederSafetyTest extends TestCase
             $this->assertSame($hashBefore, (string) $owner->getRawOriginal('password'));
             $this->assertSame('Kafe Kustom', $this->setting('cafe_name'));
             $this->assertSame('Header Kustom', $this->setting('receipt_header'));
-            $this->assertSame(7, DB::table('app_settings')->count());
+            $this->assertSame(6, DB::table('app_settings')->count());
         } finally {
             $this->clearSeederEnvironment();
         }
@@ -309,7 +309,7 @@ class SeederSafetyTest extends TestCase
                 ->assertExitCode(0);
 
             $this->assertSame(1, DB::table('users')->count());
-            $this->assertSame(7, DB::table('app_settings')->count());
+            $this->assertSame(6, DB::table('app_settings')->count());
             $this->assertSame(
                 $hashBefore,
                 (string) DB::table('users')->where('email', 'tablet@example.com')->value('password'),
@@ -360,7 +360,7 @@ class SeederSafetyTest extends TestCase
             $this->assertSame($hashBefore, (string) $owner->getRawOriginal('password'));
             $this->assertSame('Kafe Kustom', $this->setting('cafe_name'));
             $this->assertSame(1, DB::table('users')->count());
-            $this->assertSame(7, DB::table('app_settings')->count());
+            $this->assertSame(6, DB::table('app_settings')->count());
 
             $newPassword = 'Android-Owner-Pass-2026!';
             $this->setSeederEnvironment(['ANDROID_OWNER_PASSWORD' => $newPassword]);

@@ -6,7 +6,6 @@ use App\Support\PublicId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PublicIdBackfillCommandTest extends TestCase
@@ -53,7 +52,7 @@ class PublicIdBackfillCommandTest extends TestCase
             $this->assertSame(0, DB::table($table)->whereNull('public_id')->count(), "{$table} still has NULL");
 
             foreach (DB::table($table)->pluck('public_id') as $value) {
-                $this->assertTrue(PublicId::isValid($value), "{$table}.public_id is not a ULID: {$value}");
+                $this->assertTrue(PublicId::isValid($value), "{$table}.public_id is not a UUID: {$value}");
                 $all[] = $value;
             }
         }
@@ -93,6 +92,18 @@ class PublicIdBackfillCommandTest extends TestCase
         $this->artisan('public_ids:backfill')->assertExitCode(0);
 
         $this->artisan('public_ids:verify')->assertExitCode(0);
+    }
+
+    public function test_verify_rejects_invalid_uuid_values(): void
+    {
+        $this->seedNullPublicIdRows();
+        $this->artisan('public_ids:backfill')->assertExitCode(0);
+
+        DB::table('menu_categories')->update(['public_id' => '01JORDER000000000000000001']);
+
+        $this->artisan('public_ids:verify')
+            ->expectsOutputToContain('bukan UUID valid')
+            ->assertExitCode(1);
     }
 
     public function test_commands_are_safe_on_empty_tables(): void
@@ -153,7 +164,6 @@ class PublicIdBackfillCommandTest extends TestCase
             'status' => 'pending',
             'order_type' => 'cashier',
             'payment_method' => 'cash',
-            'receipt_token' => (string) Str::uuid(),
             'total_amount' => 10000,
         ]);
 

@@ -48,10 +48,10 @@ class CustomerQrisPaymentPageTest extends TestCase
         ]);
 
         $this->getQrisPage($order)
-            ->assertRedirect(route('customer.order.status', ['order' => $order->public_id]));
+            ->assertRedirect(route('order.show', ['order' => $order->public_id]));
     }
 
-    public function test_processing_and_completed_qris_orders_redirect_to_the_status_page(): void
+    public function test_processing_and_completed_qris_orders_redirect_to_the_order_page(): void
     {
         foreach ([OrderStatus::Processing, OrderStatus::Completed] as $status) {
             $order = $this->makeOrder([
@@ -60,7 +60,7 @@ class CustomerQrisPaymentPageTest extends TestCase
             ]);
 
             $this->getQrisPage($order)
-                ->assertRedirect(route('customer.order.status', ['order' => $order->public_id]));
+                ->assertRedirect(route('order.show', ['order' => $order->public_id]));
         }
     }
 
@@ -78,16 +78,17 @@ class CustomerQrisPaymentPageTest extends TestCase
         $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
 
         $this->getQrisPage($order)
-            ->assertRedirect(route('customer.order.status', ['order' => $order->public_id]));
+            ->assertRedirect(route('order.show', ['order' => $order->public_id]));
 
         $this->withSession([
             CustomerSession::ORDERS_KEY => [(string) $order->id],
-        ])->get(route('customer.order.status', $order))
+        ])->get(route('order.show', ['order' => $order->public_id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Customer/Order/Status')
+                ->component('Receipt/Show')
                 ->where('order.status', OrderStatus::Cancelled->value)
                 ->where('order.rejection_note', SubmittedOrderReaper::REJECTION_NOTE)
+                ->where('isOwner', true)
             );
     }
 
@@ -148,10 +149,10 @@ class CustomerQrisPaymentPageTest extends TestCase
 
         $this->withSession([
             CustomerSession::ORDERS_KEY => [(string) $order->id],
-        ])->get(route('customer.order.status', $order))
+        ])->get(route('order.show', ['order' => $order->public_id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Customer/Order/Status')
+                ->component('Receipt/Show')
                 ->where('order.id', $order->id)
                 ->where('order.public_id', $order->public_id)
                 ->where('order.status', OrderStatus::Pending->value)
@@ -163,6 +164,7 @@ class CustomerQrisPaymentPageTest extends TestCase
                 ->where('order.items.0.name', 'Kopi Susu')
                 ->where('order.items.0.quantity', 2)
                 ->where('order.items.0.subtotal', 36000)
+                ->where('isOwner', true)
             );
     }
 }

@@ -76,7 +76,7 @@ try {
     $order = Order::query()->findOrFail($orderId);
 
     $request = Request::create(
-        '/customer/payment/qris-proof/'.$orderId,
+        '/api/pesanan/'.$order->public_id.'/bukti-qris',
         'POST',
         [],
         [],

@@ -29,7 +29,7 @@ class QrisProofLogicalDiskTest extends TestCase
     private function upload(Order $order): JsonResponse
     {
         $request = Request::create(
-            '/customer/payment/qris-proof/'.$order->id,
+            '/api/pesanan/'.$order->public_id.'/bukti-qris',
             'POST',
             [],
             [],

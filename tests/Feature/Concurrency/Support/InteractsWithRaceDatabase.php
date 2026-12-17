@@ -159,7 +159,6 @@ trait InteractsWithRaceDatabase
             'processed_by' => null,
             'status' => 'pending',
             'order_type' => 'qr',
-            'receipt_token' => (string) Str::uuid(),
             'qris_resubmit_attempts' => 0,
             'qris_status' => null,
             'total_amount' => 0,

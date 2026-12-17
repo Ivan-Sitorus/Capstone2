@@ -101,6 +101,33 @@ class OfflineImportValidationTest extends OfflineTestCase
         $this->assertSame(array_fill_keys(Manifest::TABLES, 0), $this->tableCounts());
     }
 
+    public function test_dry_run_rejects_non_uuid_public_id(): void
+    {
+        $relative = Manifest::tableFile('orders');
+        $path = $this->exportDirectory.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+        $lines = file($path, FILE_IGNORE_NEW_LINES);
+        $this->assertIsArray($lines);
+        $this->assertNotEmpty($lines);
+
+        $record = json_decode((string) $lines[0], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($record);
+        $record['public_id'] = '01JORDER000000000000000001';
+        $lines[0] = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        file_put_contents($path, implode("\n", $lines)."\n");
+        $this->rewriteManifestChecksum($this->exportDirectory, $relative);
+
+        $this->migrateTargetDatabase();
+
+        $this->artisan('offline:import', [
+            'directory' => $this->exportDirectory,
+            '--dry-run' => true,
+        ])
+            ->expectsOutputToContain('wajib memiliki public_id UUID')
+            ->assertExitCode(1);
+
+        $this->assertSame(array_fill_keys(Manifest::TABLES, 0), $this->tableCounts());
+    }
+
     public function test_dry_run_rejects_unlisted_file_in_export_directory(): void
     {
         file_put_contents($this->exportDirectory.DIRECTORY_SEPARATOR.'chart.png', 'not-an-image');

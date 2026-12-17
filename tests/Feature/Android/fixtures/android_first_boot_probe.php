@@ -99,8 +99,8 @@ $counts = function (): array {
 };
 
 if ($mode === 'inactive-owner') {
-    $dashboard = $dispatch('/kasir/dashboard');
-    $fallback = $dispatch('/kasir/auth-unavailable');
+    $dashboard = $dispatch('/kasir/dasbor');
+    $fallback = $dispatch('/kasir/autentikasi-tidak-tersedia');
 
     echo json_encode([
         'mode' => $mode,
@@ -113,10 +113,10 @@ if ($mode === 'inactive-owner') {
     exit(0);
 }
 
-$first = $dispatch('/kasir/dashboard');
+$first = $dispatch('/kasir/dasbor');
 $countsAfterFirst = $counts();
 
-$second = $dispatch('/kasir/dashboard');
+$second = $dispatch('/kasir/dasbor');
 $countsAfterSecond = $counts();
 
 echo json_encode([

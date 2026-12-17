@@ -161,10 +161,10 @@ class SubmittedOrderLifecycleTest extends TestCase
         ];
 
         $this->withSession($session)
-            ->get(route('customer.order.status', $submitted))
+            ->get(route('order.show', ['order' => $submitted->public_id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Customer/Order/Status')
+                ->component('Receipt/Show')
                 ->where('order.status', OrderStatus::Submitted->value)
                 ->where('order.qris_status', null)
                 ->where('order.rejection_note', null)
@@ -172,6 +172,7 @@ class SubmittedOrderLifecycleTest extends TestCase
                 ->where('order.items.0.name', 'Kopi Susu')
                 ->where('order.items.0.quantity', 1)
                 ->where('order.items.0.subtotal', 12000)
+                ->where('isOwner', true)
             );
 
         $this->withSession($session)

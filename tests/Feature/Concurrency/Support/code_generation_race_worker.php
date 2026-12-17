@@ -13,7 +13,6 @@ use App\Support\CodeGenerator;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 $scenario = $argv[1] ?? '';
 $databasePath = $argv[2] ?? '';
@@ -116,7 +115,6 @@ try {
                         'order_code' => $code,
                         'status' => OrderStatus::Pending->value,
                         'order_type' => OrderType::Cashier->value,
-                        'receipt_token' => (string) Str::uuid(),
                         'total_amount' => 10_000,
                         'created_at' => now(),
                         'updated_at' => now(),

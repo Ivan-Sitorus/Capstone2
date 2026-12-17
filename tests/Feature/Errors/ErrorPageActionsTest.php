@@ -126,7 +126,7 @@ class ErrorPageActionsTest extends TestCase
         $actions = $response->json('props.actions');
 
         $this->assertSame('Buka Dashboard', $actions[0]['label']);
-        $this->assertSame(url('/kasir/dashboard'), $actions[0]['href']);
+        $this->assertSame(url('/kasir/dasbor'), $actions[0]['href']);
         $this->assertTrue($actions[0]['primary']);
 
         $this->assertSame('Pesanan Baru', $actions[1]['label']);

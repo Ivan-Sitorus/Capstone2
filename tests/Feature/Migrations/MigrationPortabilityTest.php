@@ -152,9 +152,9 @@ class MigrationPortabilityTest extends TestCase
             'JSON columns are nullable text payloads in datamining_runs',
         );
         $this->assertSame(
-            ['receipt_token'],
+            [],
             $uuidColumns,
-            'orders.receipt_token is the only UUID-typed column',
+            'No UUID-typed column remains; public_id is stored as string(36)',
         );
     }
 

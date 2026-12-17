@@ -23,8 +23,8 @@ class ProfileCheckCommandTest extends TestCase
         $this->assertStringContainsString('Hasil: KONSISTEN', $output);
 
         if ($profile === 'android') {
-            $this->assertStringContainsString('Route cut Android: 0 dari 17 nama route', $output);
-            $this->assertStringContainsString('0 URI /pelanggan, /struk-pesanan, atau /api/pesanan', $output);
+            $this->assertStringContainsString('Route cut Android: 0 dari 16 nama route', $output);
+            $this->assertStringContainsString('0 URI /pelanggan, /pesanan, atau /api/pesanan', $output);
             $this->assertStringContainsString('Scheduler: capability false', $output);
         }
 
@@ -67,7 +67,7 @@ class ProfileCheckCommandTest extends TestCase
         $this->assertSame(0, $exitCode, $output);
         $this->assertStringContainsString('Profil aktif : vps', $output);
         $this->assertStringContainsString('Profil target: android (override --profile)', $output);
-        $this->assertStringContainsString('Route cut Android: 0 dari 17 nama route', $output);
+        $this->assertStringContainsString('Route cut Android: 0 dari 16 nama route', $output);
         $this->assertStringContainsString('Route android:', $output);
     }
 

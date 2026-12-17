@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * P2-06b: `migrate:fresh --seed` and a repeated `db:seed` must leave every
- * seeded business row with a ULID `public_id`, including rows inserted through
+ * seeded business row with a UUID `public_id`, including rows inserted through
  * the query builder in DemoCafeSeeder. Seeded orders must also resolve through
  * the `public_id` route binding.
  */
@@ -70,7 +70,12 @@ class SeedPublicIdTest extends TestCase
 
         $this->assertTrue(
             PublicId::isValid($order->public_id),
-            'Order hasil seed harus memiliki public_id ULID.',
+            'Order hasil seed harus memiliki public_id UUID.',
+        );
+        $this->assertSame(
+            PublicId::LENGTH,
+            strlen((string) $order->public_id),
+            'Order hasil seed harus memiliki public_id UUID 36 karakter.',
         );
 
         $cashier = User::query()->findOrFail($order->cashier_id);
@@ -99,7 +104,7 @@ class SeedPublicIdTest extends TestCase
 
         $this->assertTrue(
             PublicId::isValid(is_string($adminPublicId) ? $adminPublicId : null),
-            'User hasil seed pertama harus memiliki public_id ULID.',
+            'User hasil seed pertama harus memiliki public_id UUID.',
         );
 
         $this->artisan('db:seed', ['--force' => true])->assertExitCode(0);
@@ -115,7 +120,7 @@ class SeedPublicIdTest extends TestCase
 
     /**
      * Assert the 14-table public_id invariant: no NULLs, no duplicates, and
-     * every non-NULL value is a canonical 26-character ULID.
+     * every non-NULL value is a canonical 36-character UUID.
      */
     private function assertAllSeededTablesHavePublicIds(): void
     {
@@ -138,7 +143,7 @@ class SeedPublicIdTest extends TestCase
             $this->assertSame(
                 [],
                 $invalid->values()->all(),
-                "{$table} memiliki public_id yang bukan ULID 26 karakter.",
+                "{$table} memiliki public_id yang bukan UUID 36 karakter.",
             );
         }
     }

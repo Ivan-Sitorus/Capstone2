@@ -21,14 +21,15 @@ use Inertia\Response;
 
 class CustomerPaymentController extends Controller
 {
-    public function showChoose(Order $order): Response
+    public function showChoose(Order $order): Response|RedirectResponse
     {
         // Draft adalah state halaman ini (pelanggan belum mengonfirmasi).
         // Submitted (menunggu kasir) dan Pending tetap diterima agar tautan
         // lama/refresh setelah konfirmasi tidak berubah menjadi 404; aksi
-        // konfirmasi sendiri hanya untuk Draft.
+        // konfirmasi sendiri hanya untuk Draft. Status terminal diarahkan ke
+        // halaman pesanan/struk terpadu.
         if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Submitted, OrderStatus::Pending], true)) {
-            return Inertia::location('/pelanggan/riwayat');
+            return redirect()->route('order.show', ['order' => $order->public_id]);
         }
 
         $payload = Cache::remember("order_choose_{$order->id}", 120, function () use ($order) {
@@ -77,7 +78,7 @@ class CustomerPaymentController extends Controller
             && $order->qris_status === QrisStatus::Accepted;
 
         if ($isTerminal || $isAcceptedPending) {
-            return redirect()->route('customer.order.status', ['order' => $order->public_id]);
+            return redirect()->route('order.show', ['order' => $order->public_id]);
         }
 
         $rejectedMessage = ($order->payment_method === PaymentMethod::Qris && $order->rejection_note && ! $order->payment_proof)

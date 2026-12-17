@@ -249,8 +249,13 @@ class DraftOrderFlowTest extends TestCase
         $order = $this->draftOrder();
 
         $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]])
-            ->get(route('customer.order.status', $order))
+            ->get(route('order.show', ['order' => $order->public_id]))
             ->assertRedirect(route('customer.payment.choose', ['order' => $order->public_id]));
+
+        $this->flushSession();
+
+        $this->get(route('order.show', ['order' => $order->public_id]))
+            ->assertNotFound();
 
         $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]])
             ->get(route('customer.payment.choose', $order))

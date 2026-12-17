@@ -92,7 +92,7 @@ class OrderItemPublicIdBulkInsertTest extends TestCase
         foreach ($items as $item) {
             $this->assertTrue(
                 PublicId::isValid($item->public_id),
-                "order_items.public_id [{$item->public_id}] is not a valid ULID.",
+                "order_items.public_id [{$item->public_id}] is not a valid UUID.",
             );
         }
 

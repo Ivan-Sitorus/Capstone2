@@ -99,7 +99,7 @@ $dispatch = function (string $method, string $uri, array $cookies = []) use ($ke
 
 // Warm the session through a normal Android web request. AndroidOwnerLogin
 // authenticates the owner into both guards and returns the session cookies.
-$warm = $dispatch('GET', '/kasir/dashboard');
+$warm = $dispatch('GET', '/kasir/dasbor');
 $cookies = $warm['set_cookies'];
 
 $cases = [

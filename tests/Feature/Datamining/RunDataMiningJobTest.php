@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Feature\Datamining\Fixtures\DataminingPayloadFixtures;
 use Tests\TestCase;
@@ -396,7 +395,6 @@ class RunDataMiningJobTest extends TestCase
                 'order_code' => 'ORD-001',
                 'status' => 'completed',
                 'order_type' => 'dine-in',
-                'receipt_token' => (string) Str::uuid(),
                 'total_amount' => 55000,
                 'created_at' => '2026-01-01 10:00:00',
                 'updated_at' => '2026-01-01 10:00:00',
@@ -406,7 +404,6 @@ class RunDataMiningJobTest extends TestCase
                 'order_code' => 'ORD-002',
                 'status' => 'completed',
                 'order_type' => 'dine-in',
-                'receipt_token' => (string) Str::uuid(),
                 'total_amount' => 20000,
                 'created_at' => '2026-01-02 10:00:00',
                 'updated_at' => '2026-01-02 10:00:00',
@@ -416,7 +413,6 @@ class RunDataMiningJobTest extends TestCase
                 'order_code' => 'ORD-003',
                 'status' => 'pending',
                 'order_type' => 'dine-in',
-                'receipt_token' => (string) Str::uuid(),
                 'total_amount' => 99999,
                 'created_at' => '2026-01-02 11:00:00',
                 'updated_at' => '2026-01-02 11:00:00',

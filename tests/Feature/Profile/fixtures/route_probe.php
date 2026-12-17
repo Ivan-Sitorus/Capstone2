@@ -20,19 +20,19 @@ $kernel = $app->make(Kernel::class);
 
 $cases = [];
 
-foreach (['/pelanggan', '/pelanggan/login', '/pelanggan/menu', '/pelanggan/pesanan/1/payment'] as $uri) {
+foreach (['/pelanggan', '/pelanggan/login', '/pelanggan/menu', '/pelanggan/pesanan/1/pembayaran'] as $uri) {
     foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
         $cases[] = [$method, $uri];
     }
 }
 
-foreach (['/struk-pesanan/00000000-0000-4000-8000-000000000000', '/struk-pesanan'] as $uri) {
+foreach (['/pesanan/00000000-0000-4000-8000-000000000000', '/pesanan'] as $uri) {
     foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
         $cases[] = [$method, $uri];
     }
 }
 
-foreach (['/api/pesanan', '/api/pesanan/1/pay/cash', '/api/pesanan/1/pay/qris', '/api/pesanan/1/qris-proof'] as $uri) {
+foreach (['/api/pesanan', '/api/pesanan/1/bayar/tunai', '/api/pesanan/1/bayar/qris', '/api/pesanan/1/bukti-qris'] as $uri) {
     foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
         $cases[] = [$method, $uri];
     }

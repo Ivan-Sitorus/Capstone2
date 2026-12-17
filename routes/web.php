@@ -91,7 +91,7 @@ if ($isAndroid) {
 
     // Tujuan redirect bila auto-login owner gagal. Halaman status ini tidak
     // mendaftarkan form/tautan login dan tidak pernah menyajikan halaman login.
-    Route::get('/kasir/auth-unavailable', function (Request $request) {
+    Route::get('/kasir/autentikasi-tidak-tersedia', function (Request $request) {
         $message = 'Sesi pemilik perangkat Android tidak tersedia. Periksa database perangkat atau konfigurasi pemilik.';
 
         return $request->expectsJson()
@@ -130,7 +130,7 @@ Route::prefix('kasir')->middleware($cashierMiddleware)->group(function () {
     Route::patch('/pesanan/{order}/konfirmasi-bayar', [CashierOrderController::class, 'confirmPayment'])
         ->middleware('system.writable')
         ->name('kasir.order.confirm-payment');
-    Route::get('/pesanan/{order}/qris/proof', [CashierOrderController::class, 'showQrisProof'])
+    Route::get('/pesanan/{order}/qris/bukti', [CashierOrderController::class, 'showQrisProof'])
         // Tanda tangan relatif: Vercel meneruskan request https sebagai http
         // ke container karena TRUSTED_PROXIES kosong, sehingga validasi
         // absolut (skema+host) selalu gagal. Path, query, dan expiry tetap
@@ -139,18 +139,18 @@ Route::prefix('kasir')->middleware($cashierMiddleware)->group(function () {
         ->name('kasir.order.qris.proof');
     // Terima QRIS tetap tersedia tanpa flag bukti: alur QRIS tanpa bukti
     // harus tetap bisa diselesaikan kasir.
-    Route::post('/pesanan/{order}/qris/accept', [CashierOrderController::class, 'acceptQrisProof'])
+    Route::post('/pesanan/{order}/qris/terima', [CashierOrderController::class, 'acceptQrisProof'])
         ->middleware('system.writable')
         ->name('kasir.order.qris.accept');
-    Route::post('/pesanan/{order}/qris/reject', [CashierOrderController::class, 'rejectQrisProof'])
+    Route::post('/pesanan/{order}/qris/tolak', [CashierOrderController::class, 'rejectQrisProof'])
         ->middleware(['feature:qris_proof', 'system.writable'])
         ->name('kasir.order.qris.reject');
     Route::post('/pesanan/{order}/whatsapp-link', [CashierOrderController::class, 'whatsappLink'])
         ->middleware('feature:receipt_whatsapp')
         ->name('kasir.order.whatsapp-link');
 
-    Route::get('/dashboard', [CashierDashboardController::class, 'index'])->name('kasir.dashboard');
-    Route::patch('/pesanan/{order}/cancel', [CashierOrderController::class, 'cancel'])
+    Route::get('/dasbor', [CashierDashboardController::class, 'index'])->name('kasir.dashboard');
+    Route::patch('/pesanan/{order}/batal', [CashierOrderController::class, 'cancel'])
         ->middleware('system.writable')
         ->name('kasir.order.cancel');
     Route::get('/profil', [CashierDashboardController::class, 'profile'])->name('kasir.profile');

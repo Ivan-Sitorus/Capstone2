@@ -7,7 +7,6 @@ use App\Filament\Widgets\PenjualanChartWidget;
 use App\Models\Ingredient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -62,7 +61,6 @@ class BusinessDayWidgetsTest extends TestCase
             'order_code' => $code,
             'status' => 'completed',
             'order_type' => 'dine-in',
-            'receipt_token' => (string) Str::uuid(),
             'total_amount' => $total,
             'created_at' => $createdAt,
             'updated_at' => $createdAt,

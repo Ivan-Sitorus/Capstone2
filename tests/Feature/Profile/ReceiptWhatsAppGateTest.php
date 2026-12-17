@@ -26,13 +26,13 @@ class ReceiptWhatsAppGateTest extends TestCase
 
         $order = Order::factory()->completed()->create();
 
-        $this->get('/struk-pesanan/'.$order->receipt_token)
+        $this->get('/pesanan/'.$order->public_id)
             ->assertOk();
     }
 
     public function test_receipt_route_uses_receipt_capability_without_whatsapp_feature(): void
     {
-        $route = Route::getRoutes()->getByName('receipt.show-by-token');
+        $route = Route::getRoutes()->getByName('order.show');
 
         $this->assertNotNull($route);
 

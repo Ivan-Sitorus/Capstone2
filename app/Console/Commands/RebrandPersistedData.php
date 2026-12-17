@@ -35,7 +35,6 @@ class RebrandPersistedData extends Command
         'qris_image',
         'receipt_title',
         'receipt_header',
-        'receipt_footer',
         'receipt_whatsapp_template',
     ];
 
@@ -50,7 +49,6 @@ class RebrandPersistedData extends Command
         'setting_qris_image',
         'setting_receipt_title',
         'setting_receipt_header',
-        'setting_receipt_footer',
         'setting_receipt_whatsapp_template',
         'cafe_profile',
     ];

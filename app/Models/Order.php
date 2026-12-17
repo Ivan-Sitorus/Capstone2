@@ -10,19 +10,17 @@ use App\Models\Concerns\HasPublicId;
 use App\Services\Orders\OrderStateMachine;
 use App\Support\CodeGenerator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 class Order extends Model
 {
-    use HasFactory, HasPublicId, HasUuids;
+    use HasFactory, HasPublicId;
 
     /**
      * Unique constraint yang aman dipulihkan dengan membuat ulang
@@ -30,7 +28,7 @@ class Order extends Model
      *
      * @var list<string>
      */
-    protected const RETRYABLE_UNIQUE_COLUMNS = ['order_code', 'receipt_token'];
+    protected const RETRYABLE_UNIQUE_COLUMNS = ['order_code'];
 
     /** Jumlah maksimum percobaan menyimpan pesanan dengan kode yang dapat dipakai. */
     protected const MAX_CODE_ATTEMPTS = 5;
@@ -45,10 +43,10 @@ class Order extends Model
     }
 
     /**
-     * Buat pesanan baru, ulangi hanya saat kode pesanan yang dihasilkan (atau
-     * token struk) menabrak unique constraint. Kegagalan lain dibiarkan naik
-     * tanpa diubah, dan percobaan ulang dibatasi agar kode yang macet permanen
-     * tidak berputar selamanya.
+     * Buat pesanan baru, ulangi hanya saat kode pesanan yang dihasilkan
+     * menabrak unique constraint. Kegagalan lain dibiarkan naik tanpa diubah,
+     * dan percobaan ulang dibatasi agar kode yang macet permanen tidak
+     * berputar selamanya.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -63,9 +61,9 @@ class Order extends Model
 
     /**
      * Jalankan callback yang diberikan, ulangi hanya saat pelanggaran
-     * unique constraint menunjuk kode pesanan atau token struk. Callback harus
-     * menyimpan kode baru pada setiap pemanggilan (hook creating model
-     * membuat ulang kode untuk instance baru).
+     * unique constraint menunjuk kode pesanan. Callback harus menyimpan kode
+     * baru pada setiap pemanggilan (hook creating model membuat ulang kode
+     * untuk instance baru).
      *
      * @template TReturn
      *
@@ -94,8 +92,8 @@ class Order extends Model
     }
 
     /**
-     * Tentukan apakah pelanggaran unik disebabkan constraint kode pesanan /
-     * token struk yang dapat dicoba ulang, bukan kolom lain.
+     * Tentukan apakah pelanggaran unik disebabkan constraint kode pesanan yang
+     * dapat dicoba ulang, bukan kolom lain.
      */
     protected static function isRetryableCodeViolation(UniqueConstraintViolationException $e): bool
     {
@@ -116,16 +114,6 @@ class Order extends Model
         }
 
         return false;
-    }
-
-    public function uniqueIds(): array
-    {
-        return ['receipt_token'];
-    }
-
-    public function newUniqueId(): string
-    {
-        return (string) Str::uuid();
     }
 
     /**
@@ -160,7 +148,6 @@ class Order extends Model
         'processed_at',
         'completed_at',
         'cancelled_at',
-        'receipt_token',
         'qris_resubmit_attempts',
         'qris_status',
     ];
@@ -248,11 +235,6 @@ class Order extends Model
                 ));
     }
 
-    public function scopeByReceiptToken(Builder $query, string $token): Builder
-    {
-        return $query->where('receipt_token', $token);
-    }
-
     public function orderPayments(): HasMany
     {
         return $this->hasMany(OrderPayment::class);
@@ -292,7 +274,7 @@ class Order extends Model
 
     public function getReceiptUrlAttribute(): string
     {
-        return url('/struk-pesanan/'.$this->receipt_token);
+        return url('/pesanan/'.$this->public_id);
     }
 
     /**

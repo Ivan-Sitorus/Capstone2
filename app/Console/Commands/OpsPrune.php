@@ -16,7 +16,7 @@ use LogicException;
  * Hanya tabel operasional di allowlist `OPERATIONAL_TABLES` yang pernah
  * disentuh. Tabel bisnis/finansial (orders, order_items, order_payments,
  * stock_*, ingredients, menus, users, dan seterusnya) tidak dirujuk sama
- * sekali, sehingga tidak ada cascade dan `receipt_token` pesanan lama tetap
+ * sekali, sehingga tidak ada cascade dan `public_id` pesanan lama tetap
  * valid. Penghapusan memakai batch kecil agar aman dijalankan harian di
  * SQLite/libSQL yang hanya punya satu penulis.
  *

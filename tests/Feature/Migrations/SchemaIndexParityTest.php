@@ -73,7 +73,6 @@ class SchemaIndexParityTest extends TestCase
     private const REQUIRED_UNIQUE_INDEXES = [
         ['users', 'users_email_unique'],
         ['orders', 'orders_order_code_unique'],
-        ['orders', 'orders_receipt_token_unique'],
         ['ingredient_batches', 'ingredient_batches_batch_code_unique'],
         ['stock_adjustments', 'stock_adjustments_code_unique'],
         ['app_settings', 'app_settings_key_unique'],

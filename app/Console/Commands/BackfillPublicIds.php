@@ -22,7 +22,7 @@ class BackfillPublicIds extends Command
     protected $signature = 'public_ids:backfill
         {--dry-run : Laporkan jumlah baris yang akan diisi tanpa menulis ke database}';
 
-    protected $description = 'Isi public_id ULID pada 14 tabel tanpa menimpa nilai yang sudah ada';
+    protected $description = 'Isi public_id UUID pada 14 tabel tanpa menimpa nilai yang sudah ada';
 
     public function handle(): int
     {

@@ -164,22 +164,24 @@ class OrderPublicIdContractTest extends TestCase
                 ->where('order.id', $order->id)
                 ->where('order.public_id', $order->public_id));
 
-        $this->get(route('customer.order.status', ['order' => $order->public_id]))
+        $this->get(route('order.show', ['order' => $order->public_id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Customer/Order/Status')
+                ->component('Receipt/Show')
                 ->where('order.id', $order->id)
                 ->where('order.public_id', $order->public_id)
                 ->where('order.qris_status', null)
                 ->where('order.rejection_note', null)
                 ->where('order.table_number', null)
+                ->where('isOwner', true)
+                ->missing('order.receipt_token')
                 ->has('order.items', 0));
 
         $this->get(route('customer.payment.choose', ['order' => $order->id]))
             ->assertNotFound();
         $this->get(route('customer.payment.qris', ['order' => $order->id]))
             ->assertNotFound();
-        $this->get(route('customer.order.status', ['order' => $order->id]))
+        $this->get(route('order.show', ['order' => $order->id]))
             ->assertNotFound();
     }
 
@@ -239,11 +241,11 @@ class OrderPublicIdContractTest extends TestCase
 
         $this->assertNotNull($signedUrl);
         $this->assertStringContainsString(
-            '/kasir/pesanan/'.$order->public_id.'/qris/proof',
+            '/kasir/pesanan/'.$order->public_id.'/qris/bukti',
             $signedUrl,
         );
         $this->assertStringNotContainsString(
-            '/kasir/pesanan/'.$order->id.'/qris/proof',
+            '/kasir/pesanan/'.$order->id.'/qris/bukti',
             $signedUrl,
         );
 
