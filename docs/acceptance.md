@@ -710,7 +710,8 @@ CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`; PHP
 typecheck` pass, eslint/stylelint/prettier pass per lane (pre-existing
 ignored-file warnings only), React `preserveScroll` stderr warning
 pre-existing/non-failing; guards `check-tests`, `check-docs` (60 active docs,
-374 links, 0 broken, 439 inline paths), `check-migrations` (29 migrations = 23
+374 links, 0 broken, 448 inline paths post-docs-sync; 439 inline paths
+pre-docs-sync at `987b0b7b`), `check-migrations` (29 migrations = 23
 baseline + 6 additive, 0 data-writing, 0 legacy names), and
 `turso/check-install` all exit **0**; Playwright Chromium **114 passed / 0
 failed / 0 skipped** at `987b0b7b` (366.19 s / 6.1m), e2e-critical 8/8, spec

@@ -145,7 +145,8 @@ sebagai prosedur aktif. Lihat [`archive/README.md`](archive/README.md).
 - Hasil pemeriksaan A7 (2026-12-08): `check-docs: OK`, 0 link rusak, 0
   forbidden database term, 0 stale stack/profile claim. Recon 2026-12-15:
   `bash tools/check-docs.sh` exit 0. Recon 2026-12-17: `bash tools/check-docs.sh`
-  exit 0 (60 active docs, 374 links, 0 broken, 439 inline paths).
+  exit 0 (60 active docs, 374 links, 0 broken, 448 inline paths; pre-docs-sync
+  `987b0b7b`: 439 inline paths).
 - Bukti audit/pengukuran ada di `.omo/evidence/A1/`, `.omo/evidence/A4/`,
   `.omo/evidence/A5a/`, `.omo/evidence/A6/`, dan `.omo/evidence/A7/`; angka
   di evidence bukan klaim deployment live.

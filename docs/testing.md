@@ -241,10 +241,12 @@ Evidence task arsitektur/test terbaru:
 Status guard per 2026-12-17 di `987b0b7b`: `tools/check-tests.sh`,
 `tools/check-docs.sh`, `tools/check-migrations.sh`, dan
 `tools/turso/check-install.sh` exit 0 (evidence
-`.omo/evidence/final-suite-uuid-fixes/guard-*.log`; `check-docs`: 60 active
-docs, 374 links, 0 broken, 439 inline paths; `check-migrations`: 29 migrations
-= 23 baseline + 6 additive, 0 data-writing, 0 legacy names). Docs sync re-run
-dicatat di `.omo/evidence/ux/docs-review-fixes/summary.md`. Historical evidence
+`.omo/evidence/final-suite-uuid-fixes/guard-*.log`; `check-docs` pre-docs-sync:
+60 active docs, 374 links, 0 broken, 439 inline paths; `check-migrations`: 29
+migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names). Docs
+sync re-run 2026-12-17: `bash tools/check-docs.sh` exit 0 (60 active docs, 374
+links, 0 broken, 448 inline paths), dicatat di
+`.omo/evidence/ux/docs-review-fixes/summary.md`. Historical evidence
 `.omo/evidence/final-suite-batch2-low/`, `.omo/evidence/ux/docs-final/summary.md`.
 `tools/check-legacy-names.sh` masih exit 1 (masih ada hit nama legacy,
 pemeriksaan 2026-12-15); ini pekerjaan terpisah dan tidak diklaim hijau.
@@ -275,7 +277,7 @@ G9.
 | Playwright | Final lokal: 114 passed / 0 failed / 0 skipped Chromium di `987b0b7b` (366.19 s / 6.1m), e2e-critical 8/8 dalam full run, spec `customer-menu-ux.spec.ts` +11 baris (computed margin-bottom 4px, gap nama→harga 3.5–4.5px pada 360px, tinggi ≤100px), baseline berubah tepat 1 `customer-cart-360.png`, axe 0 critical / 0 serious (32 skenario visual), console errors kosong, CSS budget 20,602 B gzip (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route), Filament theme excluded 71,340 B gzip (69.67 KB); evidence `.omo/evidence/ux/playwright-review-fixes/`. Previous lokal `757de2e4` (historis): 114/114 (340 s / 5.6m), e2e-critical 8/8 (QRIS-first → halaman unggah → halaman terpadu pemilik → Oke → riwayat filter server), 8 baseline `customer-cart-{360,768,1024,1440}.png` dan `public-receipt-{360,768,1024,1440}.png` disegarkan, axe 0 critical / 0 serious (32 skenario visual), CSS budget 20,601 B gzip; evidence `.omo/evidence/ux/playwright-final-unify/`. Previous lokal `0afef8de` (historis): 114/114 (~415 s / 6.9m), no spec/baseline changes, CSS budget 20,544 B gzip, e2e-critical alur QRIS/pembayaran terpadu lulus; evidence `.omo/evidence/ux/playwright-batch2-final/`. Historis `6819403b`: 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu; evidence `.omo/evidence/ux/playwright-batch2/`. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; e2e-critical 8/8 terisolasi di `127.0.0.1:8010` dengan `database/playwright-critical.sqlite` | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium`; PR Chromium, nightly semua browser |
 | k6 | Tersedia | manual/terpisah; belum job CI |
 | Security scans | Tersedia di CI | hasil terbaru lihat artefak CI |
-| `check-tests` / `check-docs` / `check-migrations` | OK (exit 0) | dijalankan 2026-12-17 pada `987b0b7b`; `check-docs`: 60 active docs, 374 links, 0 broken, 439 inline paths; `check-migrations`: 29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names; `tools/turso/check-install.sh` juga exit 0; evidence `.omo/evidence/final-suite-uuid-fixes/guard-*.log`; docs sync re-run `.omo/evidence/ux/docs-review-fixes/summary.md` |
+| `check-tests` / `check-docs` / `check-migrations` | OK (exit 0) | dijalankan 2026-12-17 pada `987b0b7b` (pre-docs-sync): `check-docs` 60 active docs, 374 links, 0 broken, 439 inline paths; re-run setelah docs sync: `check-docs` 60 active docs, 374 links, 0 broken, 448 inline paths; `check-migrations`: 29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names; `tools/turso/check-install.sh` juga exit 0; evidence `.omo/evidence/final-suite-uuid-fixes/guard-*.log`; docs sync re-run `.omo/evidence/ux/docs-review-fixes/summary.md` |
 | `check-legacy-names` | **GAGAL** (exit 1) | masih ada hit nama legacy per 2026-12-15 |
 | APK/device test | **WAIVED — testing only** | release APK terverifikasi di SM-T225 (16 KB aligned); kiosk/DPC, production keystore, lost-device procedure belum ada |
 | Demo seeder | 90 hari × 12 order/hari (default) | dijalankan lewat use case aplikasi dengan lifecycle `draft → submitted → pending → ...` (`a3548832`, `79671eee`); UUID v4 deterministik lewat `Str::createUuidsUsing(fn () => $this->nextUuid())`; audit **0 High / 1 Medium** (M11 factory-only); evidence lokal `.omo/evidence/ux/seed-audit/report.md` |
