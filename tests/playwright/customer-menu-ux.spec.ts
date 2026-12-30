@@ -801,8 +801,8 @@ test.describe('public order receipt page', () => {
     await expect(page.getByText(/Nomor WhatsApp cafe belum diatur/)).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Bagikan Struk via WhatsApp/ })).toHaveCount(0);
 
-    // Public/shared link is read-only: no customer nav/layout, no owner back
-    // link or actions, and no polling hint.
+    // Public/shared link is read-only: no customer nav/layout, no receipt
+    // top/back chrome or bottom actions, and no polling hint.
     await expect(page.locator('.receipt-page__top')).toHaveCount(0);
     await expect(page.locator('.receipt-page__back')).toHaveCount(0);
     await expect(page.locator('.receipt-page__actions')).toHaveCount(0);

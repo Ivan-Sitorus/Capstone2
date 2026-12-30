@@ -60,6 +60,22 @@ function resolveTableCode(): string {
     }
 }
 
+function readCriticalOrderStatus(publicId: string): { status: string; payment_method: string | null } | null {
+    if (!fs.existsSync(E2E_CRITICAL_DB_FILE)) return null;
+
+    const database = new DatabaseSync(E2E_CRITICAL_DB_FILE, { readOnly: true });
+
+    try {
+        const row = database
+            .prepare('select status, payment_method from orders where public_id = ?')
+            .get(publicId) as { status: string; payment_method: string | null } | undefined;
+
+        return row ?? null;
+    } finally {
+        database.close();
+    }
+}
+
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 // A valid 1x1 PNG. The server validates the uploaded file by MIME/extension.
@@ -249,13 +265,47 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         await customerPage.getByRole('radio', { name: /QRIS/i }).click();
         await customerPage.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
 
-        // QRIS goes straight to the upload page; cash would go straight to
-        // the unified order page.
+        // QRIS goes straight to the upload page (still Draft); cash would go
+        // straight to the unified order page.
         await customerPage.waitForURL(/\/pelanggan\/pesanan\/[^/]+\/pembayaran\/qris$/);
         await expect(
             customerPage.getByRole('heading', { name: 'Pembayaran QRIS', level: 1 }),
         ).toBeVisible();
         await expect(customerPage.locator('#proof-upload')).toBeAttached();
+
+        const orderMatch = new URL(customerPage.url()).pathname.match(
+            /^\/pelanggan\/pesanan\/([0-9a-f-]{36})\/pembayaran\/qris$/,
+        );
+        expect(orderMatch).not.toBeNull();
+        const orderPublicId = orderMatch![1];
+
+        // Regression: choosing QRIS must not submit the order. The order stays
+        // Draft, so back on the Draft upload page returns to payment choice
+        // (not to the receipt), and re-choosing QRIS lands back on upload.
+        expect(readCriticalOrderStatus(orderPublicId)).toMatchObject({
+            status: 'draft',
+            payment_method: null,
+        });
+        await customerPage.getByRole('button', { name: 'Kembali ke pilihan pembayaran' }).click();
+        await customerPage.waitForURL(new RegExp(`/pelanggan/pesanan/${orderPublicId}/pembayaran$`));
+        await expect(customerPage.getByRole('heading', { name: 'Pilih Cara Bayar', level: 1 })).toBeVisible();
+        await expect(customerPage.getByRole('radio', { name: /QRIS/i })).toBeVisible();
+        expect(readCriticalOrderStatus(orderPublicId)).toMatchObject({
+            status: 'draft',
+            payment_method: null,
+        });
+
+        await customerPage.getByRole('radio', { name: /QRIS/i }).click();
+        await customerPage.getByRole('button', { name: /^Konfirmasi Pembayaran$/ }).click();
+        await customerPage.waitForURL(new RegExp(`/pelanggan/pesanan/${orderPublicId}/pembayaran/qris$`));
+        await expect(
+            customerPage.getByRole('heading', { name: 'Pembayaran QRIS', level: 1 }),
+        ).toBeVisible();
+        await expect(customerPage.locator('#proof-upload')).toBeAttached();
+        expect(readCriticalOrderStatus(orderPublicId)).toMatchObject({
+            status: 'draft',
+            payment_method: null,
+        });
 
         await customerPage.locator('#proof-upload').setInputFiles({
             name: 'p10-02-proof.png',
@@ -269,11 +319,12 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         const submittedPublicId = new URL(submittedOrderUrl).pathname.split('/').pop() ?? '';
         expect(submittedPublicId).toMatch(/^[0-9a-f-]{36}$/);
 
-        // Owner view of the unified order page: back link, waiting banner,
+        // Owner view of the unified order page: navigation lives in the bottom
+        // actions only (no top back link), alongside the waiting banner,
         // proof-submitted note, polling hint, and no one-off "Bukti Dikirim!".
-        const backLink = customerPage.getByRole('link', { name: 'Kembali' });
-        await expect(backLink).toBeVisible();
-        await expect(backLink).toHaveAttribute('href', /\/pelanggan\/riwayat$/);
+        await expect(customerPage.locator('.receipt-page__top')).toHaveCount(0);
+        await expect(customerPage.locator('.receipt-page__back')).toHaveCount(0);
+        await expect(customerPage.getByRole('link', { name: /Kembali/ })).toHaveCount(0);
         await expect(
             customerPage.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' }),
         ).toBeVisible({ timeout: 20_000 });
@@ -288,7 +339,9 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
                 exact: true,
             }),
         ).toHaveCount(0);
-        await expect(customerPage.getByRole('button', { name: 'Oke', exact: true })).toBeVisible();
+        const ownerActions = customerPage.locator('.receipt-page__actions');
+        await expect(ownerActions).toBeVisible();
+        await expect(ownerActions.getByRole('button', { name: 'Oke', exact: true })).toBeVisible();
 
         // "Oke" leads from the waiting order page to customer history.
         await customerPage.getByRole('button', { name: 'Oke', exact: true }).click();
