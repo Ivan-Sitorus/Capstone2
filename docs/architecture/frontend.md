@@ -275,8 +275,9 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
 - Suite Vitest saat ini: **328 test di 32 file** (diukur 2026-12-17 pada
-  `452ba01e`, 53.21s; pengukuran terakhir sebelum commit seeder-only `54499965`,
-  tidak ada perubahan JS/CSS pada commit tersebut; mencakup `Receipt/Show` publik/pemilik dengan flag
+  `452ba01e`, 53.21s; pengukuran terakhir sebelum commit seeder-only `54499965`
+  dan PHP/test/docs-only `3dad9df7`, tidak ada perubahan JS/CSS pada commit
+  tersebut; mencakup `Receipt/Show` publik/pemilik dengan flag
   `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` flag QRIS,
   filter status riwayat server-side, `Pagination` DS dengan kelas caller
   arbitrer, dan loading guard; sebelumnya 323/32 di `757de2e4` historis,
@@ -287,7 +288,7 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
   terakhir terukur di `b7bb07b9`: total lines **79.83%** dan design-system
   lines **100%** (belum diukur ulang setelah gelombang ini). Angka ini evidence
   lokal di operator machine (gitignored), bukan job CI.
-- Playwright Chromium (lokal terakhir, sebelum seeder-only `54499965`, unchanged): **114 passed / 0 failed / 0 skipped** di
+- Playwright Chromium (lokal terakhir, sebelum seeder-only `54499965` dan PHP/test/docs-only `3dad9df7`, unchanged): **114 passed / 0 failed / 0 skipped** di
   `987b0b7b` (366.19 s / 6.1m), e2e-critical **8/8** dalam full run; spec
   `customer-menu-ux.spec.ts` (+11 baris) menguji pada 360px computed
   `margin-bottom` `4px` dan gap nama→harga 3.5–4.5px dengan tinggi kartu
@@ -335,7 +336,7 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
 - Visual regression memerlukan baseline yang direview; riwayat terakhir: run
-  Chromium terakhir (sebelum seeder-only `54499965`, unchanged) `987b0b7b` lulus 114/114 dengan 1 baseline berubah
+  Chromium terakhir (sebelum seeder-only `54499965` dan PHP/test/docs-only `3dad9df7`, unchanged) `987b0b7b` lulus 114/114 dengan 1 baseline berubah
   (`customer-cart-360.png`); previous `757de2e4` lulus 114/114 dengan 8
   baseline disegarkan (`customer-cart-{360,768,1024,1440}.png` dan
   `public-receipt-{360,768,1024,1440}.png`); `0afef8de` lulus 114/114 tanpa

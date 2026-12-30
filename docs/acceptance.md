@@ -9,7 +9,7 @@
 
 | Item | Value |
 |---|---|
-| Record date | 2026-12-10 (hardening note and final local verification 2026-12-17; latest local PHPUnit measurement 2026-12-31 at `54499965`) |
+| Record date | 2026-12-10 (hardening note and final local verification 2026-12-17; latest local PHPUnit measurement 2026-12-31 at `3dad9df7`) |
 | Branch | `modernization/integration` |
 | Plan | [`docs/plan/minepos-sqlite-modernization.md`](plan/minepos-sqlite-modernization.md) — 121 tasks |
 | Profiles in scope | Three: `vps`, `vercel`, `android` |
@@ -20,10 +20,10 @@
 | Explicit waivers | **6** (§6) |
 | Review findings | **23** — 19 round-1 findings + 4 round-2 follow-ups (§5) |
 | Open risks | **12** (§7) |
-| Last code commit in acceptance scope | `a19552f0` (`test(e2e): stabilise post-seed receipt baseline and isolate critical flows`); post-acceptance hardening sampai `54499965` tercatat di §12 (termasuk review-fix round: 1 Medium QRIS kill-switch + 9 Low dan seeder password konstan) |
-| Last full-suite measurement (final local) | `54499965` — 1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`): memory at `54499965` 04:20.540, memory 230.50 MB, PHP 8.4.27 on Debian; file-DB not re-run after `54499965` (last file-DB at `c92ff373` 07:28.716, historical). Evidence `.omo/evidence/ux/demo-password-constant/phpunit-memory.log` and `.omo/evidence/ux/demo-password-constant/summary.md` (gitignored); local evidence only, not a release approval |
-| Historical full-suite measurements | `c92ff373` — 1686 tests / 20724 assertions / 0 failures / 0 errors / 6 skipped, memory 05:47.382, file-DB 07:28.716 (diukur saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`), memory 228.50 MB, PHP 8.4.27 on Debian (historical); `757de2e4` / `4f782c77` — 1684 tests / 20642 assertions / 0 failures / 0 errors / 6 skipped, file-DB 05:35.029, memory 230.50 MB, full memory suite ±5m03s, PHP 8.4.27 on Debian (historical); `0afef8de` — 1674 tests / 20148 assertions / 0 failures / 0 errors / 6 skipped, 06:16.911, memory 228.50 MB, PHP 8.4.27 on Debian (historical); `6819403b` — 1674 tests / 20148 assertions / 0 failures / 0 errors / 6 skipped, 10:08.255, memory 230.50 MB, PHP 8.4.27 on Debian (historical); `1af814f9` — 1667 tests / 20069 assertions / 0 failures / 0 errors / 6 skipped, 04:21.285, memory 230.50 MB, PHP 8.4.27 on Debian (historical); `47cc7266` — 1663 tests / 20025 assertions / 0 failures / 0 errors / 6 skipped, 06:26.618, memory 228.50 MB, PHP 8.4.27 on Debian (historical); `a19552f0` — 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 (PHP 8.5, historical) |
-| Post-acceptance hardening | 45 recorded commits `b4100f3c`..`54499965` (§12); no gate verdict changed |
+| Last code commit in acceptance scope | `a19552f0` (`test(e2e): stabilise post-seed receipt baseline and isolate critical flows`); post-acceptance hardening sampai `3dad9df7` tercatat di §12 (termasuk review-fix round: 1 Medium QRIS kill-switch + 9 Low, seeder password konstan, dan hardening env isolation/fallback seeder) |
+| Last full-suite measurement (final local) | `3dad9df7` — 1690 tests / 20832 assertions / 0 failures / 0 errors / 6 skipped (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`): memory at `3dad9df7` 04:44.708, memory 230.50 MB, PHP 8.4.27 on Debian; file-DB not re-run after `3dad9df7` (last file-DB at `c92ff373` 07:28.716, historical). Evidence `.omo/evidence/ux/demo-password-constant/phpunit-memory-lows.log` and `.omo/evidence/ux/demo-password-constant/summary.md` (gitignored); local evidence only, not a release approval |
+| Historical full-suite measurements | `54499965` — 1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped, memory 04:20.540, memory 230.50 MB, PHP 8.4.27 on Debian (historical); `c92ff373` — 1686 tests / 20724 assertions / 0 failures / 0 errors / 6 skipped, memory 05:47.382, file-DB 07:28.716 (diukur saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`), memory 228.50 MB, PHP 8.4.27 on Debian (historical); `757de2e4` / `4f782c77` — 1684 tests / 20642 assertions / 0 failures / 0 errors / 6 skipped, file-DB 05:35.029, memory 230.50 MB, full memory suite ±5m03s, PHP 8.4.27 on Debian (historical); `0afef8de` — 1674 tests / 20148 assertions / 0 failures / 0 errors / 6 skipped, 06:16.911, memory 228.50 MB, PHP 8.4.27 on Debian (historical); `6819403b` — 1674 tests / 20148 assertions / 0 failures / 0 errors / 6 skipped, 10:08.255, memory 230.50 MB, PHP 8.4.27 on Debian (historical); `1af814f9` — 1667 tests / 20069 assertions / 0 failures / 0 errors / 6 skipped, 04:21.285, memory 230.50 MB, PHP 8.4.27 on Debian (historical); `47cc7266` — 1663 tests / 20025 assertions / 0 failures / 0 errors / 6 skipped, 06:26.618, memory 228.50 MB, PHP 8.4.27 on Debian (historical); `a19552f0` — 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 (PHP 8.5, historical) |
+| Post-acceptance hardening | 46 recorded commits `b4100f3c`..`3dad9df7` (§12); no gate verdict changed |
 
 Post-acceptance hardening changes after `7467de67` are recorded in §12; they do
 not change any gate verdict or waive any criterion.
@@ -87,7 +87,8 @@ cannot inspect the original raw logs.
 
 | Claim | Evidence path (operator machine only) | How to reproduce |
 |---|---|---|
-| PHP 1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped, memory 04:20.540, memory 230.50 MB, PHP 8.4.27 on Debian (`54499965` latest local; file-DB not re-run after `54499965`) | `.omo/evidence/ux/demo-password-constant/phpunit-memory.log` | `php vendor/bin/phpunit -c phpunit.memory.xml` on Debian (file-DB rerun pending; last file-DB `c92ff373` historical) |
+| PHP 1690 tests / 20832 assertions / 0 failures / 0 errors / 6 skipped, memory 04:44.708, memory 230.50 MB, PHP 8.4.27 on Debian (`3dad9df7` latest local; file-DB not re-run after `3dad9df7`) | `.omo/evidence/ux/demo-password-constant/phpunit-memory-lows.log` | `php vendor/bin/phpunit -c phpunit.memory.xml` on Debian (file-DB rerun pending; last file-DB `c92ff373` historical) |
+| PHP 1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped, memory 04:20.540, memory 230.50 MB, PHP 8.4.27 on Debian (`54499965` previous local final, historical; file-DB not re-run after `54499965`) | `.omo/evidence/ux/demo-password-constant/phpunit-memory.log` | `php vendor/bin/phpunit -c phpunit.memory.xml` on Debian (file-DB rerun pending; last file-DB `c92ff373` historical) |
 | PHP 1686 tests / 20724 assertions / 0 failures / 0 errors / 6 skipped, memory 05:47.382, file-DB 07:28.716, memory 228.50 MB, PHP 8.4.27 on Debian (`c92ff373` previous local final, historical; file-DB diukur saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`) | `.omo/evidence/final-suite-uuid-fixes/junit.xml`, `phpunit.log`; `.omo/evidence/ux/review-fix-backend/summary.md` (memory) | fresh `database/testing.sqlite`, then `php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/final-suite-uuid-fixes/junit.xml` on Debian (memory: `php vendor/bin/phpunit -c phpunit.memory.xml`) |
 | PHP 1684 tests / 20642 assertions / 0 failures / 0 errors / 6 skipped, file-DB 05:35.029, memory 230.50 MB, PHP 8.4.27 on Debian (`757de2e4`/`4f782c77`, historical; full memory suite at `4f782c77` ±5m03s with same counts) | `.omo/evidence/final-suite-uuid/junit.xml`, `phpunit.log`, `phpunit.exit`; `.omo/evidence/ux/uuid-unify-backend/summary.md` (memory) | fresh `database/testing.sqlite`, then `php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/final-suite-uuid/junit.xml` on Debian (memory: `php vendor/bin/phpunit -c phpunit.memory.xml`) |
 | PHP 1674 tests / 20148 assertions / 0 failures / 0 errors / 6 skipped, 06:16.911, memory 228.50 MB, PHP 8.4.27 on Debian (`0afef8de`, previous local final, historical) | `.omo/evidence/final-suite-batch2-low/junit.xml` and `phpunit.log` | fresh `database/testing.sqlite`, then `php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/final-suite-batch2-low/junit.xml` on Debian |
@@ -96,10 +97,10 @@ cannot inspect the original raw logs.
 | PHP 1663 tests / 20025 assertions / 0 failures / 0 errors / 6 skipped, 06:26.618, memory 228.50 MB, PHP 8.4.27 on Debian (`47cc7266`, previous local, historical) | `.omo/evidence/final-suite-debian-2/junit.xml` and `phpunit.log` | fresh `database/testing.sqlite`, then `php vendor/bin/phpunit -c phpunit.xml --log-junit .omo/evidence/final-suite-debian-2/junit.xml` on Debian |
 | PHP 1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped, 12:44.708 (`a19552f0`, historical) | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` | `touch database/testing.sqlite` then `php vendor/bin/phpunit -c phpunit.xml` (the measured run added `--log-junit .omo/evidence/final-suite/junit.xml`) |
 | PHP 8.4.28 pre-review matrix: 1495 / 17970 / 0 failures / 6 skipped | `.omo/evidence/P10-01/junit-84.xml` and `summary.md` | `php vendor/bin/phpunit -c phpunit.memory.xml` with the 8.4.28 toolchain; not re-run after the review fixes or hardening |
-| Vitest 328 tests in 32 files pass (measured 2026-12-17 at `452ba01e`, 53.21s; last measured before seeder-only `54499965`, no JS/CSS changes in that commit; includes `Receipt/Show` public/owner with `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` QRIS flag, server history filters, `Pagination` DS with arbitrary caller class, and loading guards; `npm run typecheck` pass; eslint/stylelint/prettier pass per lane (pre-existing ignored-file warnings only); React `preserveScroll` stderr warning pre-existing/non-failing); coverage 79.83% lines last measured at `b7bb07b9`; previous 323 tests / 32 files at `757de2e4` (historical), 317 / 33 at `0afef8de` (historical), 313 / 33 at `6819403b` (historical), 299 / 32 at 2026-12-15 (historical) | `.omo/evidence/final-suite-uuid-fixes/vitest.log`, `typecheck.log`; `.omo/evidence/ux/review-fix-frontend/summary.md`; historical `.omo/evidence/ux/uuid-unify-frontend/summary.md`, `.omo/evidence/final-suite-batch2-low/vitest.log`; `.omo/evidence/P10-01/vitest.log` (coverage, historical) | `npx vitest run` and `npm run typecheck` (coverage with `npx vitest run --coverage`) |
+| Vitest 328 tests in 32 files pass (measured 2026-12-17 at `452ba01e`, 53.21s; last measured before seeder-only `54499965`, no JS/CSS changes in that or PHP/test/docs-only `3dad9df7`; includes `Receipt/Show` public/owner with `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` QRIS flag, server history filters, `Pagination` DS with arbitrary caller class, and loading guards; `npm run typecheck` pass; eslint/stylelint/prettier pass per lane (pre-existing ignored-file warnings only); React `preserveScroll` stderr warning pre-existing/non-failing); coverage 79.83% lines last measured at `b7bb07b9`; previous 323 tests / 32 files at `757de2e4` (historical), 317 / 33 at `0afef8de` (historical), 313 / 33 at `6819403b` (historical), 299 / 32 at 2026-12-15 (historical) | `.omo/evidence/final-suite-uuid-fixes/vitest.log`, `typecheck.log`; `.omo/evidence/ux/review-fix-frontend/summary.md`; historical `.omo/evidence/ux/uuid-unify-frontend/summary.md`, `.omo/evidence/final-suite-batch2-low/vitest.log`; `.omo/evidence/P10-01/vitest.log` (coverage, historical) | `npx vitest run` and `npm run typecheck` (coverage with `npx vitest run --coverage`) |
 | Playwright Chromium 114/114 at `987b0b7b` (last local run, prior to seeder-only `54499965`, unchanged; 0 failed / 0 skipped, 366.19 s / 6.1m); e2e-critical 8/8 dalam full run; spec `tests/playwright/customer-menu-ux.spec.ts` (+11 lines) asserts computed `.cart-item__name` `margin-bottom` `4px` and measured name→pricing gap 3.5–4.5px at 360px while keeping height ≤100; baseline changed exactly 1: `tests/playwright/__screenshots__/chromium/visual.spec.ts/customer-cart-360.png`; axe 0 critical / 0 serious across 32 visual scenarios; console errors empty; CSS budget 20,602 B gzip (20.12 KB / 120 KB total, 20.12 KB / 60 KB per route); Filament theme excluded 71,340 B gzip (69.67 KB); previous local 114/114 at `757de2e4` (340 s / 5.6m; 8 baselines refreshed; CSS budget 20,601 B gzip, historical); previous local 114/114 at `0afef8de` (415 s / 6.9m; no spec/baseline changes; CSS budget 20,544 B gzip, historical); previous local 114/114 at `6819403b` (~490 s / 8.1m; 8 baselines refreshed; CSS budget 20,573 B gzip, historical); historical 107/107 at `d09e9103` and `201e01ed`, 105/105 at `a19552f0` | `.omo/evidence/ux/playwright-review-fixes/summary.md` and `full-chromium.log` (final); `.omo/evidence/ux/playwright-final-unify/summary.md` and `full-chromium.log` (previous historical); `.omo/evidence/ux/playwright-batch2-final/summary.md` and `full-chromium.log` (previous historical); `.omo/evidence/ux/playwright-batch2/summary.md` and `full-chromium.log` (historical `6819403b`); `.omo/evidence/ux/playwright-final/summary.md` and `full-chromium-run4.log` (historical `d09e9103`); `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (historical `a19552f0`) | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium` |
 | E2E critical 8/8 in full Chromium run at `987b0b7b` (last local run prior to seeder-only `54499965`, unchanged; and `757de2e4`, historical): QRIS-first upload page `/pelanggan/pesanan/{order}/pembayaran/qris` → upload success → owner unified `/pesanan/{uuid}` (Kembali, waiting banner, proof-submitted note, 15s polling hint, no "Bukti Dikirim!", no optional upload button) → Oke → riwayat filter server (`?status=pending\|completed`, Semua kembali `/pelanggan/riwayat`, empty state Selesai) → Detail link same-tab `/pesanan/{uuid}` tanpa dialog/"Struk Pesanan"; previous final run at `0afef8de` includes unified QRIS/payment flow (choose → status → optional proof upload → status → Oke → history → Detail receipt, including disabled-during-navigation guard); historical `6819403b` includes 8/8 adapted to unified QRIS status flow and History receipt link; historical isolated 8/8 at `a19552f0`; `d09e9103` run also 8/8 | `.omo/evidence/ux/playwright-review-fixes/summary.md` and `full-chromium.log` (final); `.omo/evidence/ux/playwright-final-unify/summary.md` and `full-chromium.log` (previous historical); `.omo/evidence/ux/playwright-batch2-final/summary.md` and `full-chromium.log` (previous historical); `.omo/evidence/ux/playwright-batch2/summary.md` and `full-chromium.log` (historical `6819403b`); `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log`; `.omo/evidence/ux/playwright-final/summary.md` (historical) | `PLAYWRIGHT_WEB_SERVER=1 npx playwright test tests/playwright/e2e-critical.spec.ts --project=chromium` (harness boots port 8010 with `database/playwright-critical.sqlite`) |
-| Guards exit 0: `check-tests`, `check-docs` (60 active docs, 374 links, 0 broken, 452 inline paths), `check-migrations` (29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names), `turso/check-install` | docs sync 2026-12-31 at `54499965`: `.omo/evidence/ux/demo-password-constant/summary.md`; previous `.omo/evidence/final-suite-uuid-fixes/guard-*.log` (measured 2026-12-17 at `987b0b7b` pre-docs-sync, 439 inline paths); docs sync re-run `.omo/evidence/ux/docs-review-fixes/summary.md`; previous `.omo/evidence/ux/docs-final/summary.md` (historical); `.omo/evidence/final-suite-batch2-low/check-*.log` (historical); historical `.omo/evidence/final-suite-batch2/guards.log`, `.omo/evidence/final-suite-debian-4/tools_check-*.log`, `.omo/evidence/final-suite-debian-2/tools_check-*.log` and `.omo/evidence/final-suite/check-*.log` | `bash tools/check-tests.sh`, `bash tools/check-docs.sh`, `bash tools/check-migrations.sh`, `bash tools/turso/check-install.sh` |
+| Guards exit 0: `check-tests`, `check-docs` (60 active docs, 374 links, 0 broken, 454 inline paths; 105 template keys, 9 sensitive keys, 0 undocumented, 113 security env keys checked), `check-migrations` (29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names), `turso/check-install` | docs sync 2026-12-31 at `3dad9df7`: `.omo/evidence/ux/demo-password-constant/summary.md`; previous docs sync 2026-12-31 at `54499965`; previous `.omo/evidence/final-suite-uuid-fixes/guard-*.log` (measured 2026-12-17 at `987b0b7b` pre-docs-sync, 439 inline paths); docs sync re-run `.omo/evidence/ux/docs-review-fixes/summary.md`; previous `.omo/evidence/ux/docs-final/summary.md` (historical); `.omo/evidence/final-suite-batch2-low/check-*.log` (historical); historical `.omo/evidence/final-suite-batch2/guards.log`, `.omo/evidence/final-suite-debian-4/tools_check-*.log`, `.omo/evidence/final-suite-debian-2/tools_check-*.log` and `.omo/evidence/final-suite/check-*.log` | `bash tools/check-tests.sh`, `bash tools/check-docs.sh`, `bash tools/check-migrations.sh`, `bash tools/turso/check-install.sh` |
 | 29 migrations = 23 create-only + 6 additive, 0 data-writing, 0 legacy names; `create_orders_table` tanpa `receipt_token`; `public_id` UUID v4 `string(36)`; database existing wajib `migrate:fresh --seed` tanpa data migration/legacy | `.omo/evidence/final-suite-uuid-fixes/guard-check-migrations.log` (measured 2026-12-17 at `987b0b7b`); `.omo/evidence/ux/docs-final/summary.md` (historical); `tools/check-migrations.sh` output | `bash tools/check-migrations.sh` |
 | Review round 1: 2 blockers, 6 high, 6 medium, 5 low | `.omo/evidence/review-fixes-a` … `review-fixes-h`, one `summary.md` per lane | Re-run the targeted PHPUnit/Pytest command recorded in each summary |
 | Review round 2: 4 follow-ups (H3/H6 residual, customer fallback, silent mail, business time) | `.omo/evidence/review-fixes-j`, `review-fixes-k`, `review-fixes-l` | Re-run the targeted commands in those summaries; final full suite is recorded in §4.1 |
@@ -124,7 +125,7 @@ PHPUnit configuration expects; the optional JUnit path is gitignored like the
 rest of `.omo/evidence/`.
 
 ```bash
-# Full PHP suite (latest local memory: 1688/20784 at 54499965 on Debian PHP 8.4.27; previous local final 1686/20724 at c92ff373 historical; earlier 1684/20642 at 757de2e4 / 4f782c77 historical; 1674/20148 at 0afef8de, 1674/20148 at 6819403b, 1667/20069 at 1af814f9, 1663/20025 at 47cc7266 and 1614/18999 at a19552f0 historical)
+# Full PHP suite (latest local memory: 1690/20832 at 3dad9df7 on Debian PHP 8.4.27; previous local final 1688/20784 at 54499965 historical; earlier 1686/20724 at c92ff373, 1684/20642 at 757de2e4 / 4f782c77, 1674/20148 at 0afef8de, 1674/20148 at 6819403b, 1667/20069 at 1af814f9, 1663/20025 at 47cc7266 and 1614/18999 at a19552f0 historical)
 # Existing DB from before the UUID batch must be reset with `php artisan migrate:fresh --seed` (no data migration/legacy).
 touch database/testing.sqlite
 php vendor/bin/phpunit -c phpunit.xml
@@ -172,7 +173,8 @@ commands above but cannot read the original logs.
 
 | Check | Result | Measured at | Evidence |
 |---|---|---|---|
-| PHP 8.4.27 full suite (latest local, Debian) | **1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped** (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), memory **04:20.540** (260,540 s), memory **230.50 MB**; file-DB not re-run after `54499965` (last file-DB `c92ff373` 07:28.716, historical); targeted seeding PHPUnit 18 tests / 314 assertions / 0 failures / 0 errors / 0 skipped | `54499965` | `.omo/evidence/ux/demo-password-constant/phpunit-memory.log` |
+| PHP 8.4.27 full suite (latest local, Debian) | **1690 tests / 20832 assertions / 0 failures / 0 errors / 6 skipped** (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), memory **04:44.708** (284,708 s), memory **230.50 MB**; file-DB not re-run after `3dad9df7` (last file-DB `c92ff373` 07:28.716, historical); targeted seeding PHPUnit 20 tests / 346 assertions / 0 failures / 0 errors / 0 skipped (3 consecutive runs; external env leak `DEMO_PASSWORD=External-Leak-Pass` 5/128 passed); `SecretsEnvMatrixTest` 8 tests / 2284 assertions OK | `3dad9df7` | `.omo/evidence/ux/demo-password-constant/phpunit-memory-lows.log` |
+| PHP 8.4.27 full suite (previous local final, historical, Debian) | **1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped** (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), memory **04:20.540** (260,540 s), memory **230.50 MB**; file-DB not re-run after `54499965`; targeted seeding PHPUnit 18 tests / 314 assertions / 0 failures / 0 errors / 0 skipped | `54499965` | `.omo/evidence/ux/demo-password-constant/phpunit-memory.log` |
 | PHP 8.4.27 full suite (previous local final, historical, Debian) | **1686 tests / 20724 assertions / 0 failures / 0 errors / 6 skipped** (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), memory **05:47.382**, file-DB **07:28.716** (diukur saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`), memory **228.50 MB** | `c92ff373` | `.omo/evidence/final-suite-uuid-fixes/junit.xml`, `phpunit.log`; `.omo/evidence/ux/review-fix-backend/summary.md` (memory) |
 | PHP 8.4.27 full suite (previous local final, historical, Debian) | **1684 tests / 20642 assertions / 0 failures / 0 errors / 6 skipped** (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), file-DB **05:35.029**, memory **230.50 MB**; full memory suite at `4f782c77` ±5m03s with same counts | `757de2e4` / `4f782c77` | `.omo/evidence/final-suite-uuid/junit.xml`, `phpunit.log`, `phpunit.exit`; `.omo/evidence/ux/uuid-unify-backend/summary.md` (memory) |
 | PHP 8.4.27 full suite (previous local final, historical, Debian) | **1674 tests / 20148 assertions / 0 failures / 0 errors / 6 skipped** (all `Tests\Feature\Concurrency\CodeGenerationRaceTest`, opt-in `RUN_RACE_TESTS=1`), **06:16.911**, memory **228.50 MB** | `0afef8de` | `.omo/evidence/final-suite-batch2-low/junit.xml` and `phpunit.log` |
@@ -182,24 +184,27 @@ commands above but cannot read the original logs.
 | PHP 8.5.12 full suite (round-1 history) | **1540 tests / 18153 assertions / 0 failures / 0 errors / 19 skipped**, **08:23.488** wall time | `3312b802` | `.omo/evidence/review-fixes-h/junit.xml`; JUnit total 495.594 s |
 | PHP 8.5.12 full suite (historical) | **1614 tests / 18999 assertions / 0 failures / 0 errors / 19 skipped**, **12:44.708** wall time | `a19552f0` | `.omo/evidence/final-suite/junit.xml` and `phpunit.log` |
 | PHP 8.4.28 matrix (pre-review) | **1495 tests / 17970 assertions / 0 failures / 6 skipped** | `b7bb07b9` | `.omo/evidence/P10-01/junit-84.xml` |
-| Vitest | **328 tests** in 32 files pass; `npm run typecheck` pass; eslint/stylelint/prettier pass per lane (pre-existing ignored-file warnings only); React `preserveScroll` stderr warning pre-existing/non-failing (measured 2026-12-17 at `452ba01e`, 53.21s; last measured before seeder-only `54499965`, no JS/CSS changes in that commit; includes `Receipt/Show` public/owner with `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` QRIS flag, server history filters, `Pagination` DS with arbitrary caller class, and loading guards; previous 323/32 at `757de2e4` historical, 317/33 at `0afef8de` historical, 313/33 at `6819403b` historical, and 299/32 on 2026-12-15 historical); coverage last measured at `b7bb07b9`: lines **79.83%**, design-system lines **100%** (not re-measured) | 2026-12-17 (`452ba01e`); `b7bb07b9` (coverage) | `.omo/evidence/final-suite-uuid-fixes/vitest.log`, `typecheck.log`; `.omo/evidence/ux/review-fix-frontend/summary.md`; historical `.omo/evidence/ux/uuid-unify-frontend/summary.md`, `.omo/evidence/final-suite-batch2-low/vitest.log`; `.omo/evidence/P10-01/vitest.log` (coverage, historical) |
+| Vitest | **328 tests** in 32 files pass; `npm run typecheck` pass; eslint/stylelint/prettier pass per lane (pre-existing ignored-file warnings only); React `preserveScroll` stderr warning pre-existing/non-failing (measured 2026-12-17 at `452ba01e`, 53.21s; last measured before seeder-only `54499965`, no JS/CSS changes in that or PHP/test/docs-only `3dad9df7`; includes `Receipt/Show` public/owner with `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` QRIS flag, server history filters, `Pagination` DS with arbitrary caller class, and loading guards; previous 323/32 at `757de2e4` historical, 317/33 at `0afef8de` historical, 313/33 at `6819403b` historical, and 299/32 on 2026-12-15 historical); coverage last measured at `b7bb07b9`: lines **79.83%**, design-system lines **100%** (not re-measured) | 2026-12-17 (`452ba01e`); `b7bb07b9` (coverage) | `.omo/evidence/final-suite-uuid-fixes/vitest.log`, `typecheck.log`; `.omo/evidence/ux/review-fix-frontend/summary.md`; historical `.omo/evidence/ux/uuid-unify-frontend/summary.md`, `.omo/evidence/final-suite-batch2-low/vitest.log`; `.omo/evidence/P10-01/vitest.log` (coverage, historical) |
 | Playwright Chromium (last local run, prior to seeder-only `54499965`, unchanged) | **114 passed / 0 failed / 0 skipped**, **366.19 s (6.1m)**; e2e-critical **8/8** (dalam full run); spec `customer-menu-ux.spec.ts` +11 baris (computed margin-bottom `4px`, gap nama→harga 3.5–4.5px pada 360px, tinggi ≤100px); baseline berubah tepat 1: `customer-cart-360.png`; axe **0 critical / 0 serious** across 32 visual scenarios; console errors empty; CSS budget **20,602 B gzip** (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route), Filament theme excluded **71,340 B gzip** (69.67 KB) | `987b0b7b` | `.omo/evidence/ux/playwright-review-fixes/summary.md` and `full-chromium.log` |
 | Playwright Chromium (previous local final, historical) | **114 passed / 0 failed / 0 skipped**, **340 s (5.6m)**; e2e-critical **8/8** (QRIS-first → upload page → unified owner page → Oke → history server filters; Detail link same-tab); 8 baselines refreshed: `customer-cart-{360,768,1024,1440}.png` and `public-receipt-{360,768,1024,1440}.png`; axe **0 critical / 0 serious** across 32 visual scenarios; CSS budget **20,601 B gzip** (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route) | `757de2e4` | `.omo/evidence/ux/playwright-final-unify/summary.md` and `full-chromium.log` |
 | Playwright Chromium (previous local final, historical) | **114 passed / 0 failed / 0 skipped**, **415 s (6.9m)**; no spec or baseline changes; axe **0 critical / 0 serious** across 32 visual scenarios; CSS budget **20,544 B gzip** (20.06 KB / 120 KB total; 20.06 KB / 60 KB per route); e2e-critical unified QRIS/payment flow passed (including disabled-during-navigation guard) | `0afef8de` | `.omo/evidence/ux/playwright-batch2-final/summary.md` and `full-chromium.log` |
 | Playwright Chromium (previous local final, historical) | **114 passed / 0 failed / 0 skipped**, ~**490 s (8.1m)**; axe **0 critical / 0 serious** across 32 visual scenarios incl. `customer-cart` and `public-receipt` widths; CSS budget **20,573 B gzip** (20.09 KB / 120 KB total; 20.09 KB / 60 KB per route); 8 baselines refreshed: `customer-cart-{360,768,1024,1440}.png` and `public-receipt-{360,768,1024,1440}.png`; new tests cover mobile cart compact/no overflow/price order, coarse menu card height stability, session table fallback, History/About header alignment, public receipt no-note/No. Pesanan size/padding; e2e-critical adapted to unified QRIS status flow | `6819403b` | `.omo/evidence/ux/playwright-batch2/summary.md` and `full-chromium.log` |
 | Playwright Chromium (historical) | **107/107** passed at `d09e9103`; **107/107** refresh at `201e01ed` (menu specs + visual baselines); **105/105** at `a19552f0` | `d09e9103`, `201e01ed`, `a19552f0` | `.omo/evidence/ux/playwright-final/summary.md` and `full-chromium-run4.log`; `.omo/evidence/ux/playwright-post-seed/full-chromium.log` and `full-chromium-junit.xml` (`a19552f0`) |
 | E2E critical flows | **8/8** in full Chromium run at `987b0b7b` (last local run prior to seeder-only `54499965`, unchanged; and `757de2e4`, historical): QRIS-first upload page → upload success → unified owner page (Kembali, waiting banner, proof-submitted note, 15s polling hint, no "Bukti Dikirim!", no optional upload button) → Oke → riwayat server filters (`?status=pending\|completed`, Semua `/pelanggan/riwayat`, empty state Selesai) → Detail link same-tab `/pesanan/{uuid}`; historical isolated run **8/8** on port 8010 at `a19552f0`; previous final run at `6819403b` includes **8/8** adapted to unified QRIS status flow and History receipt link; previous final Chromium run at `0afef8de` includes unified QRIS/payment flow (choose → status → optional proof upload → status → Oke → history → Detail receipt) with disabled-during-navigation guard | `987b0b7b` (last local prior to seeder-only `54499965`, unchanged), `757de2e4` (historical), `a19552f0` (historical), `6819403b` (previous), `0afef8de` (previous) | `.omo/evidence/ux/playwright-review-fixes/summary.md` and `full-chromium.log` (final); `.omo/evidence/ux/playwright-final-unify/summary.md` and `full-chromium.log` (previous historical); `.omo/evidence/ux/playwright-post-seed/e2e-critical-isolated.log`; `.omo/evidence/ux/playwright-batch2/summary.md` and `full-chromium.log` (previous); `.omo/evidence/ux/playwright-batch2-final/summary.md` and `full-chromium.log` (previous) |
-| Guards | `tools/check-tests.sh`, `tools/check-docs.sh`, `tools/check-migrations.sh`, `tools/turso/check-install.sh` all exit **0**; `check-docs`: 60 active docs, 374 links, 0 broken, 452 inline paths; `check-migrations`: 29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names | 2026-12-31 at `54499965` (docs sync); previous 2026-12-17 at `987b0b7b` (pre-docs-sync, 439 inline paths) | docs sync `.omo/evidence/ux/demo-password-constant/summary.md`; previous `.omo/evidence/final-suite-uuid-fixes/guard-*.log`; docs sync re-run `.omo/evidence/ux/docs-review-fixes/summary.md`; previous `.omo/evidence/ux/docs-final/summary.md` (historical); `.omo/evidence/final-suite-batch2-low/check-tests.log`, `check-docs.log`, `check-migrations.log`, `check-install.log` (historical); historical `.omo/evidence/final-suite-batch2/guards.log`, `.omo/evidence/final-suite-debian-4/tools_check-*.log`, `.omo/evidence/final-suite-debian-2/tools_check-*.log` and `.omo/evidence/final-suite/*.log` |
+| Guards | `tools/check-tests.sh`, `tools/check-docs.sh`, `tools/check-migrations.sh`, `tools/turso/check-install.sh` all exit **0**; `check-docs`: 60 active docs, 374 links, 0 broken, 454 inline paths; 105 template keys, 9 sensitive keys, 0 undocumented, 113 security env keys checked; `check-migrations`: 29 migrations = 23 baseline + 6 additive, 0 data-writing, 0 legacy names | 2026-12-31 at `3dad9df7` (docs sync); previous 2026-12-31 at `54499965` (docs sync, 452 inline paths); previous 2026-12-17 at `987b0b7b` (pre-docs-sync, 439 inline paths) | docs sync `.omo/evidence/ux/demo-password-constant/summary.md`; previous `.omo/evidence/final-suite-uuid-fixes/guard-*.log`; docs sync re-run `.omo/evidence/ux/docs-review-fixes/summary.md`; previous `.omo/evidence/ux/docs-final/summary.md` (historical); `.omo/evidence/final-suite-batch2-low/check-tests.log`, `check-docs.log`, `check-migrations.log`, `check-install.log` (historical); historical `.omo/evidence/final-suite-batch2/guards.log`, `.omo/evidence/final-suite-debian-4/tools_check-*.log`, `.omo/evidence/final-suite-debian-2/tools_check-*.log` and `.omo/evidence/final-suite/*.log` |
 | Migrations | **29** applied = 23 create-only + 6 additive; **0** data-writing migrations; **0** legacy names; `create_orders_table` tanpa `receipt_token`; `public_id` UUID v4 `string(36)`; database existing wajib `migrate:fresh --seed` tanpa data migration/legacy | `987b0b7b` (tanpa perubahan skema sejak `4f782c77`/`757de2e4`) | `.omo/evidence/final-suite-uuid-fixes/guard-check-migrations.log`; `.omo/evidence/ux/docs-final/summary.md` (historical); `.omo/evidence/P10-01` (historical); `tools/check-migrations.sh` |
 
 The 1540/18153 run at `3312b802` is retained as the round-1 history. The latest
-local full suite at `54499965` (1688 tests / 20784 assertions / 0 failures / 0
-errors / 6 skipped; memory 04:20.540, memory 230.50 MB, PHP 8.4.27 on Debian;
-file-DB not re-run after `54499965`) supersedes the previous local final
-`c92ff373` run (1686 tests / 20724 assertions / 0 failures / 0 errors / 6
-skipped; memory 05:47.382, file-DB 07:28.716 diukur saat CSS-only `452ba01e`
-mendarat di tengah run dengan Vitest/typecheck di `452ba01e`; memory 228.50 MB,
-PHP 8.4.27 on Debian), the previous local final `757de2e4` / `4f782c77` run
+local full suite at `3dad9df7` (1690 tests / 20832 assertions / 0 failures / 0
+errors / 6 skipped; memory 04:44.708, memory 230.50 MB, PHP 8.4.27 on Debian;
+file-DB not re-run after `3dad9df7`) supersedes the previous local final
+`54499965` run (1688 tests / 20784 assertions / 0 failures / 0 errors / 6
+skipped; memory 04:20.540, memory 230.50 MB, PHP 8.4.27 on Debian; file-DB not
+re-run), the previous local final `c92ff373` run (1686 tests / 20724 assertions
+/ 0 failures / 0 errors / 6 skipped; memory 05:47.382, file-DB 07:28.716
+diukur saat CSS-only `452ba01e` mendarat di tengah run dengan Vitest/typecheck
+di `452ba01e`; memory 228.50 MB, PHP 8.4.27 on Debian), the previous local
+final `757de2e4` / `4f782c77` run
 (1684 tests / 20642 assertions / 0 failures / 0 errors / 6 skipped; file-DB
 05:35.029, memory 230.50 MB; full memory suite at `4f782c77` ±5m03s), the
 previous local final `0afef8de` run (1674 tests / 20148 assertions / 0
@@ -211,10 +216,11 @@ skipped, 04:21.285, memory 230.50 MB), the previous local `47cc7266` run (1663
 tests / 20025 assertions / 0 failures / 0 errors / 6 skipped, 06:26.618, memory
 228.50 MB), and the historical `a19552f0` run (1614 tests / 18999 assertions /
 0 failures / 0 errors / 19 skipped, 12:44.708); all of those previous runs are
-kept as historical. The run at `54499965` includes the seeder password-constant
-fix on top of the `c92ff373` baseline: round-2 fixes, post-acceptance hardening,
-Low-fix commits, the latest UI batch, single-UUID unified order page, receipt
-footer removal, Indonesian routes, server history filters, pagination DS, cart
+kept as historical. The run at `3dad9df7` includes the demo seed env-isolation
+and fallback coverage hardening on top of the `54499965` password-constant fix
+and the `c92ff373` baseline: round-2 fixes, post-acceptance hardening, Low-fix
+commits, the latest UI batch, single-UUID unified order page, receipt footer
+removal, Indonesian routes, server history filters, pagination DS, cart
 spacing, the review-fix round (1 Medium QRIS kill-switch + 9 Low) through
 `987b0b7b`, and the docs sync; all 6 skips are
 `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in tests gated by
@@ -233,10 +239,12 @@ previous local final after the latest UI batch completed at `6819403b`, the
 previous local verification after the `0afef8de` Low review fixes completed at
 `0afef8de`, the previous local verification after the single-UUID/unified order
 page batch completed at `757de2e4`, the previous local final verification after
-the review-fix round completed at `c92ff373` (file-DB/memory), and the latest
+the review-fix round completed at `c92ff373` (file-DB/memory), the previous
 local verification after the seeder-only commit completed at `54499965`
-(memory; file-DB not re-run) with Vitest at `452ba01e` and Playwright at
-`987b0b7b` (both last measured before `54499965`, unchanged; §12).
+(memory; file-DB not re-run), and the latest local verification after the demo
+seeder hardening completed at `3dad9df7` (memory; file-DB not re-run) with
+Vitest at `452ba01e` and Playwright at `987b0b7b` (both last measured before
+`54499965`, unchanged for the PHP/test/docs-only `3dad9df7`; §12).
 
 ### 4.2 Vercel (Hobby smoke)
 
@@ -543,7 +551,8 @@ clean clone can open.
 | Post-review Vercel deploy and smoke | `.omo/evidence/P6-16/summary.md` |
 | Pre-review 1504-test PHP suite | `.omo/evidence/P6-14/summary.md` |
 | Last completed 1540-test PHP suite (round 1, `3312b802`) | `.omo/evidence/review-fixes-h/summary.md` and `junit.xml` |
-| Latest local PHP suite (1688 tests / 20784 assertions, `54499965`, Debian PHP 8.4.27, 2026-12-31; memory 04:20.540, memory 230.50 MB; file-DB not re-run after `54499965`) | `.omo/evidence/ux/demo-password-constant/phpunit-memory.log`, `summary.md` |
+| Latest local PHP suite (1690 tests / 20832 assertions, `3dad9df7`, Debian PHP 8.4.27, 2026-12-31; memory 04:44.708, memory 230.50 MB; file-DB not re-run after `3dad9df7`; targeted seeding 20/346, `SecretsEnvMatrixTest` 8/2284) | `.omo/evidence/ux/demo-password-constant/phpunit-memory-lows.log`, `summary.md` |
+| Previous local PHP suite (1688 tests / 20784 assertions, `54499965`, historical, Debian PHP 8.4.27, 2026-12-31; memory 04:20.540, memory 230.50 MB; file-DB not re-run after `54499965`) | `.omo/evidence/ux/demo-password-constant/phpunit-memory.log`, `summary.md` |
 | Previous local PHP suite (1686 tests / 20724 assertions, `c92ff373`, historical, Debian PHP 8.4.27, 2026-12-17; file-DB diukur saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`) | `.omo/evidence/final-suite-uuid-fixes/junit.xml`, `phpunit.log`, `vitest.log`, `typecheck.log`, `guard-*.log`; `.omo/evidence/ux/review-fix-backend/summary.md`, `.omo/evidence/ux/review-fix-frontend/summary.md`, `.omo/evidence/ux/playwright-review-fixes/summary.md`, `.omo/evidence/ux/docs-review-fixes/summary.md` |
 | Previous local PHP suite (1684 tests / 20642 assertions, `757de2e4`/`4f782c77`, historical, Debian PHP 8.4.27, 2026-12-17) | `.omo/evidence/final-suite-uuid/junit.xml`, `phpunit.log`, `phpunit.exit`, `vitest.log`, `typecheck.log`, `vitest.exit`; `.omo/evidence/ux/uuid-unify-backend/summary.md` and `.omo/evidence/ux/uuid-unify-frontend/summary.md` |
 | Previous local PHP suite (1674 tests / 20148 assertions, `0afef8de`, historical, Debian PHP 8.4.27, 2026-12-17) | `.omo/evidence/final-suite-batch2-low/junit.xml`, `phpunit.log`, `vitest.log`, `typecheck.log`, and `check-*.log` |
@@ -566,7 +575,8 @@ clean clone can open.
 | Post-acceptance hardening documentation reconciliation | `.omo/evidence/final-docs/summary.md` |
 | Previous post-review verification documentation update (2026-12-15), UI batch docs reconciliation, final low-fix verification docs update, and single-UUID/unified order page/Indonesian routes/history filter docs sync (2026-12-17) | `.omo/evidence/ux/docs-final/summary.md` |
 | Review-fix round documentation sync: feature flags on order page, neutral pagination/shared nav, mobile cart spacing/padding, k6/README smoke alignment, final verification at `c92ff373`/`452ba01e`/`987b0b7b` (2026-12-17) | `.omo/evidence/ux/docs-review-fixes/summary.md` |
-| Seeder password-constant documentation sync: latest local PHPUnit at `54499965` and demo credential note (2026-12-31) | `.omo/evidence/ux/demo-password-constant/summary.md` |
+| Seeder password-constant documentation sync: local PHPUnit at `54499965` and demo credential note (2026-12-31) | `.omo/evidence/ux/demo-password-constant/summary.md` |
+| Demo seeder hardening documentation sync: latest local PHPUnit at `3dad9df7`, env isolation/fallback tests, and updated guard/env counts (2026-12-31) | `.omo/evidence/ux/demo-password-constant/summary.md`, `phpunit-memory-lows.log` |
 | Android release performance gate | `.omo/evidence/P7-05/summary.md` |
 | Android install/upgrade/16 KB/stability | `.omo/evidence/P7-08/summary.md` |
 | Android risk acceptance | [`docs/security/risk-acceptance-android.md`](security/risk-acceptance-android.md) |
@@ -581,23 +591,27 @@ clean clone can open.
 - `android` is **testing only**; it is not claimed secure and must not be used
   for real café/customer data until the blocking preconditions are met.
 - No waiver in this record converts a failed criterion into a PASS.
-- The latest local verification is measured at `54499965` (PHPUnit 1688 tests /
-  20784 assertions / 0 failures / 0 errors / 6 skipped: memory 04:20.540,
-  memory 230.50 MB; PHP 8.4.27 on Debian; file-DB not re-run after `54499965`,
+- The latest local verification is measured at `3dad9df7` (PHPUnit 1690 tests /
+  20832 assertions / 0 failures / 0 errors / 6 skipped: memory 04:44.708,
+  memory 230.50 MB; PHP 8.4.27 on Debian; file-DB not re-run after `3dad9df7`,
   last file-DB `c92ff373` 07:28.716 historical; all 6 skips are
   `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in
-  `RUN_RACE_TESTS=1`), with Vitest **328 tests / 32 files** with `npm run
-  typecheck` pass (measured 2026-12-17 at `452ba01e`, 53.21s; last measured
-  before seeder-only `54499965`, no JS/CSS changes in that commit;
-  eslint/stylelint/prettier pass per lane with pre-existing ignored-file
-  warnings only; React `preserveScroll` stderr warning pre-existing
-  non-failing), and Playwright Chromium **114 passed / 0 failed / 0 skipped**
-  at `987b0b7b` (last measured before seeder-only `54499965`, unchanged;
+  `RUN_RACE_TESTS=1`; targeted seeding 20 tests / 346 assertions and
+  `SecretsEnvMatrixTest` 8 tests / 2284 assertions pass), with Vitest **328
+  tests / 32 files** with `npm run typecheck` pass (measured 2026-12-17 at
+  `452ba01e`, 53.21s; last measured before seeder-only `54499965`, no JS/CSS
+  changes in that or PHP/test/docs-only `3dad9df7`; eslint/stylelint/prettier
+  pass per lane with pre-existing ignored-file warnings only; React
+  `preserveScroll` stderr warning pre-existing non-failing), and Playwright
+  Chromium **114 passed / 0 failed / 0 skipped** at `987b0b7b` (last measured
+  before seeder-only `54499965`, unchanged for PHP/test/docs-only `3dad9df7`;
   366.19 s / 6.1m; 1 baseline changed `customer-cart-360.png`; spec
   `customer-menu-ux.spec.ts` +11 lines; CSS budget 20,602 B gzip; Filament
   excluded 71,340 B gzip; axe 0 critical / 0 serious; console errors empty;
   e2e-critical 8/8). It is local operator evidence, not a live deployment or
-  release approval. Previous local runs remain `c92ff373` / `987b0b7b` (PHPUnit
+  release approval. Previous local runs remain `54499965` (PHPUnit 1688 tests /
+  20784 assertions, 0 failures / 0 errors, 6 skipped, memory 04:20.540, memory
+  230.50 MB; file-DB not re-run; historical), `c92ff373` / `987b0b7b` (PHPUnit
   1686 tests / 20724 assertions, 0 failures / 0 errors, 6 skipped, memory
   05:47.382, file-DB 07:28.716 diukur saat CSS-only `452ba01e` mendarat di
   tengah run; Vitest/typecheck di `452ba01e`, memory 228.50 MB; Vitest 328/32;
@@ -618,10 +632,11 @@ clean clone can open.
   result at `3312b802` remains round-1 history. All previous runs are
   historical.
 - Post-acceptance hardening (§12) changes implementation and local test counts
-  through `54499965` (including the review-fix round: 1 Medium QRIS kill-switch
-  + 9 Low, and the seeder password-constant change); gate verdicts are unchanged
-  (G5, G6, G7, G8 remain WAIVED, and `vps`, `vercel`, and `android` remain
-  waived) and no release is claimed.
+  through `3dad9df7` (including the review-fix round: 1 Medium QRIS kill-switch
+  + 9 Low, the seeder password-constant change, and the demo seeder env
+  isolation/fallback coverage hardening); gate verdicts are unchanged (G5, G6,
+  G7, G8 remain WAIVED, and `vps`, `vercel`, and `android` remain waived) and
+  no release is claimed.
 - Four low findings remain open or partial (L15, L16, L18, L19); they are recorded
   honestly in §5 and are test/cleanup debt, not blocker/high closures.
 - No `.omo/evidence/**` file is present in a clean checkout; the numbers are
@@ -629,7 +644,7 @@ clean clone can open.
 
 ## 12. Post-acceptance hardening (Dec 2026)
 
-Forty-five recorded commits after `7467de67` hardened order checkout, cashier
+Forty-six recorded commits after `7467de67` hardened order checkout, cashier
 acceptance, menu catalog/cache, customer UI, cart/menu/table refinements,
 unified payment status/receipt/header flow, single-UUID public id/unified order
 page, Indonesian URLs, server history filters, pagination DS, seeding, backend
@@ -639,7 +654,7 @@ round (1 Medium QRIS kill-switch + 9 Low), and reconciled active documentation
 without changing any gate verdict or waiver in this record. Commit descriptions
 on older rows are historical; paths or components they mention may have been
 replaced or removed by later rows (`4f782c77`, `07b120c3`, `757de2e4`,
-`a71cceb6`, `c92ff373`, `54499965`):
+`a71cceb6`, `c92ff373`, `54499965`, `3dad9df7`):
 
 | Commit | Change |
 |---|---|
@@ -688,6 +703,7 @@ replaced or removed by later rows (`4f782c77`, `07b120c3`, `757de2e4`,
 | `452ba01e` | `fix(customer): keep compact mobile cart height with name-price spacing` — padding `<480px` `.cart-item` menjadi `var(--space-2) var(--space-3)` (vertikal 8px/horizontal 12px), mempertahankan kartu mobile ringkas satu baris dengan tinggi ~95.84px untuk diskon qty=2 (≤100px test) dan jarak nama→harga 4px; hanya `resources/css/features/customer/cart.css` yang berubah. |
 | `987b0b7b` | `test(playwright): assert mobile cart spacing and refresh 360 baseline` — `tests/playwright/customer-menu-ux.spec.ts` (+11 baris) menguji pada 360px computed `.cart-item__name` `margin-bottom` `4px` dan gap nama→harga 3.5–4.5px dengan tinggi kartu ≤100; hanya baseline `tests/playwright/__screenshots__/chromium/visual.spec.ts/customer-cart-360.png` yang berubah; full Chromium **114/114** (366.19 s / 6.1m), axe 0 critical/0 serious (32 visual scenario), console errors kosong, CSS budget 20,602 B gzip (20.12 KB/120KB total; 20.12 KB/60KB per route), Filament theme excluded 71,340 B gzip (69.67 KB). |
 | `54499965` | `fix(seeding): keep demo accounts on a constant password` — `UserSeeder::DEFAULT_PASSWORD = 'password'`; default demo seed (`migrate:fresh --seed`, local/testing only) gives all 4 demo accounts (`admin@minepos.com`, `kasir@minepos.com`, `siti@minepos.com`, `budi@minepos.com`) constant password `password`; `DEMO_PASSWORD` env override still wins; rerunning `UserSeeder` is idempotent (same target → same hash), explicit override changes update the hash, and rerunning default resets existing old random demo hashes to `password`; `DemoCafeSeeder` standalone fallback users use `DEMO_PASSWORD ?? UserSeeder::DEFAULT_PASSWORD` (no `Str::password`); `ProductionSeeder` unchanged (still requires explicit `MINE_OWNER_PASSWORD`, refuses default); demo seeders remain local/testing-only; `gc_collect_cycles()` before DemoCafeSeeder RNG seeding keeps replay RNG deterministic against Faker destructor race with the new seeding tests; README demo seed note updated; targeted seeding PHPUnit **18 tests / 314 assertions / 0 failures / 0 errors / 0 skipped**; full memory suite **1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped** (04:20.540, 230.50 MB) at `54499965`. |
+| `3dad9df7` | `test(seeding): harden demo password env isolation and fallback coverage` — `SeedCorrectnessTest` sets/clears `DEMO_PASSWORD` across `$_SERVER`/`$_ENV`/`putenv`; all phpunit xml variants (`phpunit.xml`, `phpunit.memory.xml`, `phpunit.turso.xml`, `phpunit.sqlite.xml`) force empty `DEMO_PASSWORD`; added standalone `DemoCafeSeeder` fallback tests (default constant + override) and source guard no `Str::password`; `.env.example` adds `DEMO_PASSWORD=` local/testing-only (empty = constant `password`); `docs/security/secrets.md` adds `DEMO_PASSWORD` row and `Last verified: 2026-12-31`; UserSeeder/DemoCafeSeeder/ProductionSeeder behavior unchanged from `54499965`; preview DB unchanged (orders **1215**, 4 users, all login with `password`); targeted seeding PHPUnit **20 tests / 346 assertions / 0 failures / 0 errors / 0 skipped** (3 consecutive runs; external env leak check `DEMO_PASSWORD=External-Leak-Pass` 5/128 passed), `SecretsEnvMatrixTest` **8 tests / 2284 assertions** OK; full memory suite **1690 tests / 20832 assertions / 0 failures / 0 errors / 6 skipped** (04:44.708, 230.50 MB) at `3dad9df7`. |
 
 Historical local verification at `a19552f0`: PHPUnit **1614 tests / 18999
 assertions / 0 failures / 0 errors / 19 skipped** in **12:44.708**; Vitest
@@ -717,23 +733,49 @@ critical / 0 serious** across 32 visual scenarios, CSS budget **20,776 B gzip**;
 8/8. Historical Playwright counts remain **105/105** at `a19552f0` and
 **107/107** at `201e01ed`.
 
-Latest local verification at `54499965` (2026-12-31): PHPUnit **1688 tests /
-20784 assertions / 0 failures / 0 errors / 6 skipped**; memory at `54499965`
-**04:20.540** (260,540 s), memory **230.50 MB** (PHP 8.4.27 on Debian; file-DB
-not re-run after `54499965`, last file-DB `c92ff373` **07:28.716** historical;
+Latest local verification at `3dad9df7` (2026-12-31): PHPUnit **1690 tests /
+20832 assertions / 0 failures / 0 errors / 6 skipped**; memory at `3dad9df7`
+**04:44.708** (284,708 s), memory **230.50 MB** (PHP 8.4.27 on Debian; file-DB
+not re-run after `3dad9df7`, last file-DB `c92ff373` **07:28.716** historical;
 all 6 skips are `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in
-`RUN_RACE_TESTS=1`); targeted seeding PHPUnit **18 tests / 314 assertions / 0
-failures / 0 errors / 0 skipped**; demo seed (`migrate:fresh --seed`,
-local/testing only) gives all 4 demo accounts the constant password `password`
-unless `DEMO_PASSWORD` is set, and `ProductionSeeder` still requires explicit
-`MINE_OWNER_PASSWORD` and refuses the default; guards `check-tests` exit **0**,
-`check-docs` exit **0** (60 active docs, 374 links, 0 broken, 452 inline paths
-after docs sync), `check-migrations` (29 migrations = 23 baseline + 6 additive,
-0 data-writing, 0 legacy names) and `turso/check-install` exit **0**; Vitest
-**328 tests / 32 files** and Playwright Chromium **114 passed / 0 failed / 0
-skipped** were last measured before this seeder-only commit (Vitest at
+`RUN_RACE_TESTS=1`); targeted seeding PHPUnit **20 tests / 346 assertions / 0
+failures / 0 errors / 0 skipped** (3 consecutive runs; external env leak check
+`DEMO_PASSWORD=External-Leak-Pass` passed 5/128), `SecretsEnvMatrixTest` **8
+tests / 2284 assertions** OK; `SeedCorrectnessTest` sets/clears `DEMO_PASSWORD`
+across `$_SERVER`/`$_ENV`/`putenv`, all phpunit xml variants force empty
+`DEMO_PASSWORD`, standalone `DemoCafeSeeder` fallback tests cover default
+constant + override with source guard no `Str::password`, `.env.example` adds
+`DEMO_PASSWORD=` local/testing-only (empty = constant `password`), and
+`docs/security/secrets.md` records `DEMO_PASSWORD` with `Last verified:
+2026-12-31`; demo seed (`migrate:fresh --seed`, local/testing only) gives all 4
+demo accounts the constant password `password` unless `DEMO_PASSWORD` is set,
+and `ProductionSeeder` still requires explicit `MINE_OWNER_PASSWORD` and refuses
+the default; UserSeeder/DemoCafeSeeder/ProductionSeeder behavior unchanged from
+`54499965`; preview DB unchanged (orders 1215, 4 users, all login `password`);
+guards `check-tests` exit **0**, `check-docs` exit **0** (60 active docs, 374
+links, 0 broken, 454 inline paths after docs sync; 105 template keys, 9
+sensitive keys, 0 undocumented, 113 security env keys checked),
+`check-migrations` (29 migrations = 23 baseline + 6 additive, 0 data-writing, 0
+legacy names) and `turso/check-install` exit **0**; Vitest **328 tests / 32
+files** and Playwright Chromium **114 passed / 0 failed / 0 skipped** were last
+measured before the seeder-only and PHP/test/docs-only commits (Vitest at
 `452ba01e`, 53.21s; Playwright at `987b0b7b`, 366.19 s / 6.1m; no JS/CSS
-changes in `54499965`). Evidence `.omo/evidence/ux/demo-password-constant/`
+changes in `54499965` or `3dad9df7`). Evidence
+`.omo/evidence/ux/demo-password-constant/phpunit-memory-lows.log` and
+`.omo/evidence/ux/demo-password-constant/summary.md` (operator-local,
+gitignored).
+
+Previous local final verification at `54499965` (2026-12-31, historical):
+PHPUnit **1688 tests / 20784 assertions / 0 failures / 0 errors / 6 skipped**;
+memory at `54499965` **04:20.540** (260,540 s), memory **230.50 MB** (PHP
+8.4.27 on Debian; file-DB not re-run after `54499965`; all 6 skips are
+`Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in
+`RUN_RACE_TESTS=1`); targeted seeding PHPUnit **18 tests / 314 assertions / 0
+failures / 0 errors / 0 skipped**; guards `check-tests`, `check-docs` (60
+active docs, 374 links, 0 broken, 452 inline paths after docs sync),
+`check-migrations`, and `turso/check-install` exit **0**; Vitest and Playwright
+last measured before this commit (unchanged). Evidence
+`.omo/evidence/ux/demo-password-constant/phpunit-memory.log` and `summary.md`
 (operator-local, gitignored).
 
 Previous local final verification at `c92ff373` / `987b0b7b` (2026-12-17,
@@ -819,6 +861,10 @@ seeder runs through the application use cases. Demo seeders (`DatabaseSeeder`,
 `DemoCafeSeeder`, `UserSeeder`) are local/testing-only and give the 4 demo
 accounts the constant password `password` unless `DEMO_PASSWORD` is set;
 `ProductionSeeder` still requires explicit `MINE_OWNER_PASSWORD` and refuses the
-default. These results are local evidence only, not release approval, and do not
+default. `3dad9df7` adds env-isolation/fallback coverage for `DEMO_PASSWORD`
+across `$_SERVER`/`$_ENV`/`putenv`, force-empty `DEMO_PASSWORD` in all phpunit
+xml variants, standalone `DemoCafeSeeder` fallback coverage, and `.env.example`
+documentation (`DEMO_PASSWORD=` empty = constant `password`, local/testing
+only). These results are local evidence only, not release approval, and do not
 change the gate table: G5, G6, G7, G8 remain **WAIVED**, and no release is
 claimed.
