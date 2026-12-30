@@ -63,6 +63,7 @@
         <env name="DB_DATABASE" value=":memory:" force="true"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="DEMO_PASSWORD" value="" force="true"/>
         <!-- CashierCustomerPagesSmokeTest calls seed(). Without a bounded
              range the seeder spans 2025-01-01..today (~70k orders). -->
         <env name="SEED_START_DATE" value="2026-09-01" force="true"/>
