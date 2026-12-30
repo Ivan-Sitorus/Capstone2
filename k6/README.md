@@ -129,7 +129,8 @@ C:\dev\toolchains\k6\k6.exe run \
   (JSON, `X-XSRF-TOKEN`) → `GET /kasir/pesanan-baru` to prove the session →
   ten `POST /kasir/pesanan-baru` calls.
 - VUs are spread across the three seeded cashier accounts
-  (`kasir@`, `siti@`, `budi@minepos.com`), all with the demo password. A
+  (`kasir@`, `siti@`, `budi@minepos.com`), all with the demo password
+  (`password` by default, or the `DEMO_PASSWORD` used for seeding). A
   successful login clears its own limiter key; spreading the VUs avoids a
   failed-login retry exhausting one account. Set `-e KASIR_EMAIL=...` to force
   a single account (not recommended for 10 VUs).

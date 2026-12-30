@@ -208,6 +208,8 @@ flag low `features.qris_proof=false`: Choose tetap 200 dengan
 `qrisProofEnabled=false`, route unggah QRIS 404, `qris-init` tetap berhasil
 (`draft → submitted` QRIS), `/pesanan/{order}` 200 dengan
 `qrisProofEnabled=false`, tombol upload opsional/unggah ulang tersembunyi,
-fallback rejected, serta payload tanpa `order.phone`. Verifikasi final
-2026-12-17: PHPUnit **1686/20724** (`c92ff373`), Vitest **328/32**
-(`452ba01e`), Playwright **114/114** (`987b0b7b`).
+fallback rejected, serta payload tanpa `order.phone`. Verifikasi lokal terbaru
+2026-12-31: PHPUnit **1688/20784** (memory 04:20.540, 230.50 MB, `54499965`;
+file-DB terakhir `c92ff373` 07:28.716 historis), Vitest **328/32** (`452ba01e`,
+sebelum commit seeder-only `54499965`), Playwright **114/114** (`987b0b7b`,
+sebelum `54499965`, unchanged).

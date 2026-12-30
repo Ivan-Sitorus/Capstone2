@@ -165,6 +165,8 @@ opsional share WhatsApp sesuai flag+nomor), aksi pemilik dan fallback rejected
 saat flag QRIS off, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran
 `No. Pesanan`, padding baris 5px, dan spacing mobile kartu keranjang.
 
-Verifikasi final 2026-12-17: PHPUnit **1686 test / 20724 assertion** (6 skipped,
-`c92ff373`); Vitest **328 test / 32 file** (`452ba01e`); Playwright Chromium
-**114/114** (`987b0b7b`, CSS budget 20,602 B gzip).
+Verifikasi lokal terbaru 2026-12-31: PHPUnit **1688 test / 20784 assertion**
+(6 skipped, memory 04:20.540, 230.50 MB, `54499965`; file-DB terakhir 07:28.716
+di `c92ff373` historis); Vitest **328 test / 32 file** (`452ba01e`, sebelum
+commit seeder-only `54499965`); Playwright Chromium **114/114** (`987b0b7b`,
+sebelum `54499965`, CSS budget 20,602 B gzip).
