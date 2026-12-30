@@ -5,12 +5,12 @@
  * Data: props Inertia (order, cafe, receiptUrl, isOwner) sesuai
  * `ReceiptPageProps`.
  * Side effects: polling 15 detik untuk pemilik pada status aktif, rekonsiliasi
- * keranjang untuk pemilik, navigasi aksi.
+ * keranjang untuk pemilik, navigasi aksi bawah untuk pemilik.
  */
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { Head, Link, router, usePoll } from '@inertiajs/react';
-import { ChevronLeft, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { Head, router, usePoll } from '@inertiajs/react';
+import { MapPin, MessageCircle, Phone } from 'lucide-react';
 import CafeLogo from '@/Components/Common/CafeLogo';
 import useCart from '@/features/customer/hooks/useCart';
 import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
@@ -186,15 +186,6 @@ export default function ReceiptShow({
                 <div className="app-shell__backdrop" aria-hidden="true" />
 
                 <div className="receipt-page__inner">
-                    {isOwner && (
-                        <div className="receipt-page__top">
-                            <Link href={route('customer.history')} className="receipt-page__back">
-                                <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
-                                Kembali
-                            </Link>
-                        </div>
-                    )}
-
                     {statusPresentation && (
                         <section className="receipt-status" data-tone={statusPresentation.tone}>
                             <CardTitle as="h2" inheritColor className="receipt-status__title">
@@ -352,15 +343,25 @@ export default function ReceiptShow({
                         <div className="receipt-page__actions">
                             {isRejected ? (
                                 qrisProofEnabled ? (
-                                    <Button
-                                        size="lg"
-                                        block
-                                        onClick={() =>
-                                            router.visit(route('customer.payment.qris', { order: order.public_id }))
-                                        }
-                                    >
-                                        Upload Ulang Bukti
-                                    </Button>
+                                    <>
+                                        <Button
+                                            size="lg"
+                                            block
+                                            onClick={() =>
+                                                router.visit(route('customer.payment.qris', { order: order.public_id }))
+                                            }
+                                        >
+                                            Upload Ulang Bukti
+                                        </Button>
+                                        <Button
+                                            variant="secondary"
+                                            size="lg"
+                                            block
+                                            onClick={() => router.visit(route('customer.history'))}
+                                        >
+                                            Kembali ke Riwayat
+                                        </Button>
+                                    </>
                                 ) : (
                                     <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
                                         Kembali ke Riwayat
@@ -390,9 +391,19 @@ export default function ReceiptShow({
                                     )}
                                 </>
                             ) : order.status === 'completed' ? (
-                                <Button size="lg" block onClick={() => router.visit(route('customer.menu'))}>
-                                    Pesan Lagi
-                                </Button>
+                                <>
+                                    <Button size="lg" block onClick={() => router.visit(route('customer.menu'))}>
+                                        Pesan Lagi
+                                    </Button>
+                                    <Button
+                                        variant="secondary"
+                                        size="lg"
+                                        block
+                                        onClick={() => router.visit(route('customer.history'))}
+                                    >
+                                        Kembali ke Riwayat
+                                    </Button>
+                                </>
                             ) : order.status === 'cancelled' ? (
                                 <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
                                     Kembali ke Riwayat

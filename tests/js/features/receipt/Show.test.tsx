@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
@@ -15,27 +14,14 @@ const poll = vi.hoisted(() => ({
 
 const usePollMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@inertiajs/react', async () => {
-    const React = await import('react');
-
-    type LinkProps = {
-        href: string;
-        children?: ReactNode;
-        className?: string;
-        preserveScroll?: boolean;
-    };
-
-    return {
-        Head: () => null,
-        Link: ({ href, children, className, preserveScroll: _preserveScroll, ...rest }: LinkProps) =>
-            React.createElement('a', { href, className, ...rest }, children),
-        router: inertia,
-        usePoll: (...args: unknown[]) => {
-            usePollMock(...args);
-            return poll;
-        },
-    };
-});
+vi.mock('@inertiajs/react', () => ({
+    Head: () => null,
+    router: inertia,
+    usePoll: (...args: unknown[]) => {
+        usePollMock(...args);
+        return poll;
+    },
+}));
 
 const routeMock = vi.hoisted(() =>
     vi.fn((name: string, params?: Record<string, unknown>) =>
@@ -150,6 +136,12 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+function expectNoTopBack(container: HTMLElement): void {
+    expect(container.querySelector('.receipt-page__top')).toBeNull();
+    expect(container.querySelector('.receipt-page__back')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Kembali' })).not.toBeInTheDocument();
+}
+
 describe('ReceiptShow unified receipt page', () => {
     it('renders a submitted order status with the warning tone', () => {
         render(<ReceiptShow {...receiptProps('submitted')} />);
@@ -221,12 +213,13 @@ describe('ReceiptShow unified receipt page', () => {
     });
 
     it('renders public active status read-only without back, buttons, hint, or polling', () => {
-        render(<ReceiptShow {...receiptProps('submitted')} />);
+        const { container } = render(<ReceiptShow {...receiptProps('submitted')} />);
 
         expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
         expect(screen.getByText(/Silakan tunjukkan pesanan ini ke kasir/)).toBeInTheDocument();
 
-        expect(screen.queryByRole('link', { name: 'Kembali' })).not.toBeInTheDocument();
+        expectNoTopBack(container);
+        expect(container.querySelector('.receipt-page__actions')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
         expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
@@ -234,13 +227,13 @@ describe('ReceiptShow unified receipt page', () => {
         expect(poll.stop).toHaveBeenCalled();
     });
 
-    it('renders owner back link and submitted cash state with Oke CTA and 15s polling', () => {
-        render(<ReceiptShow {...receiptProps('submitted', { isOwner: true, table_number: 7 })} />);
+    it('renders owner submitted cash state with bottom Oke CTA and 15s polling without top back', () => {
+        const { container } = render(
+            <ReceiptShow {...receiptProps('submitted', { isOwner: true, table_number: 7 })} />,
+        );
 
-        const back = screen.getByRole('link', { name: 'Kembali' });
-        expect(back).toHaveAttribute('href', '/route/customer.history');
-        expect(routeMock).toHaveBeenCalledWith('customer.history');
-
+        expectNoTopBack(container);
+        expect(container.querySelector('.receipt-page__actions')).not.toBeNull();
         expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
         expect(screen.getByText(/Silakan tunjukkan pesanan ini ke kasir/)).toBeInTheDocument();
         expect(screen.getByText('Meja 7')).toBeInTheDocument();
@@ -252,6 +245,7 @@ describe('ReceiptShow unified receipt page', () => {
         expect(poll.stop).not.toHaveBeenCalled();
 
         expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Oke' }));
 
@@ -260,7 +254,7 @@ describe('ReceiptShow unified receipt page', () => {
     });
 
     it('renders accepted pending QRIS orders as Menunggu Diproses with Lihat Riwayat', () => {
-        render(
+        const { container } = render(
             <ReceiptShow
                 {...receiptProps('pending', {
                     isOwner: true,
@@ -271,10 +265,12 @@ describe('ReceiptShow unified receipt page', () => {
             />,
         );
 
+        expectNoTopBack(container);
         expect(screen.getByRole('heading', { name: 'Menunggu Diproses' })).toBeInTheDocument();
         expect(screen.getByText(/telah diterima kasir/)).toBeInTheDocument();
         expect(screen.getByText('QRIS')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
         expect(poll.start).toHaveBeenCalledTimes(1);
 
@@ -284,7 +280,7 @@ describe('ReceiptShow unified receipt page', () => {
     });
 
     it('renders processing with Bayar Nanti method label and Lihat Riwayat CTA', () => {
-        render(
+        const { container } = render(
             <ReceiptShow
                 {...receiptProps('processing', {
                     isOwner: true,
@@ -295,6 +291,7 @@ describe('ReceiptShow unified receipt page', () => {
             />,
         );
 
+        expectNoTopBack(container);
         expect(screen.getByRole('heading', { name: 'Pembayaran Dikonfirmasi!' })).toBeInTheDocument();
         expect(screen.getByText('Bayar Nanti')).toBeInTheDocument();
         expect(screen.getByText('Halaman ini otomatis update setiap 15 detik')).toBeInTheDocument();
@@ -305,9 +302,10 @@ describe('ReceiptShow unified receipt page', () => {
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
     });
 
-    it('renders completed without a waiting banner and with Pesan Lagi, stopping polling', () => {
-        render(<ReceiptShow {...receiptProps('completed', { isOwner: true })} />);
+    it('renders completed without a waiting banner and with bottom Pesan Lagi and Kembali ke Riwayat, stopping polling', () => {
+        const { container } = render(<ReceiptShow {...receiptProps('completed', { isOwner: true })} />);
 
+        expectNoTopBack(container);
         expect(screen.queryByRole('heading', { name: 'Pesanan Selesai!' })).not.toBeInTheDocument();
         expect(screen.queryByText('Silakan ambil pesanan Anda di kasir.')).not.toBeInTheDocument();
         expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
@@ -315,23 +313,37 @@ describe('ReceiptShow unified receipt page', () => {
         expect(poll.stop).toHaveBeenCalled();
         expect(screen.getByText('Selesai')).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Pesan Lagi' }));
+        const actionButtons = Array.from(container.querySelectorAll('.receipt-page__actions button'));
+        expect(actionButtons.map((button) => button.textContent?.trim())).toEqual(['Pesan Lagi', 'Kembali ke Riwayat']);
 
+        const historyButton = screen.getByRole('button', { name: 'Kembali ke Riwayat' });
+        expect(historyButton).toHaveAttribute('data-variant', 'secondary');
+        expect(historyButton).toHaveAttribute('data-size', 'lg');
+        expect(historyButton).toHaveAttribute('data-block', 'true');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Pesan Lagi' }));
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.menu');
+
+        inertia.visit.mockClear();
+        fireEvent.click(historyButton);
+        expect(routeMock).toHaveBeenCalledWith('customer.history');
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
     });
 
     it('renders completed public receipt read-only without banner, polling, or actions', () => {
-        render(<ReceiptShow {...receiptProps('completed')} />);
+        const { container } = render(<ReceiptShow {...receiptProps('completed')} />);
 
+        expectNoTopBack(container);
+        expect(container.querySelector('.receipt-page__actions')).toBeNull();
         expect(screen.queryByRole('heading', { name: 'Pesanan Selesai!' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('link', { name: 'Kembali' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Pesan Lagi' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
         expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
         expect(poll.start).not.toHaveBeenCalled();
     });
 
-    it('renders cancelled with its rejection/expiry note and Kembali ke Riwayat without polling', () => {
-        render(
+    it('renders cancelled with its rejection/expiry note and a single Kembali ke Riwayat without polling', () => {
+        const { container } = render(
             <ReceiptShow
                 {...receiptProps('cancelled', {
                     isOwner: true,
@@ -340,9 +352,11 @@ describe('ReceiptShow unified receipt page', () => {
             />,
         );
 
+        expectNoTopBack(container);
         expect(screen.queryByRole('heading', { name: 'Pesanan Dibatalkan' })).not.toBeInTheDocument();
         expect(screen.getByText('Alasan:')).toBeInTheDocument();
         expect(screen.getByText('Tidak diterima kasir (kedaluwarsa)')).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Kembali ke Riwayat' })).toHaveLength(1);
         expect(poll.start).not.toHaveBeenCalled();
         expect(poll.stop).toHaveBeenCalled();
 
@@ -361,7 +375,7 @@ describe('ReceiptShow unified receipt page', () => {
     });
 
     it('keeps cancelled public notice visible without buttons or polling', () => {
-        render(
+        const { container } = render(
             <ReceiptShow
                 {...receiptProps('cancelled', {
                     rejection_note: 'Pesanan dibatalkan otomatis',
@@ -369,14 +383,16 @@ describe('ReceiptShow unified receipt page', () => {
             />,
         );
 
+        expectNoTopBack(container);
+        expect(container.querySelector('.receipt-page__actions')).toBeNull();
         expect(screen.getByText('Alasan:')).toBeInTheDocument();
         expect(screen.getByText('Pesanan dibatalkan otomatis')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
         expect(poll.start).not.toHaveBeenCalled();
     });
 
-    it('renders rejected QRIS proof with reason and owner-only Upload Ulang Bukti', () => {
-        render(
+    it('renders rejected QRIS proof with reason, owner-only Upload Ulang Bukti, and Kembali ke Riwayat', () => {
+        const { container } = render(
             <ReceiptShow
                 {...receiptProps('submitted', {
                     isOwner: true,
@@ -388,6 +404,7 @@ describe('ReceiptShow unified receipt page', () => {
             />,
         );
 
+        expectNoTopBack(container);
         expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
         expect(screen.getByText('Alasan:')).toBeInTheDocument();
         expect(screen.getByText('Bukti buram.')).toBeInTheDocument();
@@ -397,14 +414,31 @@ describe('ReceiptShow unified receipt page', () => {
         expect(poll.start).not.toHaveBeenCalled();
         expect(poll.stop).toHaveBeenCalled();
 
+        const actionButtons = Array.from(container.querySelectorAll('.receipt-page__actions button'));
+        expect(actionButtons.map((button) => button.textContent?.trim())).toEqual([
+            'Upload Ulang Bukti',
+            'Kembali ke Riwayat',
+        ]);
+
+        const historyButton = screen.getByRole('button', { name: 'Kembali ke Riwayat' });
+        expect(historyButton).toHaveAttribute('data-variant', 'secondary');
+        expect(historyButton).toHaveAttribute('data-size', 'lg');
+        expect(historyButton).toHaveAttribute('data-block', 'true');
+
         fireEvent.click(screen.getByRole('button', { name: 'Upload Ulang Bukti' }));
 
         expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
         expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
+
+        inertia.visit.mockClear();
+        fireEvent.click(historyButton);
+
+        expect(routeMock).toHaveBeenCalledWith('customer.history');
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
     });
 
     it('keeps rejection visible but replaces upload actions with a history fallback when proof upload is disabled', () => {
-        render(
+        const { container } = render(
             <ReceiptShow
                 {...receiptProps('submitted', {
                     isOwner: true,
@@ -417,12 +451,14 @@ describe('ReceiptShow unified receipt page', () => {
             />,
         );
 
+        expectNoTopBack(container);
         expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
         expect(screen.getByText('Alasan:')).toBeInTheDocument();
         expect(screen.getByText('Bukti buram.')).toBeInTheDocument();
         expect(screen.getByText('Hubungi kasir untuk bantuan lebih lanjut.')).toBeInTheDocument();
         expect(screen.queryByText(/Silakan upload ulang bukti pembayaran yang valid/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Kembali ke Riwayat' })).toHaveLength(1);
         expect(poll.start).not.toHaveBeenCalled();
 
         fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Riwayat' }));
@@ -431,8 +467,8 @@ describe('ReceiptShow unified receipt page', () => {
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
     });
 
-    it('shows the rejection notice to public viewers but hides the upload action', () => {
-        render(
+    it('shows the rejection notice to public viewers but hides the upload and history actions', () => {
+        const { container } = render(
             <ReceiptShow
                 {...receiptProps('submitted', {
                     payment_method: 'qris',
@@ -443,11 +479,13 @@ describe('ReceiptShow unified receipt page', () => {
             />,
         );
 
+        expectNoTopBack(container);
+        expect(container.querySelector('.receipt-page__actions')).toBeNull();
         expect(screen.getByRole('heading', { name: 'Bukti Pembayaran Ditolak' })).toBeInTheDocument();
         expect(screen.getByText('Alasan:')).toBeInTheDocument();
         expect(screen.getByText('Bukti buram.')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('link', { name: 'Kembali' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
         expect(poll.start).not.toHaveBeenCalled();
     });
 
