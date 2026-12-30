@@ -275,6 +275,11 @@ export interface QrisUploadOrder {
     /** Route key publik (`UUID`) untuk tautan pembayaran/status. */
     public_id: string;
     order_code: string;
+    /**
+     * Status pesanan; `draft` diizinkan selama bukti QRIS belum diunggah atau
+     * upload dilewati. Upload bukti atau skip mengubah draft menjadi submitted.
+     */
+    status: OrderStatus;
     total_amount: number;
 }
 

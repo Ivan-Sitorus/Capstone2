@@ -55,7 +55,7 @@ import PaymentChoose from '@/features/customer/pages/Payment/Choose';
 import QrisUpload from '@/features/customer/pages/Payment/QrisUpload';
 import ReceiptShow from '@/features/receipt/pages/Show';
 import useCartStore from '@/features/customer/store/cartStore';
-import type { ReceiptPageProps } from '@/types/pages';
+import type { QrisUploadOrder, ReceiptPageProps } from '@/types/pages';
 
 function chooseOrder() {
     return {
@@ -67,11 +67,12 @@ function chooseOrder() {
     };
 }
 
-function qrisUploadOrder() {
+function qrisUploadOrder(status: QrisUploadOrder['status'] = 'draft') {
     return {
         id: 42,
         public_id: PUBLIC_ID,
         order_code: 'ORD-42',
+        status,
         total_amount: 25000,
     };
 }
@@ -173,11 +174,7 @@ afterEach(() => {
 });
 
 describe('customer order route params', () => {
-    it('uses public_id for payment choose QRIS action and QRIS upload navigation', async () => {
-        vi.mocked(axios.post).mockResolvedValueOnce({
-            data: { qris_image: '/qris.png', qris_name: 'MinePOS', total_amount: 25000 },
-        });
-
+    it('opens proof-enabled QRIS upload with public_id without posting qris-init', async () => {
         render(<PaymentChoose order={chooseOrder()} items={[]} table_number={null} qrisProofEnabled={true} />);
 
         fireEvent.click(screen.getByRole('radio', { name: /QRIS/ }));
@@ -185,12 +182,17 @@ describe('customer order route params', () => {
 
         await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`));
 
-        expect(axios.post).toHaveBeenCalledWith(`/route/customer.payment.qris-init/${PUBLIC_ID}`);
-        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-init', { order: PUBLIC_ID });
+        expect(axios.post).not.toHaveBeenCalled();
         expect(routeMock).toHaveBeenCalledWith('customer.payment.qris', { order: PUBLIC_ID });
-        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-init', { order: 42 });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-init', expect.anything());
         expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris', { order: 42 });
         expect(routeMock).not.toHaveBeenCalledWith('order.show', expect.anything());
+
+        const loadingButton = screen.getByRole('button', { name: 'Memproses...' });
+        expect(loadingButton).toBeDisabled();
+        fireEvent.click(loadingButton);
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(inertia.visit).toHaveBeenCalledTimes(1);
     });
 
     it('routes QRIS payment choice to the receipt when proof upload is disabled', async () => {
@@ -230,10 +232,10 @@ describe('customer order route params', () => {
         expect(screen.queryByText('Bayar di Kasir')).not.toBeInTheDocument();
     });
 
-    it('uses public_id for QRIS upload back, skip, and upload-success navigation', async () => {
+    it('uses public_id for draft QRIS upload back and skip via qris-init', async () => {
         render(
             <QrisUpload
-                order={qrisUploadOrder()}
+                order={qrisUploadOrder('draft')}
                 qrisImage="/qris.png"
                 qrisName="MinePOS"
                 totalAmount={25000}
@@ -247,16 +249,141 @@ describe('customer order route params', () => {
         expect(routeMock).not.toHaveBeenCalledWith('customer.payment.choose', { order: 42 });
         expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.choose/${PUBLIC_ID}`);
 
+        inertia.visit.mockClear();
+        routeMock.mockClear();
+        vi.mocked(axios.post).mockClear();
+
         fireEvent.click(screen.getByRole('button', { name: 'Lewati unggah bukti' }));
 
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(axios.post).toHaveBeenCalledWith(`/route/customer.payment.qris-init/${PUBLIC_ID}`);
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-init', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-init', { order: 42 });
         expect(routeMock).toHaveBeenCalledWith('order.show', { order: PUBLIC_ID });
         expect(routeMock).not.toHaveBeenCalledWith('order.show', { order: 42 });
-        expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`);
+    });
 
-        inertia.visit.mockClear();
+    it('uses public_id for draft QRIS proof upload and navigates to the order page', async () => {
         vi.mocked(axios.post).mockResolvedValueOnce({
             data: { message: 'Bukti berhasil dikirim', order_code: 'ORD-42', proof_url: null },
         });
+
+        render(
+            <QrisUpload
+                order={qrisUploadOrder('draft')}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage={null}
+            />,
+        );
+
+        const input = document.getElementById('proof-upload') as HTMLInputElement;
+        const file = new File(['proof'], 'proof.png', { type: 'image/png' });
+        fireEvent.change(input, { target: { files: [file] } });
+        fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
+
+        expect(axios.post).toHaveBeenCalledWith(
+            `/route/customer.payment.qris-proof/${PUBLIC_ID}`,
+            expect.any(FormData),
+            expect.objectContaining({ headers: { 'Content-Type': 'multipart/form-data' } }),
+        );
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-proof', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-proof', { order: 42 });
+        expect(routeMock).toHaveBeenCalledWith('order.show', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('order.show', { order: 42 });
+        expect(screen.queryByText('Bukti Dikirim!')).not.toBeInTheDocument();
+    });
+
+    it('routes non-draft QRIS upload back and skip to the order page without posting qris-init', async () => {
+        render(
+            <QrisUpload
+                order={qrisUploadOrder('submitted')}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage={null}
+            />,
+        );
+
+        expect(screen.queryByRole('button', { name: 'Kembali ke pilihan pembayaran' })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Kembali ke halaman pesanan' }));
+
+        expect(routeMock).toHaveBeenCalledWith('order.show', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('order.show', { order: 42 });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.choose', expect.anything());
+        expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`);
+
+        inertia.visit.mockClear();
+        routeMock.mockClear();
+        vi.mocked(axios.post).mockClear();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Lewati unggah bukti' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-init', expect.anything());
+        expect(routeMock).toHaveBeenCalledWith('order.show', { order: PUBLIC_ID });
+    });
+
+    it('uploads proof on a non-draft QRIS page and navigates to the order page', async () => {
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: { message: 'Bukti berhasil dikirim', order_code: 'ORD-42', proof_url: null },
+        });
+
+        render(
+            <QrisUpload
+                order={qrisUploadOrder('submitted')}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage={null}
+            />,
+        );
+
+        const input = document.getElementById('proof-upload') as HTMLInputElement;
+        const file = new File(['proof'], 'proof.png', { type: 'image/png' });
+        fireEvent.change(input, { target: { files: [file] } });
+        fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
+
+        expect(routeMock).toHaveBeenCalledWith('customer.payment.qris-proof', { order: PUBLIC_ID });
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.qris-proof', { order: 42 });
+        expect(screen.queryByText('Bukti Dikirim!')).not.toBeInTheDocument();
+    });
+
+    it('shows the rejected banner on a non-draft QRIS page and re-uploads proof to the order page', async () => {
+        vi.mocked(axios.post).mockResolvedValueOnce({
+            data: { message: 'Bukti berhasil dikirim', order_code: 'ORD-42', proof_url: null },
+        });
+
+        render(
+            <QrisUpload
+                order={qrisUploadOrder('submitted')}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage="Bukti tidak jelas"
+            />,
+        );
+
+        expect(screen.getByText('Bukti Ditolak Kasir')).toBeInTheDocument();
+        expect(screen.getAllByText('Bukti tidak jelas').length).toBeGreaterThan(0);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Kembali ke halaman pesanan' }));
+
+        expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`);
+        expect(routeMock).not.toHaveBeenCalledWith('customer.payment.choose', expect.anything());
+
+        inertia.visit.mockClear();
+        routeMock.mockClear();
 
         const input = document.getElementById('proof-upload') as HTMLInputElement;
         const file = new File(['proof'], 'proof.png', { type: 'image/png' });
@@ -500,6 +627,47 @@ describe('customer order route params', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' }));
 
         await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
+        expect(axios.post).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps draft QRIS skip, upload, and back controls disabled through navigation and re-enables after failure', async () => {
+        vi.mocked(axios.post).mockRejectedValueOnce({
+            response: { data: { message: 'qris init gagal diproses' } },
+        });
+
+        render(
+            <QrisUpload
+                order={qrisUploadOrder('draft')}
+                qrisImage="/qris.png"
+                qrisName="MinePOS"
+                totalAmount={25000}
+                rejectedMessage={null}
+            />,
+        );
+
+        const input = document.getElementById('proof-upload') as HTMLInputElement;
+        const file = new File(['proof'], 'proof.png', { type: 'image/png' });
+        fireEvent.change(input, { target: { files: [file] } });
+        fireEvent.click(screen.getByRole('button', { name: 'Lewati unggah bukti' }));
+
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('qris init gagal diproses'));
+        expect(inertia.visit).not.toHaveBeenCalled();
+
+        expect(screen.getByRole('button', { name: 'Lewati unggah bukti' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Kembali ke pilihan pembayaran' })).toBeEnabled();
+
+        vi.mocked(axios.post).mockResolvedValueOnce({ data: { message: 'ok' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Lewati unggah bukti' }));
+
+        await waitFor(() => expect(inertia.visit).toHaveBeenCalledWith(`/route/order.show/${PUBLIC_ID}`));
+
+        const skipButton = screen.getByRole('button', { name: 'Lewati unggah bukti' });
+        expect(skipButton).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Kembali ke pilihan pembayaran' })).toBeDisabled();
+
+        fireEvent.click(skipButton);
         expect(axios.post).toHaveBeenCalledTimes(2);
     });
 });

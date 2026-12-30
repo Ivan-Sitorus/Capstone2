@@ -34,6 +34,7 @@ const METHOD_META: Partial<Record<PaymentMethod, MethodMeta>> = {
 };
 
 const STATUS_META: Record<OrderStatus, StatusMeta> = {
+    draft: { tone: 'neutral', label: 'Belum Dikonfirmasi' },
     submitted: { tone: 'warning', label: 'Menunggu Kasir' },
     pending: { tone: 'warning', label: 'Pending' },
     processing: { tone: 'info', label: 'Diproses' },

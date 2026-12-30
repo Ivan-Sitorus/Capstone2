@@ -1,8 +1,12 @@
 /**
  * Halaman unggah bukti QRIS pelanggan.
  *
- * Data: props Inertia (order, qrisImage, qrisName, totalAmount).
- * Side effects: POST multipart bukti QRIS, Inertia navigation ke struk pesanan.
+ * Data: props Inertia (order, qrisImage, qrisName, totalAmount,
+ * rejectedMessage). `order.status` menentukan alur: draft boleh upload bukti
+ * (mengubah draft menjadi submitted di backend) atau melewati upload lewat
+ * qris-init; status non-draft hanya upload ulang atau langsung ke struk.
+ * Side effects: POST multipart bukti QRIS atau qris-init, Inertia navigation
+ * ke struk pesanan atau kembali ke pilihan pembayaran.
  */
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
@@ -24,10 +28,13 @@ export default function QrisUpload({
     totalAmount,
     rejectedMessage,
 }: CustomerQrisUploadPageProps) {
+    const isDraft = order.status === 'draft';
     const [file, setFile] = useState<File | null>(null);
     const [preview, setPreview] = useState<string | null>(null);
     const [uploading, setUploading] = useState(false);
+    const [skipping, setSkipping] = useState(false);
     const [error, setError] = useState<string>(rejectedMessage ?? '');
+    const busy = uploading || skipping;
 
     function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
         const selected = event.target.files?.[0];
@@ -53,7 +60,7 @@ export default function QrisUpload({
     }
 
     async function handleUpload(): Promise<void> {
-        if (!file || uploading) return;
+        if (!file || busy) return;
         setUploading(true);
         setError('');
         const formData = new FormData();
@@ -75,6 +82,32 @@ export default function QrisUpload({
         }
     }
 
+    async function handleSkip(): Promise<void> {
+        if (busy) return;
+        setSkipping(true);
+        setError('');
+        try {
+            if (isDraft) {
+                await axios.post(route('customer.payment.qris-init', { order: order.public_id }));
+            }
+            router.visit(route('order.show', { order: order.public_id }));
+        } catch (err) {
+            setError(extractApiErrorMessage(err, 'Gagal melewati upload. Coba lagi.'));
+            // Skipping hanya di-reset saat gagal; selama navigasi Inertia
+            // berjalan kontrol tetap nonaktif agar aksi tidak terkirim ganda.
+            setSkipping(false);
+        }
+    }
+
+    function handleBack(): void {
+        if (busy) return;
+        router.visit(
+            isDraft
+                ? route('customer.payment.choose', { order: order.public_id })
+                : route('order.show', { order: order.public_id }),
+        );
+    }
+
     return (
         <CustomerLayout activeTab="cart">
             <Head>
@@ -86,10 +119,10 @@ export default function QrisUpload({
                     title="Pembayaran QRIS"
                     leading={
                         <IconButton
-                            label="Kembali ke pilihan pembayaran"
+                            label={isDraft ? 'Kembali ke pilihan pembayaran' : 'Kembali ke halaman pesanan'}
                             size="sm"
-                            onClick={() => router.visit(route('customer.payment.choose', { order: order.public_id }))}
-                            disabled={uploading}
+                            onClick={handleBack}
+                            disabled={busy}
                         >
                             <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
                         </IconButton>
@@ -174,16 +207,11 @@ export default function QrisUpload({
                 </Card>
 
                 <div className="qris-actions">
-                    <Button size="lg" block onClick={handleUpload} disabled={!file || uploading}>
+                    <Button size="lg" block onClick={handleUpload} disabled={!file || busy}>
                         <Send size={17} aria-hidden="true" />
                         {uploading ? 'Mengupload...' : 'Kirim Bukti Pembayaran'}
                     </Button>
-                    <Button
-                        variant="secondary"
-                        block
-                        onClick={() => router.visit(route('order.show', { order: order.public_id }))}
-                        disabled={uploading}
-                    >
+                    <Button variant="secondary" block onClick={handleSkip} disabled={busy}>
                         Lewati unggah bukti
                     </Button>
                     <Subtitle className="qris-actions__hint">

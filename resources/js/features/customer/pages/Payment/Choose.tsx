@@ -2,8 +2,10 @@
  * Halaman pilih metode pembayaran pelanggan (tunai atau QRIS).
  *
  * Data: props Inertia (order, qrisProofEnabled) + cart store.
- * Side effects: POST pilihan pembayaran, Inertia navigation ke struk (tunai
- * atau QRIS tanpa unggah bukti) atau halaman upload QRIS.
+ * Side effects: POST pembayaran tunai, atau POST qris-init hanya saat bukti
+ * QRIS nonaktif; saat bukti QRIS aktif langsung Inertia navigation ke halaman
+ * upload tanpa mengubah status draft. Navigasi akhir ke struk atau halaman
+ * upload QRIS.
  */
 import { useState } from 'react';
 import { router, Head } from '@inertiajs/react';
@@ -63,14 +65,16 @@ export default function PaymentChoose({
             if (selected === 'cash') {
                 await axios.post(route('customer.payment.cash', { order: order.public_id }));
                 router.visit(route('order.show', { order: order.public_id }));
-            } else {
-                await axios.post(route('customer.payment.qris-init', { order: order.public_id }));
-                router.visit(
-                    qrisProofEnabled
-                        ? route('customer.payment.qris', { order: order.public_id })
-                        : route('order.show', { order: order.public_id }),
-                );
+                return;
             }
+            if (qrisProofEnabled) {
+                // Pesanan tetap draft sampai bukti diunggah atau upload dilewati
+                // di halaman QRIS; jangan panggil qris-init di sini.
+                router.visit(route('customer.payment.qris', { order: order.public_id }));
+                return;
+            }
+            await axios.post(route('customer.payment.qris-init', { order: order.public_id }));
+            router.visit(route('order.show', { order: order.public_id }));
         } catch (err) {
             setError(extractApiErrorMessage(err, 'Terjadi kesalahan. Coba lagi.'));
             // Loading hanya di-reset saat gagal; selama navigasi Inertia
