@@ -1,7 +1,7 @@
 # Secret dan environment MinePOS
 
 Status: **DRAFT — KONTRAK OPERASIONAL, BUKAN BUKTI ROTASI LIVE.**
-Owner: Security + Tech Lead. Last verified: 2026-12-07.
+Owner: Security + Tech Lead. Last verified: 2026-12-31.
 
 Dokumen ini adalah matriks secret, environment, rotasi, dan least privilege
 untuk tiga profil MinePOS (`vps`, `vercel`, `android`). Dokumen ini melengkapi
@@ -51,6 +51,7 @@ Turso, R2, atau APK Android yang dipakai untuk memverifikasi isi dokumen ini.
 | `DATAMINING_API_KEY` | VPS, Vercel | Security + Data Mining | Shared secret web/worker ke service Python | Env terenkripsi; hanya service mining yang menerima |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | VPS, Vercel (bila SMTP) | DevOps | Autentikasi SMTP | Env/secret store; gunakan app password, bukan password akun utama |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | VPS fallback | DevOps | Fallback S3 generik worker lama | Env/secret store; jangan dipakai bila R2 aktif |
+| `DEMO_PASSWORD` | Local/testing saja (seed demo) | Backend/QA | Override password akun demo saat seeding; kosong = password konstan default `password` | `.env` lokal/testing atau env proses; **bukan** secret produksi; jangan dipakai di produksi |
 | Backup encryption key (`age`/`gpg`) | VPS, Vercel | Ops + Security | Enkripsi backup/export offsite | Offline secret store, terpisah dari host backup |
 | CI secret (Turso CI token, registry, dll.) | CI | DevOps | Build/migrasi CI | CI secret store; token terpisah dari produksi |
 

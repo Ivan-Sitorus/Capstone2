@@ -487,6 +487,66 @@ class SeederSafetyTest extends TestCase
         }
     }
 
+    public function test_demo_cafe_seeder_standalone_fallback_users_use_constant_demo_password(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+        $this->clearSeederEnvironment();
+
+        $this->artisan('db:seed', ['--class' => DemoCafeSeeder::class, '--force' => true])
+            ->assertExitCode(0);
+
+        $this->assertSame(2, User::count());
+
+        $admin = User::where('email', 'admin@minepos.com')->firstOrFail();
+        $this->assertSame('admin', $admin->role->value);
+        $this->assertSame('active', $admin->status->value);
+        $this->assertFalse($admin->must_change_password);
+        $this->assertTrue(Hash::check(UserSeeder::DEFAULT_PASSWORD, $admin->password));
+        $this->assertTrue(Hash::check('password', $admin->password));
+
+        $kasir = User::where('email', 'kasir@minepos.com')->firstOrFail();
+        $this->assertSame('cashier', $kasir->role->value);
+        $this->assertSame('active', $kasir->status->value);
+        $this->assertFalse($kasir->must_change_password);
+        $this->assertTrue(Hash::check(UserSeeder::DEFAULT_PASSWORD, $kasir->password));
+        $this->assertTrue(Hash::check('password', $kasir->password));
+
+        $this->assertGreaterThan(0, DB::table('orders')->count());
+    }
+
+    public function test_demo_cafe_seeder_standalone_fallback_users_respect_demo_password_override(): void
+    {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+
+        $override = 'SeedTest-Fallback-Override-2026!';
+        $this->setSeederEnvironment(['DEMO_PASSWORD' => $override]);
+
+        try {
+            $this->artisan('db:seed', ['--class' => DemoCafeSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            $this->assertSame(2, User::count());
+
+            foreach ([
+                'admin@minepos.com' => 'admin',
+                'kasir@minepos.com' => 'cashier',
+            ] as $email => $role) {
+                $user = User::where('email', $email)->firstOrFail();
+                $this->assertSame($role, $user->role->value);
+                $this->assertSame('active', $user->status->value);
+                $this->assertFalse($user->must_change_password);
+                $this->assertTrue(Hash::check($override, $user->password));
+                $this->assertFalse(Hash::check(UserSeeder::DEFAULT_PASSWORD, $user->password));
+            }
+
+            $this->assertGreaterThan(0, DB::table('orders')->count());
+        } finally {
+            $this->clearSeederEnvironmentKeys(['DEMO_PASSWORD']);
+        }
+    }
+
     public function test_seeders_do_not_inline_default_password_hashes_or_foreign_key_toggles(): void
     {
         // Demo password constants are centralized in UserSeeder::DEFAULT_PASSWORD;
@@ -511,6 +571,10 @@ class SeederSafetyTest extends TestCase
         $demo = (string) file_get_contents(database_path('seeders/DemoCafeSeeder.php'));
         $this->assertStringNotContainsString('BCH-', $demo);
         $this->assertStringNotContainsString('disableForeignKeyConstraints', $demo);
+        $this->assertStringNotContainsString('Str::password', $demo);
+
+        $user = (string) file_get_contents(database_path('seeders/UserSeeder.php'));
+        $this->assertStringNotContainsString('Str::password', $user);
     }
 
     private function setting(string $key): ?string

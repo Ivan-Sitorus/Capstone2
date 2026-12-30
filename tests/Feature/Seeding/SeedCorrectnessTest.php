@@ -23,13 +23,12 @@ class SeedCorrectnessTest extends TestCase
     {
         parent::setUp();
 
-        putenv('DEMO_PASSWORD='.self::DEMO_PASSWORD);
+        $this->setDemoPasswordEnvironment(self::DEMO_PASSWORD);
     }
 
     protected function tearDown(): void
     {
-        putenv('DEMO_PASSWORD');
-        unset($_SERVER['DEMO_PASSWORD'], $_ENV['DEMO_PASSWORD']);
+        $this->clearDemoPasswordEnvironment();
 
         $this->cleanupTemporarySeedDatabase();
 
@@ -235,6 +234,13 @@ class SeedCorrectnessTest extends TestCase
         $value = DB::table('app_settings')->where('key', $key)->value('value');
 
         return $value === null ? null : (string) $value;
+    }
+
+    private function setDemoPasswordEnvironment(string $value): void
+    {
+        $_SERVER['DEMO_PASSWORD'] = $value;
+        $_ENV['DEMO_PASSWORD'] = $value;
+        putenv('DEMO_PASSWORD='.$value);
     }
 
     private function clearDemoPasswordEnvironment(): void
