@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * diterima kasir.
  *
  * Transaction: yes (chooseCash di dalam retryOnCodeCollision; chooseQris satu
- * conditional update).
+ * conditional update). chooseQris adalah jalur lewati unggah bukti QRIS
+ * (qris-init); unggahan bukti Draft ditangani UploadQrisProofAction.
  * Side effects: orders (status, payment_method, order_code).
  * Caller: ChooseCashAction, ChooseQrisAction, seeders/CLI.
  */

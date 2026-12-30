@@ -6,6 +6,7 @@ use App\Actions\ChooseCashAction;
 use App\Actions\ChooseQrisAction;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\QrisStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -164,6 +165,37 @@ class DraftOrderFlowTest extends TestCase
         $fresh = $order->fresh();
         $this->assertSame(OrderStatus::Submitted, $fresh->status);
         $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
+        $this->assertNull($fresh->qris_status);
+        $this->assertNull($fresh->payment_proof);
+        $this->assertSame(0, $fresh->qris_resubmit_attempts);
+    }
+
+    public function test_draft_qris_skip_submits_without_proof_via_qris_init(): void
+    {
+        Cache::flush();
+        $order = $this->draftOrder();
+        $session = [CustomerSession::ORDERS_KEY => [(string) $order->id]];
+
+        $this->withSession($session)
+            ->postJson(route('customer.payment.qris-init', $order))
+            ->assertOk();
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
+        $this->assertNull($fresh->qris_status);
+        $this->assertNull($fresh->payment_proof);
+        $this->assertSame(0, $fresh->qris_resubmit_attempts);
+
+        $this->withSession([CustomerSession::PHONE_KEY => '081200000001'])
+            ->get(route('customer.history'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 1)
+                ->where('orders.total', 1)
+                ->where('orders.data.0.id', $order->id)
+                ->where('orders.data.0.status', OrderStatus::Submitted->value)
+            );
     }
 
     public function test_choose_actions_reject_non_draft_orders_with_409(): void
@@ -267,13 +299,36 @@ class DraftOrderFlowTest extends TestCase
             );
     }
 
-    public function test_draft_qris_pages_redirect_back_to_payment_choose(): void
+    public function test_draft_qris_upload_page_renders_without_confirming_the_order(): void
     {
         $order = $this->draftOrder();
 
         $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]])
             ->get(route('customer.payment.qris', $order))
-            ->assertRedirect(route('customer.payment.choose', ['order' => $order->public_id]));
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Payment/QrisUpload')
+                ->where('order.id', $order->id)
+                ->where('order.public_id', $order->public_id)
+                ->where('order.status', OrderStatus::Draft->value)
+            );
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Draft, $fresh->status);
+        $this->assertNull($fresh->payment_method);
+        $this->assertNull($fresh->qris_status);
+        $this->assertNull($fresh->payment_proof);
+
+        $this->withSession([CustomerSession::PHONE_KEY => '081200000001'])
+            ->get(route('customer.history'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 0)
+                ->where('orders.total', 0)
+            );
+
+        $this->assertSame(0, Order::cashierPendingCount());
+        $this->assertSame([], app(ActiveOrderQuery::class)->query()->pluck('id')->all());
     }
 
     public function test_cashier_visibility_and_active_queries_exclude_drafts(): void
@@ -613,28 +668,44 @@ class DraftOrderFlowTest extends TestCase
         $this->assertSame('Belum Dikonfirmasi', OrderResource::getStatusLabel(OrderStatus::Draft->value));
     }
 
-    public function test_customer_can_upload_qris_proof_only_after_confirming_qris(): void
+    public function test_draft_upload_qris_proof_confirms_order_as_qris_and_attaches_proof(): void
     {
         Storage::fake('private');
+        Storage::fake('public');
         Cache::flush();
 
         $order = $this->draftOrder();
 
-        $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]])
+        $response = $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]])
             ->post(route('customer.payment.qris-proof', $order), [
                 'proof' => UploadedFile::fake()->image('proof.png'),
-            ])
-            ->assertStatus(409);
+            ]);
 
-        $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]])
-            ->postJson(route('customer.payment.qris-init', $order))
-            ->assertOk();
+        $response->assertOk()
+            ->assertJsonPath('message', 'Bukti berhasil dikirim')
+            ->assertJsonPath('order_code', $order->order_code);
+        $this->assertNotNull($response->json('proof_url'));
 
-        $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]])
-            ->post(route('customer.payment.qris-proof', $order), [
-                'proof' => UploadedFile::fake()->image('proof.png'),
-            ])
-            ->assertOk();
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertNotNull($fresh->payment_proof);
+        $this->assertNull($fresh->rejection_note);
+        $this->assertNull($fresh->qris_note);
+        $this->assertSame(0, $fresh->qris_resubmit_attempts);
+        Storage::disk('private')->assertExists($fresh->payment_proof);
+        Storage::disk('public')->assertMissing($fresh->payment_proof);
+
+        $this->withSession([CustomerSession::PHONE_KEY => '081200000001'])
+            ->get(route('customer.history'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 1)
+                ->where('orders.total', 1)
+                ->where('orders.data.0.id', $order->id)
+                ->where('orders.data.0.status', OrderStatus::Submitted->value)
+            );
     }
 
     /**

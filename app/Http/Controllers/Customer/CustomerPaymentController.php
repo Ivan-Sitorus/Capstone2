@@ -24,12 +24,11 @@ class CustomerPaymentController extends Controller
 {
     public function showChoose(Order $order): Response|RedirectResponse
     {
-        // Draft adalah state halaman ini (pelanggan belum mengonfirmasi).
-        // Submitted (menunggu kasir) dan Pending tetap diterima agar tautan
-        // lama/refresh setelah konfirmasi tidak berubah menjadi 404; aksi
-        // konfirmasi sendiri hanya untuk Draft. Status terminal diarahkan ke
-        // halaman pesanan/struk terpadu.
-        if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Submitted, OrderStatus::Pending], true)) {
+        // Hanya Draft yang memiliki halaman pilihan pembayaran (pelanggan
+        // belum mengonfirmasi). Semua status non-draft (submitted, pending,
+        // processing, completed, cancelled, unpaid) diarahkan ke halaman
+        // pesanan/struk terpadu agar tidak ada halaman pilih yang mati.
+        if ($order->status !== OrderStatus::Draft) {
             return redirect()->route('order.show', ['order' => $order->public_id]);
         }
 
@@ -64,23 +63,20 @@ class CustomerPaymentController extends Controller
 
     public function showQrisUpload(Order $order): Response|RedirectResponse
     {
-        if ($order->status === OrderStatus::Draft) {
-            return redirect()->route('customer.payment.choose', ['order' => $order->public_id]);
+        // Draft tetap di halaman unggah QRIS: unggah bukti adalah commit point
+        // QRIS (UploadQrisProofAction), sedangkan lewati unggah memakai
+        // qris-init (ChooseQrisAction). Submitted/pending yang belum diterima
+        // tetap dapat mengunggah bukti (termasuk unggah ulang setelah ditolak).
+        // Status terminal dan pending yang sudah diterima dialihkan ke halaman
+        // status kanonik.
+        if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Submitted, OrderStatus::Pending], true)) {
+            return redirect()->route('order.show', ['order' => $order->public_id]);
         }
-
-        // Submitted/pending yang belum diterima tetap dapat mengunggah bukti
-        // (termasuk unggah ulang setelah ditolak). Pesanan yang sudah diterima,
-        // diproses, selesai, atau dibatalkan dialihkan ke halaman status kanonik.
-        $isTerminal = in_array($order->status, [
-            OrderStatus::Processing,
-            OrderStatus::Completed,
-            OrderStatus::Cancelled,
-        ], true);
 
         $isAcceptedPending = $order->status === OrderStatus::Pending
             && $order->qris_status === QrisStatus::Accepted;
 
-        if ($isTerminal || $isAcceptedPending) {
+        if ($isAcceptedPending) {
             return redirect()->route('order.show', ['order' => $order->public_id]);
         }
 
@@ -89,7 +85,10 @@ class CustomerPaymentController extends Controller
             : null;
 
         return Inertia::render('Customer/Payment/QrisUpload', [
-            'order' => $order->only(['id', 'public_id', 'order_code', 'total_amount']),
+            'order' => array_merge(
+                $order->only(['id', 'public_id', 'order_code', 'total_amount', 'status']),
+                ['status' => $order->status->value],
+            ),
             'qrisImage' => StorageUrl::public(Setting::get('qris_image')) ?? '',
             'qrisName' => Setting::get('qris_name') ?? '',
             'totalAmount' => $order->total_amount,

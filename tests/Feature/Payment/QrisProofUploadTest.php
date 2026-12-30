@@ -3,10 +3,13 @@
 namespace Tests\Feature\Payment;
 
 use App\Actions\UploadQrisProofAction;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\QrisStatus;
 use App\Models\Order;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -40,6 +43,158 @@ class QrisProofUploadTest extends TestCase
             ->post(route('customer.payment.qris-proof', $order), [
                 'proof' => UploadedFile::fake()->image('proof.png'),
             ]);
+    }
+
+    /**
+     * Kirim langsung ke action dengan model yang sudah di-bind lebih dulu,
+     * sehingga jalur precheck memakai model lama dan guard transaksi diuji
+     * terhadap baris terbaru di database.
+     */
+    private function uploadWithBoundModel(Order $order)
+    {
+        $request = Request::create(
+            '/api/pesanan/'.$order->public_id.'/bukti-qris',
+            'POST',
+            [],
+            [],
+            ['proof' => UploadedFile::fake()->image('proof.png')],
+            ['HTTP_ACCEPT' => 'application/json'],
+        );
+
+        return app(UploadQrisProofAction::class)->handle($request, $order);
+    }
+
+    public function test_draft_upload_confirms_order_as_qris_and_resets_the_acceptance_ttl(): void
+    {
+        $oldUpdatedAt = now()->subHours(2);
+
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Draft->value,
+            'payment_method' => null,
+            'qris_status' => null,
+            'rejection_note' => 'catatan lama',
+            'qris_note' => 'catatan lama',
+            'qris_resubmit_attempts' => 0,
+        ]);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'updated_at' => $oldUpdatedAt->toDateTimeString(),
+        ]);
+
+        $response = $this->upload($order);
+
+        $response->assertOk()
+            ->assertJsonPath('message', 'Bukti berhasil dikirim')
+            ->assertJsonPath('order_code', $order->order_code);
+        $this->assertNotNull($response->json('proof_url'));
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertNotNull($fresh->payment_proof);
+        $this->assertNull($fresh->rejection_note);
+        $this->assertNull($fresh->qris_note);
+        $this->assertSame(0, $fresh->qris_resubmit_attempts);
+        $this->assertTrue(
+            $fresh->updated_at->greaterThan($oldUpdatedAt),
+            'Commit point Draft -> Submitted harus memulai ulang TTL penerimaan kasir.',
+        );
+        $this->assertTrue($fresh->updated_at->greaterThanOrEqualTo(now()->subMinute()));
+
+        Storage::disk(UploadQrisProofAction::disk())->assertExists($fresh->payment_proof);
+        Storage::disk('public')->assertMissing($fresh->payment_proof);
+    }
+
+    public function test_draft_upload_conflicts_when_order_was_submitted_with_cash_before_transaction(): void
+    {
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Draft->value,
+            'payment_method' => null,
+            'qris_status' => null,
+        ]);
+        $stale = Order::query()->findOrFail($order->id);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => OrderStatus::Submitted->value,
+            'payment_method' => PaymentMethod::Cash->value,
+        ]);
+
+        $response = $this->uploadWithBoundModel($stale);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('Status pesanan sudah berubah.', $response->getData(true)['message']);
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertSame(PaymentMethod::Cash, $fresh->payment_method);
+        $this->assertNull($fresh->qris_status);
+        $this->assertNull($fresh->payment_proof);
+        $this->assertSame(0, $fresh->qris_resubmit_attempts);
+        $this->assertSame([], Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY));
+    }
+
+    public function test_draft_upload_conflicts_when_order_was_accepted_before_transaction(): void
+    {
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Draft->value,
+            'payment_method' => null,
+            'qris_status' => null,
+        ]);
+        $stale = Order::query()->findOrFail($order->id);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => OrderStatus::Pending->value,
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::Accepted->value,
+        ]);
+
+        $response = $this->uploadWithBoundModel($stale);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertStringContainsString('sudah diterima', (string) $response->getData(true)['message']);
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(PaymentMethod::Qris, $fresh->payment_method);
+        $this->assertSame(QrisStatus::Accepted, $fresh->qris_status);
+        $this->assertNull($fresh->payment_proof);
+        $this->assertSame(0, $fresh->qris_resubmit_attempts);
+        $this->assertSame([], Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY));
+    }
+
+    public function test_stale_draft_upload_conflicts_after_a_concurrent_qris_commit_and_keeps_the_winner_proof(): void
+    {
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Draft->value,
+            'payment_method' => null,
+            'qris_status' => null,
+        ]);
+        $stale = Order::query()->findOrFail($order->id);
+
+        Storage::disk(UploadQrisProofAction::disk())->put('qris-proofs/winner.png', 'winner');
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => OrderStatus::Submitted->value,
+            'payment_method' => PaymentMethod::Qris->value,
+            'qris_status' => QrisStatus::ProofSubmitted->value,
+            'payment_proof' => 'qris-proofs/winner.png',
+        ]);
+
+        $response = $this->uploadWithBoundModel($stale);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('Status pesanan sudah berubah.', $response->getData(true)['message']);
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Submitted, $fresh->status);
+        $this->assertSame(QrisStatus::ProofSubmitted, $fresh->qris_status);
+        $this->assertSame('qris-proofs/winner.png', $fresh->payment_proof);
+        $this->assertSame(0, $fresh->qris_resubmit_attempts);
+        $this->assertSame(
+            ['qris-proofs/winner.png'],
+            Storage::disk(UploadQrisProofAction::disk())->files(UploadQrisProofAction::DIRECTORY),
+        );
     }
 
     public function test_first_upload_marks_the_proof_as_submitted(): void

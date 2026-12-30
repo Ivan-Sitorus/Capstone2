@@ -9,7 +9,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * HTTP adapter untuk konfirmasi draft dengan pembayaran QRIS.
+ * HTTP adapter untuk konfirmasi draft dengan pembayaran QRIS tanpa bukti
+ * (jalur lewati unggah bukti di halaman QrisUpload; unggahan bukti Draft
+ * ditangani UploadQrisProofAction sebagai commit point QRIS).
  *
  * Transisi draft -> submitted ada di OrderPaymentChoice; action hanya memuat
  * pengaturan QRIS dan memetakan hasil ke response JSON yang sama.

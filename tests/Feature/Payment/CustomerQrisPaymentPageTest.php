@@ -41,6 +41,66 @@ class CustomerQrisPaymentPageTest extends TestCase
         ])->get(route('customer.payment.qris', $order));
     }
 
+    private function getChoosePage(Order $order)
+    {
+        return $this->withSession([
+            CustomerSession::ORDERS_KEY => [(string) $order->id],
+        ])->get(route('customer.payment.choose', $order));
+    }
+
+    public function test_draft_qris_order_renders_the_upload_page_with_draft_status(): void
+    {
+        $order = $this->makeOrder([
+            'status' => OrderStatus::Draft->value,
+            'payment_method' => null,
+        ]);
+
+        $this->getQrisPage($order)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Payment/QrisUpload')
+                ->where('order.id', $order->id)
+                ->where('order.public_id', $order->public_id)
+                ->where('order.status', OrderStatus::Draft->value)
+            );
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Draft, $fresh->status);
+        $this->assertNull($fresh->payment_method);
+        $this->assertNull($fresh->qris_status);
+    }
+
+    public function test_choose_page_renders_for_draft_and_redirects_non_drafts_to_order_page(): void
+    {
+        $draft = $this->makeOrder([
+            'status' => OrderStatus::Draft->value,
+            'payment_method' => null,
+        ]);
+
+        $this->getChoosePage($draft)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Payment/Choose')
+                ->where('order.id', $draft->id)
+                ->where('order.public_id', $draft->public_id)
+                ->where('qrisProofEnabled', true)
+            );
+
+        foreach ([
+            OrderStatus::Submitted,
+            OrderStatus::Pending,
+            OrderStatus::Processing,
+            OrderStatus::Completed,
+            OrderStatus::Cancelled,
+            OrderStatus::Unpaid,
+        ] as $status) {
+            $order = $this->makeOrder(['status' => $status->value]);
+
+            $this->getChoosePage($order)
+                ->assertRedirect(route('order.show', ['order' => $order->public_id]));
+        }
+    }
+
     public function test_accepted_pending_qris_order_redirects_to_the_status_page(): void
     {
         $order = $this->makeOrder([
@@ -105,6 +165,7 @@ class CustomerQrisPaymentPageTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/QrisUpload')
                 ->where('order.id', $order->id)
+                ->where('order.status', OrderStatus::Pending->value)
             );
     }
 
@@ -120,6 +181,7 @@ class CustomerQrisPaymentPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/QrisUpload')
+                ->where('order.status', OrderStatus::Submitted->value)
                 ->where('rejectedMessage', 'Bukti kurang jelas.')
             );
     }

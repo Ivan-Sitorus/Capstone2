@@ -14,7 +14,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Use case: menyimpan bukti QRIS dan menandai status bukti terkirim.
+ * Use case: menyimpan bukti QRIS dan memajukan status bukti.
+ *
+ * Untuk pesanan Draft, unggahan bukti adalah commit point QRIS: conditional
+ * update atomik memindahkan Draft -> Submitted dengan payment_method qris,
+ * qris_status proof_submitted, dan updated_at sekarang sehingga TTL penerimaan
+ * kasir dimulai (atau direset). Jalur lewati unggah bukti tetap memakai
+ * qris-init (ChooseQrisAction) untuk mengonfirmasi Draft tanpa bukti.
+ *
+ * Untuk pesanan Submitted/Pending QRIS yang belum diterima, bukti dapat
+ * diunggah atau diunggah ulang (termasuk setelah ditolak) tanpa memulai ulang
+ * TTL penerimaan kasir dan dengan batas tiga kali unggah ulang.
  *
  * Transaction: immediate transaction (SQLite BEGIN IMMEDIATE) with SqliteRetry
  * for idempotent busy retries. Berkas baru ditulis sebelum transaksi dan berkas
@@ -65,10 +75,25 @@ class UploadQrisProofAction
     }
 
     /**
-     * Hanya pesanan QRIS yang belum diterima yang boleh mengunggah bukti.
+     * Draft yang belum memiliki metode pembayaran dapat dikonfirmasi sebagai
+     * QRIS dengan mengunggah bukti (commit point QRIS).
+     */
+    private function isDraftUploadable(Order $order): bool
+    {
+        return $order->status === OrderStatus::Draft
+            && $order->payment_method === null;
+    }
+
+    /**
+     * Draft (belum dikonfirmasi) atau pesanan QRIS submitted/pending yang belum
+     * diterima boleh mengunggah bukti.
      */
     private function isUploadable(Order $order): bool
     {
+        if ($this->isDraftUploadable($order)) {
+            return true;
+        }
+
         return $order->payment_method === PaymentMethod::Qris
             && $this->isUploadableStatus($order->status)
             && $order->qris_status !== QrisStatus::Accepted;
@@ -89,9 +114,12 @@ class UploadQrisProofAction
             return response()->json(['message' => $message], 409);
         }
 
+        $isDraftSubmission = $order->status === OrderStatus::Draft;
+
         // Jalur cepat memakai model yang di-bind request; pemeriksaan yang
         // mengikat tetap diulang di dalam transaksi terhadap baris terbaru.
-        if ($order->qris_status !== null && $order->qris_resubmit_attempts >= self::MAX_RESUBMIT_ATTEMPTS) {
+        // Draft selalu memulai dari nol sehingga tidak terkena batas unggah ulang.
+        if (! $isDraftSubmission && $order->qris_status !== null && $order->qris_resubmit_attempts >= self::MAX_RESUBMIT_ATTEMPTS) {
             return response()->json([
                 'message' => 'Batas pengunggahan ulang bukti QRIS ('.self::MAX_RESUBMIT_ATTEMPTS.' kali) telah tercapai.',
             ], 409);
@@ -105,7 +133,7 @@ class UploadQrisProofAction
             // The unit is idempotent: it re-reads the row, applies one guarded
             // update, and never touches the filesystem. BEGIN IMMEDIATE
             // serialises writers; SqliteRetry only retries SQLITE_BUSY.
-            $result = SqliteRetry::run(fn (): array => DB::transaction(function () use ($order, $path): array {
+            $result = SqliteRetry::run(fn (): array => DB::transaction(function () use ($order, $path, $isDraftSubmission): array {
                 $fresh = Order::query()->find($order->id);
 
                 if ($fresh === null || ! $this->isUploadable($fresh)) {
@@ -116,6 +144,53 @@ class UploadQrisProofAction
                             : 'Status pesanan sudah berubah.',
                         'old_proof' => null,
                         'order_code' => null,
+                    ];
+                }
+
+                if ($isDraftSubmission) {
+                    // Request dibaca sebagai Draft: commit hanya sah bila baris
+                    // terbaru masih Draft tanpa metode pembayaran. Perubahan
+                    // status bersamaan (mis. sudah dikonfirmasi tunai atau
+                    // QRIS) menjadi konflik 409 dan berkas baru dihapus.
+                    if ($fresh->status !== OrderStatus::Draft || $fresh->payment_method !== null) {
+                        return [
+                            'outcome' => 'conflict',
+                            'message' => 'Status pesanan sudah berubah.',
+                            'old_proof' => null,
+                            'order_code' => null,
+                        ];
+                    }
+
+                    $affected = Order::query()
+                        ->whereKey($order->id)
+                        ->where('status', OrderStatus::Draft->value)
+                        ->whereNull('payment_method')
+                        ->update([
+                            'status' => OrderStatus::Submitted->value,
+                            'payment_method' => PaymentMethod::Qris->value,
+                            'qris_status' => QrisStatus::ProofSubmitted->value,
+                            'payment_proof' => $path,
+                            'rejection_note' => null,
+                            'qris_note' => null,
+                            'qris_resubmit_attempts' => 0,
+                            // Draft -> Submitted memulai TTL penerimaan kasir.
+                            'updated_at' => now(),
+                        ]);
+
+                    if ($affected !== 1) {
+                        return [
+                            'outcome' => 'conflict',
+                            'message' => 'Status pesanan sudah berubah.',
+                            'old_proof' => null,
+                            'order_code' => null,
+                        ];
+                    }
+
+                    return [
+                        'outcome' => 'ok',
+                        'message' => 'Bukti berhasil dikirim',
+                        'old_proof' => $fresh->payment_proof,
+                        'order_code' => $fresh->order_code,
                     ];
                 }
 

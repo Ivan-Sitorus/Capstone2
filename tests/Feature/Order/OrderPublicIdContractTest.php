@@ -140,6 +140,14 @@ class OrderPublicIdContractTest extends TestCase
 
     public function test_customer_payment_pages_payloads_expose_public_id(): void
     {
+        $draft = Order::factory()->create([
+            'order_type' => 'qr',
+            'status' => 'draft',
+            'payment_method' => null,
+            'payment_proof' => null,
+            'qris_status' => null,
+        ]);
+
         $order = Order::factory()->create([
             'order_type' => 'qr',
             'status' => 'pending',
@@ -148,14 +156,17 @@ class OrderPublicIdContractTest extends TestCase
             'qris_status' => null,
         ]);
 
-        $this->withSession([CustomerSession::ORDERS_KEY => [(string) $order->id]]);
+        $this->withSession([CustomerSession::ORDERS_KEY => [
+            (string) $draft->id,
+            (string) $order->id,
+        ]]);
 
-        $this->get(route('customer.payment.choose', ['order' => $order->public_id]))
+        $this->get(route('customer.payment.choose', ['order' => $draft->public_id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/Choose')
-                ->where('order.id', $order->id)
-                ->where('order.public_id', $order->public_id)
+                ->where('order.id', $draft->id)
+                ->where('order.public_id', $draft->public_id)
                 ->where('qrisProofEnabled', true));
 
         $this->get(route('customer.payment.qris', ['order' => $order->public_id]))
@@ -163,7 +174,8 @@ class OrderPublicIdContractTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Customer/Payment/QrisUpload')
                 ->where('order.id', $order->id)
-                ->where('order.public_id', $order->public_id));
+                ->where('order.public_id', $order->public_id)
+                ->where('order.status', 'pending'));
 
         $this->get(route('order.show', ['order' => $order->public_id]))
             ->assertOk()
@@ -181,7 +193,7 @@ class OrderPublicIdContractTest extends TestCase
                 ->missing('order.receipt_token')
                 ->has('order.items', 0));
 
-        $this->get(route('customer.payment.choose', ['order' => $order->id]))
+        $this->get(route('customer.payment.choose', ['order' => $draft->id]))
             ->assertNotFound();
         $this->get(route('customer.payment.qris', ['order' => $order->id]))
             ->assertNotFound();

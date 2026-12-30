@@ -180,17 +180,14 @@ class SubmittedOrderLifecycleTest extends TestCase
 
         $this->withSession($session)
             ->get(route('customer.payment.choose', $submitted))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Customer/Payment/Choose')
-                ->where('order.public_id', $submitted->public_id)
-                ->where('qrisProofEnabled', true)
-            );
+            ->assertRedirect(route('order.show', ['order' => $submitted->public_id]));
 
         $this->withSession($session)
             ->get(route('customer.payment.qris', $submitted))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Customer/Payment/QrisUpload'));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Payment/QrisUpload')
+                ->where('order.status', OrderStatus::Submitted->value));
     }
 
     public function test_expired_submitted_cash_order_cannot_be_accepted_over_http(): void
