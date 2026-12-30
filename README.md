@@ -75,8 +75,10 @@ Jalankan `php artisan serve` di terminal lain. Login admin pertama:
 php artisan make:filament-user
 ```
 
-Jangan memakai `DatabaseSeeder`/`DemoCafeSeeder`/`UserSeeder` di produksi.
-Instalasi produksi memakai `ProductionSeeder` dengan `MINE_OWNER_PASSWORD`.
+Seed demo (`migrate:fresh --seed`, hanya local/testing) membuat `admin@minepos.com`
+dan tiga akun kasir demo dengan password konstan `password`, kecuali `DEMO_PASSWORD`
+diatur saat seeding. Jangan memakai `DatabaseSeeder`/`DemoCafeSeeder`/`UserSeeder`
+di produksi. Instalasi produksi memakai `ProductionSeeder` dengan `MINE_OWNER_PASSWORD`.
 
 ---
 

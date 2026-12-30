@@ -376,7 +376,7 @@ class SeederSafetyTest extends TestCase
         }
     }
 
-    public function test_user_seeder_generates_a_non_default_password_and_is_idempotent(): void
+    public function test_user_seeder_uses_constant_demo_password_and_is_idempotent(): void
     {
         $this->useTemporarySeedDatabase();
         $this->migrateFresh();
@@ -385,24 +385,113 @@ class SeederSafetyTest extends TestCase
         $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
             ->assertExitCode(0);
 
-        $admin = User::where('email', 'admin@minepos.com')->firstOrFail();
-        $this->assertFalse(Hash::check('password', $admin->password));
+        $this->assertSame('password', UserSeeder::DEFAULT_PASSWORD);
+        $this->assertSame(4, User::count());
 
-        $hashBefore = (string) $admin->getRawOriginal('password');
+        $demoEmails = [
+            'admin@minepos.com',
+            'kasir@minepos.com',
+            'siti@minepos.com',
+            'budi@minepos.com',
+        ];
+
+        foreach ($demoEmails as $email) {
+            $user = User::where('email', $email)->firstOrFail();
+            $this->assertTrue(
+                Hash::check(UserSeeder::DEFAULT_PASSWORD, $user->password),
+                "Akun demo {$email} harus bisa login dengan password konstan.",
+            );
+            $this->assertSame('active', $user->status->value);
+            $this->assertFalse($user->must_change_password);
+        }
+
+        $hashesBefore = DB::table('users')
+            ->whereIn('email', $demoEmails)
+            ->orderBy('email')
+            ->pluck('password', 'email')
+            ->all();
 
         $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
             ->assertExitCode(0);
 
         $this->assertSame(4, User::count());
         $this->assertSame(
-            $hashBefore,
-            (string) DB::table('users')->where('email', 'admin@minepos.com')->value('password'),
-            'UserSeeder yang dijalankan ulang tidak boleh mengganti password tanpa permintaan.',
+            $hashesBefore,
+            DB::table('users')
+                ->whereIn('email', $demoEmails)
+                ->orderBy('email')
+                ->pluck('password', 'email')
+                ->all(),
+            'UserSeeder yang dijalankan ulang tidak boleh menghasilkan hash baru untuk password yang sama.',
         );
+
+        // Akun demo lama dengan hash acak harus direset ke password konstan
+        // saat UserSeeder dijalankan ulang.
+        DB::table('users')
+            ->where('email', 'admin@minepos.com')
+            ->update(['password' => Hash::make('Old-Random-Demo-Pass-2026!')]);
+
+        $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
+            ->assertExitCode(0);
+
+        $admin = User::where('email', 'admin@minepos.com')->firstOrFail();
+        $this->assertTrue(Hash::check(UserSeeder::DEFAULT_PASSWORD, $admin->password));
+        $this->assertFalse(Hash::check('Old-Random-Demo-Pass-2026!', $admin->password));
+        $this->assertSame(4, User::count());
     }
 
-    public function test_seeders_do_not_embed_default_passwords_or_foreign_key_toggles(): void
+    public function test_user_seeder_uses_explicit_demo_password_override(): void
     {
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh();
+
+        $firstOverride = 'SeedTest-Override-Pass-2026!';
+        $secondOverride = 'SeedTest-Override-Pass-2027!';
+
+        $this->setSeederEnvironment(['DEMO_PASSWORD' => $firstOverride]);
+
+        try {
+            $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            $this->assertSame(4, User::count());
+
+            foreach (User::all() as $user) {
+                $this->assertTrue(Hash::check($firstOverride, $user->password));
+                $this->assertFalse(Hash::check(UserSeeder::DEFAULT_PASSWORD, $user->password));
+            }
+
+            $hashesBefore = DB::table('users')->orderBy('email')->pluck('password', 'email')->all();
+
+            $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            $this->assertSame(
+                $hashesBefore,
+                DB::table('users')->orderBy('email')->pluck('password', 'email')->all(),
+                'Override DEMO_PASSWORD yang sama tidak boleh menghasilkan hash baru.',
+            );
+
+            $this->setSeederEnvironment(['DEMO_PASSWORD' => $secondOverride]);
+
+            $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
+                ->assertExitCode(0);
+
+            foreach (User::all() as $user) {
+                $this->assertTrue(Hash::check($secondOverride, $user->password));
+                $this->assertFalse(Hash::check($firstOverride, $user->password));
+                $this->assertFalse(Hash::check(UserSeeder::DEFAULT_PASSWORD, $user->password));
+            }
+        } finally {
+            $this->clearSeederEnvironmentKeys(['DEMO_PASSWORD']);
+        }
+    }
+
+    public function test_seeders_do_not_inline_default_password_hashes_or_foreign_key_toggles(): void
+    {
+        // Demo password constants are centralized in UserSeeder::DEFAULT_PASSWORD;
+        // seeders must never inline a hardcoded hash/credential pair or toggle
+        // foreign keys, and production seeding never falls back to the demo default.
         $files = glob(database_path('seeders/*.php')) ?: [];
         $this->assertNotEmpty($files);
 

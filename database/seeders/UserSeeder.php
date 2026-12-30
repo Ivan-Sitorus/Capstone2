@@ -6,7 +6,6 @@ use App\Models\User;
 use Database\Seeders\Concerns\ReadsSeederEnvironment;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -16,6 +15,8 @@ use RuntimeException;
 class UserSeeder extends Seeder
 {
     use ReadsSeederEnvironment;
+
+    public const DEFAULT_PASSWORD = 'password';
 
     /**
      * @var array<int, array{name: string, email: string, role: string}>
@@ -37,7 +38,7 @@ class UserSeeder extends Seeder
         }
 
         $configuredPassword = $this->seederEnvironment('DEMO_PASSWORD');
-        $plainPassword = $configuredPassword ?? Str::password(24);
+        $plainPassword = $configuredPassword ?? self::DEFAULT_PASSWORD;
         $credentials = [];
 
         foreach (self::USERS as $definition) {
@@ -47,27 +48,26 @@ class UserSeeder extends Seeder
             $user->status = 'active';
             $user->must_change_password = false;
 
+            $isNew = ! $user->exists;
             $existingHash = (string) $user->getRawOriginal('password');
-            $insecureDefault = $user->exists
-                && $existingHash !== ''
-                && Hash::check('password', $existingHash);
-            $needsConfiguredPassword = $configuredPassword !== null
-                && ! Hash::check($configuredPassword, $existingHash);
+            $passwordMatches = $existingHash !== ''
+                && Hash::check($plainPassword, $existingHash);
 
-            if (! $user->exists || $insecureDefault || $needsConfiguredPassword) {
+            if ($isNew || ! $passwordMatches) {
                 $user->password = $plainPassword;
                 $credentials[] = [$definition['email'], $definition['role'], $plainPassword];
             }
 
-            if (! $user->exists || $user->isDirty()) {
+            if ($isNew || $user->isDirty()) {
                 $user->save();
             }
         }
 
-        // One table per run, not one line per user: a demo password is rotated
-        // on creation and only printed when a credential actually changed.
+        // One table per run, not one line per user: demo accounts keep a
+        // constant password across reseeds and credentials are printed only
+        // when created or changed (for example via an explicit override).
         if ($credentials !== []) {
-            $this->command?->info('Demo credentials (rotated this run; save the password now):');
+            $this->command?->info('Demo credentials (constant demo password):');
             $this->command?->table(['Email', 'Role', 'Password'], $credentials);
         }
     }

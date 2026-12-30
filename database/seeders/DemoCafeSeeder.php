@@ -562,6 +562,9 @@ class DemoCafeSeeder extends Seeder
         $this->runNow = now()->copy();
         $this->loadConfig();
         $this->resolveServices();
+        // Faker's Generator destructor randomly reseeds PHP's global MT state,
+        // so collect pending cycles before seeding to keep replay RNG deterministic.
+        gc_collect_cycles();
         $this->rng = $this->makeRng(20220101);
         $this->uuidRng = $this->makeRng(0x5EED1234);
         $this->supplierRng = $this->makeRng(0xBEEF4321);
@@ -676,6 +679,7 @@ class DemoCafeSeeder extends Seeder
 
     private function resolveUserIds(): void
     {
+        $demoPassword = $this->seederEnvironment('DEMO_PASSWORD') ?? UserSeeder::DEFAULT_PASSWORD;
         $cashiers = User::where('role', 'cashier')->orderBy('id')->get();
 
         if ($cashiers->isEmpty()) {
@@ -687,7 +691,7 @@ class DemoCafeSeeder extends Seeder
                     'name' => 'Ahmad Kasir',
                     'role' => 'cashier',
                     'status' => 'active',
-                    'password' => Str::password(32),
+                    'password' => $demoPassword,
                     'must_change_password' => false,
                 ],
             );
@@ -705,7 +709,7 @@ class DemoCafeSeeder extends Seeder
                     'name' => 'Admin MinePOS',
                     'role' => 'admin',
                     'status' => 'active',
-                    'password' => Str::password(32),
+                    'password' => $demoPassword,
                     'must_change_password' => false,
                 ],
             );

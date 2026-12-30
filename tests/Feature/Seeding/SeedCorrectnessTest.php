@@ -4,6 +4,7 @@ namespace Tests\Feature\Seeding;
 
 use App\Models\User;
 use App\Support\ShortCode;
+use Database\Seeders\UserSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -94,8 +95,48 @@ class SeedCorrectnessTest extends TestCase
         $this->assertTrue(Hash::check(self::DEMO_PASSWORD, $admin->password));
         $this->assertFalse(
             Hash::check('password', $admin->password),
-            'Seed demo tidak boleh memakai password default "password".',
+            'Override DEMO_PASSWORD harus menang atas password default.',
         );
+    }
+
+    public function test_migrate_fresh_seed_uses_constant_demo_password_without_env_override(): void
+    {
+        $this->clearDemoPasswordEnvironment();
+
+        $this->useTemporarySeedDatabase();
+        $this->migrateFresh(['--seed' => true]);
+
+        $this->assertSame(4, User::count());
+        $this->assertSame('password', UserSeeder::DEFAULT_PASSWORD);
+
+        foreach ([
+            'admin@minepos.com',
+            'kasir@minepos.com',
+            'siti@minepos.com',
+            'budi@minepos.com',
+        ] as $email) {
+            $user = User::where('email', $email)->firstOrFail();
+            $this->assertTrue(
+                Hash::check(UserSeeder::DEFAULT_PASSWORD, $user->password),
+                "Seed demo tanpa DEMO_PASSWORD harus memakai password konstan untuk {$email}.",
+            );
+            $this->assertTrue(Hash::check('password', $user->password));
+        }
+
+        $hashesBefore = DB::table('users')->orderBy('email')->pluck('password', 'email')->all();
+
+        $this->artisan('db:seed', ['--class' => UserSeeder::class, '--force' => true])
+            ->assertExitCode(0);
+
+        $this->assertSame(4, User::count());
+        $this->assertSame(
+            $hashesBefore,
+            DB::table('users')->orderBy('email')->pluck('password', 'email')->all(),
+            'Seed ulang dengan password konstan tidak boleh mengganti hash.',
+        );
+
+        $admin = User::where('email', 'admin@minepos.com')->firstOrFail();
+        $this->assertTrue(Hash::check('password', $admin->password));
     }
 
     public function test_demo_seeder_generates_random_table_short_codes(): void
@@ -194,5 +235,11 @@ class SeedCorrectnessTest extends TestCase
         $value = DB::table('app_settings')->where('key', $key)->value('value');
 
         return $value === null ? null : (string) $value;
+    }
+
+    private function clearDemoPasswordEnvironment(): void
+    {
+        unset($_SERVER['DEMO_PASSWORD'], $_ENV['DEMO_PASSWORD']);
+        putenv('DEMO_PASSWORD');
     }
 }
