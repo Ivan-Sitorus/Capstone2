@@ -51,6 +51,11 @@ class CustomerOrderController extends Controller
         // request. Parameter query `?phone=` yang dikendalikan penyerang diabaikan
         // agar endpoint tidak dapat dipakai membaca pesanan pelanggan lain.
         $phone = CustomerSession::phone();
+
+        if ($phone !== null && ! CustomerSession::isValidPhone($phone)) {
+            $phone = null;
+        }
+
         $remembered = CustomerSession::rememberedOrderIds();
         $perPage = max(1, (int) config('limits.customer_history_per_page', 10));
         $status = $validated['status'] ?? 'all';

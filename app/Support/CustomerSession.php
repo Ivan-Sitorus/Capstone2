@@ -51,11 +51,27 @@ final class CustomerSession
     }
 
     /**
-     * Apakah sesi ini sudah memiliki identitas lengkap (nama dan telepon).
+     * Apakah sesi ini sudah memiliki identitas lengkap (nama dan telepon valid).
+     *
+     * Telepon yang tidak lolos format kanonik (10–15 digit angka) tidak
+     * dianggap identitas, sehingga sesi lama/rusak dirender ulang sebagai form
+     * identitas alih-alih memicu redirect bolak-balik dengan validasi klien.
      */
     public static function hasIdentity(): bool
     {
-        return self::name() !== null && self::phone() !== null;
+        return self::name() !== null && self::isValidPhone(self::phone());
+    }
+
+    /**
+     * Format telepon kanonik: 10–15 digit angka setelah trim.
+     */
+    public static function isValidPhone(?string $phone): bool
+    {
+        if ($phone === null) {
+            return false;
+        }
+
+        return preg_match('/^[0-9]{10,15}$/', trim($phone)) === 1;
     }
 
     /**

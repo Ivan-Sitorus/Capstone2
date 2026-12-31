@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Support\CustomerSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CustomerIdentitySessionTest extends TestCase
@@ -58,6 +59,136 @@ class CustomerIdentitySessionTest extends TestCase
 
         session([CustomerSession::PHONE_KEY => self::PHONE]);
         $this->assertTrue(CustomerSession::hasIdentity());
+    }
+
+    public function test_valid_phone_format_accepts_10_to_15_digits_with_trim(): void
+    {
+        $this->assertFalse(CustomerSession::isValidPhone(null));
+        $this->assertTrue(CustomerSession::isValidPhone('0812345678'));
+        $this->assertTrue(CustomerSession::isValidPhone(' 081234567890123 '));
+        $this->assertFalse(CustomerSession::isValidPhone('0812345678901234'));
+    }
+
+    #[DataProvider('invalidPhoneFormats')]
+    public function test_invalid_phone_format_does_not_count_as_identity(string $phone): void
+    {
+        $this->assertFalse(CustomerSession::isValidPhone($phone));
+
+        session([
+            CustomerSession::NAME_KEY => 'Budi',
+            CustomerSession::PHONE_KEY => $phone,
+        ]);
+
+        $this->assertFalse(CustomerSession::hasIdentity());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidPhoneFormats(): array
+    {
+        return [
+            'hyphenated' => ['0812-3456-7890'],
+            'too short' => ['081234567'],
+            'too long' => ['0812000000000001'],
+            'letters' => ['0812abc45678'],
+            'spaces' => ['0812 3456 7890'],
+        ];
+    }
+
+    #[DataProvider('invalidPhoneFormats')]
+    public function test_canonical_entry_renders_identity_for_invalid_session_phone_and_valid_submit_repairs_it(string $invalidPhone): void
+    {
+        $table = $this->makeTable(4);
+
+        $this->withSession([
+            CustomerSession::NAME_KEY => 'Budi',
+            CustomerSession::PHONE_KEY => $invalidPhone,
+        ])
+            ->get(route('customer.entry', ['meja' => $table->short_code]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Identity')
+                ->where('customer.name', 'Budi')
+                ->where('customer.phone', $invalidPhone)
+                ->where('customer.has_identity', false)
+            );
+
+        $this->postJson(route('customer.identity.submit'), [
+            'customer_name' => 'Budi',
+            'phone' => self::PHONE,
+            'meja' => $table->short_code,
+        ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Identitas tersimpan.')
+            ->assertSessionHas(CustomerSession::NAME_KEY, 'Budi')
+            ->assertSessionHas(CustomerSession::PHONE_KEY, self::PHONE);
+
+        $this->get(route('customer.entry', ['meja' => $table->short_code]))
+            ->assertRedirect(route('customer.menu', ['meja' => $table->short_code]));
+    }
+
+    public function test_history_ignores_invalid_session_phone_but_keeps_remembered_order_fallback(): void
+    {
+        $legacyInvalid = Order::factory()->create([
+            'phone' => '0812-3456-7890',
+            'status' => OrderStatus::Pending->value,
+            'payment_method' => 'cash',
+        ]);
+        $remembered = Order::factory()->create([
+            'phone' => null,
+            'status' => OrderStatus::Pending->value,
+            'payment_method' => 'cash',
+        ]);
+        $queried = Order::factory()->create([
+            'phone' => '089900000009',
+            'status' => OrderStatus::Pending->value,
+            'payment_method' => 'cash',
+        ]);
+
+        $response = $this->withSession([
+            CustomerSession::NAME_KEY => 'Budi',
+            CustomerSession::PHONE_KEY => '0812-3456-7890',
+            CustomerSession::ORDERS_KEY => [(string) $remembered->id],
+        ])
+            ->get(route('customer.history', ['phone' => '089900000009']))
+            ->assertOk();
+
+        $paginator = $response->inertiaProps('orders');
+        $ids = array_column($paginator['data'], 'id');
+
+        $this->assertSame([$remembered->id], $ids);
+        $this->assertNotContains($legacyInvalid->id, $ids);
+        $this->assertNotContains($queried->id, $ids);
+        $this->assertSame(1, $paginator['total']);
+    }
+
+    public function test_history_with_only_invalid_session_phone_is_empty_and_ignores_phone_query(): void
+    {
+        $legacyInvalid = Order::factory()->create([
+            'phone' => '0812-3456-7890',
+            'status' => OrderStatus::Pending->value,
+            'payment_method' => 'cash',
+        ]);
+        $queried = Order::factory()->create([
+            'phone' => '089900000009',
+            'status' => OrderStatus::Pending->value,
+            'payment_method' => 'cash',
+        ]);
+
+        $this->withSession([
+            CustomerSession::NAME_KEY => 'Budi',
+            CustomerSession::PHONE_KEY => '0812-3456-7890',
+        ])
+            ->get(route('customer.history', ['phone' => '089900000009']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/History/Index')
+                ->has('orders.data', 0)
+                ->where('orders.total', 0)
+            );
+
+        $this->assertNotSame($legacyInvalid->id, $queried->id);
     }
 
     public function test_identity_sync_exposes_existing_orders_in_history_without_creating_a_new_order(): void
