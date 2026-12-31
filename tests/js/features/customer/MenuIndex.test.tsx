@@ -1140,6 +1140,51 @@ describe('CustomerMenu', () => {
         expect(useCartStore.getState().items).toEqual([]);
     });
 
+    it('clears a cached session whose name is only whitespace and redirects to entry', () => {
+        page.props.customer = null;
+        rememberCustomer({ name: '   ' });
+
+        renderMenu();
+
+        expect(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY)).toBeNull();
+        expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T01' });
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
+        expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
+    it('syncs a whitespace-padded cached identity with trimmed payload', async () => {
+        page.props.customer = null;
+        rememberCustomer({ name: '  Budi  ', phone: ' 081234567890 ', tableCode: ' T01 ', tableNumber: ' 5 ' });
+
+        renderMenu();
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: /Budi/ })).toBeInTheDocument();
+        });
+
+        expect(axiosMock.post).toHaveBeenCalledWith(
+            '/route/customer.identity.submit',
+            {
+                customer_name: 'Budi',
+                phone: '081234567890',
+                meja: 'T01',
+                has_discount_access: true,
+            },
+            expect.objectContaining({
+                headers: expect.objectContaining({ Accept: 'application/json' }),
+                withCredentials: true,
+                withXSRFToken: true,
+            }),
+        );
+        expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
+            name: 'Budi',
+            phone: '081234567890',
+            hasDiscountAccess: true,
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+    });
+
     it('does not auto-sync a cached identity with an invalid phone', () => {
         page.props.customer = null;
         rememberCustomer({ phone: '' });

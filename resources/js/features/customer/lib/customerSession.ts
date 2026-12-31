@@ -29,6 +29,18 @@ export function isValidCustomerPhone(phone: string | null | undefined): boolean 
     return typeof phone === 'string' && /^\d{10,15}$/.test(phone.trim());
 }
 
+/** Identitas cache dianggap lengkap bila nama terisi dan telepon valid. */
+export function hasValidCustomerIdentity(
+    session: CustomerSession | null | undefined,
+): session is CustomerSession & { name: string; phone: string } {
+    return (
+        typeof session?.name === 'string' &&
+        session.name.trim() !== '' &&
+        typeof session.phone === 'string' &&
+        isValidCustomerPhone(session.phone)
+    );
+}
+
 /**
  * Server dianggap punya identitas lengkap bila `has_identity` true dan field
  * wajibnya valid; hanya dalam kondisi ini props server menimpa cache.
@@ -44,18 +56,33 @@ export function hasServerCustomerIdentity(
     );
 }
 
+/**
+ * Cache valid tetapi terikat ke meja lain daripada meja yang sudah diikat
+ * server (props `customer.table_code`). Meja kosong pada salah satu sisi
+ * tidak dianggap konflik.
+ */
+export function hasCachedTableMismatch(
+    serverCustomer: CustomerIdentity | null | undefined,
+    cached: CustomerSession | null | undefined,
+): boolean {
+    const serverTable = typeof serverCustomer?.table_code === 'string' ? serverCustomer.table_code.trim() : '';
+    const cachedTable = typeof cached?.tableCode === 'string' ? cached.tableCode.trim() : '';
+
+    return serverTable !== '' && cachedTable !== '' && serverTable !== cachedTable;
+}
+
 /** Persempit payload `JSON.parse()` menjadi sesi pelanggan yang aman dibaca. */
 export function parseCustomerSession(raw: unknown): CustomerSession | null {
     if (!isRecord(raw)) return null;
 
     const session: CustomerSession = {};
 
-    if (typeof raw.name === 'string') session.name = raw.name;
-    if (typeof raw.phone === 'string') session.phone = raw.phone;
+    if (typeof raw.name === 'string') session.name = raw.name.trim();
+    if (typeof raw.phone === 'string') session.phone = raw.phone.trim();
     if (typeof raw.hasDiscountAccess === 'boolean') session.hasDiscountAccess = raw.hasDiscountAccess;
-    if (typeof raw.tableCode === 'string') session.tableCode = raw.tableCode;
+    if (typeof raw.tableCode === 'string') session.tableCode = raw.tableCode.trim();
     if (raw.tableCode === null) session.tableCode = null;
-    if (typeof raw.tableNumber === 'string') session.tableNumber = raw.tableNumber;
+    if (typeof raw.tableNumber === 'string') session.tableNumber = raw.tableNumber.trim();
     if (raw.tableNumber === null) session.tableNumber = null;
 
     return session;
@@ -112,13 +139,18 @@ export function hydrateFromServerCustomer(
 ): CustomerSession | null {
     if (!hasServerCustomerIdentity(serverCustomer)) return cached;
 
+    const serverTableCode = serverCustomer.table_code?.trim() || null;
+    const cachedTableCode = cached?.tableCode?.trim() || null;
+    const serverTableNumber =
+        serverCustomer.table_number != null ? String(serverCustomer.table_number).trim() || null : null;
+    const cachedTableNumber = cached?.tableNumber?.trim() || null;
+
     const session: CustomerSession = {
-        name: serverCustomer.name,
-        phone: serverCustomer.phone,
+        name: serverCustomer.name.trim(),
+        phone: serverCustomer.phone.trim(),
         hasDiscountAccess: serverCustomer.has_discount_access === true,
-        tableCode: serverCustomer.table_code ?? cached?.tableCode ?? null,
-        tableNumber:
-            serverCustomer.table_number != null ? String(serverCustomer.table_number) : (cached?.tableNumber ?? null),
+        tableCode: serverTableCode ?? cachedTableCode ?? null,
+        tableNumber: serverTableNumber ?? cachedTableNumber ?? null,
     };
 
     writeCustomerSession(session);
@@ -130,12 +162,16 @@ export function hydrateFromServerCustomer(
  * validasi mengembalikan JSON; token CSRF dibaca axios dari cookie XSRF-TOKEN.
  */
 export async function syncIdentityToServer(session: CustomerSession): Promise<void> {
+    const customerName = typeof session.name === 'string' ? session.name.trim() : '';
+    const phone = typeof session.phone === 'string' ? session.phone.trim() : '';
+    const meja = typeof session.tableCode === 'string' ? session.tableCode.trim() || null : null;
+
     await axios.post(
         route('customer.identity.submit'),
         {
-            customer_name: session.name,
-            phone: session.phone,
-            meja: session.tableCode ?? null,
+            customer_name: customerName,
+            phone,
+            meja,
             has_discount_access: session.hasDiscountAccess === true,
         },
         {

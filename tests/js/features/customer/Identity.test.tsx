@@ -229,6 +229,46 @@ describe('Customer Identity page', () => {
         });
     });
 
+    it('auto-syncs a whitespace-padded cached session with trimmed payload', async () => {
+        seedCache({ name: '  Budi  ', phone: ' 081200000000 ', tableCode: ' T01 ', tableNumber: ' 5 ' });
+
+        render(<Identitas table={table} />);
+
+        await waitFor(() => {
+            expect(router.visit).toHaveBeenCalledWith('/route/customer.menu/T01');
+        });
+
+        expect(axiosMock.post).toHaveBeenCalledWith(
+            '/route/customer.identity.submit',
+            {
+                customer_name: 'Budi',
+                phone: '081200000000',
+                meja: 'T01',
+                has_discount_access: true,
+            },
+            SYNC_CONFIG,
+        );
+        expect(storedSession()).toEqual({
+            name: 'Budi',
+            phone: '081200000000',
+            hasDiscountAccess: true,
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+    });
+
+    it('does not auto-sync a cache with a whitespace-only name and prefills the form', () => {
+        seedCache({ name: '   ' });
+
+        render(<Identitas table={table} />);
+
+        expect(router.visit).not.toHaveBeenCalled();
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        expect(screen.getByRole('heading', { name: 'Meja 5' })).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Nama/)).toHaveValue('');
+        expect(screen.getByLabelText(/Nomor Telepon/)).toHaveValue('081200000000');
+    });
+
     it('does not skip when the stored session belongs to another table', () => {
         seedCache({ tableCode: 'T02' });
 

@@ -5,7 +5,8 @@ import BottomNav from '@/features/customer/components/BottomNav';
 import TopNav from '@/features/customer/components/TopNav';
 import useCartStore from '@/features/customer/store/cartStore';
 import {
-    CUSTOMER_SESSION_KEY,
+    clearCustomerSession,
+    hasValidCustomerIdentity,
     hydrateFromServerCustomer,
     readCustomerSession,
 } from '@/features/customer/lib/customerSession';
@@ -37,9 +38,10 @@ export default function CustomerLayout({ children, activeTab = 'menu', showBotto
 
     useEffect(() => {
         try {
-            hydrateFromServerCustomer(customer, readCustomerSession());
+            const hydrated = hydrateFromServerCustomer(customer, readCustomerSession());
 
-            if (!sessionStorage.getItem(CUSTOMER_SESSION_KEY)) {
+            if (!hasValidCustomerIdentity(hydrated)) {
+                clearCustomerSession();
                 useCartStore.getState().clearCart();
             }
         } catch (_) {

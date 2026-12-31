@@ -9,6 +9,7 @@ const poll = vi.hoisted(() => ({
 const routerMock = vi.hoisted(() => ({
     get: vi.fn(),
     reload: vi.fn(),
+    visit: vi.fn(),
 }));
 
 const axiosMock = vi.hoisted(() => ({
@@ -67,7 +68,11 @@ vi.mock('@/Layouts/CustomerLayout', async () => {
     };
 });
 
-const routeMock = vi.hoisted(() => vi.fn((name: string) => `/route/${name}`));
+const routeMock = vi.hoisted(() =>
+    vi.fn((name: string, params?: { meja?: string }) =>
+        params?.meja ? `/route/${name}/${params.meja}` : `/route/${name}`,
+    ),
+);
 
 import CustomerHistory from '@/features/customer/pages/History/Index';
 import { CUSTOMER_SESSION_KEY } from '@/features/customer/lib/customerSession';
@@ -109,6 +114,7 @@ beforeEach(() => {
     poll.stop.mockClear();
     routerMock.get.mockClear();
     routerMock.reload.mockClear();
+    routerMock.visit.mockClear();
     axiosMock.post.mockReset();
     axiosMock.post.mockResolvedValue({ data: { message: 'Identitas tersimpan.' } });
     page.props = undefined;
@@ -439,6 +445,7 @@ describe('Customer History page', () => {
 
         expect(axiosMock.post).not.toHaveBeenCalled();
         expect(routerMock.reload).not.toHaveBeenCalled();
+        expect(routerMock.visit).not.toHaveBeenCalled();
         expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
             name: 'Sari',
             phone: '081211112222',
@@ -446,6 +453,113 @@ describe('Customer History page', () => {
             tableCode: 'T01',
             tableNumber: '5',
         });
+    });
+
+    it('does not hydrate a server identity flagged true with an invalid phone and syncs a valid cache instead', async () => {
+        page.props = {
+            customer: {
+                name: 'Sari',
+                phone: '123',
+                has_discount_access: true,
+                has_identity: true,
+                table_code: 'T01',
+                table_number: 5,
+            },
+        };
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({
+                name: 'Budi',
+                phone: '081200000000',
+                hasDiscountAccess: true,
+                tableCode: 'T01',
+                tableNumber: '5',
+            }),
+        );
+
+        render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+
+        await waitFor(() => {
+            expect(axiosMock.post).toHaveBeenCalledWith(
+                '/route/customer.identity.submit',
+                {
+                    customer_name: 'Budi',
+                    phone: '081200000000',
+                    meja: 'T01',
+                    has_discount_access: true,
+                },
+                expect.objectContaining({ withCredentials: true, withXSRFToken: true }),
+            );
+        });
+        await waitFor(() => {
+            expect(routerMock.reload).toHaveBeenCalledWith({ only: ['orders', 'filters', 'customer'] });
+        });
+        expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
+            name: 'Budi',
+            phone: '081200000000',
+            hasDiscountAccess: true,
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+        expect(routerMock.visit).not.toHaveBeenCalled();
+    });
+
+    it('clears cache and cart and redirects to entry when cached table differs from server table', async () => {
+        page.props = {
+            customer: {
+                name: null,
+                phone: null,
+                has_discount_access: false,
+                has_identity: false,
+                table_code: 'T02',
+                table_number: 7,
+            },
+        };
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({
+                name: 'Budi',
+                phone: '081200000000',
+                hasDiscountAccess: true,
+                tableCode: 'T01',
+                tableNumber: '5',
+            }),
+        );
+        useCartStore.setState({
+            items: [
+                {
+                    menuId: 1,
+                    name: 'Kopi Susu',
+                    price: 18000,
+                    discountedPrice: null,
+                    quantity: 1,
+                    image: null,
+                    availableServings: 5,
+                    isAvailable: true,
+                },
+            ],
+            tableCode: 'T01',
+            hydrated: true,
+        });
+
+        const { rerender } = render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+
+        await waitFor(() => {
+            expect(routerMock.visit).toHaveBeenCalledWith('/route/customer.entry/T02', { replace: true });
+        });
+        expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T02' });
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        expect(routerMock.reload).not.toHaveBeenCalled();
+        expect(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY)).toBeNull();
+        expect(useCartStore.getState().items).toEqual([]);
+        expect(useCartStore.getState().tableCode).toBeNull();
+
+        rerender(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+        await Promise.resolve();
+
+        expect(routerMock.visit).toHaveBeenCalledTimes(1);
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        expect(routerMock.reload).not.toHaveBeenCalled();
     });
 
     it('ignores cache with an invalid phone and does not sync or reload', async () => {

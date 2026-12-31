@@ -20,8 +20,8 @@ import useCart from '@/features/customer/hooks/useCart';
 import {
     clearCustomerSession,
     hasServerCustomerIdentity,
+    hasValidCustomerIdentity,
     hydrateFromServerCustomer,
-    isValidCustomerPhone,
     readCustomerSession,
     syncIdentityToServer,
     writeCustomerSession,
@@ -266,7 +266,7 @@ export default function CustomerMenu({
             const effective = hydrateFromServerCustomer(serverCustomer, cached);
 
             // Sesi server kanonik; cache hanya dipakai bila server belum punya identitas.
-            if (!effective?.name || !isValidCustomerPhone(effective.phone)) {
+            if (!hasValidCustomerIdentity(effective)) {
                 clearCustomerSession();
                 clearCart();
                 redirectToEntry();

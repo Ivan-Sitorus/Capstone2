@@ -22,7 +22,11 @@ import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel'
 import useCartStore from '@/features/customer/store/cartStore';
 import type { Menu } from '@/types/models';
 
-const routeMock = vi.hoisted(() => vi.fn((name: string) => `/route/${name}`));
+const routeMock = vi.hoisted(() =>
+    vi.fn((name: string, params?: { meja?: string }) =>
+        params?.meja ? `/route/${name}/${params.meja}` : `/route/${name}`,
+    ),
+);
 
 function menu(overrides: Partial<Menu> = {}): Menu {
     return {
@@ -243,6 +247,83 @@ describe('CustomerCartPanel snapshot refresh', () => {
         staleCallback?.();
         await Promise.resolve();
         expect(axiosMock.get).not.toHaveBeenCalled();
+    });
+
+    it('redirects checkout to entry without posting when the customer phone is invalid', async () => {
+        seedCart();
+        window.sessionStorage.setItem(
+            'minepos_customer',
+            JSON.stringify({
+                name: 'Budi',
+                phone: '123',
+                hasDiscountAccess: true,
+                tableCode: 'T01',
+            }),
+        );
+        axiosMock.get.mockResolvedValue({ data: { menus: [menu()] } });
+
+        render(<CustomerCartPanel maxItemQuantity={10} />);
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalled();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: /Lanjut Pembayaran/ }));
+
+        expect(routerMock.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
+        expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T01' });
+        expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
+    it('redirects checkout to entry without posting when no cached customer exists', async () => {
+        seedCart();
+        axiosMock.get.mockResolvedValue({ data: { menus: [menu()] } });
+
+        render(<CustomerCartPanel maxItemQuantity={10} />);
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalled();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: /Lanjut Pembayaran/ }));
+
+        expect(routerMock.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
+        expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
+    it('validates the customer prop over cached identity and redirects to entry for an invalid phone', async () => {
+        seedCart();
+        window.sessionStorage.setItem(
+            'minepos_customer',
+            JSON.stringify({
+                name: 'Budi',
+                phone: '081200000000',
+                hasDiscountAccess: true,
+                tableCode: 'T01',
+            }),
+        );
+        axiosMock.get.mockResolvedValue({ data: { menus: [menu()] } });
+
+        render(
+            <CustomerCartPanel
+                maxItemQuantity={10}
+                customer={{
+                    name: 'Sari',
+                    phone: '',
+                    hasDiscountAccess: false,
+                    tableCode: 'T02',
+                }}
+            />,
+        );
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalled();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: /Lanjut Pembayaran/ }));
+
+        expect(routerMock.visit).toHaveBeenCalledWith('/route/customer.entry/T02');
+        expect(axiosMock.post).not.toHaveBeenCalled();
     });
 
     it('uses the customer prop for discount, table, and checkout payload', async () => {

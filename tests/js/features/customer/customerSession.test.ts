@@ -13,7 +13,9 @@ vi.mock('axios', () => ({
 import {
     CUSTOMER_SESSION_KEY,
     clearCustomerSession,
+    hasCachedTableMismatch,
     hasServerCustomerIdentity,
+    hasValidCustomerIdentity,
     hydrateFromServerCustomer,
     isValidCustomerPhone,
     parseCustomerSession,
@@ -54,6 +56,54 @@ describe('customerSession helpers', () => {
         expect(isValidCustomerPhone('')).toBe(false);
         expect(isValidCustomerPhone(null)).toBe(false);
         expect(isValidCustomerPhone(undefined)).toBe(false);
+    });
+
+    it('validates complete cached identity with trimmed name and phone', () => {
+        expect(hasValidCustomerIdentity({ name: 'Budi', phone: '081200000000' })).toBe(true);
+        expect(hasValidCustomerIdentity({ name: '  Budi  ', phone: ' 081200000000 ' })).toBe(true);
+        expect(hasValidCustomerIdentity({ name: '', phone: '081200000000' })).toBe(false);
+        expect(hasValidCustomerIdentity({ name: '   ', phone: '081200000000' })).toBe(false);
+        expect(hasValidCustomerIdentity({ name: 'Budi', phone: '' })).toBe(false);
+        expect(hasValidCustomerIdentity({ name: 'Budi', phone: '123' })).toBe(false);
+        expect(hasValidCustomerIdentity({ name: 'Budi' })).toBe(false);
+        expect(hasValidCustomerIdentity(null)).toBe(false);
+    });
+
+    it('detects cached table mismatch only when both server and cache tables are present and different', () => {
+        const cached = { name: 'Budi', phone: '081200000000', tableCode: 'T01' };
+
+        expect(hasCachedTableMismatch({ ...serverCustomer, has_identity: false, table_code: 'T02' }, cached)).toBe(
+            true,
+        );
+        expect(
+            hasCachedTableMismatch({ ...serverCustomer, table_code: ' T02 ' }, { ...cached, tableCode: ' T01 ' }),
+        ).toBe(true);
+        expect(hasCachedTableMismatch({ ...serverCustomer, table_code: 'T01' }, cached)).toBe(false);
+        expect(hasCachedTableMismatch({ ...serverCustomer, table_code: null }, cached)).toBe(false);
+        expect(hasCachedTableMismatch({ ...serverCustomer, table_code: '' }, cached)).toBe(false);
+        expect(hasCachedTableMismatch({ ...serverCustomer, table_code: '   ' }, cached)).toBe(false);
+        expect(hasCachedTableMismatch(serverCustomer, { ...cached, tableCode: null })).toBe(false);
+        expect(hasCachedTableMismatch(serverCustomer, { ...cached, tableCode: '  ' })).toBe(false);
+        expect(hasCachedTableMismatch(null, cached)).toBe(false);
+    });
+
+    it('trims whitespace when parsing cached session fields and preserves nulls', () => {
+        expect(
+            parseCustomerSession({
+                name: '  Budi  ',
+                phone: ' 081200000000 ',
+                tableCode: ' T01 ',
+                tableNumber: ' 5 ',
+            }),
+        ).toEqual({
+            name: 'Budi',
+            phone: '081200000000',
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+        expect(
+            parseCustomerSession({ name: 'Budi', phone: '081200000000', tableCode: null, tableNumber: null }),
+        ).toEqual({ name: 'Budi', phone: '081200000000', tableCode: null, tableNumber: null });
     });
 
     it('writes, reads, and clears the cached session', () => {
@@ -109,6 +159,63 @@ describe('customerSession helpers', () => {
         const hydrated = hydrateFromServerCustomer({ ...serverCustomer, table_code: null, table_number: null }, cached);
 
         expect(hydrated).toMatchObject({ tableCode: 'T01', tableNumber: '5' });
+    });
+
+    it('trims identity fields before posting the sync payload', async () => {
+        await syncIdentityToServer({
+            name: '  Budi  ',
+            phone: ' 081200000000 ',
+            hasDiscountAccess: true,
+            tableCode: ' T01 ',
+        });
+
+        expect(axiosMock.post).toHaveBeenCalledWith(
+            '/route/customer.identity.submit',
+            {
+                customer_name: 'Budi',
+                phone: '081200000000',
+                meja: 'T01',
+                has_discount_access: true,
+            },
+            expect.objectContaining({ withCredentials: true, withXSRFToken: true }),
+        );
+    });
+
+    it('accepts and syncs a whitespace-padded raw session cache with trimmed payload', async () => {
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({
+                name: '  Budi  ',
+                phone: ' 081200000000 ',
+                hasDiscountAccess: true,
+                tableCode: ' T01 ',
+                tableNumber: ' 5 ',
+            }),
+        );
+
+        const cached = readCustomerSession();
+
+        expect(hasValidCustomerIdentity(cached)).toBe(true);
+        expect(cached).toEqual({
+            name: 'Budi',
+            phone: '081200000000',
+            hasDiscountAccess: true,
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+
+        await syncIdentityToServer(cached!);
+
+        expect(axiosMock.post).toHaveBeenCalledWith(
+            '/route/customer.identity.submit',
+            {
+                customer_name: 'Budi',
+                phone: '081200000000',
+                meja: 'T01',
+                has_discount_access: true,
+            },
+            expect.objectContaining({ withCredentials: true, withXSRFToken: true }),
+        );
     });
 
     it('posts identity JSON with CSRF-safe config to the identity endpoint', async () => {

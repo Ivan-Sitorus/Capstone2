@@ -11,6 +11,7 @@ import { User, Phone, Check } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import {
     hasServerCustomerIdentity,
+    hasValidCustomerIdentity,
     isValidCustomerPhone,
     readCustomerSession,
     syncIdentityToServer,
@@ -59,13 +60,13 @@ export default function Identitas({ table, customer: serverCustomer }: CustomerI
         }
 
         const cached = readCustomerSession();
-        if (!cached?.name || cached.tableCode !== table.short_code || !isValidCustomerPhone(cached.phone)) {
+        if (!hasValidCustomerIdentity(cached) || cached.tableCode !== table.short_code) {
             return;
         }
 
         const session: CustomerSession = {
-            name: cached.name,
-            phone: (cached.phone ?? '').trim(),
+            name: cached.name.trim(),
+            phone: cached.phone.trim(),
             hasDiscountAccess: cached.hasDiscountAccess === true,
             tableCode: table.short_code,
             tableNumber: table.table_number ?? cached.tableNumber ?? null,

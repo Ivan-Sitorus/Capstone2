@@ -180,6 +180,55 @@ describe('CustomerLayout', () => {
         expect(useCartStore.getState().items).toHaveLength(2);
     });
 
+    it('clears the cart and invalid cached session when the cached phone is invalid', () => {
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({ name: 'Budi', phone: '', tableCode: 'T01' }),
+        );
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY)).toBeNull();
+        expect(useCartStore.getState().items).toEqual([]);
+        expect(useCartStore.getState().tableCode).toBeNull();
+    });
+
+    it('clears the cart and corrupt cached session storage', () => {
+        window.sessionStorage.setItem(CUSTOMER_SESSION_KEY, 'bukan json');
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY)).toBeNull();
+        expect(useCartStore.getState().items).toEqual([]);
+        expect(useCartStore.getState().tableCode).toBeNull();
+    });
+
+    it('hydrates a valid server identity and keeps the cart even when cached storage is corrupt', () => {
+        window.sessionStorage.setItem(CUSTOMER_SESSION_KEY, 'bukan json');
+        page.props.customer = {
+            name: 'Sari',
+            phone: '081211112222',
+            has_discount_access: true,
+            has_identity: true,
+            table_code: 'T02',
+            table_number: '7',
+        };
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T02', hydrated: true });
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(useCartStore.getState().items).toHaveLength(2);
+        expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
+            name: 'Sari',
+            phone: '081211112222',
+            hasDiscountAccess: true,
+            tableCode: 'T02',
+            tableNumber: '7',
+        });
+    });
+
     it('hydrates server customer identity into cache and keeps the cart without a cache', () => {
         page.props.customer = {
             name: 'Sari',

@@ -13,8 +13,11 @@ import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
 import useCart from '@/features/customer/hooks/useCart';
 import {
+    clearCustomerSession,
+    hasCachedTableMismatch,
+    hasServerCustomerIdentity,
+    hasValidCustomerIdentity,
     hydrateFromServerCustomer,
-    isValidCustomerPhone,
     readCustomerSession,
     syncIdentityToServer,
 } from '@/features/customer/lib/customerSession';
@@ -67,6 +70,12 @@ function groupByDate(
     return groups;
 }
 
+function normalizeTableCode(tableCode: string | null | undefined): string | null {
+    const trimmed = typeof tableCode === 'string' ? tableCode.trim() : '';
+
+    return trimmed === '' ? null : trimmed;
+}
+
 export default function CustomerRiwayat({ orders: paginator = null, filters }: CustomerHistoryProps) {
     const paginatorData = paginator?.data;
     const orders = useMemo(() => paginatorData ?? [], [paginatorData]);
@@ -76,6 +85,7 @@ export default function CustomerRiwayat({ orders: paginator = null, filters }: C
     const page = usePage() as unknown as { props?: Partial<SharedProps> } | undefined;
     const serverCustomer = page?.props?.customer ?? null;
     const syncAttemptedRef = useRef(false);
+    const redirectAttemptedRef = useRef(false);
 
     useEffect(() => {
         reconcilePendingOrder(orders, clearCart);
@@ -84,13 +94,27 @@ export default function CustomerRiwayat({ orders: paginator = null, filters }: C
     useEffect(() => {
         const cached = readCustomerSession();
 
-        if (serverCustomer?.has_identity === true) {
+        if (hasServerCustomerIdentity(serverCustomer)) {
             hydrateFromServerCustomer(serverCustomer, cached);
             return;
         }
 
+        if (redirectAttemptedRef.current) return;
+        if (!hasValidCustomerIdentity(cached)) return;
+
+        if (hasCachedTableMismatch(serverCustomer, cached)) {
+            redirectAttemptedRef.current = true;
+            clearCustomerSession();
+            clearCart();
+
+            const serverTableCode = normalizeTableCode(serverCustomer?.table_code);
+            router.visit(route('customer.entry', serverTableCode ? { meja: serverTableCode } : undefined), {
+                replace: true,
+            });
+            return;
+        }
+
         if (syncAttemptedRef.current) return;
-        if (!cached?.name || cached.name.trim() === '' || !isValidCustomerPhone(cached.phone)) return;
 
         syncAttemptedRef.current = true;
 
@@ -102,7 +126,7 @@ export default function CustomerRiwayat({ orders: paginator = null, filters }: C
                 // Riwayat tetap kosong; jangan reload agar tidak terjadi loop.
             }
         })();
-    }, [serverCustomer]);
+    }, [serverCustomer, clearCart]);
 
     const shouldPoll = orders.some((order) => order.status !== 'completed');
     const { start, stop } = usePoll(30_000, { only: ['orders'] }, { autoStart: false, keepAlive: false });

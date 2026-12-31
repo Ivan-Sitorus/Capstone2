@@ -14,7 +14,7 @@ import CartEmpty from '@/features/customer/components/CartEmpty';
 import CartItemRow from '@/features/customer/components/CartItemRow';
 import CartSummary from '@/features/customer/components/CartSummary';
 import useCart from '@/features/customer/hooks/useCart';
-import { readCustomerSession } from '@/features/customer/lib/customerSession';
+import { hasValidCustomerIdentity, readCustomerSession } from '@/features/customer/lib/customerSession';
 import { effectiveUnitPrice, hasQuantityBlockers, maxQuantityForItem } from '@/features/customer/lib/cartRules';
 import { fetchMenuSnapshot, MENU_POLL_INTERVAL_MS } from '@/features/customer/lib/menuSnapshot';
 import { rememberPendingOrder } from '@/features/customer/lib/pendingOrder';
@@ -24,8 +24,8 @@ import type { CartItem, CartPanelVariant } from '@/features/customer/types';
 import type { CustomerSession } from '@/features/customer/lib/customerSession';
 import type { OrderStoreResponse } from '@/types/api';
 
-function menuHref(tableCode: string | null): string {
-    return tableCode ? route('customer.menu', { meja: tableCode }) : route('customer.menu');
+function entryHref(tableCode: string | null): string {
+    return tableCode ? route('customer.entry', { meja: tableCode }) : route('customer.entry');
 }
 
 export interface CustomerCartPanelProps {
@@ -44,8 +44,7 @@ export default function CustomerCartPanel({
     className,
 }: CustomerCartPanelProps) {
     const { items, tableCode, updateQty, refreshItems, total, count } = useCart();
-    const [cachedCustomer] = useState<CustomerSession | null>(readCustomerSession);
-    const activeCustomer = customer ?? cachedCustomer;
+    const activeCustomer = customer ?? readCustomerSession();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -90,7 +89,7 @@ export default function CustomerCartPanel({
     }, [cartMenuIdsKey, refreshItems]);
 
     const discountAccess = hasDiscountAccess ?? activeCustomer?.hasDiscountAccess === true;
-    const activeTableCode = activeCustomer?.tableCode ?? tableCode ?? null;
+    const activeTableCode = activeCustomer?.tableCode?.trim() || tableCode || null;
     const blockingItems = hasQuantityBlockers(items, maxItemQuantity);
 
     const discountTotal = discountAccess
@@ -118,8 +117,8 @@ export default function CustomerCartPanel({
 
         setError('');
 
-        if (!activeCustomer?.name) {
-            router.visit(menuHref(activeTableCode));
+        if (!hasValidCustomerIdentity(activeCustomer)) {
+            router.visit(entryHref(activeTableCode));
             return;
         }
 
@@ -127,9 +126,9 @@ export default function CustomerCartPanel({
 
         try {
             const response = await axios.post<OrderStoreResponse>(route('customer.order.store'), {
-                customer_name: activeCustomer.name,
-                customer_phone: activeCustomer.phone || null,
-                table_code: activeCustomer.tableCode ?? activeTableCode,
+                customer_name: activeCustomer.name.trim(),
+                customer_phone: activeCustomer.phone.trim(),
+                table_code: activeCustomer.tableCode?.trim() || activeTableCode,
                 has_discount_access: discountAccess,
                 items: items.map((item) => ({
                     menu_id: item.menuId,
