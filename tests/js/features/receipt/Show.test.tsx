@@ -221,13 +221,14 @@ describe('ReceiptShow unified receipt page', () => {
         expectNoTopBack(container);
         expect(container.querySelector('.receipt-page__actions')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
         expect(screen.queryByText('Halaman ini otomatis update setiap 15 detik')).not.toBeInTheDocument();
         expect(poll.start).not.toHaveBeenCalled();
         expect(poll.stop).toHaveBeenCalled();
     });
 
-    it('renders owner submitted cash state with bottom Oke CTA and 15s polling without top back', () => {
+    it('renders owner submitted cash state with bottom Kembali ke Riwayat CTA and 15s polling without top back', () => {
         const { container } = render(
             <ReceiptShow {...receiptProps('submitted', { isOwner: true, table_number: 7 })} />,
         );
@@ -244,10 +245,14 @@ describe('ReceiptShow unified receipt page', () => {
         expect(poll.start).toHaveBeenCalledTimes(1);
         expect(poll.stop).not.toHaveBeenCalled();
 
+        expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Kembali ke Riwayat' })).not.toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Kembali ke Riwayat' })).toHaveLength(1);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Oke' }));
+        const actionButtons = Array.from(container.querySelectorAll('.receipt-page__actions button'));
+        expect(actionButtons.map((button) => button.textContent?.trim())).toEqual(['Kembali ke Riwayat']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Riwayat' }));
 
         expect(routeMock).toHaveBeenCalledWith('customer.history');
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
@@ -502,7 +507,9 @@ describe('ReceiptShow unified receipt page', () => {
         );
 
         expect(screen.getByText('QRIS')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Kembali ke Riwayat' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Kembali ke Riwayat' })).toHaveLength(1);
         const upload = screen.getByRole('button', { name: 'Upload Bukti Pembayaran (opsional)' });
         expect(screen.queryByText(/Bukti pembayaran sudah dikirim/)).not.toBeInTheDocument();
 
@@ -523,7 +530,8 @@ describe('ReceiptShow unified receipt page', () => {
 
         expect(screen.getByText('Bukti pembayaran sudah dikirim. Menunggu verifikasi kasir.')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Upload Bukti Pembayaran (opsional)' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Kembali ke Riwayat' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
 
         rerender(
             <ReceiptShow
@@ -537,7 +545,8 @@ describe('ReceiptShow unified receipt page', () => {
         );
 
         expect(screen.getByRole('heading', { name: 'Menunggu Konfirmasi Kasir' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Kembali ke Riwayat' })).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Kembali ke Riwayat' })).toHaveLength(1);
         expect(screen.getByRole('button', { name: 'Upload Bukti Pembayaran (opsional)' })).toBeInTheDocument();
     });
 
@@ -555,7 +564,8 @@ describe('ReceiptShow unified receipt page', () => {
         );
 
         expect(screen.getByText('QRIS')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Oke' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Kembali ke Riwayat' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Oke' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Upload Bukti Pembayaran/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Upload Ulang Bukti' })).not.toBeInTheDocument();
     });

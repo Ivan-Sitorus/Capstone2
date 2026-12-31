@@ -370,7 +370,7 @@ export default function ReceiptShow({
                             ) : isAwaitingConfirmation ? (
                                 <>
                                     <Button size="lg" block onClick={() => router.visit(route('customer.history'))}>
-                                        Oke
+                                        Kembali ke Riwayat
                                     </Button>
                                     {qrisProofEnabled && isQrisUnaccepted && !proofSubmitted && (
                                         <Button

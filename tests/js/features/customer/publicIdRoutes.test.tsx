@@ -419,7 +419,7 @@ describe('customer order route params', () => {
         expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
     });
 
-    it('uses public_id for the optional QRIS proof upload action and routes Oke to history', () => {
+    it('uses public_id for the optional QRIS proof upload action and routes Kembali ke Riwayat to history', () => {
         render(
             <ReceiptShow
                 {...receiptProps({
@@ -438,7 +438,7 @@ describe('customer order route params', () => {
         expect(inertia.visit).toHaveBeenCalledWith(`/route/customer.payment.qris/${PUBLIC_ID}`);
 
         inertia.visit.mockClear();
-        fireEvent.click(screen.getByRole('button', { name: 'Oke' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Riwayat' }));
 
         expect(routeMock).toHaveBeenCalledWith('customer.history');
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.history');
