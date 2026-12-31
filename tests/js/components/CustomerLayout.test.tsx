@@ -2,7 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 
 const page = vi.hoisted(() => ({
-    props: { flash: { success: null, error: null, info: null as string | null } },
+    props: {
+        flash: { success: null, error: null, info: null as string | null },
+        customer: null as {
+            name: string | null;
+            phone: string | null;
+            has_discount_access: boolean;
+            has_identity: boolean;
+            table_code: string | null;
+            table_number: string | number | null;
+        } | null,
+    },
 }));
 
 const mobile = vi.hoisted(() => ({ value: false }));
@@ -57,6 +67,7 @@ describe('CustomerLayout', () => {
     beforeEach(() => {
         window.sessionStorage.clear();
         page.props.flash = { success: null, error: null, info: null };
+        page.props.customer = null;
         mobile.value = false;
         useCartStore.setState({ items: [], tableCode: null, hydrated: false });
         vi.stubGlobal('route', routeMock);
@@ -158,12 +169,65 @@ describe('CustomerLayout', () => {
     });
 
     it('keeps the cart when a customer session exists', () => {
-        window.sessionStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify({ name: 'Budi', tableCode: 'T01' }));
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({ name: 'Budi', phone: '081200000000', tableCode: 'T01' }),
+        );
         useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
 
         render(<CustomerLayout>Konten</CustomerLayout>);
 
         expect(useCartStore.getState().items).toHaveLength(2);
+    });
+
+    it('hydrates server customer identity into cache and keeps the cart without a cache', () => {
+        page.props.customer = {
+            name: 'Sari',
+            phone: '081211112222',
+            has_discount_access: true,
+            has_identity: true,
+            table_code: 'T01',
+            table_number: '5',
+        };
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(useCartStore.getState().items).toHaveLength(2);
+        expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
+            name: 'Sari',
+            phone: '081211112222',
+            hasDiscountAccess: true,
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+    });
+
+    it('overwrites a stale cache with the canonical server customer identity', () => {
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({ name: 'Lama', phone: '089999999999', tableCode: 'T01' }),
+        );
+        page.props.customer = {
+            name: 'Sari',
+            phone: '081211112222',
+            has_discount_access: false,
+            has_identity: true,
+            table_code: 'T02',
+            table_number: 7,
+        };
+        useCartStore.setState({ items: cartItems(2), tableCode: 'T01', hydrated: true });
+
+        render(<CustomerLayout>Konten</CustomerLayout>);
+
+        expect(useCartStore.getState().items).toHaveLength(2);
+        expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
+            name: 'Sari',
+            phone: '081211112222',
+            hasDiscountAccess: false,
+            tableCode: 'T02',
+            tableNumber: '7',
+        });
     });
 
     it('shows a flash info toast and removes it after five seconds', () => {

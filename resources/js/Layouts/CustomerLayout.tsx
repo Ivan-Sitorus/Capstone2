@@ -4,6 +4,11 @@ import { usePage } from '@inertiajs/react';
 import BottomNav from '@/features/customer/components/BottomNav';
 import TopNav from '@/features/customer/components/TopNav';
 import useCartStore from '@/features/customer/store/cartStore';
+import {
+    CUSTOMER_SESSION_KEY,
+    hydrateFromServerCustomer,
+    readCustomerSession,
+} from '@/features/customer/lib/customerSession';
 import { useIsMobile } from '@/Hooks/useMediaQuery';
 import { Toast, ToastRegion } from '@/Components/ui/ds';
 import type { SharedProps } from '@/types/shared';
@@ -26,19 +31,21 @@ export interface CustomerLayoutProps {
  * kontainer fluid 430px di ponsel, lalu lebar tablet/desktop dari token shell.
  */
 export default function CustomerLayout({ children, activeTab = 'menu', showBottomNav = true }: CustomerLayoutProps) {
-    const { flash } = usePage().props as SharedProps & { flash: FlashWithInfo };
+    const { flash, customer } = usePage().props as SharedProps & { flash: FlashWithInfo };
     const [info, setInfo] = useState<string | null>(null);
     const isMobile = useIsMobile();
 
     useEffect(() => {
         try {
-            if (!sessionStorage.getItem('minepos_customer')) {
+            hydrateFromServerCustomer(customer, readCustomerSession());
+
+            if (!sessionStorage.getItem(CUSTOMER_SESSION_KEY)) {
                 useCartStore.getState().clearCart();
             }
         } catch (_) {
             // sessionStorage can be unavailable (private mode/privacy settings).
         }
-    }, []);
+    }, [customer]);
 
     /* ── Flash info toast ── */
     useEffect(() => {

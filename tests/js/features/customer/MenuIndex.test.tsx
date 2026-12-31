@@ -6,6 +6,14 @@ const page = vi.hoisted(() => ({
         limits: { customer_max_item_quantity: 2 },
         cafe: { name: 'MinePOS', logo_url: null },
         flash: { success: null, error: null },
+        customer: null as {
+            name: string | null;
+            phone: string | null;
+            has_discount_access: boolean;
+            has_identity: boolean;
+            table_code: string | null;
+            table_number: string | number | null;
+        } | null,
     },
 }));
 
@@ -61,11 +69,7 @@ const routeMock = vi.hoisted(() =>
 import CustomerMenu from '@/features/customer/pages/Menu/Index';
 import useCartStore from '@/features/customer/store/cartStore';
 import { CUSTOMER_SESSION_KEY } from '@/features/customer/lib/customerSession';
-import type {
-    CustomerMenuDataResponse,
-    CustomerMenuFilters,
-    CustomerMenuPagination,
-} from '@/types/api';
+import type { CustomerMenuDataResponse, CustomerMenuFilters, CustomerMenuPagination } from '@/types/api';
 import type { Menu, MenuCategorySummary } from '@/types/models';
 
 const table = { short_code: 'T01', table_number: '5' };
@@ -151,9 +155,7 @@ function snapshotIdsFromParams(value: unknown): number[] {
         .filter((id) => Number.isInteger(id) && id > 0);
 }
 
-type DataResponder = (
-    params: Record<string, unknown>,
-) => CustomerMenuDataResponse | Promise<CustomerMenuDataResponse>;
+type DataResponder = (params: Record<string, unknown>) => CustomerMenuDataResponse | Promise<CustomerMenuDataResponse>;
 
 type SnapshotResponder = (ids: number[]) => Menu[] | Promise<Menu[]>;
 
@@ -234,11 +236,20 @@ describe('CustomerMenu', () => {
         mobile.value = false;
         axiosMock.get.mockReset();
         axiosMock.post.mockReset();
+        axiosMock.post.mockResolvedValue({ data: { message: 'Identitas tersimpan.' } });
         snapshotCatalog = [...baseMenus];
         mockApi();
         useCartStore.setState({ items: [], tableCode: null, hydrated: false });
         vi.stubGlobal('route', routeMock);
         rememberCustomer();
+        page.props.customer = {
+            name: 'Budi',
+            phone: '081200000000',
+            has_discount_access: true,
+            has_identity: true,
+            table_code: 'T01',
+            table_number: '5',
+        };
     });
 
     afterEach(() => {
@@ -295,9 +306,10 @@ describe('CustomerMenu', () => {
         await waitFor(() => {
             expect(screen.queryByRole('heading', { name: 'Teh Melati' })).not.toBeInTheDocument();
         });
-        expect(
-            Array.from(document.querySelectorAll('.menu-card__name')).map((node) => node.textContent),
-        ).toEqual(['Espresso', 'Kopi Susu']);
+        expect(Array.from(document.querySelectorAll('.menu-card__name')).map((node) => node.textContent)).toEqual([
+            'Espresso',
+            'Kopi Susu',
+        ]);
         expect(screen.getByText('2 Menu')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Teh' }));
@@ -743,20 +755,17 @@ describe('CustomerMenu', () => {
             return 1 as unknown as number;
         });
 
-        mockApi(
-            undefined,
-            () => [
-                menu({ id: 1, available_servings: 0, is_available: false, availability_status: 'sold_out' }),
-                menu({
-                    id: 2,
-                    name: 'Espresso',
-                    price: 12000,
-                    available_servings: 2,
-                    is_available: true,
-                    availability_status: 'remaining',
-                }),
-            ],
-        );
+        mockApi(undefined, () => [
+            menu({ id: 1, available_servings: 0, is_available: false, availability_status: 'sold_out' }),
+            menu({
+                id: 2,
+                name: 'Espresso',
+                price: 12000,
+                available_servings: 2,
+                is_available: true,
+                availability_status: 'remaining',
+            }),
+        ]);
 
         renderMenu();
 
@@ -952,6 +961,7 @@ describe('CustomerMenu', () => {
     });
 
     it('redirects to entry when the customer session is missing', () => {
+        page.props.customer = null;
         window.sessionStorage.clear();
 
         const { container } = renderMenu();
@@ -959,9 +969,11 @@ describe('CustomerMenu', () => {
         expect(container).toBeEmptyDOMElement();
         expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T01' });
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
+        expect(axiosMock.post).not.toHaveBeenCalled();
     });
 
     it('clears a session without a name and redirects to entry', () => {
+        page.props.customer = null;
         rememberCustomer({ name: '' });
 
         renderMenu();
@@ -969,9 +981,11 @@ describe('CustomerMenu', () => {
         expect(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY)).toBeNull();
         expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T01' });
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
+        expect(axiosMock.post).not.toHaveBeenCalled();
     });
 
     it('redirects to the matching table when the stored session belongs to another table', () => {
+        page.props.customer = null;
         rememberCustomer({ tableCode: 'T02' });
         useCartStore.setState({
             items: [
@@ -996,15 +1010,17 @@ describe('CustomerMenu', () => {
         expect(useCartStore.getState().items).toEqual([]);
         expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T01' });
         expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
+        expect(axiosMock.post).not.toHaveBeenCalled();
     });
 
     it('recovers from corrupt session storage by clearing the cart and redirecting', () => {
+        page.props.customer = null;
         window.sessionStorage.setItem(CUSTOMER_SESSION_KEY, 'bukan json');
 
         renderMenu();
 
-        expect(routeMock).toHaveBeenCalledWith('customer.entry');
-        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry');
+        expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T01' });
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
     });
 
     it('renders without a scanned table using the stored table number', () => {
@@ -1028,10 +1044,111 @@ describe('CustomerMenu', () => {
     });
 
     it('hides the table segment when neither the table prop nor stored session has a number', () => {
+        page.props.customer = {
+            name: 'Budi',
+            phone: '081200000000',
+            has_discount_access: true,
+            has_identity: true,
+            table_code: 'T01',
+            table_number: null,
+        };
         rememberCustomer({ tableNumber: null });
         renderMenu({ table: null });
 
         expect(document.querySelector('.menu-hero__table')).toBeNull();
         expect(screen.getByRole('heading', { name: /Budi/ })).not.toHaveTextContent(/Meja/);
+    });
+
+    it('syncs a valid cached identity when the shared customer prop has no identity', async () => {
+        page.props.customer = null;
+        rememberCustomer({ name: 'Budi', phone: '081234567890', tableCode: 'T01', tableNumber: '5' });
+
+        renderMenu();
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: /Budi/ })).toBeInTheDocument();
+        });
+
+        expect(axiosMock.post).toHaveBeenCalledWith(
+            '/route/customer.identity.submit',
+            {
+                customer_name: 'Budi',
+                phone: '081234567890',
+                meja: 'T01',
+                has_discount_access: true,
+            },
+            expect.objectContaining({
+                headers: expect.objectContaining({ Accept: 'application/json' }),
+                withCredentials: true,
+                withXSRFToken: true,
+            }),
+        );
+    });
+
+    it('uses canonical server identity without POST and overwrites stale cache', () => {
+        rememberCustomer({ name: 'Lama', phone: '089999999999', hasDiscountAccess: false });
+        page.props.customer = {
+            name: 'Budi Baru',
+            phone: '081211112222',
+            has_discount_access: true,
+            has_identity: true,
+            table_code: 'T01',
+            table_number: '5',
+        };
+
+        renderMenu();
+
+        expect(screen.getByRole('heading', { name: /Budi Baru/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Semua' })).toBeInTheDocument();
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
+            name: 'Budi Baru',
+            phone: '081211112222',
+            hasDiscountAccess: true,
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+    });
+
+    it('clears cache and cart and redirects to entry when cache-only identity sync fails', async () => {
+        page.props.customer = null;
+        rememberCustomer();
+        axiosMock.post.mockRejectedValueOnce(new Error('offline'));
+        useCartStore.setState({
+            items: [
+                {
+                    menuId: 1,
+                    name: 'Kopi Susu',
+                    price: 18000,
+                    discountedPrice: null,
+                    quantity: 1,
+                    image: null,
+                    availableServings: 5,
+                    isAvailable: true,
+                },
+            ],
+            tableCode: 'T01',
+            hydrated: true,
+        });
+
+        renderMenu();
+
+        await waitFor(() => {
+            expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
+        });
+        expect(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY)).toBeNull();
+        expect(useCartStore.getState().items).toEqual([]);
+    });
+
+    it('does not auto-sync a cached identity with an invalid phone', () => {
+        page.props.customer = null;
+        rememberCustomer({ phone: '' });
+
+        renderMenu();
+
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        expect(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY)).toBeNull();
+        expect(routeMock).toHaveBeenCalledWith('customer.entry', { meja: 'T01' });
+        expect(inertia.visit).toHaveBeenCalledWith('/route/customer.entry/T01');
     });
 });

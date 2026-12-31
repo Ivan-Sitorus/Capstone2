@@ -17,7 +17,15 @@ import CustomerCartPanel from '@/features/customer/components/CustomerCartPanel'
 import CafeLogo from '@/Components/Common/CafeLogo';
 import SearchBox from '@/Components/Common/SearchBox';
 import useCart from '@/features/customer/hooks/useCart';
-import { CUSTOMER_SESSION_KEY, parseCustomerSession } from '@/features/customer/lib/customerSession';
+import {
+    clearCustomerSession,
+    hasServerCustomerIdentity,
+    hydrateFromServerCustomer,
+    isValidCustomerPhone,
+    readCustomerSession,
+    syncIdentityToServer,
+    writeCustomerSession,
+} from '@/features/customer/lib/customerSession';
 import { normalizeMaxItemQuantity, maxQuantityForMenu, menuAvailability } from '@/features/customer/lib/cartRules';
 import { isRecord } from '@/features/customer/lib/guards';
 import {
@@ -53,13 +61,10 @@ import type { FilterChipItem } from '@/Components/ui/ds';
 import type { CustomerSession } from '@/features/customer/lib/customerSession';
 import type { MenuPool, MenuResultCache } from '@/features/customer/lib/menuCache';
 import type { CartItem } from '@/features/customer/types';
-import type {
-    CustomerMenuDataResponse,
-    CustomerMenuFilters,
-    CustomerMenuPagination,
-} from '@/types/api';
+import type { CustomerMenuDataResponse, CustomerMenuFilters, CustomerMenuPagination } from '@/types/api';
 import type { Menu } from '@/types/models';
 import type { CustomerMenuPageProps } from '@/types/pages';
+import type { SharedProps } from '@/types/shared';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -207,9 +212,11 @@ export default function CustomerMenu({
     const [failedRequest, setFailedRequest] = useState<MenuLoadRequest | null>(null);
     const [customer, setCustomer] = useState<CustomerSession | null>(null);
     const [ready, setReady] = useState(false);
-    const { limits, cafe } = usePage().props;
+    const { limits, cafe, customer: serverCustomer } = usePage().props as SharedProps;
     const maxItemQuantity = normalizeMaxItemQuantity(limits?.customer_max_item_quantity);
     const isMobile = useIsMobile();
+    const tableShortCode = table?.short_code ?? null;
+    const tableNumberProp = table?.table_number ?? null;
 
     const requestIdRef = useRef(0);
     const menuGenerationRef = useRef(0);
@@ -219,9 +226,7 @@ export default function CustomerMenu({
     const loadingRef = useRef(false);
 
     const [menuPool] = useState<MenuPool>(() => createMenuPool(initialMenus));
-    const [menuCache] = useState<MenuResultCache>(() =>
-        createMenuCache(initialMenus, filters, initialPagination),
-    );
+    const [menuCache] = useState<MenuResultCache>(() => createMenuCache(initialMenus, filters, initialPagination));
     const [exhaustedScopes] = useState<Set<string>>(() => {
         const scopes = new Set<string>();
         if (
@@ -249,36 +254,65 @@ export default function CustomerMenu({
     const { items, addItem, updateQty, setTable, clearCart, total, count } = useCart();
 
     useEffect(() => {
-        try {
-            const saved = sessionStorage.getItem(CUSTOMER_SESSION_KEY);
-            if (!saved) {
-                clearCart();
-                const fallback = table?.short_code ?? '';
-                router.visit(fallback ? route('customer.entry', { meja: fallback }) : route('customer.entry'));
-                return;
-            }
-            const data = parseCustomerSession(JSON.parse(saved) as unknown);
-            if (!data?.name) {
-                sessionStorage.removeItem(CUSTOMER_SESSION_KEY);
-                clearCart();
-                const fallback = table?.short_code ?? '';
-                router.visit(fallback ? route('customer.entry', { meja: fallback }) : route('customer.entry'));
-                return;
-            }
-            if (table?.short_code && data.tableCode !== table.short_code) {
-                sessionStorage.removeItem(CUSTOMER_SESSION_KEY);
-                clearCart();
-                router.visit(route('customer.entry', { meja: table.short_code }));
-                return;
-            }
-            setCustomer(data);
-            setTable(table?.short_code ?? data.tableCode ?? null);
-            setReady(true);
-        } catch (_) {
-            clearCart();
-            router.visit(route('customer.entry'));
+        let cancelled = false;
+
+        function redirectToEntry(): void {
+            const fallback = tableShortCode ?? '';
+            router.visit(fallback ? route('customer.entry', { meja: fallback }) : route('customer.entry'));
         }
-    }, [table?.short_code, setTable, clearCart]);
+
+        async function initializeCustomer(): Promise<void> {
+            const cached = readCustomerSession();
+            const effective = hydrateFromServerCustomer(serverCustomer, cached);
+
+            // Sesi server kanonik; cache hanya dipakai bila server belum punya identitas.
+            if (!effective?.name || !isValidCustomerPhone(effective.phone)) {
+                clearCustomerSession();
+                clearCart();
+                redirectToEntry();
+                return;
+            }
+
+            if (tableShortCode && effective.tableCode && tableShortCode !== effective.tableCode) {
+                clearCustomerSession();
+                clearCart();
+                router.visit(route('customer.entry', { meja: tableShortCode }));
+                return;
+            }
+
+            const session: CustomerSession = {
+                name: effective.name,
+                phone: effective.phone,
+                hasDiscountAccess: effective.hasDiscountAccess === true,
+                tableCode: tableShortCode ?? effective.tableCode ?? null,
+                tableNumber: tableNumberProp ?? effective.tableNumber ?? null,
+            };
+
+            if (!hasServerCustomerIdentity(serverCustomer)) {
+                try {
+                    await syncIdentityToServer(session);
+                } catch (_) {
+                    if (cancelled) return;
+                    clearCustomerSession();
+                    clearCart();
+                    redirectToEntry();
+                    return;
+                }
+                if (cancelled) return;
+            }
+
+            writeCustomerSession(session);
+            setCustomer(session);
+            setTable(tableShortCode ?? session.tableCode ?? null);
+            setReady(true);
+        }
+
+        void initializeCustomer();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [tableShortCode, tableNumberProp, serverCustomer, setTable, clearCart]);
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -562,7 +596,7 @@ export default function CustomerMenu({
 
     if (!ready) return null;
 
-    const tableNumber = table?.table_number ?? customer?.tableNumber ?? null;
+    const tableNumber = tableNumberProp ?? customer?.tableNumber ?? null;
     const hasTableNumber = tableNumber !== null && tableNumber !== '';
     const showGroupLabel = !loading && pagination.total > 0;
 
@@ -601,9 +635,7 @@ export default function CustomerMenu({
                             </SectionLabel>
                             <PageTitle compact className="menu-hero__name">
                                 {customer?.name ?? 'Pelanggan'}
-                                {hasTableNumber && (
-                                    <span className="menu-hero__table">• Meja {tableNumber}</span>
-                                )}
+                                {hasTableNumber && <span className="menu-hero__table">• Meja {tableNumber}</span>}
                             </PageTitle>
                         </div>
                     </div>
@@ -650,11 +682,7 @@ export default function CustomerMenu({
                 </div>
 
                 <div className="menu-page__group-head">
-                    <SectionLabel
-                        as="h2"
-                        className="menu-group__label"
-                        aria-hidden={showGroupLabel ? undefined : true}
-                    >
+                    <SectionLabel as="h2" className="menu-group__label" aria-hidden={showGroupLabel ? undefined : true}>
                         {showGroupLabel ? `${pagination.total} Menu` : '\u00A0'}
                     </SectionLabel>
                 </div>
@@ -730,6 +758,7 @@ export default function CustomerMenu({
                                 variant="aside"
                                 maxItemQuantity={maxItemQuantity}
                                 hasDiscountAccess={!!customer?.hasDiscountAccess}
+                                customer={customer}
                             />
                         </Card>
                     </aside>

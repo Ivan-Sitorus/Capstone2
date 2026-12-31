@@ -1,15 +1,23 @@
 /**
  * Riwayat pesanan pelanggan dengan filter status server dan polling.
  *
- * Data: props Inertia (orders, filters) + poll 30 detik + sessionStorage.
- * Side effects: Inertia GET filter status (server-side), Inertia polling.
+ * Data: props Inertia (orders, filters, shared customer) + poll 30 detik +
+ * sessionStorage.
+ * Side effects: sinkronisasi cache identitas ke sesi server lalu reload
+ * riwayat, Inertia GET filter status (server-side), Inertia polling.
  */
-import { useEffect, useMemo } from 'react';
-import { Head, router, usePoll } from '@inertiajs/react';
+import { useEffect, useMemo, useRef } from 'react';
+import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';
 import CustomerLayout from '@/Layouts/CustomerLayout';
 import HistoryCard from '@/features/customer/components/HistoryCard';
 import useCart from '@/features/customer/hooks/useCart';
+import {
+    hydrateFromServerCustomer,
+    isValidCustomerPhone,
+    readCustomerSession,
+    syncIdentityToServer,
+} from '@/features/customer/lib/customerSession';
 import { reconcilePendingOrder } from '@/features/customer/lib/pendingOrder';
 import { formatDate } from '@/helpers';
 import { EmptyState, FilterChips, PageHeader, SectionLabel } from '@/Components/ui/ds';
@@ -17,6 +25,7 @@ import type { FilterChipItem } from '@/Components/ui/ds';
 import Pagination from '@/Components/Common/Pagination';
 import type { PaginatedResponse } from '@/types/api';
 import type { CustomerHistoryPageProps, CustomerHistoryRow } from '@/types/pages';
+import type { SharedProps } from '@/types/shared';
 
 const STATUS_FILTERS: readonly FilterChipItem[] = [
     { key: 'all', label: 'Semua' },
@@ -64,10 +73,36 @@ export default function CustomerRiwayat({ orders: paginator = null, filters }: C
     const totalOrders = paginator?.total ?? 0;
     const activeFilter = filters?.status ?? 'all';
     const { clearCart } = useCart();
+    const page = usePage() as unknown as { props?: Partial<SharedProps> } | undefined;
+    const serverCustomer = page?.props?.customer ?? null;
+    const syncAttemptedRef = useRef(false);
 
     useEffect(() => {
         reconcilePendingOrder(orders, clearCart);
     }, [orders, clearCart]);
+
+    useEffect(() => {
+        const cached = readCustomerSession();
+
+        if (serverCustomer?.has_identity === true) {
+            hydrateFromServerCustomer(serverCustomer, cached);
+            return;
+        }
+
+        if (syncAttemptedRef.current) return;
+        if (!cached?.name || cached.name.trim() === '' || !isValidCustomerPhone(cached.phone)) return;
+
+        syncAttemptedRef.current = true;
+
+        void (async () => {
+            try {
+                await syncIdentityToServer(cached);
+                router.reload({ only: ['orders', 'filters', 'customer'] });
+            } catch (_) {
+                // Riwayat tetap kosong; jangan reload agar tidak terjadi loop.
+            }
+        })();
+    }, [serverCustomer]);
 
     const shouldPoll = orders.some((order) => order.status !== 'completed');
     const { start, stop } = usePoll(30_000, { only: ['orders'] }, { autoStart: false, keepAlive: false });

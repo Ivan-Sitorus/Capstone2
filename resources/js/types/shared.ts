@@ -80,6 +80,19 @@ export interface Limits {
     customer_max_item_quantity: number;
 }
 
+/**
+ * Identitas pelanggan dari sesi Laravel, dibagikan hanya pada halaman
+ * `customer.*` (tidak pernah pada struk publik).
+ */
+export interface CustomerIdentity {
+    name: string | null;
+    phone: string | null;
+    has_discount_access: boolean;
+    has_identity: boolean;
+    table_code: string | null;
+    table_number: string | number | null;
+}
+
 /** Semua props Inertia yang dibagikan pada setiap halaman. */
 export type SharedProps = {
     auth: {
@@ -90,6 +103,8 @@ export type SharedProps = {
     about: AboutContent;
     limits: Limits;
     pendingOrderCount: number;
+    /** Hanya ada pada halaman pelanggan; key dapat absen di halaman lain. */
+    customer?: CustomerIdentity | null;
 };
 
 /**

@@ -32,6 +32,7 @@ export interface CustomerCartPanelProps {
     variant?: CartPanelVariant;
     maxItemQuantity: number;
     hasDiscountAccess?: boolean;
+    customer?: CustomerSession | null;
     className?: string;
 }
 
@@ -39,10 +40,12 @@ export default function CustomerCartPanel({
     variant = 'page',
     maxItemQuantity,
     hasDiscountAccess,
+    customer,
     className,
 }: CustomerCartPanelProps) {
     const { items, tableCode, updateQty, refreshItems, total, count } = useCart();
-    const [customer] = useState<CustomerSession | null>(readCustomerSession);
+    const [cachedCustomer] = useState<CustomerSession | null>(readCustomerSession);
+    const activeCustomer = customer ?? cachedCustomer;
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -86,8 +89,8 @@ export default function CustomerCartPanel({
         };
     }, [cartMenuIdsKey, refreshItems]);
 
-    const discountAccess = hasDiscountAccess ?? customer?.hasDiscountAccess === true;
-    const activeTableCode = customer?.tableCode ?? tableCode ?? null;
+    const discountAccess = hasDiscountAccess ?? activeCustomer?.hasDiscountAccess === true;
+    const activeTableCode = activeCustomer?.tableCode ?? tableCode ?? null;
     const blockingItems = hasQuantityBlockers(items, maxItemQuantity);
 
     const discountTotal = discountAccess
@@ -115,7 +118,7 @@ export default function CustomerCartPanel({
 
         setError('');
 
-        if (!customer?.name) {
+        if (!activeCustomer?.name) {
             router.visit(menuHref(activeTableCode));
             return;
         }
@@ -124,9 +127,9 @@ export default function CustomerCartPanel({
 
         try {
             const response = await axios.post<OrderStoreResponse>(route('customer.order.store'), {
-                customer_name: customer.name,
-                customer_phone: customer.phone || null,
-                table_code: customer.tableCode ?? activeTableCode,
+                customer_name: activeCustomer.name,
+                customer_phone: activeCustomer.phone || null,
+                table_code: activeCustomer.tableCode ?? activeTableCode,
                 has_discount_access: discountAccess,
                 items: items.map((item) => ({
                     menu_id: item.menuId,

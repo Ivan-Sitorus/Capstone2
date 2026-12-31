@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const axiosMock = vi.hoisted(() => ({
     get: vi.fn(),
@@ -243,5 +243,87 @@ describe('CustomerCartPanel snapshot refresh', () => {
         staleCallback?.();
         await Promise.resolve();
         expect(axiosMock.get).not.toHaveBeenCalled();
+    });
+
+    it('uses the customer prop for discount, table, and checkout payload', async () => {
+        seedCart();
+        window.sessionStorage.setItem(
+            'minepos_customer',
+            JSON.stringify({
+                name: 'Cache Lama',
+                phone: '089999999999',
+                hasDiscountAccess: false,
+                tableCode: 'T09',
+            }),
+        );
+        axiosMock.get.mockResolvedValue({ data: { menus: [menu({ discounted_price: 15000 })] } });
+        axiosMock.post.mockResolvedValueOnce({
+            data: { id: 1, public_id: 'PUB-1', order_id: 'PUB-1', order_code: 'ORD-1', total_amount: 15000 },
+        });
+
+        render(
+            <CustomerCartPanel
+                maxItemQuantity={10}
+                customer={{
+                    name: 'Sari',
+                    phone: '081211112222',
+                    hasDiscountAccess: true,
+                    tableCode: 'T01',
+                }}
+            />,
+        );
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalled();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: /Lanjut Pembayaran/ }));
+
+        await waitFor(() => {
+            expect(routerMock.visit).toHaveBeenCalledWith('/route/customer.payment.choose');
+        });
+        expect(axiosMock.post).toHaveBeenCalledWith('/route/customer.order.store', {
+            customer_name: 'Sari',
+            customer_phone: '081211112222',
+            table_code: 'T01',
+            has_discount_access: true,
+            items: [{ menu_id: 1, quantity: 1 }],
+        });
+    });
+
+    it('falls back to cached customer identity when no customer prop is passed', async () => {
+        seedCart();
+        window.sessionStorage.setItem(
+            'minepos_customer',
+            JSON.stringify({
+                name: 'Budi',
+                phone: '081200000000',
+                hasDiscountAccess: true,
+                tableCode: 'T01',
+            }),
+        );
+        axiosMock.get.mockResolvedValue({ data: { menus: [menu({ discounted_price: 15000 })] } });
+        axiosMock.post.mockResolvedValueOnce({
+            data: { id: 1, public_id: 'PUB-2', order_id: 'PUB-2', order_code: 'ORD-2', total_amount: 15000 },
+        });
+
+        render(<CustomerCartPanel maxItemQuantity={10} />);
+
+        await waitFor(() => {
+            expect(axiosMock.get).toHaveBeenCalled();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: /Lanjut Pembayaran/ }));
+
+        await waitFor(() => {
+            expect(routerMock.visit).toHaveBeenCalledWith('/route/customer.payment.choose');
+        });
+        expect(axiosMock.post).toHaveBeenCalledWith('/route/customer.order.store', {
+            customer_name: 'Budi',
+            customer_phone: '081200000000',
+            table_code: 'T01',
+            has_discount_access: true,
+            items: [{ menu_id: 1, quantity: 1 }],
+        });
     });
 });

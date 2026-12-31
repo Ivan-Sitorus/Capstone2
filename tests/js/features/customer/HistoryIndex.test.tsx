@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const poll = vi.hoisted(() => ({
     start: vi.fn(),
@@ -8,6 +8,31 @@ const poll = vi.hoisted(() => ({
 
 const routerMock = vi.hoisted(() => ({
     get: vi.fn(),
+    reload: vi.fn(),
+}));
+
+const axiosMock = vi.hoisted(() => ({
+    post: vi.fn(),
+}));
+
+const page = vi.hoisted(() => ({
+    url: '/',
+    props: undefined as
+        | {
+              customer?: {
+                  name: string | null;
+                  phone: string | null;
+                  has_discount_access: boolean;
+                  has_identity: boolean;
+                  table_code: string | null;
+                  table_number: string | number | null;
+              } | null;
+          }
+        | undefined,
+}));
+
+vi.mock('axios', () => ({
+    default: axiosMock,
 }));
 
 vi.mock('@inertiajs/react', async () => {
@@ -16,7 +41,7 @@ vi.mock('@inertiajs/react', async () => {
     return {
         Head: ({ children }: { children?: import('react').ReactNode }) =>
             React.createElement(React.Fragment, null, children),
-        usePage: () => ({ url: '/' }),
+        usePage: () => page,
         usePoll: () => poll,
         router: routerMock,
         Link: ({
@@ -45,6 +70,7 @@ vi.mock('@/Layouts/CustomerLayout', async () => {
 const routeMock = vi.hoisted(() => vi.fn((name: string) => `/route/${name}`));
 
 import CustomerHistory from '@/features/customer/pages/History/Index';
+import { CUSTOMER_SESSION_KEY } from '@/features/customer/lib/customerSession';
 import { rememberPendingOrder } from '@/features/customer/lib/pendingOrder';
 import useCartStore from '@/features/customer/store/cartStore';
 import type { CustomerHistoryPageProps, CustomerHistoryRow } from '@/types/pages';
@@ -82,6 +108,10 @@ beforeEach(() => {
     poll.start.mockClear();
     poll.stop.mockClear();
     routerMock.get.mockClear();
+    routerMock.reload.mockClear();
+    axiosMock.post.mockReset();
+    axiosMock.post.mockResolvedValue({ data: { message: 'Identitas tersimpan.' } });
+    page.props = undefined;
     routeMock.mockClear();
     vi.stubGlobal('route', routeMock);
 });
@@ -348,5 +378,125 @@ describe('Customer History page', () => {
 
         expect(screen.getByText('Total Pesanan: 0')).toBeInTheDocument();
         expect(screen.getByText('Belum ada pesanan')).toBeInTheDocument();
+    });
+
+    it('syncs a valid cached identity then reloads orders and customer props', async () => {
+        page.props = { customer: null };
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({
+                name: 'Budi',
+                phone: '081200000000',
+                hasDiscountAccess: true,
+                tableCode: 'T01',
+                tableNumber: '5',
+            }),
+        );
+
+        render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+
+        await waitFor(() => {
+            expect(axiosMock.post).toHaveBeenCalledWith(
+                '/route/customer.identity.submit',
+                {
+                    customer_name: 'Budi',
+                    phone: '081200000000',
+                    meja: 'T01',
+                    has_discount_access: true,
+                },
+                expect.objectContaining({
+                    headers: expect.objectContaining({ Accept: 'application/json' }),
+                    withCredentials: true,
+                    withXSRFToken: true,
+                }),
+            );
+        });
+
+        await waitFor(() => {
+            expect(routerMock.reload).toHaveBeenCalledWith({ only: ['orders', 'filters', 'customer'] });
+        });
+        expect(routerMock.reload).toHaveBeenCalledTimes(1);
+        expect(axiosMock.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('hydrates the cache from server identity without syncing', () => {
+        page.props = {
+            customer: {
+                name: 'Sari',
+                phone: '081211112222',
+                has_discount_access: true,
+                has_identity: true,
+                table_code: 'T01',
+                table_number: '5',
+            },
+        };
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({ name: 'Lama', phone: '089999999999', tableCode: 'T01' }),
+        );
+
+        render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        expect(routerMock.reload).not.toHaveBeenCalled();
+        expect(JSON.parse(window.sessionStorage.getItem(CUSTOMER_SESSION_KEY) ?? 'null')).toEqual({
+            name: 'Sari',
+            phone: '081211112222',
+            hasDiscountAccess: true,
+            tableCode: 'T01',
+            tableNumber: '5',
+        });
+    });
+
+    it('ignores cache with an invalid phone and does not sync or reload', async () => {
+        page.props = { customer: null };
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({ name: 'Budi', phone: '', tableCode: 'T01' }),
+        );
+
+        render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+
+        await Promise.resolve();
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        expect(routerMock.reload).not.toHaveBeenCalled();
+    });
+
+    it('does not reload when cache-only identity sync fails', async () => {
+        page.props = { customer: null };
+        axiosMock.post.mockRejectedValueOnce(new Error('offline'));
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({ name: 'Budi', phone: '081200000000', tableCode: 'T01' }),
+        );
+
+        render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+
+        await waitFor(() => {
+            expect(axiosMock.post).toHaveBeenCalledTimes(1);
+        });
+        await Promise.resolve();
+        expect(routerMock.reload).not.toHaveBeenCalled();
+        expect(screen.getByText('Belum ada pesanan')).toBeInTheDocument();
+    });
+
+    it('does not reload again once a sync attempt has been made', async () => {
+        page.props = { customer: null };
+        window.sessionStorage.setItem(
+            CUSTOMER_SESSION_KEY,
+            JSON.stringify({ name: 'Budi', phone: '081200000000', tableCode: 'T01' }),
+        );
+
+        const { rerender } = render(<CustomerHistory orders={emptyPaginator as never} filters={allFilters()} />);
+
+        await waitFor(() => {
+            expect(routerMock.reload).toHaveBeenCalledTimes(1);
+        });
+
+        rerender(<CustomerHistory orders={emptyPaginator as never} filters={allFilters('pending')} />);
+        await Promise.resolve();
+
+        expect(axiosMock.post).toHaveBeenCalledTimes(1);
+        expect(routerMock.reload).toHaveBeenCalledTimes(1);
     });
 });
