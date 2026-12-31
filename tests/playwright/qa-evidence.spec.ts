@@ -39,7 +39,7 @@ async function seedCustomer(page: Page): Promise<void> {
     try {
       sessionStorage.setItem(
         'minepos_customer',
-        JSON.stringify({ name: 'QA Evidence', phone: '', hasDiscountAccess: false }),
+        JSON.stringify({ name: 'QA Evidence', phone: '081200000000', hasDiscountAccess: false }),
       );
     } catch {
       /* about:blank tidak punya sessionStorage; dijalankan ulang di origin aplikasi */

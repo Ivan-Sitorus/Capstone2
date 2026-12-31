@@ -13,7 +13,7 @@ async function seedCustomer(page: Page): Promise<void> {
   await page.addInitScript(() => {
     sessionStorage.setItem(
       'minepos_customer',
-      JSON.stringify({ name: 'QA Typography', phone: '', hasDiscountAccess: false }),
+      JSON.stringify({ name: 'QA Typography', phone: '081200000000', hasDiscountAccess: false }),
     );
   });
 }

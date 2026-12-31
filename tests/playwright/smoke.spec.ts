@@ -14,16 +14,17 @@ async function expectHealthyPage(page: Page, path: string): Promise<Response> {
 }
 
 /**
- * Halaman menu dijaga di sisi klien oleh `sessionStorage.minepos_customer`
- * dan dialihkan ke /pelanggan tanpanya. Seed identitas agar
- * shell katalog itu sendiri yang diuji (tanpa perlu baris DB hasil seed).
+ * Cache identitas pelanggan di `sessionStorage.minepos_customer` disinkronkan
+ * ke sesi server sebelum menu siap; telepon wajib valid (10–15 digit) agar
+ * halaman menu tidak mengalihkan ke /pelanggan. Seed identitas agar shell
+ * katalog itu sendiri yang diuji (tanpa perlu baris DB hasil seed).
  */
 async function seedCustomerIdentity(page: Page): Promise<void> {
   await page.addInitScript(() => {
     try {
       sessionStorage.setItem(
         'minepos_customer',
-        JSON.stringify({ name: 'QA Smoke', phone: '', hasDiscountAccess: false }),
+        JSON.stringify({ name: 'QA Smoke', phone: '081200000000', hasDiscountAccess: false }),
       );
     } catch {
       /* about:blank tidak punya sessionStorage; dijalankan lagi di origin aplikasi */

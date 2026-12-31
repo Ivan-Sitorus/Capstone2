@@ -98,7 +98,7 @@ async function seedCustomer(page: Page, withCart: boolean): Promise<void> {
                     'minepos_customer',
                     JSON.stringify({
                         name: 'QA Visual',
-                        phone: '',
+                        phone: '081200000000',
                         hasDiscountAccess: false,
                         tableCode,
                         tableNumber: '1',

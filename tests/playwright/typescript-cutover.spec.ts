@@ -128,7 +128,7 @@ test.describe('TypeScript cutover', () => {
             try {
                 sessionStorage.setItem(
                     'minepos_customer',
-                    JSON.stringify({ name: 'QA Cutover', phone: '', hasDiscountAccess: false }),
+                    JSON.stringify({ name: 'QA Cutover', phone: '081200000000', hasDiscountAccess: false }),
                 );
             } catch {
                 /* about:blank tidak punya sessionStorage; dijalankan lagi di origin aplikasi */

@@ -76,7 +76,33 @@ function readCriticalOrderStatus(publicId: string): { status: string; payment_me
     }
 }
 
+function readCriticalOrdersByPhone(
+    phone: string,
+): Array<{ order_code: string; public_id: string | null; status: string }> {
+    if (!fs.existsSync(E2E_CRITICAL_DB_FILE)) return [];
+
+    const database = new DatabaseSync(E2E_CRITICAL_DB_FILE, { readOnly: true });
+
+    try {
+        return database
+            .prepare('select order_code, public_id, status from orders where phone = ? order by id')
+            .all(phone) as Array<{ order_code: string; public_id: string | null; status: string }>;
+    } finally {
+        database.close();
+    }
+}
+
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+let phoneSequence = 0;
+
+/** Nomor telepon 14 digit yang unik per pemanggilan (valid 10–15 digit). */
+function uniqueCustomerPhone(): string {
+    phoneSequence += 1;
+    const timestamp = Date.now().toString().slice(-9);
+
+    return `08${timestamp}${String(phoneSequence).padStart(3, '0')}`;
+}
 
 // A valid 1x1 PNG. The server validates the uploaded file by MIME/extension.
 const PROOF_PNG = Buffer.from(
@@ -139,11 +165,15 @@ async function submitCashierPayment(
     page: Page,
     customerName: string,
     method: 'cash' | 'qris' | 'pay_later',
+    customerPhone?: string,
 ): Promise<void> {
     await page.getByRole('button', { name: /BAYAR/ }).click();
     await expect(page.locator('.pay-modal')).toBeVisible();
 
     await page.locator('#pay-customer-name').fill(customerName);
+    if (customerPhone) {
+        await page.locator('#pay-customer-phone').fill(customerPhone);
+    }
     await page
         .locator('.pay-option')
         .nth(method === 'cash' ? 0 : method === 'qris' ? 1 : 2)
@@ -158,15 +188,31 @@ async function createCashierOrder(
     page: Page,
     customerName: string,
     method: 'cash' | 'qris' | 'pay_later',
+    customerPhone?: string,
 ): Promise<string[]> {
     await loginCashier(page);
     await page.goto(appUrl('/kasir/pesanan-baru'), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.pos__grid')).toBeVisible();
 
     const menuNames = await addFirstAvailableMenus(page, 2);
-    await submitCashierPayment(page, customerName, method);
+    await submitCashierPayment(page, customerName, method, customerPhone);
 
     return menuNames;
+}
+
+/**
+ * Buat pesanan lama milik sebuah nomor telepon lewat UI kasir, lalu kembalikan
+ * kode pesanannya. Dipakai regresi pelanggan kembali yang hanya berbekal
+ * nomor telepon (tanpa sesi pelanggan).
+ */
+async function createOldCustomerOrder(page: Page, customerName: string, phone: string): Promise<string> {
+    await createCashierOrder(page, customerName, 'cash', phone);
+
+    const orders = readCriticalOrdersByPhone(phone);
+    expect(orders, `cashier order for ${phone}`).toHaveLength(1);
+    expect(orders[0].order_code, 'order code for returning customer').toBeTruthy();
+
+    return orders[0].order_code;
 }
 
 async function addCustomerCartItems(page: Page, count: number): Promise<string[]> {
@@ -436,6 +482,140 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
 
         await expect(cashierPage.locator('.order-show__status-area')).toContainText('Selesai', { timeout: 20_000 });
         await cashier.close();
+    });
+
+    test('returning customer via identity form sees old order without creating a new order', async ({
+        page,
+        browser,
+    }) => {
+        const tableCode = resolveTableCode();
+        const phone = uniqueCustomerPhone();
+        const customerName = `P10 Return ${RUN_ID}`;
+
+        // Old order exists for this phone only; no customer session is involved.
+        const orderCode = await createOldCustomerOrder(page, customerName, phone);
+        expect(readCriticalOrdersByPhone(phone)).toHaveLength(1);
+
+        const customerContext = await browser.newContext();
+        const customerPage = await customerContext.newPage();
+        const orderPosts: string[] = [];
+        customerPage.on('request', (request) => {
+            if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith('/api/pesanan')) {
+                orderPosts.push(request.url());
+            }
+        });
+
+        try {
+            // Fresh context: no cookies and no sessionStorage -> Identity form renders.
+            await customerPage.goto(appUrl(`/pelanggan?meja=${tableCode}`), { waitUntil: 'domcontentloaded' });
+            await expect(customerPage.getByRole('heading', { name: /^Meja \d+$/ })).toBeVisible();
+            await expect(
+                customerPage.locator('input[placeholder="Masukkan nama lengkap"]'),
+            ).toBeVisible();
+
+            await customerPage.locator('input[placeholder="Masukkan nama lengkap"]').fill(customerName);
+            await customerPage.locator('input[placeholder="0812 3456 7890"]').fill(phone);
+            await customerPage.getByRole('button', { name: /^Masuk$/ }).click();
+            await customerPage.waitForURL(/\/pelanggan\/menu/);
+            await expect(customerPage.locator('.menu-card').first()).toBeVisible();
+
+            // Identity form wrote the sessionStorage cache and bound the server session.
+            const cached = await customerPage.evaluate(() => {
+                const raw = sessionStorage.getItem('minepos_customer');
+
+                return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+            });
+            expect(cached).toMatchObject({ name: customerName, phone, tableCode });
+            expect(typeof cached?.tableNumber).toBe('string');
+
+            // Server-canonical session: revisiting the entry point redirects to the menu.
+            await customerPage.goto(appUrl(`/pelanggan?meja=${tableCode}`), { waitUntil: 'domcontentloaded' });
+            await expect(customerPage).toHaveURL(/\/pelanggan\/menu\?meja=/);
+            expect(new URL(customerPage.url()).pathname).toBe('/pelanggan/menu');
+
+            await customerPage.goto(appUrl('/pelanggan/riwayat'), { waitUntil: 'domcontentloaded' });
+            await expect(customerPage.getByRole('heading', { name: 'Riwayat', level: 1 })).toBeVisible();
+
+            const oldOrderCard = customerPage.locator('.history-card').filter({ hasText: orderCode });
+            await expect(oldOrderCard).toBeVisible({ timeout: 20_000 });
+            await expect(customerPage.locator('.history-card')).toHaveCount(1);
+
+            // Restoring identity and opening history must not place a new order.
+            expect(orderPosts).toEqual([]);
+            const ordersAfter = readCriticalOrdersByPhone(phone);
+            expect(ordersAfter).toHaveLength(1);
+            expect(ordersAfter[0].order_code).toBe(orderCode);
+        } finally {
+            await customerContext.close();
+        }
+    });
+
+    test('cache-only identity sync on Riwayat shows old order without creating a new order', async ({
+        page,
+        browser,
+    }) => {
+        const tableCode = resolveTableCode();
+        const phone = uniqueCustomerPhone();
+        const customerName = `P10 Cache ${RUN_ID}`;
+
+        const orderCode = await createOldCustomerOrder(page, customerName, phone);
+        expect(readCriticalOrdersByPhone(phone)).toHaveLength(1);
+
+        const customerContext = await browser.newContext();
+        const customerPage = await customerContext.newPage();
+        const orderPosts: string[] = [];
+        customerPage.on('request', (request) => {
+            if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith('/api/pesanan')) {
+                orderPosts.push(request.url());
+            }
+        });
+        await customerPage.addInitScript(
+            ({ name, seededPhone, seededTableCode }) => {
+                try {
+                    sessionStorage.setItem(
+                        'minepos_customer',
+                        JSON.stringify({
+                            name,
+                            phone: seededPhone,
+                            hasDiscountAccess: false,
+                            tableCode: seededTableCode,
+                        }),
+                    );
+                } catch {
+                    /* about:blank tidak punya sessionStorage; dijalankan lagi di origin aplikasi */
+                }
+            },
+            { name: customerName, seededPhone: phone, seededTableCode: tableCode },
+        );
+
+        try {
+            // Server session is empty; History must sync the cached identity via
+            // JSON POST and reload orders without creating a new order.
+            await customerPage.goto(appUrl('/pelanggan/riwayat'), { waitUntil: 'domcontentloaded' });
+            await expect(customerPage.getByRole('heading', { name: 'Riwayat', level: 1 })).toBeVisible();
+
+            const oldOrderCard = customerPage.locator('.history-card').filter({ hasText: orderCode });
+            await expect(oldOrderCard).toBeVisible({ timeout: 20_000 });
+            await expect(customerPage.locator('.history-card')).toHaveCount(1);
+
+            const cached = await customerPage.evaluate(() => {
+                const raw = sessionStorage.getItem('minepos_customer');
+
+                return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+            });
+            expect(cached).toMatchObject({ name: customerName, phone, tableCode });
+
+            // Sync bound the server session: the entry point now auto-skips the form.
+            await customerPage.goto(appUrl(`/pelanggan?meja=${tableCode}`), { waitUntil: 'domcontentloaded' });
+            await expect(customerPage).toHaveURL(/\/pelanggan\/menu\?meja=/);
+
+            expect(orderPosts).toEqual([]);
+            const ordersAfter = readCriticalOrdersByPhone(phone);
+            expect(ordersAfter).toHaveLength(1);
+            expect(ordersAfter[0].order_code).toBe(orderCode);
+        } finally {
+            await customerContext.close();
+        }
     });
 
     test('pay-later order accepts a partial payment and updates the remaining balance', async ({ page }) => {

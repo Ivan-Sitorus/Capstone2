@@ -74,7 +74,7 @@ async function seedDiscountedCartCustomer(page: Page): Promise<void> {
   await page.addInitScript(() => {
     sessionStorage.setItem(
       'minepos_customer',
-      JSON.stringify({ name: 'QA Cart', phone: '', hasDiscountAccess: true }),
+      JSON.stringify({ name: 'QA Cart', phone: '081200000000', hasDiscountAccess: true }),
     );
     sessionStorage.setItem(
       'minepos_customer_cart',
@@ -102,7 +102,7 @@ async function seedMenuCustomer(page: Page): Promise<void> {
   await page.addInitScript(() => {
     sessionStorage.setItem(
       'minepos_customer',
-      JSON.stringify({ name: 'QA Menu', phone: '', hasDiscountAccess: false }),
+      JSON.stringify({ name: 'QA Menu', phone: '081234567890', hasDiscountAccess: false }),
     );
   });
 }
@@ -715,7 +715,7 @@ test.describe('customer table binding', () => {
     await page.addInitScript(({ tableCode }) => {
       sessionStorage.setItem(
         'minepos_customer',
-        JSON.stringify({ name: 'QA Table', phone: '', hasDiscountAccess: false, tableCode }),
+        JSON.stringify({ name: 'QA Table', phone: '081234567890', hasDiscountAccess: false, tableCode }),
       );
     }, { tableCode: table.shortCode });
 
