@@ -28,6 +28,8 @@ final class CustomerSession
 
     public const TABLE_KEY = 'customer_table_id';
 
+    public const DISCOUNT_KEY = 'customer_discount_access';
+
     /**
      * Ikat identitas pelanggan yang dikirim ke sesi saat ini.
      *
@@ -46,6 +48,35 @@ final class CustomerSession
         if ($name !== '') {
             session([self::NAME_KEY => $name]);
         }
+    }
+
+    /**
+     * Apakah sesi ini sudah memiliki identitas lengkap (nama dan telepon).
+     */
+    public static function hasIdentity(): bool
+    {
+        return self::name() !== null && self::phone() !== null;
+    }
+
+    /**
+     * Ikat hak akses diskon yang sudah diverifikasi server ke sesi.
+     */
+    public static function bindDiscountAccess(bool $access): void
+    {
+        session([self::DISCOUNT_KEY => $access]);
+    }
+
+    /**
+     * Hak akses diskon dari sesi, atau null bila belum pernah diikat.
+     *
+     * Sengaja tidak memakai default false agar pemanggil dapat membedakan
+     * "belum diatur" dari "secara eksplisit tanpa akses".
+     */
+    public static function discountAccess(): ?bool
+    {
+        $access = session(self::DISCOUNT_KEY);
+
+        return is_bool($access) ? $access : null;
     }
 
     /**

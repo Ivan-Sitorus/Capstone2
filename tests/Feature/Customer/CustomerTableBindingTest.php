@@ -106,6 +106,11 @@ class CustomerTableBindingTest extends TestCase
         ])->assertRedirect(route('customer.menu', ['meja' => $table->short_code]));
 
         $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
+        $this->assertSame('Budi', session(CustomerSession::NAME_KEY));
+        $this->assertSame('081200000001', session(CustomerSession::PHONE_KEY));
+        $this->assertFalse(session(CustomerSession::DISCOUNT_KEY));
+        $this->assertTrue(CustomerSession::hasIdentity());
+        $this->assertFalse(CustomerSession::discountAccess());
     }
 
     public function test_identity_submit_accepts_the_meja_alias(): void
@@ -119,6 +124,42 @@ class CustomerTableBindingTest extends TestCase
         ])->assertRedirect(route('customer.menu', ['meja' => $table->short_code]));
 
         $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
+        $this->assertSame('Budi', session(CustomerSession::NAME_KEY));
+        $this->assertSame('081200000001', session(CustomerSession::PHONE_KEY));
+        $this->assertFalse(session(CustomerSession::DISCOUNT_KEY));
+    }
+
+    public function test_identity_submit_returns_json_and_binds_discount_for_axios_clients(): void
+    {
+        $table = CafeTable::create(['table_number' => 7]);
+
+        $this->postJson(route('customer.identity.submit'), [
+            'customer_name' => 'Sari',
+            'phone' => '081200000002',
+            'meja' => $table->short_code,
+            'has_discount_access' => true,
+        ])
+            ->assertOk()
+            ->assertExactJson(['message' => 'Identitas tersimpan.'])
+            ->assertSessionHas(CustomerSession::NAME_KEY, 'Sari')
+            ->assertSessionHas(CustomerSession::PHONE_KEY, '081200000002')
+            ->assertSessionHas(CustomerSession::DISCOUNT_KEY, true)
+            ->assertSessionHas(CustomerSession::TABLE_KEY, $table->id);
+    }
+
+    public function test_identity_submit_requires_phone(): void
+    {
+        $table = CafeTable::create(['table_number' => 8]);
+
+        $this->post(route('customer.identity.submit'), [
+            'customer_name' => 'Budi',
+            'table_code' => $table->short_code,
+        ])->assertSessionHasErrors('phone');
+
+        $this->assertNull(session(CustomerSession::NAME_KEY));
+        $this->assertNull(session(CustomerSession::PHONE_KEY));
+        $this->assertNull(session(CustomerSession::DISCOUNT_KEY));
+        $this->assertNull(session(CustomerSession::TABLE_KEY));
     }
 
     public function test_identity_submit_explains_the_phone_format_when_rejecting_a_short_number(): void
@@ -132,6 +173,9 @@ class CustomerTableBindingTest extends TestCase
         ])->assertSessionHasErrors([
             'phone' => 'Nomor telepon harus 10–15 digit angka, contoh 081234567890.',
         ]);
+
+        $this->assertNull(session(CustomerSession::PHONE_KEY));
+        $this->assertNull(session(CustomerSession::DISCOUNT_KEY));
     }
 
     public function test_order_submit_explains_the_phone_format_when_rejecting_a_short_number(): void

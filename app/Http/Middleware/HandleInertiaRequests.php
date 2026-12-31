@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Order;
 use App\Services\AboutService;
 use App\Services\CafeProfileService;
+use App\Support\CustomerSession;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,7 +42,7 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user(); // resolved once, reused below
 
-        return array_merge(parent::share($request), [
+        $shared = array_merge(parent::share($request), [
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,
@@ -78,5 +79,24 @@ class HandleInertiaRequests extends Middleware
                 return Order::cashierPendingCount();
             },
         ]);
+
+        // Identitas pelanggan kanonik hanya untuk halaman pelanggan; halaman
+        // publik/struk tidak boleh menerima nama, telepon, atau state sesi.
+        if ($request->routeIs('customer.*')) {
+            $shared['customer'] = function (): array {
+                $table = CustomerSession::table();
+
+                return [
+                    'name' => CustomerSession::name(),
+                    'phone' => CustomerSession::phone(),
+                    'has_discount_access' => CustomerSession::discountAccess() ?? false,
+                    'has_identity' => CustomerSession::hasIdentity(),
+                    'table_code' => $table?->short_code,
+                    'table_number' => $table?->table_number,
+                ];
+            };
+        }
+
+        return $shared;
     }
 }

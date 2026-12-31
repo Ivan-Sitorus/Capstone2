@@ -87,10 +87,10 @@ final class CustomerOrderPlacement
         }
 
         $removedDraftIds = [];
+        $hasDiscountAccess = (bool) ($data['has_discount_access'] ?? false);
 
-        $order = DB::transaction(function () use ($data, $table, $bindSession, &$removedDraftIds) {
+        $order = DB::transaction(function () use ($data, $table, $bindSession, $hasDiscountAccess, &$removedDraftIds) {
             $removedDraftIds = [];
-            $hasDiscountAccess = (bool) ($data['has_discount_access'] ?? false);
 
             // Ganti draft sebelumnya milik sesi ini: lepas hold-nya lewat
             // service reservasi lalu hapus order draft di transaksi yang sama.
@@ -173,6 +173,7 @@ final class CustomerOrderPlacement
             // permintaan riwayat/pembayaran/status berikutnya dapat diotorisasi
             // terhadapnya, bukan terhadap identitas dari klien.
             CustomerSession::bind($order->customer_name, $order->phone);
+            CustomerSession::bindDiscountAccess($hasDiscountAccess);
             CustomerSession::rememberOrder($order);
         }
 

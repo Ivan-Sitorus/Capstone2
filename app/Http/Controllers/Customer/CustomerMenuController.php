@@ -84,9 +84,13 @@ class CustomerMenuController extends Controller
         return $this->resolveTable($token);
     }
 
-    public function showIdentity(Request $request): Response
+    public function showIdentity(Request $request): Response|RedirectResponse
     {
         $table = $this->resolveTable($request->query('meja'));
+
+        if ($table !== null && CustomerSession::hasIdentity()) {
+            return redirect()->route('customer.menu', ['meja' => $table->short_code]);
+        }
 
         return Inertia::render('Customer/Identity', ['table' => $this->tablePayload($table)]);
     }
@@ -105,13 +109,14 @@ class CustomerMenuController extends Controller
         );
     }
 
-    public function submitIdentity(Request $request): RedirectResponse
+    public function submitIdentity(Request $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:255',
             'phone' => ['required', 'string', 'regex:/^[0-9]{10,15}$/'],
             'meja' => 'nullable|string|size:8|exists:cafe_tables,short_code',
             'table_code' => 'nullable|string|size:8|exists:cafe_tables,short_code',
+            'has_discount_access' => 'boolean',
         ], [
             'phone.regex' => 'Nomor telepon harus 10–15 digit angka, contoh 081234567890.',
         ]);
@@ -119,11 +124,16 @@ class CustomerMenuController extends Controller
         // Simpan identitas anonim di sisi server agar endpoint pesanan dapat
         // mengotorisasi terhadapnya, bukan terhadap nomor telepon dari klien.
         CustomerSession::bind($validated['customer_name'], $validated['phone']);
+        CustomerSession::bindDiscountAccess($request->boolean('has_discount_access'));
 
         // `meja` adalah nama baru; `table_code` tetap didukung untuk klien lama.
         $table = $this->resolveTable(
             $validated['meja'] ?? $validated['table_code'] ?? null,
         );
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Identitas tersimpan.']);
+        }
 
         return $table
             ? redirect()->route('customer.menu', ['meja' => $table->short_code])

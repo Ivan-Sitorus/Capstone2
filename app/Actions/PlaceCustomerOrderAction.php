@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Services\Orders\CustomerOrderPlacement;
+use App\Support\CustomerSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,9 +29,24 @@ class PlaceCustomerOrderAction
         // Keranjang mobile mengirim `customer_phone`, pemanggil lain memakai
         // `phone`; terima keduanya agar nomor benar-benar tersimpan dan bisa
         // mengikat identitas sesi ke pesanan ini.
-        $request->merge([
+        $merge = [
             'phone' => $request->input('phone', $request->input('customer_phone')),
-        ]);
+        ];
+
+        // Identitas yang sudah terikat di sesi server adalah kanonik: nilai
+        // kiriman klien tidak boleh menimpa nama, telepon, atau akses diskon.
+        if (CustomerSession::hasIdentity()) {
+            $merge['customer_name'] = CustomerSession::name();
+            $merge['phone'] = CustomerSession::phone();
+
+            $discountAccess = CustomerSession::discountAccess();
+
+            if ($discountAccess !== null) {
+                $merge['has_discount_access'] = $discountAccess;
+            }
+        }
+
+        $request->merge($merge);
 
         // Satu sumber batas jumlah: config yang sama dibagikan ke frontend.
         $maxItemQuantity = (int) config('limits.customer_max_item_quantity');

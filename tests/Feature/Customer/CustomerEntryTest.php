@@ -37,6 +37,37 @@ class CustomerEntryTest extends TestCase
             );
     }
 
+    public function test_canonical_entry_with_meja_redirects_to_menu_when_identity_is_already_bound(): void
+    {
+        $table = CafeTable::create(['table_number' => 10]);
+
+        $this->withSession([
+            CustomerSession::NAME_KEY => 'Budi',
+            CustomerSession::PHONE_KEY => '081200000001',
+        ])
+            ->get(route('customer.entry', ['meja' => $table->short_code]))
+            ->assertRedirect(route('customer.menu', ['meja' => $table->short_code]));
+
+        $this->assertSame($table->id, session(CustomerSession::TABLE_KEY));
+    }
+
+    public function test_canonical_entry_still_renders_identity_when_identity_is_incomplete(): void
+    {
+        $table = CafeTable::create(['table_number' => 11]);
+
+        $this->withSession([CustomerSession::NAME_KEY => 'Budi'])
+            ->get(route('customer.entry', ['meja' => $table->short_code]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Customer/Identity'));
+
+        $this->flushSession();
+
+        $this->withSession([CustomerSession::PHONE_KEY => '081200000001'])
+            ->get(route('customer.entry', ['meja' => $table->short_code]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Customer/Identity'));
+    }
+
     public function test_canonical_entry_rejects_an_invalid_meja(): void
     {
         $this->get(route('customer.entry', ['meja' => 'abc']))->assertNotFound();

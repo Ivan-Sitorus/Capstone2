@@ -232,7 +232,9 @@ class CustomerOrderAuthorizationTest extends TestCase
         ]);
 
         $response->assertCreated();
+        $response->assertSessionHas(CustomerSession::NAME_KEY, 'Budi');
         $response->assertSessionHas(CustomerSession::PHONE_KEY, self::PHONE_OWNER);
+        $response->assertSessionHas(CustomerSession::DISCOUNT_KEY, false);
 
         $order = Order::where('phone', self::PHONE_OWNER)->firstOrFail();
 

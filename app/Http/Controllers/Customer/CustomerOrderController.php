@@ -51,17 +51,28 @@ class CustomerOrderController extends Controller
         // request. Parameter query `?phone=` yang dikendalikan penyerang diabaikan
         // agar endpoint tidak dapat dipakai membaca pesanan pelanggan lain.
         $phone = CustomerSession::phone();
+        $remembered = CustomerSession::rememberedOrderIds();
         $perPage = max(1, (int) config('limits.customer_history_per_page', 10));
         $status = $validated['status'] ?? 'all';
 
-        $orders = $phone === null
+        $orders = $phone === null && $remembered === []
             ? new LengthAwarePaginator([], 0, $perPage)
             : Order::with([
                 'items' => fn ($q) => $q->select(['id', 'order_id', 'menu_id', 'quantity', 'subtotal']),
                 'items.menu' => fn ($q) => $q->select(['id', 'name']),
             ])
                 ->select(['id', 'public_id', 'order_code', 'status', 'total_amount', 'created_at', 'payment_method', 'phone'])
-                ->where('phone', $phone)
+                ->where(function ($q) use ($phone, $remembered) {
+                    if ($phone !== null) {
+                        $q->where('phone', $phone);
+                    }
+
+                    if ($remembered !== []) {
+                        $phone === null
+                            ? $q->whereIn('id', $remembered)
+                            : $q->orWhereIn('id', $remembered);
+                    }
+                })
                 ->where('status', '!=', OrderStatus::Draft->value)
                 ->when($status === 'pending', fn ($q) => $q->whereIn('status', [
                     OrderStatus::Submitted->value,
