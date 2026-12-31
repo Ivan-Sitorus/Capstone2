@@ -117,14 +117,23 @@ Aturan:
   CustomerIdentity | null` (`name`, `phone`, `has_discount_access`,
   `has_identity`, `table_code`, `table_number`) hanya tersedia di route
   `customer.*` dan tidak pernah dikirim ke `/pesanan/{order}`. Data rusak/kosong
-  tidak boleh membuat halaman crash.
+  tidak boleh membuat halaman crash. `hasServerCustomerIdentity()` mensyaratkan
+  `has_identity` true + nama trimmed + phone valid 10–15 digit, sehingga prop
+  `has_identity=true` dengan phone invalid tidak di-hydrate.
 - `sessionStorage.minepos_customer` hanya cache/prefill (bukan sumber
   kebenaran), divalidasi ulang setiap dibaca; helper di `customerSession.ts`
-  menyediakan validasi phone 10–15 digit, write/clear cache,
-  `hydrateFromServerCustomer(server, cached)` (server canonical, menulis cache),
+  menyediakan `isValidCustomerPhone` (10–15 digit), `hasValidCustomerIdentity`
+  (nama trimmed non-empty + phone valid), `hasCachedTableMismatch(server,
+  cached)` (true hanya bila `customer.table_code` server dan `tableCode` cache
+  sama-sama non-empty setelah trim dan berbeda), write/clear cache,
+  `parseCustomerSession` (trim `name`/`phone`/`tableCode`/`tableNumber`,
+  preservasi `null`), `hydrateFromServerCustomer(server, cached)` (server
+  canonical, trim nilai, prefer table server lalu fallback cache, tulis cache),
   dan `syncIdentityToServer(session)`: axios JSON POST ke
   `customer.identity.submit` dengan `Accept: application/json`,
-  `withXSRFToken: true`, `withCredentials: true` (CSRF lewat cookie XSRF-TOKEN).
+  `withXSRFToken: true`, `withCredentials: true` (CSRF lewat cookie XSRF-TOKEN)
+  serta `customer_name`/`phone`/`meja` trimmed dan boolean
+  `has_discount_access`.
 - `Identity.tsx`: prefill cache hanya bila table cocok; server
   `customer.has_identity` + table cocok → langsung menu (server juga redirect
   `/pelanggan?meja=...`); cache-only valid (nama + phone valid + table cocok)
@@ -132,18 +141,27 @@ Aturan:
   dan form tetap prefill; submit manual wajib phone 10–15 digit, POST JSON ke
   server, menulis cache, lalu navigasi menu; busy/error state; submit
   local-only lama sudah dihapus. `CustomerLayout` hydrate cache dari server
-  customer dan tidak menghapus cart bila server identity ada. `Menu/Index`
-  memakai shared `customer` + cache: identity server langsung ready, cache-only
-  menunggu POST sync sebelum ready, gagal sync clear cache/cart dan redirect
-  entry, lalu meneruskan effective customer ke panel cart. `Cart/Index`
-  hydrate cache dan background sync cache-only sekali; `CustomerCartPanel`
-  menerima prop `customer` opsional/fallback cache dan memakai identity kanonik
-  untuk diskon/meja/payload checkout (server tetap canonical saat checkout).
-  `History/Index` hydrate cache dari server; bila server missing + cache valid,
+  customer; bila hasil hydrate bukan identity valid, clear cache+cart; server
+  identity valid tidak menghapus cart. `Menu/Index` memakai shared `customer` +
+  cache: identity server valid langsung ready, cache-only valid menunggu POST
+  sync sebelum ready, cache invalid/phone invalid clear cache/cart dan redirect
+  entry, gagal sync clear cache/cart dan redirect entry, lalu meneruskan
+  effective customer ke panel cart. `Cart/Index` hydrate cache dan background
+  sync cache-only sekali; tanpa identity server valid, cache invalid/corrupt/
+  empty-phone atau table mismatch → tidak POST, clear cache+cart, redirect
+  sekali ke `customer.entry` dengan meja server bila diketahui (replace);
+  mismatch tidak menimpa binding meja server. `CustomerCartPanel` menerima prop
+  `customer` opsional/fallback cache, mensyaratkan nama + phone valid sebelum
+  checkout (selain itu redirect `customer.entry` dengan meja aktif tanpa POST
+  order), dan mengirim payload nama/phone/meja trimmed memakai identity kanonik
+  (server tetap canonical). `History/Index` hydrate cache dari server;
+  server identity valid langsung dipakai; cache valid tanpa server identity
   POST sync sekali lalu `router.reload({ only: ['orders','filters','customer']
-  })` agar order lama muncul tanpa membuat order baru; gagal sync tidak
-  reload/loop. `Receipt/Show` tidak melakukan sync client; publik tetap
-  read-only; owner bekerja setelah server session sync.
+  })` agar order lama muncul tanpa membuat order baru; cache invalid tidak
+  di-sync; table mismatch tidak POST/reload, clear cache+cart, redirect sekali
+  ke `customer.entry` dengan meja server; gagal sync tidak reload/loop.
+  `Receipt/Show` tidak melakukan sync client; publik tetap read-only; owner
+  bekerja setelah server session sync.
 - Alur pembayaran pelanggan: halaman `Payment/Choose` menerima prop top-level
   `qrisProofEnabled` (dan `table_number` integer|null), tidak menampilkan badge
   status belum dikonfirmasi maupun modal tunai; memilih tunai mengirim pilihan
@@ -320,29 +338,44 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **367 test di 34 file** (latest `490eea64`, 50.42s;
-  frontend lane prior run 58.39s historical/parallel; typecheck pass; mencakup
-  identity server/cache sync, phone 10–15 digit, Identity/Menu/Cart/History/
-  Layout hydration/sync, `customerSession` helpers, QRIS defer/upload/back/skip,
-  bottom-only receipt nav, primary awaiting **Kembali ke Riwayat**, helper cue
-  `Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.`;
-  sebelumnya 333/32 di `af876b6e` 67.66s historis, 74.24s di `1a26a4af`, 328/32
-  di `452ba01e` historis, 323/32 di `757de2e4`, 317/33 di `0afef8de`, 313/33 di
+- Suite Vitest saat ini: **390 test di 34 file** (latest `4c2486fd`, 58.87s;
+  parallel final run 81.08s historical; typecheck pass; mencakup identity
+  server/cache sync, phone 10–15 digit, `hasCachedTableMismatch` cache-only
+  guard, penolakan cache invalid/corrupt/empty-phone, validasi checkout nama +
+  phone valid, trim helper, Identity/Menu/Cart/History/Layout hydration/sync,
+  `customerSession` helpers, QRIS defer/upload/back/skip, bottom-only receipt
+  nav, primary awaiting **Kembali ke Riwayat**, helper cue `Pesanan dikirim ke
+  kasir setelah Anda menyelesaikan langkah pembayaran.`; sebelumnya 367/34 di
+  `490eea64` 50.42s historis, frontend lane prior run 58.39s historical/parallel,
+  333/32 di `af876b6e` 67.66s historis, 74.24s di `1a26a4af`, 328/32 di
+  `452ba01e` historis, 323/32 di `757de2e4`, 317/33 di `0afef8de`, 313/33 di
   `6819403b`, dan 299/32 pada 2026-12-15 historis); eslint/stylelint/prettier
   lulus per lane (hanya warning file ignored pre-existing). Peringatan stderr
   React `preserveScroll` pre-existing/non-failing. Coverage terakhir terukur di
   `b7bb07b9`: total lines **79.83%** dan design-system lines **100%** (belum
   diukur ulang). Angka ini evidence lokal operator (gitignored), bukan job CI.
 - Playwright Chromium (lokal terakhir): **116 passed / 0 failed / 0 skipped**
-  di `4391f76e` (5.7m), termasuk 2 regresi baru identity server-canonical
+  di `4c2486fd` (8.3m, final rerun clean; run paralel pertama sempat 115/116
+  karena satu timeout screenshot visual 5000ms akibat beban dengan baseline
+  byte-identical, rerun final 116/116 0 flaky; targeted subset 9 passed); tidak
+  ada perubahan spec/baseline; termasuk 2 regresi identity server-canonical
   (returning customer via Identity dan cache-only sync di Riwayat; order lama
   muncul tanpa POST order baru), serta regresi QRIS draft-before-upload/back ke
   Choose, bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**;
-  7 spec Playwright berubah; tidak ada baseline berubah (`visual diff` kosong);
   axe **0 critical / 0 serious** untuk 32 skenario visual (29 moderate);
   console errors kosong; CSS budget **20,540 B gzip** (20.06 KB / 120 KB total;
   20.06 KB / 60 KB per route), Filament theme excluded **71,340 B gzip** (69.67
-  KB); evidence `.omo/evidence/ux/playwright-customer-session/`.
+  KB); build succeeded; evidence
+  `.omo/evidence/ux/playwright-customer-session-lowfix/` (previous
+  `.omo/evidence/ux/playwright-customer-session/`).
+- Playwright Chromium (previous lokal final, historis): **116 passed / 0 failed
+  / 0 skipped** di `4391f76e` (5.7m), termasuk 2 regresi baru identity
+  server-canonical, regresi QRIS draft-before-upload/back ke Choose, bottom-only
+  receipt nav, dan primary awaiting **Kembali ke Riwayat**; 7 spec Playwright
+  berubah; tidak ada baseline berubah (`visual diff` kosong); axe **0 critical
+  / 0 serious** untuk 32 skenario visual (29 moderate); console errors kosong;
+  CSS budget **20,540 B gzip**; evidence
+  `.omo/evidence/ux/playwright-customer-session/`.
 - Playwright Chromium (previous lokal final, historis): **114 passed / 0 failed
   / 0 skipped** di `67f3921a` (7.7m), termasuk regresi QRIS
   draft-before-upload/back ke Choose, bottom-only receipt nav, dan primary
@@ -400,8 +433,11 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
 - Visual regression memerlukan baseline yang direview; riwayat terakhir: run
-  Chromium terakhir `4391f76e` lulus 116/116 tanpa baseline berubah (visual
-  diff kosong; 7 spec Playwright diperbarui untuk identity server-canonical);
+  Chromium terakhir `4c2486fd` lulus 116/116 tanpa baseline berubah (8.3m final
+  rerun clean; run paralel pertama timeout screenshot visual 5000ms dengan
+  baseline byte-identical; tidak ada perubahan spec/baseline); sebelumnya
+  `4391f76e` lulus 116/116 tanpa baseline berubah (visual diff kosong; 7 spec
+  Playwright diperbarui untuk identity server-canonical);
   sebelumnya `67f3921a` lulus 114/114 tanpa baseline berubah
   (`public-receipt` 4/4 byte-identical) dan spec `e2e-critical`/
   `customer-menu-ux` diperbarui untuk QRIS defer-upload, bottom-only nav, dan

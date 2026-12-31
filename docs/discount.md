@@ -4,9 +4,15 @@
   mencentang sendiri; kasir juga boleh mencentang untuk pesanan kasir. Untuk
   pelanggan, nilai di Laravel session (`CustomerSession::DISCOUNT_KEY =
   'customer_discount_access'`, `bindDiscountAccess(bool)`, `discountAccess():
-  ?bool`) adalah kanonik saat checkout: nilai non-null server menimpa payload
-  (eksplisit `false` dipertahankan); tanpa identity server, payload dipakai
-  sebagai fallback (API/test/backward compatibility).
+  ?bool`) adalah kanonik saat checkout dengan aturan fallback persis:
+  (a) bila `CustomerSession::hasIdentity()` true (nama + phone valid 10–15
+  digit), `customer_name` dan `phone` **selalu** dari server (payload
+  diabaikan); `has_discount_access` payload ditimpa hanya bila
+  `discountAccess() !== null` (eksplisit `false` dipertahankan); (b) bila
+  identity server ada tetapi `discountAccess()` null, `has_discount_access`
+  payload menjadi fallback dan di-bind ke session; (c) bila identity server
+  tidak ada, payload `customer_name`/`phone` dan `has_discount_access` dipakai
+  dan di-bind (API/test/backward compatibility).
 - Sumber harga diskon hanya `menus.discounted_price`. Admin mengisinya di form
   menu dan server memvalidasi `0 < discounted_price < price`.
 - Backend memakai `Menu::priceFor($hasDiscountAccess)`: diskon diterapkan hanya

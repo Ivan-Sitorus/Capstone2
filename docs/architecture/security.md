@@ -52,13 +52,23 @@ customer dan API sebagai pertahanan kedua, bukan hanya menyembunyikan UI
   `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Tidak ada
   `receipt_token`.
 - Identitas pelanggan kanonik ada di Laravel session (`CustomerSession`):
-  name/phone, `DISCOUNT_KEY = 'customer_discount_access'`, dan table; query
-  `?phone=` pada riwayat diabaikan. Saat checkout, server identity menimpa
-  payload `customer_name`/`phone` dan `has_discount_access` non-null (termasuk
-  eksplisit false); fallback payload hanya dipakai tanpa identity server.
-  `sessionStorage.minepos_customer` hanya cache/prefill. Riwayat memakai phone
-  server plus `rememberedOrderIds` fallback; nomor telepon bukan
-  rahasia/verifikasi (lihat risiko diterima).
+  name/phone, `DISCOUNT_KEY = 'customer_discount_access'`, dan table; phone
+  valid wajib 10–15 digit (`isValidPhone`, trim) dan `hasIdentity()`
+  mensyaratkan nama + phone valid. Sesi legacy dengan phone invalid tidak
+  dianggap beridentitas: Identity dirender (tanpa redirect loop) dan dapat
+  diperbaiki lewat POST valid; shared `customer.has_identity=false`; history
+  memperlakukan phone sesi invalid sebagai `null`; query `?phone=` pada riwayat
+  diabaikan. Saat checkout: bila `hasIdentity()` true, `customer_name`/`phone`
+  **selalu** dari server (payload diabaikan) dan `has_discount_access` payload
+  ditimpa hanya bila `discountAccess() !== null` (eksplisit false
+  dipertahankan); bila identity server ada tetapi `discountAccess()` null,
+  `has_discount_access` payload menjadi fallback dan di-bind; bila identity
+  server tidak ada, payload identity/discount dipakai dan di-bind.
+  `sessionStorage.minepos_customer` hanya cache/prefill; klien menolak cache
+  invalid/corrupt/empty-phone dan pada table mismatch (`hasCachedTableMismatch`)
+  tidak POST/reload, clear cache+cart, lalu redirect sekali ke Identity dengan
+  meja server. Riwayat memakai phone server valid plus `rememberedOrderIds`
+  fallback; nomor telepon bukan rahasia/verifikasi (lihat risiko diterima).
 - QRIS/export download memakai signed URL.
 - `system.writable` menolak request tulis saat mode READ_ONLY/MAINTENANCE.
 
@@ -116,8 +126,10 @@ API baru. Jangan menganggap setiap Action sudah memiliki policy.
   TTL penerimaan kasir (`limits.customer_acceptance_ttl_minutes`, default 15
   menit) dan reservasi stok aktifnya dilepas.
 - Identitas pelanggan (nama/phone/discount/meja) disimpan di session server;
-  `POST /pelanggan/identitas` memvalidasi phone 10–15 digit dan CSRF/session
-  web berlaku. Nomor telepon tetap PII; masking 12–24 bulan masih menunggu Q11.
+  `POST /pelanggan/identitas` memvalidasi phone 10–15 digit (`isValidPhone`,
+  trim) dan CSRF/session web berlaku; phone invalid pada sesi legacy tidak
+  dianggap identitas (`has_identity=false`, Identity dirender dan dapat
+  diperbaiki). Nomor telepon tetap PII; masking 12–24 bulan masih menunggu Q11.
   Android memotong seluruh route `/pelanggan/*` termasuk `customer.identity.submit`.
 - Audit kredensial disimpan di `audit_events`, bukan hanya file log.
 - Backup berisi data bisnis/PII; backup harus terenkripsi dan aksesnya dibatasi.

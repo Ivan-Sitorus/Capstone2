@@ -133,15 +133,23 @@ Request
   jadi hanya ada di `vps` dan `vercel`. Di `android` route customer 404 dan
   tidak ada draft yang dibuat.
 - Identitas pelanggan di `vps`/`vercel` memakai Laravel session kanonik
-  (`CustomerSession`: nama/phone, `customer_discount_access`, table); shared
-  prop `customer` hanya dikirim di route `customer.*`. `POST
-  /pelanggan/identitas` (`customer.identity.submit`) memvalidasi phone 10–15
-  digit, mengikat identity/discount/meja, dan mengembalikan JSON 200 untuk
-  axios atau redirect menu untuk form browser; `GET /pelanggan?meja=...`
-  redirect ke menu bila identity+table sudah ada. `sessionStorage.minepos_customer`
-  hanya cache/prefill. Checkout memakai identity server (nama/phone/discount
-  menimpa payload; fallback payload tanpa identity) dan history memakai phone
-  server + `rememberedOrderIds` fallback (`?phone=` diabaikan). Di `android`
+  (`CustomerSession`: nama/phone, `customer_discount_access`, table); phone
+  valid wajib 10–15 digit (`isValidPhone`, trim), `hasIdentity()` mensyaratkan
+  nama + phone valid, dan sesi legacy phone invalid dirender Identity (tanpa
+  redirect loop) serta dapat diperbaiki lewat POST valid. Shared prop `customer`
+  hanya dikirim di route `customer.*`. `POST /pelanggan/identitas`
+  (`customer.identity.submit`) memvalidasi phone 10–15 digit, mengikat
+  identity/discount/meja, dan mengembalikan JSON 200 untuk axios atau redirect
+  menu untuk form browser; `GET /pelanggan?meja=...` redirect ke menu bila
+  identity valid + table sudah ada. `sessionStorage.minepos_customer` hanya
+  cache/prefill. Checkout: bila identity server ada, nama/phone selalu dari
+  server dan discount payload ditimpa hanya bila `discountAccess() !== null`
+  (eksplisit false dipertahankan); identity ada tetapi discount null → payload
+  discount fallback dan di-bind; tanpa identity server → payload
+  identity/discount dipakai dan di-bind. History memakai phone server valid +
+  `rememberedOrderIds` fallback (`?phone=` diabaikan; phone invalid/null hanya
+  remembered IDs). Klien menolak cache invalid/corrupt/empty-phone dan guard
+  table mismatch clear cache+cart redirect entry tanpa POST/reload. Di `android`
   seluruh route `/pelanggan/*` termasuk `customer.identity.submit` 404 sehingga
   tidak ada identity pelanggan.
 - Checkout membuat order QR `draft` beserta reservasi stok. Tunai

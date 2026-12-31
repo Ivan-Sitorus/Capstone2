@@ -30,36 +30,57 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 ## 3. Identitas sesi pelanggan dan API
 
 - Identitas pelanggan kanonik disimpan di Laravel session (`CustomerSession`):
-  nama/phone (keduanya wajib untuk `hasIdentity()`), `DISCOUNT_KEY =
+  nama/phone, `isValidPhone(?string): bool` (trim lalu `^[0-9]{10,15}$`),
+  `hasIdentity()` mensyaratkan nama + phone valid, `DISCOUNT_KEY =
   'customer_discount_access'`, `bindDiscountAccess(bool)`, dan
   `discountAccess(): ?bool` yang membedakan unset (`null`) dari eksplisit
-  `false`; non-bool tidak dianggap false. `sessionStorage.minepos_customer` di
+  `false`; non-bool tidak dianggap false. Sesi legacy berisi nama + phone
+  invalid tidak dianggap beridentitas: halaman Identity dirender (tanpa redirect
+  loop) dan dapat diperbaiki lewat POST identity valid; shared prop
+  `customer.has_identity` juga `false`. `sessionStorage.minepos_customer` di
   browser hanya cache/prefill, bukan sumber kebenaran.
 - `GET /pelanggan?meja=...` (`customer.identity`) me-resolve/mengikat meja;
-  bila tabel ter-resolve dan session sudah punya identity, server redirect ke
+  bila tabel ter-resolve dan `hasIdentity()` true, server redirect ke
   `customer.menu` dengan `meja`, selain itu merender `Customer/Identity`.
 - `POST /pelanggan/identitas` (`customer.identity.submit`) memvalidasi
-  `customer_name` required, `phone` required 10–15 digit (`^[0-9]{10,15}$`),
+  `customer_name` required, `phone` required 10–15 digit
+  (`CustomerSession::isValidPhone()`: trim lalu `^[0-9]{10,15}$`),
   `has_discount_access` boolean opsional, serta `meja`/`table_code`; mengikat
-  nama/phone/discount/meja di session. Request JSON (axios `expectsJson()`)
-  menerima 200 `{"message":"Identitas tersimpan."}`; form browser redirect ke
+  nama/phone/discount/meja di session dan memperbaiki sesi legacy invalid.
+  Request JSON (axios `expectsJson()`) menerima 200
+  `{"message":"Identitas tersimpan."}`; form browser redirect ke
   `customer.menu` (dengan `meja` bila ada). Route `/pelanggan/*` tetap
   terpotong 404 di Android, termasuk `customer.identity.submit`.
 - Shared Inertia prop `customer` (`name`, `phone`, `has_discount_access`,
   `has_identity`, `table_code`, `table_number`) hanya ada di route
   `customer.*`; tidak pernah dikirim ke `/pesanan/{order}` publik maupun route
-  non-customer. Payload publik tetap `missing('customer')` dan
-  `missing('order.phone')`.
-- `PlaceCustomerOrderAction`: bila server session punya identity, server
-  `customer_name`/`phone` menimpa payload klien sebelum validasi dan
-  `discountAccess()` non-null menimpa `has_discount_access` (eksplisit false
-  dipertahankan); tanpa identity server, fallback payload tetap dipakai untuk
-  API/test/backward compatibility. `CustomerOrderPlacement` membungkus
-  effective discount/name/phone dan mengikatnya ke session setelah placement.
-- `CustomerOrderController::history()` memakai phone server **plus**
-  `rememberedOrderIds()` fallback (grouped `where phone` + `orWhereIn id`;
-  phone null hanya remembered IDs); draft exclusion, filter status/tanggal,
-  pagination, dan payload tetap. Query `?phone=` tetap diabaikan.
+  non-customer; phone sesi invalid membuat `has_identity=false`. Payload publik
+  tetap `missing('customer')` dan `missing('order.phone')`.
+- `PlaceCustomerOrderAction` aturan fallback persis: bila
+  `CustomerSession::hasIdentity()` true (nama + phone valid), server
+  `customer_name`/`phone` **selalu** menimpa payload (payload diabaikan) dan
+  `has_discount_access` payload ditimpa hanya bila `discountAccess() !== null`
+  (eksplisit `false` dipertahankan); bila identity server ada tetapi
+  `discountAccess()` null, `has_discount_access` payload menjadi fallback dan
+  di-bind ke session; bila identity server tidak ada, payload
+  `customer_name`/`phone` dan `has_discount_access` dipakai dan di-bind.
+  `CustomerOrderPlacement` membungkus effective discount/name/phone dan
+  mengikatnya ke session setelah placement.
+- `CustomerOrderController::history()` memakai phone server yang valid (phone
+  sesi invalid diperlakukan `null`) **plus** `rememberedOrderIds()` fallback
+  (grouped `where phone` + `orWhereIn id`; phone null hanya remembered IDs);
+  draft exclusion, filter status/tanggal, pagination, dan payload tetap. Query
+  `?phone=` tetap diabaikan.
+- Klien: `hasCachedTableMismatch()` membandingkan `customer.table_code` server
+  dan `tableCode` cache yang sama-sama non-empty setelah trim; mismatch tidak
+  mem-POST/reload, tetapi clear cache+cart lalu redirect sekali ke
+  `customer.entry` dengan meja server. Cache invalid/corrupt/empty-phone
+  ditolak di Cart/Layout/History/Menu; Cart redirect entry dan tidak checkout,
+  `CustomerCartPanel` mensyaratkan nama + phone valid sebelum checkout
+  (redirect entry, tanpa POST order); `parseCustomerSession`,
+  `hydrateFromServerCustomer`, dan `syncIdentityToServer` trim nilai sehingga
+  phone tervalidasi dikirim trimmed; History memakai
+  `hasServerCustomerIdentity()` (reject `has_identity` true + phone invalid).
 - Semua route POST pelanggan (`/api/pesanan`, `/api/pesanan/{order}/bayar/*`,
   `/api/pesanan/{order}/bukti-qris`) memakai limiter identitas `customer-api`
   (60/menit) dan middleware `customer.origin`.
@@ -225,8 +246,9 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 ## Risiko yang diterima sementara
 
 Impersonasi lewat riwayat nomor telepon belum diberi rate limit sesuai keputusan
-pemilik. Riwayat memakai identitas sesi server-side (phone yang di-bind lewat
-`POST /pelanggan/identitas`) ditambah `rememberedOrderIds`; nomor telepon bukan
-rahasia/verifikasi, sehingga sesi baru yang mengetahui nomor tersebut dapat
-melihat order lama setelah identity sync (query `?phone=` diabaikan). Daftar
-order yang dibuat sesi tersebut tetap menjadi fallback.
+pemilik. Riwayat memakai identitas sesi server-side yang valid (phone yang
+di-bind lewat `POST /pelanggan/identitas`; phone sesi invalid diabaikan/null)
+ditambah `rememberedOrderIds`; nomor telepon bukan rahasia/verifikasi, sehingga
+sesi baru yang mengetahui nomor tersebut dapat melihat order lama setelah
+identity sync (query `?phone=` diabaikan). Daftar order yang dibuat sesi
+tersebut tetap menjadi fallback.

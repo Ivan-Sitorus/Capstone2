@@ -186,13 +186,17 @@ QRIS off, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran `No.
 Pesanan`, padding baris 5px, spacing mobile kartu keranjang, serta regresi QRIS
 draft-before-upload/back-ke-Choose.
 
-Verifikasi lokal terbaru 2026-12-31: PHPUnit **1715 test / 21207 assertion**
-(6 skipped, memory 06:15.446, 230.50 MB, `490eea64`; final file-DB 06:19.664,
-230.50 MB, `490eea64`; sebelumnya 1697/20990 di `af876b6e`, 1697/20989 di
-`4d566515`/`70b0f382`, 1690/20832 di `3dad9df7` dan 1688/20784 di `54499965`
-historis; file-DB `c92ff373` 07:28.716 historis); Vitest **367 test / 34 file**
-(`490eea64`, 50.42s; typecheck pass; previous 333/32 di `af876b6e` 67.66s
-historis; 328/32 di `452ba01e` historis); Playwright Chromium **116/116**
-(`4391f76e`, 5.7m; 2 regresi identity server-canonical; CSS budget
-20,540 B gzip; tidak ada baseline berubah; sebelumnya 114/114 di `67f3921a`
-historis).
+Verifikasi lokal terbaru 2026-12-31: PHPUnit **1728 test / 21345 assertion**
+(6 skipped, memory 06:27.829, 232.50 MB, `4c2486fd`; final file-DB clean rerun
+05:17.365, 232.50 MB, `4c2486fd`; sebelumnya 1715/21207 di `490eea64` memory
+06:15.446/final file-DB 06:19.664 historis, 1697/20990 di `af876b6e`,
+1697/20989 di `4d566515`/`70b0f382`, 1690/20832 di `3dad9df7` dan 1688/20784
+di `54499965` historis; file-DB `c92ff373` 07:28.716 historis); Vitest
+**390 test / 34 file** (`4c2486fd`, 58.87s; parallel final run 81.08s
+historical; typecheck pass; previous 367/34 di `490eea64` 50.42s historis,
+333/32 di `af876b6e` 67.66s historis; 328/32 di `452ba01e` historis);
+Playwright Chromium **116/116** (`4c2486fd`, 8.3m final rerun clean; run
+paralel pertama 115/116 timeout screenshot visual 5000ms baseline
+byte-identical; targeted subset 9 passed; no spec/baseline changes; CSS budget
+20,540 B gzip; tidak ada baseline berubah; sebelumnya 116/116 di `4391f76e`
+5.7m historis, 114/114 di `67f3921a` historis).

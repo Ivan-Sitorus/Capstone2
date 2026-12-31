@@ -138,38 +138,46 @@ Refactor A2 yang sudah mendarat:
 
 ### Identitas sesi pelanggan (server canonical)
 
-- `CustomerSession` menyimpan identitas di Laravel session: nama/phone
-  (`hasIdentity()` mensyaratkan keduanya), `DISCOUNT_KEY =
-  'customer_discount_access'`, `bindDiscountAccess(bool)`, dan
-  `discountAccess(): ?bool` yang membedakan unset (`null`) dari eksplisit
-  `false`; nilai non-bool tidak dianggap false.
+- `CustomerSession` menyimpan identitas di Laravel session: nama/phone,
+  `isValidPhone(?string): bool` (trim lalu `^[0-9]{10,15}$`), `hasIdentity()`
+  mensyaratkan nama + phone valid, `DISCOUNT_KEY = 'customer_discount_access'`,
+  `bindDiscountAccess(bool)`, dan `discountAccess(): ?bool` yang membedakan
+  unset (`null`) dari eksplisit `false`; nilai non-bool tidak dianggap false.
+  Sesi legacy nama + phone invalid tidak dianggap beridentitas: `showIdentity`
+  merender Identity (tanpa redirect loop) dan POST valid dapat memperbaikinya;
+  shared prop `customer.has_identity` false.
 - `GET /pelanggan?meja=...` (`showIdentity`, route `customer.identity`)
   me-resolve/mengikat meja seperti sebelumnya; bila tabel ter-resolve dan
   `CustomerSession::hasIdentity()` true, server redirect ke `customer.menu`
   dengan `meja`, selain itu merender Inertia `Customer/Identity`.
 - `POST /pelanggan/identitas` (`customer.identity.submit`) memvalidasi
   `customer_name` required string maks 255, `phone` required string regex
-  `^[0-9]{10,15}$`, `has_discount_access` boolean opsional, serta `meja`/
-  `table_code`; mengikat nama/phone, discount (`$request->boolean(...)`), dan
-  meja ke session. Klien JSON (`expectsJson()`, axios) menerima 200
+  `^[0-9]{10,15}$` via `CustomerSession::isValidPhone()` (trim),
+  `has_discount_access` boolean opsional, serta `meja`/`table_code`; mengikat
+  nama/phone, discount (`$request->boolean(...)`), dan meja ke session. Klien
+  JSON (`expectsJson()`, axios) menerima 200
   `{"message":"Identitas tersimpan."}`; form browser tetap redirect ke
   `customer.menu` (dengan `meja` bila ada).
 - `HandleInertiaRequests` membagikan prop lazy `customer` hanya pada route
   `customer.*`: `{name, phone, has_discount_access, has_identity, table_code,
-  table_number}`. Prop tidak pernah dikirim ke `/pesanan/{order}` (publik)
-  maupun route non-customer; payload publik tetap tanpa `customer` dan
-  `order.phone`.
-- `PlaceCustomerOrderAction`: bila server session punya identity, server
-  `customer_name`/`phone` menimpa payload sebelum validasi dan
-  `discountAccess()` non-null menimpa `has_discount_access`; tanpa identity
-  server, fallback payload dipertahankan untuk API/test/backward
-  compatibility. `CustomerOrderPlacement` membungkus effective discount serta
-  mengikat nama/phone/discount/order setelah placement.
-- `CustomerOrderController::history()` memakai phone server **plus**
-  `rememberedOrderIds()` fallback dalam grouped `where` (`where phone` +
-  `orWhereIn id`; bila phone null hanya remembered IDs); draft exclusion,
-  filter status/tanggal, pagination, dan payload tetap; query `?phone=` tetap
-  diabaikan.
+  table_number}`; phone sesi invalid membuat `has_identity=false`. Prop tidak
+  pernah dikirim ke `/pesanan/{order}` (publik) maupun route non-customer;
+  payload publik tetap tanpa `customer` dan `order.phone`.
+- `PlaceCustomerOrderAction` aturan fallback persis: bila
+  `CustomerSession::hasIdentity()` true, `customer_name`/`phone` **selalu**
+  diambil dari server (payload diabaikan) dan `has_discount_access` payload
+  ditimpa hanya bila `discountAccess() !== null` (eksplisit `false`
+  dipertahankan); bila identity server ada tetapi `discountAccess()` null,
+  `has_discount_access` payload menjadi fallback dan di-bind; bila identity
+  server tidak ada, payload `customer_name`/`phone` dan `has_discount_access`
+  dipakai dan di-bind (API/test/backward compatibility).
+  `CustomerOrderPlacement` membungkus effective discount serta mengikat
+  nama/phone/discount/order setelah placement.
+- `CustomerOrderController::history()` memakai phone server yang valid (phone
+  sesi invalid diperlakukan `null`) **plus** `rememberedOrderIds()` fallback
+  dalam grouped `where` (`where phone` + `orWhereIn id`; bila phone
+  null/invalid hanya remembered IDs); draft exclusion, filter status/tanggal,
+  pagination, dan payload tetap; query `?phone=` tetap diabaikan.
 
 ## 4. Contoh use case
 
@@ -268,9 +276,10 @@ Halaman pesanan/struk terpadu, riwayat, dan route Indonesia (`4f782c77`,
   `missing('customer')`, perilaku flag low `receipt_whatsapp=false`/
   `qris_proof=false`, Draft QRIS upload-and-submit vs skip, konflik Draft
   bersamaan 409, `showChoose` non-draft redirect, `showQrisUpload`
-  Draft/non-draft dan `order.status`, identity JSON/redirect, checkout override
-  server, history phone + remembered IDs, serta regresi order lama muncul
-  setelah sync identity tanpa membuat order baru.
+  Draft/non-draft dan `order.status`, identity JSON/redirect, validasi phone
+  kanonik + sesi legacy invalid (13 test baru), aturan fallback discount/identity
+  checkout, history phone valid + remembered IDs, serta regresi order lama
+  muncul setelah sync identity tanpa membuat order baru.
 - Route lama `/struk-pesanan/{order:receipt_token}` (`receipt.show-by-token`),
   `/pelanggan/pesanan/{order}/status` (`customer.order.status`),
   `CustomerOrderController::showStatus()`, dan `Customer/Order/Status` sudah

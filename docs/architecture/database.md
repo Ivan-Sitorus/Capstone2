@@ -186,11 +186,16 @@ atau `submitted`; kolom status yang sudah ada menerima nilai baru.
 - **Identitas sesi pelanggan (tanpa perubahan skema).** Identitas kanonik
   (nama/phone, `customer_discount_access`, meja) berada di Laravel session,
   bukan tabel baru; `POST /pelanggan/identitas` memvalidasi phone 10–15 digit
-  dan mengikatnya. Checkout menimpa `customer_name`/`phone` dan
-  `has_discount_access` non-null dari server (eksplisit false dipertahankan);
-  fallback payload hanya tanpa identity server. Riwayat memakai phone server
-  plus `rememberedOrderIds` fallback (`where phone` + `orWhereIn id`; phone
-  null hanya remembered IDs), `?phone=` diabaikan; draft tetap dikecualikan.
+  (`CustomerSession::isValidPhone()`, trim) dan `hasIdentity()` mensyaratkan
+  nama + phone valid; sesi legacy phone invalid dirender Identity dan dapat
+  diperbaiki. Aturan checkout: bila `hasIdentity()` true, `customer_name`/`phone`
+  **selalu** dari server (payload diabaikan) dan `has_discount_access` payload
+  ditimpa hanya bila `discountAccess() !== null` (eksplisit false
+  dipertahankan); identity ada tetapi discount null → payload discount fallback
+  dan di-bind; tanpa identity server → payload identity/discount dipakai dan
+  di-bind. Riwayat memakai phone server valid plus `rememberedOrderIds`
+  fallback (`where phone` + `orWhereIn id`; phone null/invalid hanya remembered
+  IDs), `?phone=` diabaikan; draft tetap dikecualikan.
   `sessionStorage.minepos_customer` hanya cache/prefill. Tidak ada migrasi
   tambahan untuk batch ini (tetap 29).
 - **Reaping.** `DraftOrderReaper` menghapus draft yang usianya melewati TTL

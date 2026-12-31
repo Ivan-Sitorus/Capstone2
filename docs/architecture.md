@@ -164,16 +164,25 @@ resources/js/
 - State cart memakai Zustand + `sessionStorage`; tidak ada offline store
   browser.
 - Identitas pelanggan kanonik ada di Laravel session (`CustomerSession`:
-  nama/phone, `customer_discount_access`, meja); `sessionStorage.minepos_customer`
-  hanya cache/prefill. Shared prop `customer` hanya dikirim di route
-  `customer.*` dan tidak pernah ke `/pesanan/{order}` publik. `POST
-  /pelanggan/identitas` memvalidasi phone 10–15 digit dan mengembalikan JSON
-  200 untuk axios atau redirect menu untuk form browser; `GET /pelanggan?meja=...`
-  redirect ke menu bila identity+meja sudah ada. Checkout memakai identity
-  server (nama/phone/discount non-null menimpa payload; eksplisit false
-  dipertahankan; fallback payload tanpa identity) dan riwayat memakai phone
-  server + `rememberedOrderIds` fallback (`?phone=` diabaikan). Identity/Menu/
-  Cart/History hydrate/sync cache-only ke server; History reload
+  nama/phone, `customer_discount_access`, meja); phone valid wajib 10–15 digit
+  (`isValidPhone`, trim) dan `hasIdentity()` mensyaratkan nama + phone valid;
+  sesi legacy phone invalid dirender Identity (tanpa redirect loop) dan dapat
+  diperbaiki lewat POST valid. `sessionStorage.minepos_customer` hanya
+  cache/prefill. Shared prop `customer` hanya dikirim di route `customer.*` dan
+  tidak pernah ke `/pesanan/{order}` publik. `POST /pelanggan/identitas`
+  memvalidasi phone 10–15 digit dan mengembalikan JSON 200 untuk axios atau
+  redirect menu untuk form browser; `GET /pelanggan?meja=...` redirect ke menu
+  bila identity valid + meja sudah ada. Checkout: bila identity server ada,
+  nama/phone **selalu** dari server dan discount payload ditimpa hanya bila
+  `discountAccess() !== null` (eksplisit false dipertahankan); identity ada
+  tetapi discount null → payload discount fallback dan di-bind; tanpa identity
+  server → payload identity/discount dipakai dan di-bind. Riwayat memakai phone
+  server valid + `rememberedOrderIds` fallback (`?phone=` diabaikan; phone
+  invalid/null hanya remembered IDs). Identity/Menu/Cart/History hydrate/sync
+  cache-only ke server; cache invalid/corrupt/empty-phone ditolak, Cart redirect
+  entry dan tidak checkout, `CustomerCartPanel` mensyaratkan nama + phone valid
+  sebelum checkout; table mismatch server vs cache tidak POST/reload, clear
+  cache+cart, redirect sekali ke Identity dengan meja server; History reload
   `orders`/`filters`/`customer` setelah sync.
 - Navigasi pelanggan: bottom nav <768px, top nav ≥768px; satu sumber tab
   `resources/js/features/customer/components/customerNav.ts` (`f6f57a8a`).
@@ -296,17 +305,20 @@ Detail: [`docs/architecture/security.md`](architecture/security.md),
 
 | Lapisan | Tool | Status |
 |---|---|---|
-| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite lokal terbaru 2026-12-31: 1715 test / 21207 assertion / 0 failure / 0 error / 6 skipped (memory at `490eea64` 06:15.446, memory 230.50 MB; final file-DB at `490eea64` 06:19.664, memory 230.50 MB, berjalan saat spec Playwright uncommitted, backend unchanged; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); sebelumnya lokal `af876b6e` (historis, 2026-12-31): 1697 test / 20990 assertion / 6 skipped (memory 04:29.898, memory 230.50 MB); sebelumnya lokal `4d566515`/`70b0f382` (historis, 2026-12-31): 1697 test / 20989 assertion / 6 skipped (memory 05:21.203, final file-DB 12:02.052, memory 230.50 MB, paralel dengan Playwright); sebelumnya lokal `3dad9df7` (historis, 2026-12-31): 1690 test / 20832 assertion / 6 skipped (memory 04:44.708, memory 230.50 MB); sebelumnya lokal `54499965` (historis, 2026-12-31): 1688 test / 20784 assertion / 6 skipped (memory 04:20.540, memory 230.50 MB; file-DB belum dijalankan ulang); sebelumnya lokal `c92ff373` (historis, 2026-12-17): 1686 test / 20724 assertion / 6 skipped (memory 05:47.382, file-DB 07:28.716 saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`); sebelumnya lokal `757de2e4`/`4f782c77` (historis): 1684 test / 20642 assertion / 6 skipped (file-DB 05:35.029, memory 230.50 MB, memory suite ±5m03s); sebelumnya lokal `0afef8de` (historis): 1674 test / 20148 assertion / 6 skipped, 06:16.911, memory 228.50 MB; sebelumnya lokal `6819403b` (historis): 1674 test / 20148 assertion / 6 skipped, 10:08.255, memory 230.50 MB; sebelumnya lokal `1af814f9` (historis): 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB; historis `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB; historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
+| PHPUnit SQLite file | `phpunit.xml` | Default PR; suite lokal terbaru 2026-12-31: **1728 test / 21345 assertion / 0 failure / 0 error / 6 skipped** (memory at `4c2486fd` 06:27.829, memory 232.50 MB; final file-DB clean rerun at `4c2486fd` 05:17.365, memory 232.50 MB; clean file-DB rerun alone setelah run paralel sempat transient AndroidBootstrapTest 500 yang tidak terulang; 6 skip = `Tests\Feature\Concurrency\CodeGenerationRaceTest` opt-in `RUN_RACE_TESTS=1`); targeted customer 69/741, 13 test phone/invalid-session baru; sebelumnya lokal `490eea64` (historis, 2026-12-31): 1715 test / 21207 assertion / 6 skipped (memory 06:15.446, final file-DB 06:19.664, memory 230.50 MB; targeted identity 48/404, customer/order/payment/receipt 263/2815); sebelumnya lokal `af876b6e` (historis, 2026-12-31): 1697 test / 20990 assertion / 6 skipped (memory 04:29.898, memory 230.50 MB); sebelumnya lokal `4d566515`/`70b0f382` (historis, 2026-12-31): 1697 test / 20989 assertion / 6 skipped (memory 05:21.203, final file-DB 12:02.052, memory 230.50 MB, paralel dengan Playwright); sebelumnya lokal `3dad9df7` (historis, 2026-12-31): 1690 test / 20832 assertion / 6 skipped (memory 04:44.708, memory 230.50 MB); sebelumnya lokal `54499965` (historis, 2026-12-31): 1688 test / 20784 assertion / 6 skipped (memory 04:20.540, memory 230.50 MB; file-DB belum dijalankan ulang); sebelumnya lokal `c92ff373` (historis, 2026-12-17): 1686 test / 20724 assertion / 6 skipped (memory 05:47.382, file-DB 07:28.716 saat CSS-only `452ba01e` mendarat di tengah run; Vitest/typecheck di `452ba01e`); sebelumnya lokal `757de2e4`/`4f782c77` (historis): 1684 test / 20642 assertion / 6 skipped (file-DB 05:35.029, memory 230.50 MB, memory suite ±5m03s); sebelumnya lokal `0afef8de` (historis): 1674 test / 20148 assertion / 6 skipped, 06:16.911, memory 228.50 MB; sebelumnya lokal `6819403b` (historis): 1674 test / 20148 assertion / 6 skipped, 10:08.255, memory 230.50 MB; sebelumnya lokal `1af814f9` (historis): 1667 test / 20069 assertion / 6 skipped, 04:21.285, memory 230.50 MB; historis `47cc7266`: 1663 test / 20025 assertion / 6 skipped, 06:26.618, memory 228.50 MB; historis `a19552f0`: 1614 test / 18999 assertion / 0 failure / 0 error / 19 skipped, 12:44.708 (lokal, bukan klaim rilis) |
 | PHPUnit SQLite memory | `phpunit.memory.xml` | PR PHP 8.4; testsuite sama |
-| Vitest/RTL | `npm run test:unit` | 367 test di 34 file (latest `490eea64`, 50.42s; frontend lane prior run 58.39s historical/parallel; typecheck pass; mencakup identity server/cache sync, phone 10–15 digit, hydration/sync Menu/Cart/History/Layout, `customerSession`, QRIS defer/upload/back/skip, bottom-only receipt nav, primary awaiting **Kembali ke Riwayat**, helper cue `Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.`, loading guard; sebelumnya 333/32 di `af876b6e` 67.66s historis, 74.24s di `1a26a4af`, 328/32 di `452ba01e` historis, 323/32 di `757de2e4` historis, 317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan 299/32 pada 2026-12-15 historis); eslint/stylelint/prettier lulus per lane (hanya warning file ignored pre-existing); peringatan stderr React `preserveScroll` pre-existing/non-failing; threshold aktif; belum job CI |
-| Playwright | `npm run test:e2e` | Lokal terakhir: 116 passed / 0 failed / 0 skipped Chromium di `4391f76e` (5.7m), termasuk 2 regresi identity server-canonical (returning customer via Identity; cache-only sync di Riwayat; order lama muncul tanpa POST order baru) + regresi QRIS draft-before-upload/back ke Choose, bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**; 7 spec Playwright berubah; tidak ada baseline berubah (`visual diff` kosong); axe 0 critical / 0 serious (32 skenario visual; 29 moderate); console errors kosong; CSS budget 20,540 B gzip (20.06 KB / 120 KB total; 20.06 KB / 60 KB per route), Filament theme excluded 71,340 B gzip (69.67 KB); evidence `.omo/evidence/ux/playwright-customer-session/`. Previous lokal `67f3921a` (historis): 114/114 (7.7m), bottom-only receipt nav, CSS budget 20,540 B gzip. Previous lokal `987b0b7b` (historis): 114/114 (366.19 s / 6.1m), e2e-critical 8/8, baseline berubah 1 `customer-cart-360.png`, CSS budget 20,602 B gzip. Previous lokal `757de2e4` (historis): 114/114 (340 s / 5.6m), e2e-critical 8/8, 8 baseline disegarkan, CSS budget 20,601 B gzip. Previous lokal `0afef8de` (historis): 114/114 (~415 s / 6.9m), no spec/baseline changes, CSS budget 20,544 B gzip, e2e-critical alur QRIS/pembayaran terpadu lulus. Historis `6819403b`: 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; PR Chromium, nightly semua browser |
+| Vitest/RTL | `npm run test:unit` | **390 test di 34 file** (latest `4c2486fd`, 58.87s; parallel final run 81.08s historical; typecheck pass; mencakup identity server/cache sync, phone 10–15 digit, `hasCachedTableMismatch` guard, penolakan cache invalid/corrupt/empty-phone, validasi checkout nama + phone valid, trim helper, hydration/sync Menu/Cart/History/Layout, `customerSession`, QRIS defer/upload/back/skip, bottom-only receipt nav, primary awaiting **Kembali ke Riwayat**, helper cue `Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.`, loading guard; sebelumnya 367/34 di `490eea64` 50.42s historis, frontend lane prior run 58.39s historical/parallel; 333/32 di `af876b6e` 67.66s historis, 74.24s di `1a26a4af`, 328/32 di `452ba01e` historis, 323/32 di `757de2e4` historis, 317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan 299/32 pada 2026-12-15 historis); eslint/stylelint/prettier lulus per lane (hanya warning file ignored pre-existing); peringatan stderr React `preserveScroll` pre-existing/non-failing; threshold aktif; belum job CI |
+| Playwright | `npm run test:e2e` | Lokal terakhir: **116 passed / 0 failed / 0 skipped** Chromium di `4c2486fd` (8.3m final rerun clean; run paralel pertama 115/116 karena satu timeout screenshot visual 5000ms dengan baseline byte-identical; targeted subset 9 passed; no spec/baseline changes), termasuk 2 regresi identity server-canonical (returning customer via Identity; cache-only sync di Riwayat; order lama muncul tanpa POST order baru) + regresi QRIS draft-before-upload/back ke Choose, bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**; axe 0 critical / 0 serious (32 skenario visual; 29 moderate); console errors kosong; CSS budget 20,540 B gzip (20.06 KB / 120 KB total; 20.06 KB / 60 KB per route), Filament theme excluded 71,340 B gzip (69.67 KB); build succeeded; evidence `.omo/evidence/ux/playwright-customer-session-lowfix/`. Previous lokal `4391f76e` (historis): 116/116 (5.7m), 2 regresi identity server-canonical, 7 spec berubah, CSS 20,540 B gzip, tanpa baseline berubah. Previous lokal `67f3921a` (historis): 114/114 (7.7m), bottom-only receipt nav, CSS budget 20,540 B gzip. Previous lokal `987b0b7b` (historis): 114/114 (366.19 s / 6.1m), e2e-critical 8/8, baseline berubah 1 `customer-cart-360.png`, CSS budget 20,602 B gzip. Previous lokal `757de2e4` (historis): 114/114 (340 s / 5.6m), e2e-critical 8/8, 8 baseline disegarkan, CSS budget 20,601 B gzip. Previous lokal `0afef8de` (historis): 114/114 (~415 s / 6.9m), no spec/baseline changes, CSS budget 20,544 B gzip, e2e-critical alur QRIS/pembayaran terpadu lulus. Historis `6819403b`: 114/114 (~490 s / 8.1m), CSS budget 20,573 B gzip, 8 baseline disegarkan, e2e-critical diadaptasi ke alur status QRIS terpadu. Historis: 107/107 di `d09e9103` dan `201e01ed`, 105/105 di `a19552f0`; PR Chromium, nightly semua browser |
 | Turso contract | `phpunit.turso.xml` | Driver vendor + patch terpasang; butuh secret Turso; belum ada bukti PASS kontrak remote |
 | Python mining | pytest | Stateless + parity |
 
-Suite lokal terbaru 2026-12-31: 1715 test / 21207 assertion (memory `490eea64`
-06:15.446, 230.50 MB; final file-DB `490eea64` 06:19.664, 230.50 MB), sebelumnya
-lokal `af876b6e` (04:29.898 memory, 230.50 MB; 1697 test / 20990 assertion,
-historis), sebelumnya lokal `4d566515`/`70b0f382` (05:21.203 memory,
+Suite lokal terbaru 2026-12-31: **1728 test / 21345 assertion** (memory
+`4c2486fd` 06:27.829, 232.50 MB; final file-DB clean rerun `4c2486fd` 05:17.365,
+232.50 MB; clean rerun alone setelah run paralel sempat transient
+AndroidBootstrapTest 500 yang tidak terulang), sebelumnya lokal `490eea64`
+(historis; memory 06:15.446, final file-DB 06:19.664, 230.50 MB; 1715 test /
+21207 assertion), sebelumnya lokal `af876b6e` (04:29.898 memory, 230.50 MB;
+1697 test / 20990 assertion, historis), sebelumnya lokal `4d566515`/`70b0f382` (05:21.203 memory,
 230.50 MB; final file-DB 12:02.052; 1697 test / 20989 assertion, historis),
 sebelumnya lokal `3dad9df7` (04:44.708 memory, 230.50 MB;
 1690 test / 20832 assertion, historis), sebelumnya lokal `54499965` (04:20.540
@@ -358,13 +370,15 @@ Indeks ADR dan aturan penulisan ada di [`docs/adr/README.md`](adr/README.md).
 - Kontrak Turso remote belum punya bukti PASS, dan flake Playwright belum
   diaudit dengan retries 0.
 - `tools/check-tests.sh`, `check-docs`, `check-migrations`, dan
-  `tools/turso/check-install.sh` sudah exit 0 (2026-12-31 di `490eea64`:
-  `check-docs` 60 active docs, 374 links, 0 broken, 455 inline paths, 105
-  template keys, 9 sensitive keys, 0 undocumented, 113 security env keys;
-  `check-install` exit 0; docs sync 2026-12-31 di `4391f76e`: 60 active docs,
-  374 links, 0 broken, 453 inline paths, 105/9/113 env counts; sebelumnya
-  `af876b6e`, `67f3921a`/`70b0f382`, `3dad9df7`, dan 2026-12-17);
-  `tools/check-legacy-names.sh` masih exit 1.
+  `tools/turso/check-install.sh` sudah exit 0 (2026-12-31 di `4c2486fd`:
+  pre-docs-sync `check-docs` 60 active docs, 374 links, 0 broken, 453 inline
+  paths, 105 template keys, 9 sensitive keys, 0 undocumented, 113 security env
+  keys; `check-migrations` 29 = 23+6; `check-install` exit 0; docs sync
+  2026-12-31 di `4c2486fd`: 60 active docs, 374 links, 0 broken,
+  453 inline paths, 105/9/113 env counts; sebelumnya `490eea64`
+  pre-docs-sync 455 inline paths, docs sync 2026-12-31 di `4391f76e` 453
+  inline paths; sebelumnya `af876b6e`, `67f3921a`/`70b0f382`, `3dad9df7`, dan
+  2026-12-17); `tools/check-legacy-names.sh` masih exit 1.
 
 ## 12. Referensi
 

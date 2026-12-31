@@ -189,10 +189,15 @@ dan kelas halaman `QrisStatus` terpisah sudah dihapus.
   auto-redirect/auto-sync ke menu bila server/cache identity valid, menolak
   phone di luar 10–15 digit, dan submit JSON ke `customer.identity.submit`
   dengan busy/error state. Menu/Cart/Layout hydrate cache dari shared prop
-  `customer` (hanya route `customer.*`), Cart memakai identity kanonik untuk
-  diskon/meja/checkout, History sync cache-only sekali lalu `router.reload`
-  (`orders`, `filters`, `customer`) agar order lama muncul tanpa order baru;
-  public receipt tetap read-only tanpa prop `customer`/phone.
+  `customer` (hanya route `customer.*`); cache invalid/corrupt/empty-phone
+  ditolak (clear cache+cart; Cart/Menu redirect entry, `CustomerCartPanel`
+  mensyaratkan nama + phone valid sebelum checkout tanpa POST order). Table
+  mismatch antara `customer.table_code` server dan cache yang sama-sama
+  non-empty tidak mem-POST/reload, tetapi clear cache+cart dan redirect sekali
+  ke Identity dengan meja server; helper trim nilai identity. Cart memakai
+  identity kanonik untuk diskon/meja/checkout, History sync cache-only sekali
+  lalu `router.reload` (`orders`, `filters`, `customer`) agar order lama muncul
+  tanpa order baru; public receipt tetap read-only tanpa prop `customer`/phone.
 - `CartItemRow` dipakai bersama oleh halaman keranjang dan aside desktop dengan
   hierarki harga yang sama: harga efektif bold di kiri lebih dulu, meta
   `unit × N` setelahnya hanya bila qty > 1, lalu harga asli dicoret di kanan

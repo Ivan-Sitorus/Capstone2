@@ -1,7 +1,7 @@
 # Threat model MinePOS per profil
 
 Status: **DRAFT — REVIEW REPO, UNVERIFIED LIVE.**
-Owner: Security + Tech Lead. Last verified: 2026-12-17.
+Owner: Security + Tech Lead. Last verified: 2026-12-31.
 
 Dokumen ini adalah threat model berbasis kode, config, dan dokumen repo pada
 `modernization/integration`. Ini **bukan** hasil pentest, bukan audit keamanan
@@ -222,7 +222,7 @@ untuk produksi sampai syarat waiver 5 di acceptance terpenuhi.
 | T-X-05 | Audit dimanipulasi/dihapus | Tidak ada bukti insiden | `audit_events`, retensi 365 hari, log fallback | Operator DB bisa hapus; belum ada WORM/offsite audit |
 | T-X-06 | Data mining memuat PII | PII keluar ke layanan Python/log | Payload bounded, tanpa kredensial DB, larangan log PII | Belum ada review PII payload live |
 | T-X-07 | Dependency high/critical | RCE/data theft | `composer audit`, `npm audit`, `pip-audit`, Semgrep | Hasil audit belum diverifikasi; P10-04 pemilik |
-| T-X-08 | Impersonasi riwayat via nomor telepon | Lihat order lama pelanggan lain | Identitas server session; history phone + `rememberedOrderIds`; `?phone=` diabaikan; checkout server-canonical | Nomor telepon bukan rahasia/verifikasi; belum ada rate limit sesuai risiko diterima pemilik |
+| T-X-08 | Impersonasi riwayat via nomor telepon | Lihat order lama pelanggan lain | Identitas server session dengan phone valid 10–15 digit (`isValidPhone`, trim); phone invalid dianggap tanpa identitas (`has_identity=false`, history null); history phone valid + `rememberedOrderIds`; `?phone=` diabaikan; checkout server-canonical (nama/phone selalu server saat identity ada; discount payload hanya ditimpa bila `discountAccess()` non-null, fallback payload saat discount null/tanpa identity); cache invalid/table mismatch ditolak klien | Nomor telepon bukan rahasia/verifikasi; belum ada rate limit sesuai risiko diterima pemilik |
 
 ## 5. Secret dan least privilege
 
@@ -258,7 +258,7 @@ Aturan yang berlaku:
 | Data | Lokasi | Tujuan | Akses | Catatan |
 |---|---|---|---|---|
 | Nama pelanggan | order | Pesanan/struk | kasir/admin; pemilik via sesi; publik via tautan UUID | Tampil di halaman `/pesanan/{uuid}`; perlakukan tautan UUID sebagai kapabilitas, belum ada masking publik |
-| Nomor telepon pelanggan | order; Laravel session (`customer_phone`) | Konfirmasi/struk; identitas sesi kanonik | kasir/admin; pemilik via sesi server; **tidak** dikirim di payload publik `/pesanan/{uuid}` maupun shared prop `customer` (prop hanya route `customer.*`) | Jangan di log; `sessionStorage.minepos_customer` hanya cache/prefill; `?phone=` di riwayat diabaikan; nomor bukan rahasia/verifikasi |
+| Nomor telepon pelanggan | order; Laravel session (`customer_phone`) | Konfirmasi/struk; identitas sesi kanonik | kasir/admin; pemilik via sesi server; **tidak** dikirim di payload publik `/pesanan/{uuid}` maupun shared prop `customer` (prop hanya route `customer.*`) | Jangan di log; hanya phone valid 10–15 digit yang dianggap identity (invalid diabaikan/di-null, `has_identity=false`); `sessionStorage.minepos_customer` hanya cache/prefill dan cache invalid ditolak; `?phone=` di riwayat diabaikan; nomor bukan rahasia/verifikasi |
 | Email/nama staff | `users` | Login/audit | admin | Kredensial; bukan data pelanggan |
 | IP/user agent | `audit_events` | Audit keamanan | admin/security | Retensi 365 hari |
 | Bukti QRIS | disk `private` | Verifikasi pembayaran | kasir/admin | Bisa memuat nama/akun; 90 hari |
