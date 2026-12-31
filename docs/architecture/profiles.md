@@ -132,6 +132,18 @@ Request
 - Draft hanya dibuat oleh checkout pelanggan (`customer_web`/`customer_api`),
   jadi hanya ada di `vps` dan `vercel`. Di `android` route customer 404 dan
   tidak ada draft yang dibuat.
+- Identitas pelanggan di `vps`/`vercel` memakai Laravel session kanonik
+  (`CustomerSession`: nama/phone, `customer_discount_access`, table); shared
+  prop `customer` hanya dikirim di route `customer.*`. `POST
+  /pelanggan/identitas` (`customer.identity.submit`) memvalidasi phone 10–15
+  digit, mengikat identity/discount/meja, dan mengembalikan JSON 200 untuk
+  axios atau redirect menu untuk form browser; `GET /pelanggan?meja=...`
+  redirect ke menu bila identity+table sudah ada. `sessionStorage.minepos_customer`
+  hanya cache/prefill. Checkout memakai identity server (nama/phone/discount
+  menimpa payload; fallback payload tanpa identity) dan history memakai phone
+  server + `rememberedOrderIds` fallback (`?phone=` diabaikan). Di `android`
+  seluruh route `/pelanggan/*` termasuk `customer.identity.submit` 404 sehingga
+  tidak ada identity pelanggan.
 - Checkout membuat order QR `draft` beserta reservasi stok. Tunai
   (`ChooseCash`/`chooseCash`) memindahkan `draft → submitted` dan langsung ke
   `/pesanan/{order}`. QRIS memakai deferred submit: bila
@@ -148,7 +160,8 @@ Request
   `order.show`; `showQrisUpload` merender Draft pemilik serta
   submitted/pending belum diterima atau rejected, dan mengalihkan status
   accepted/terminal ke `order.show`. Halaman `/pesanan/{order}` dipakai publik
-  dan pemilik; payload publik tidak memuat `phone` pelanggan; tampilan publik
+  dan pemilik; payload publik tidak memuat `phone` pelanggan maupun shared prop
+  `customer`; tampilan publik
   read-only tanpa back/aksi pemilik/polling tetapi dapat menampilkan tombol
   share WhatsApp bila `FEATURE_RECEIPT_WHATSAPP=true` dan
   `cafe.whatsapp_number` diatur (`FEATURE_RECEIPT_WHATSAPP=false` tidak

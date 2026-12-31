@@ -24,7 +24,10 @@ Route hanya ada di `routes/customer-web.php` dengan middleware
 mematikan halaman publik. Tidak memakai signed URL dan tidak kedaluwarsa.
 Kepemilikan dihitung server-side: `isOwner = CustomerSession::owns($order)`
 (ownership = order id yang diingat sesi atau sesi dengan nomor telepon yang
-cocok); publik tidak pernah menerima aksi/back pemilik.
+cocok); publik tidak pernah menerima aksi/back pemilik. Shared prop `customer`
+hanya dikirim pada route `customer.*`; halaman `/pesanan/{order}` tidak
+menerimanya dan tidak melakukan sync identity client. Owner bekerja setelah
+server session sync lewat halaman pelanggan (Identity/Menu/Cart/History).
 
 Controller: `App\Http\Controllers\ReceiptController::show(Order $order)`
 merender Inertia `Receipt/Show` (halaman fitur
@@ -164,8 +167,11 @@ vendor/bin/phpunit -c phpunit.xml tests/Feature/Receipt
 ```
 
 Test mencakup akses publik tanpa auth, resolusi UUID v4 (`public_id`), UUID
-tidak dikenal/ID numerik (404), payload tanpa `receipt_token`/`receipt_footer`
-dan tanpa `phone` (`missing('order.phone')`), default `qrisProofEnabled=true`
+tidak dikenal/ID numerik (404), payload tanpa `receipt_token`/`receipt_footer`,
+tanpa `phone` (`missing('order.phone')`), dan tanpa shared prop `customer`
+(`missing('customer')`; response body tidak memuat phone yang terikat di sesi),
+`isOwner` menjadi true untuk order phone lama setelah identity sync, default
+`qrisProofEnabled=true`
 dan `whatsappShareEnabled=true`, flag `qris_proof`/`receipt_whatsapp` low
 (halaman publik tetap 200, share/aksi tersembunyi, fallback rejected), `isOwner`
 untuk sesi pemilik, draft pemilik redirect vs publik 404, route lama
@@ -180,14 +186,13 @@ QRIS off, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran `No.
 Pesanan`, padding baris 5px, spacing mobile kartu keranjang, serta regresi QRIS
 draft-before-upload/back-ke-Choose.
 
-Verifikasi lokal terbaru 2026-12-31: PHPUnit **1697 test / 20990 assertion**
-(6 skipped, memory 04:29.898, 230.50 MB, `af876b6e`; file-DB terakhir
-`70b0f382` 12:02.052, 1697/20989 historis, belum dijalankan ulang setelah
-`af876b6e`; sebelumnya 1697/20989 di `4d566515`/`70b0f382`, 1690/20832 di
-`3dad9df7` dan 1688/20784 di `54499965` historis; file-DB `c92ff373` 07:28.716
-historis); Vitest **333 test / 32 file** (`af876b6e`, 67.66s; typecheck pass;
-sebelumnya `1a26a4af` 74.24s historis; 328/32 di `452ba01e` historis);
-Playwright Chromium **114/114** (`67f3921a`, 7.7m; last measured, no Playwright
-run after `8cc79fe0`/`af876b6e`, cue not asserted, behavior unchanged; CSS
-budget 20,540 B gzip; tidak ada baseline berubah; sebelumnya 114/114 di
-`987b0b7b` historis).
+Verifikasi lokal terbaru 2026-12-31: PHPUnit **1715 test / 21207 assertion**
+(6 skipped, memory 06:15.446, 230.50 MB, `490eea64`; final file-DB 06:19.664,
+230.50 MB, `490eea64`; sebelumnya 1697/20990 di `af876b6e`, 1697/20989 di
+`4d566515`/`70b0f382`, 1690/20832 di `3dad9df7` dan 1688/20784 di `54499965`
+historis; file-DB `c92ff373` 07:28.716 historis); Vitest **367 test / 34 file**
+(`490eea64`, 50.42s; typecheck pass; previous 333/32 di `af876b6e` 67.66s
+historis; 328/32 di `452ba01e` historis); Playwright Chromium **116/116**
+(`4391f76e`, 5.7m; 2 regresi identity server-canonical; CSS budget
+20,540 B gzip; tidak ada baseline berubah; sebelumnya 114/114 di `67f3921a`
+historis).

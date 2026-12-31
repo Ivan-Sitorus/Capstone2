@@ -136,6 +136,41 @@ Refactor A2 yang sudah mendarat:
   `MenuStockService::decorateMenusWithAvailability()` berbagi jalur reaper dan
   query agregat yang sama dengan `decorateCategoriesWithAvailability()`.
 
+### Identitas sesi pelanggan (server canonical)
+
+- `CustomerSession` menyimpan identitas di Laravel session: nama/phone
+  (`hasIdentity()` mensyaratkan keduanya), `DISCOUNT_KEY =
+  'customer_discount_access'`, `bindDiscountAccess(bool)`, dan
+  `discountAccess(): ?bool` yang membedakan unset (`null`) dari eksplisit
+  `false`; nilai non-bool tidak dianggap false.
+- `GET /pelanggan?meja=...` (`showIdentity`, route `customer.identity`)
+  me-resolve/mengikat meja seperti sebelumnya; bila tabel ter-resolve dan
+  `CustomerSession::hasIdentity()` true, server redirect ke `customer.menu`
+  dengan `meja`, selain itu merender Inertia `Customer/Identity`.
+- `POST /pelanggan/identitas` (`customer.identity.submit`) memvalidasi
+  `customer_name` required string maks 255, `phone` required string regex
+  `^[0-9]{10,15}$`, `has_discount_access` boolean opsional, serta `meja`/
+  `table_code`; mengikat nama/phone, discount (`$request->boolean(...)`), dan
+  meja ke session. Klien JSON (`expectsJson()`, axios) menerima 200
+  `{"message":"Identitas tersimpan."}`; form browser tetap redirect ke
+  `customer.menu` (dengan `meja` bila ada).
+- `HandleInertiaRequests` membagikan prop lazy `customer` hanya pada route
+  `customer.*`: `{name, phone, has_discount_access, has_identity, table_code,
+  table_number}`. Prop tidak pernah dikirim ke `/pesanan/{order}` (publik)
+  maupun route non-customer; payload publik tetap tanpa `customer` dan
+  `order.phone`.
+- `PlaceCustomerOrderAction`: bila server session punya identity, server
+  `customer_name`/`phone` menimpa payload sebelum validasi dan
+  `discountAccess()` non-null menimpa `has_discount_access`; tanpa identity
+  server, fallback payload dipertahankan untuk API/test/backward
+  compatibility. `CustomerOrderPlacement` membungkus effective discount serta
+  mengikat nama/phone/discount/order setelah placement.
+- `CustomerOrderController::history()` memakai phone server **plus**
+  `rememberedOrderIds()` fallback dalam grouped `where` (`where phone` +
+  `orWhereIn id`; bila phone null hanya remembered IDs); draft exclusion,
+  filter status/tanggal, pagination, dan payload tetap; query `?phone=` tetap
+  diabaikan.
+
 ## 4. Contoh use case
 
 `PlaceCashierOrderAction`:
@@ -207,7 +242,9 @@ Halaman pesanan/struk terpadu, riwayat, dan route Indonesia (`4f782c77`,
   (`receipt_title`, `receipt_header`; tanpa `receipt_footer`), `receiptUrl`
   (`/pesanan/{public_id}`), `isOwner` dari `CustomerSession::owns($order)`, dan
   dua prop top-level `qrisProofEnabled` = `Feature::enabled('qris_proof')` serta
-  `whatsappShareEnabled` = `Feature::enabled('receipt_whatsapp')`. Draft pemilik
+  `whatsappShareEnabled` = `Feature::enabled('receipt_whatsapp')`; **tanpa**
+  shared prop `customer` maupun `phone` pelanggan (shared prop `customer`
+  hanya ada di route `customer.*`). Draft pemilik
   diarahkan ke `customer.payment.choose`; publik mendapat 404. Tampilan publik
   read-only: tanpa tautan kembali, aksi pemilik, polling, atau navigasi
   pelanggan; satu-satunya aksi opsional di publik adalah tombol share WhatsApp
@@ -225,11 +262,15 @@ Halaman pesanan/struk terpadu, riwayat, dan route Indonesia (`4f782c77`,
   Dibatalkan" (hanya baris Status + notice `Alasan` opsional).
 - Backend tests (`PublicReceiptTest`, `ReceiptWhatsAppGateTest`,
   `CustomerQrisPaymentPageTest`, `QrisProofUploadTest`, `OrderPublicIdContractTest`,
-  `DraftOrderFlowTest`, `SubmittedOrderLifecycleTest`) mencakup default props
-  flag `true`, missing `order.phone`, perilaku flag low
-  `receipt_whatsapp=false`/`qris_proof=false`, Draft QRIS upload-and-submit vs
-  skip, konflik Draft bersamaan 409, `showChoose` non-draft redirect, serta
-  `showQrisUpload` Draft/non-draft dan `order.status`.
+  `DraftOrderFlowTest`, `SubmittedOrderLifecycleTest`, `CustomerIdentitySessionTest`,
+  `CustomerEntryTest`, `CustomerTableBindingTest`, `CustomerOrderAuthorizationTest`)
+  mencakup default props flag `true`, missing `order.phone` dan
+  `missing('customer')`, perilaku flag low `receipt_whatsapp=false`/
+  `qris_proof=false`, Draft QRIS upload-and-submit vs skip, konflik Draft
+  bersamaan 409, `showChoose` non-draft redirect, `showQrisUpload`
+  Draft/non-draft dan `order.status`, identity JSON/redirect, checkout override
+  server, history phone + remembered IDs, serta regresi order lama muncul
+  setelah sync identity tanpa membuat order baru.
 - Route lama `/struk-pesanan/{order:receipt_token}` (`receipt.show-by-token`),
   `/pelanggan/pesanan/{order}/status` (`customer.order.status`),
   `CustomerOrderController::showStatus()`, dan `Customer/Order/Status` sudah

@@ -183,6 +183,16 @@ atau `submitted`; kolom status yang sudah ada menerima nilai baru.
   UI/filter ini; perubahan skema berasal dari penghapusan `receipt_token` dan
   panjang `public_id` UUID 36 di migrasi create-only/additive yang sudah ada,
   sehingga database existing perlu reset penuh.
+- **Identitas sesi pelanggan (tanpa perubahan skema).** Identitas kanonik
+  (nama/phone, `customer_discount_access`, meja) berada di Laravel session,
+  bukan tabel baru; `POST /pelanggan/identitas` memvalidasi phone 10–15 digit
+  dan mengikatnya. Checkout menimpa `customer_name`/`phone` dan
+  `has_discount_access` non-null dari server (eksplisit false dipertahankan);
+  fallback payload hanya tanpa identity server. Riwayat memakai phone server
+  plus `rememberedOrderIds` fallback (`where phone` + `orWhereIn id`; phone
+  null hanya remembered IDs), `?phone=` diabaikan; draft tetap dikecualikan.
+  `sessionStorage.minepos_customer` hanya cache/prefill. Tidak ada migrasi
+  tambahan untuk batch ini (tetap 29).
 - **Reaping.** `DraftOrderReaper` menghapus draft yang usianya melewati TTL
   reservasi + 5 menit dan lebih dulu melepas reservasi aktifnya. Kedua reaper
   berjalan oportunistik dari pembuatan order dan pembacaan ketersediaan menu;

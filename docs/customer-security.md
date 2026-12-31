@@ -27,8 +27,39 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 - Jika sesi sudah terikat ke meja lain, `table_code` kiriman klien tidak
   mengganti meja tersebut.
 
-## 3. API pelanggan
+## 3. Identitas sesi pelanggan dan API
 
+- Identitas pelanggan kanonik disimpan di Laravel session (`CustomerSession`):
+  nama/phone (keduanya wajib untuk `hasIdentity()`), `DISCOUNT_KEY =
+  'customer_discount_access'`, `bindDiscountAccess(bool)`, dan
+  `discountAccess(): ?bool` yang membedakan unset (`null`) dari eksplisit
+  `false`; non-bool tidak dianggap false. `sessionStorage.minepos_customer` di
+  browser hanya cache/prefill, bukan sumber kebenaran.
+- `GET /pelanggan?meja=...` (`customer.identity`) me-resolve/mengikat meja;
+  bila tabel ter-resolve dan session sudah punya identity, server redirect ke
+  `customer.menu` dengan `meja`, selain itu merender `Customer/Identity`.
+- `POST /pelanggan/identitas` (`customer.identity.submit`) memvalidasi
+  `customer_name` required, `phone` required 10–15 digit (`^[0-9]{10,15}$`),
+  `has_discount_access` boolean opsional, serta `meja`/`table_code`; mengikat
+  nama/phone/discount/meja di session. Request JSON (axios `expectsJson()`)
+  menerima 200 `{"message":"Identitas tersimpan."}`; form browser redirect ke
+  `customer.menu` (dengan `meja` bila ada). Route `/pelanggan/*` tetap
+  terpotong 404 di Android, termasuk `customer.identity.submit`.
+- Shared Inertia prop `customer` (`name`, `phone`, `has_discount_access`,
+  `has_identity`, `table_code`, `table_number`) hanya ada di route
+  `customer.*`; tidak pernah dikirim ke `/pesanan/{order}` publik maupun route
+  non-customer. Payload publik tetap `missing('customer')` dan
+  `missing('order.phone')`.
+- `PlaceCustomerOrderAction`: bila server session punya identity, server
+  `customer_name`/`phone` menimpa payload klien sebelum validasi dan
+  `discountAccess()` non-null menimpa `has_discount_access` (eksplisit false
+  dipertahankan); tanpa identity server, fallback payload tetap dipakai untuk
+  API/test/backward compatibility. `CustomerOrderPlacement` membungkus
+  effective discount/name/phone dan mengikatnya ke session setelah placement.
+- `CustomerOrderController::history()` memakai phone server **plus**
+  `rememberedOrderIds()` fallback (grouped `where phone` + `orWhereIn id`;
+  phone null hanya remembered IDs); draft exclusion, filter status/tanggal,
+  pagination, dan payload tetap. Query `?phone=` tetap diabaikan.
 - Semua route POST pelanggan (`/api/pesanan`, `/api/pesanan/{order}/bayar/*`,
   `/api/pesanan/{order}/bukti-qris`) memakai limiter identitas `customer-api`
   (60/menit) dan middleware `customer.origin`.
@@ -127,9 +158,12 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   integer|null, `payments` dengan `payment_method`, `receiptUrl`
   (`/pesanan/{public_id}`), `isOwner` dari `CustomerSession::owns()`, serta
   top-level `qrisProofEnabled` dan `whatsappShareEnabled`; **tanpa** `phone`
-  pelanggan. Tampilan publik read-only tanpa back/aksi pemilik/polling (satu-
-  satunya aksi opsional adalah share WhatsApp bila `whatsappShareEnabled` true
-  dan `cafe.whatsapp_number` diatur); pemilik memakai navigasi/aksi bottom-only
+  pelanggan dan **tanpa** shared prop `customer` (shared prop `customer` hanya
+  di route `customer.*`). `Receipt/Show` tidak melakukan sync identity client;
+  owner bekerja setelah server session sync lewat halaman pelanggan. Tampilan
+  publik read-only tanpa back/aksi pemilik/polling (satu-satunya aksi opsional
+  adalah share WhatsApp bila `whatsappShareEnabled` true dan
+  `cafe.whatsapp_number` diatur); pemilik memakai navigasi/aksi bottom-only
   di `.receipt-page__actions` (tanpa top back): awaiting primary **Kembali ke
   Riwayat**, rejected proof-enabled primary **Upload Ulang Bukti** + secondary
   **Kembali ke Riwayat**, `completed` primary **Pesan Lagi** + secondary
@@ -170,7 +204,9 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   disanitasi tanpa redirect loop; endpoint JSON mengembalikan 422 untuk filter
   tidak valid.
 - Klien menyimpan menu pool dan cache hasil filter per key hanya di memori
-  (bukan `localStorage`/`sessionStorage`); fast path scope lengkap memfilter
+  (bukan `localStorage`/`sessionStorage`); identitas pelanggan di
+  `sessionStorage.minepos_customer` hanya cache/prefill, bukan source of truth
+  (server session tetap kanonik). Fast path scope lengkap memfilter
   lokal tanpa HTTP, sedangkan scope belum lengkap memakai cache atau fetch
   server.
 - `GET /pelanggan/menu/snapshot` menerima `ids` array atau daftar koma maksimal
@@ -189,5 +225,8 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 ## Risiko yang diterima sementara
 
 Impersonasi lewat riwayat nomor telepon belum diberi rate limit sesuai keputusan
-pemilik. Kontrol saat ini adalah identitas sesi server-side dan daftar order yang
-dibuat sesi tersebut.
+pemilik. Riwayat memakai identitas sesi server-side (phone yang di-bind lewat
+`POST /pelanggan/identitas`) ditambah `rememberedOrderIds`; nomor telepon bukan
+rahasia/verifikasi, sehingga sesi baru yang mengetahui nomor tersebut dapat
+melihat order lama setelah identity sync (query `?phone=` diabaikan). Daftar
+order yang dibuat sesi tersebut tetap menjadi fallback.

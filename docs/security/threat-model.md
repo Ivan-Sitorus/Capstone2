@@ -80,7 +80,7 @@ Android tidak memakai sinkronisasi dua arah dan tidak memanggil API pelanggan.
 | A10 | `audit_events` | database | Audit | Append-only; retensi 365 hari |
 | A11 | Log aplikasi | file/stream | Operasional | 30 hari; tidak boleh memuat PII/secret |
 | A12 | `APP_KEY`, token Turso, kredensial S3/R2, mail, `CRON_SECRET`, `DATAMINING_API_KEY` | env/secret store | Secret | Android hanya `APP_KEY` lokal/non-secret |
-| A13 | `public_id` order | URL `/pesanan/{uuid}` | Kapabilitas publik | UUID v4 36 karakter sebagai bearer capability tanpa expiry/signed URL; bukan PII, tetapi siapa pun yang memegang tautan dapat membaca data pesanan (nama pelanggan, item, pembayaran); payload publik tidak memuat nomor telepon pelanggan; tombol share WhatsApp dan aksi QRIS mengikuti flag `receipt_whatsapp`/`qris_proof`; perlakukan tautan sebagai rahasia kapabilitas dan jangan taruh PII di URL/query |
+| A13 | `public_id` order | URL `/pesanan/{uuid}` | Kapabilitas publik | UUID v4 36 karakter sebagai bearer capability tanpa expiry/signed URL; bukan PII, tetapi siapa pun yang memegang tautan dapat membaca data pesanan (nama pelanggan, item, pembayaran); payload publik tidak memuat nomor telepon pelanggan maupun shared prop `customer`; tombol share WhatsApp dan aksi QRIS mengikuti flag `receipt_whatsapp`/`qris_proof`; perlakukan tautan sebagai rahasia kapabilitas dan jangan taruh PII di URL/query |
 | A14 | Database SQLite | file/volume | Rahasia bisnis + PII | Plaintext kecuali ada SQLCipher; v1 tidak mengklaim SQLCipher |
 
 ## 3. Aktor dan kemampuan
@@ -222,6 +222,7 @@ untuk produksi sampai syarat waiver 5 di acceptance terpenuhi.
 | T-X-05 | Audit dimanipulasi/dihapus | Tidak ada bukti insiden | `audit_events`, retensi 365 hari, log fallback | Operator DB bisa hapus; belum ada WORM/offsite audit |
 | T-X-06 | Data mining memuat PII | PII keluar ke layanan Python/log | Payload bounded, tanpa kredensial DB, larangan log PII | Belum ada review PII payload live |
 | T-X-07 | Dependency high/critical | RCE/data theft | `composer audit`, `npm audit`, `pip-audit`, Semgrep | Hasil audit belum diverifikasi; P10-04 pemilik |
+| T-X-08 | Impersonasi riwayat via nomor telepon | Lihat order lama pelanggan lain | Identitas server session; history phone + `rememberedOrderIds`; `?phone=` diabaikan; checkout server-canonical | Nomor telepon bukan rahasia/verifikasi; belum ada rate limit sesuai risiko diterima pemilik |
 
 ## 5. Secret dan least privilege
 
@@ -257,7 +258,7 @@ Aturan yang berlaku:
 | Data | Lokasi | Tujuan | Akses | Catatan |
 |---|---|---|---|---|
 | Nama pelanggan | order | Pesanan/struk | kasir/admin; pemilik via sesi; publik via tautan UUID | Tampil di halaman `/pesanan/{uuid}`; perlakukan tautan UUID sebagai kapabilitas, belum ada masking publik |
-| Nomor telepon pelanggan | order | Konfirmasi/struk | kasir/admin; tidak dikirim di payload publik `/pesanan/{uuid}` | Jangan di log |
+| Nomor telepon pelanggan | order; Laravel session (`customer_phone`) | Konfirmasi/struk; identitas sesi kanonik | kasir/admin; pemilik via sesi server; **tidak** dikirim di payload publik `/pesanan/{uuid}` maupun shared prop `customer` (prop hanya route `customer.*`) | Jangan di log; `sessionStorage.minepos_customer` hanya cache/prefill; `?phone=` di riwayat diabaikan; nomor bukan rahasia/verifikasi |
 | Email/nama staff | `users` | Login/audit | admin | Kredensial; bukan data pelanggan |
 | IP/user agent | `audit_events` | Audit keamanan | admin/security | Retensi 365 hari |
 | Bukti QRIS | disk `private` | Verifikasi pembayaran | kasir/admin | Bisa memuat nama/akun; 90 hari |

@@ -262,14 +262,15 @@ mengalihkan status accepted/terminal; konflik Draft bersamaan 409; flag low
 `qrisProofEnabled=false` tetap 200 untuk Choose, route unggah QRIS 404,
 `qris-init` berhasil (`draft → submitted` QRIS), `/pesanan/{order}` 200, tombol
 upload opsional/unggah ulang tersembunyi, fallback rejected, payload tanpa
-`order.phone`. Verifikasi lokal terbaru 2026-12-31: PHPUnit **1697/20990**
-(memory 04:29.898, 230.50 MB, `af876b6e`; file-DB terakhir `70b0f382` 12:02.052,
-1697/20989 historis, belum dijalankan ulang setelah `af876b6e`; targeted
-`QrisProofUploadTest` 11/78, QRIS/Owner 280/3044 sebelumnya; sebelumnya
+`order.phone` (dan `missing('customer')` pada publik). Verifikasi lokal terbaru
+2026-12-31: PHPUnit **1715/21207** (memory 06:15.446, 230.50 MB, `490eea64`;
+final file-DB 06:19.664, 230.50 MB, `490eea64`; targeted `QrisProofUploadTest`
+11/78, QRIS/Owner 280/3044 sebelumnya; sebelumnya 1697/20990 di `af876b6e`,
 1697/20989 di `4d566515`/`70b0f382`, 1690/20832 di `3dad9df7`, dan 1688/20784
 di `54499965` historis; file-DB `c92ff373` 07:28.716 historis), Vitest
-**333/32** (`af876b6e`, 67.66s; typecheck pass; sebelumnya `1a26a4af` 74.24s
-historis; `328/32` di `452ba01e` historis), Playwright **114/114** (`67f3921a`,
-7.7m; last measured, no Playwright run after `8cc79fe0`/`af876b6e`; CSS budget
-20,540 B gzip; tidak ada baseline berubah; regresi draft-sebelum-upload/back ke
-Choose dan bottom-only receipt nav; sebelumnya 114/114 di `987b0b7b` historis).
+**367/34** (`490eea64`, 50.42s; typecheck pass; previous `333/32` di `af876b6e`
+67.66s historis; `328/32` di `452ba01e` historis), Playwright **116/116**
+(`4391f76e`, 5.7m; 2 regresi identity server-canonical; CSS budget 20,540 B
+gzip; tidak ada baseline berubah; regresi draft-sebelum-upload/back ke Choose,
+bottom-only receipt nav, dan identity session; sebelumnya 114/114 di `67f3921a`
+historis).

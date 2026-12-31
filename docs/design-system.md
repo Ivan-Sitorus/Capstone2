@@ -184,6 +184,15 @@ dan kelas halaman `QrisStatus` terpisah sudah dihapus.
 
 ### Perilaku pelanggan terkini
 
+- Identitas pelanggan: server Laravel session kanonik; `sessionStorage.minepos_customer`
+  hanya cache/prefill. Halaman Identity mem-prefill dari cache bila table cocok,
+  auto-redirect/auto-sync ke menu bila server/cache identity valid, menolak
+  phone di luar 10–15 digit, dan submit JSON ke `customer.identity.submit`
+  dengan busy/error state. Menu/Cart/Layout hydrate cache dari shared prop
+  `customer` (hanya route `customer.*`), Cart memakai identity kanonik untuk
+  diskon/meja/checkout, History sync cache-only sekali lalu `router.reload`
+  (`orders`, `filters`, `customer`) agar order lama muncul tanpa order baru;
+  public receipt tetap read-only tanpa prop `customer`/phone.
 - `CartItemRow` dipakai bersama oleh halaman keranjang dan aside desktop dengan
   hierarki harga yang sama: harga efektif bold di kiri lebih dulu, meta
   `unit × N` setelahnya hanya bila qty > 1, lalu harga asli dicoret di kanan

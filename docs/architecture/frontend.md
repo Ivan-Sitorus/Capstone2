@@ -113,8 +113,37 @@ Aturan:
 - Keranjang pelanggan memakai Zustand dan `sessionStorage` dengan versi
   skema; tidak ada penyimpanan offline browser yang menjadi sumber
   kebenaran.
-- Sesi pelanggan anonim disimpan di `sessionStorage` dan divalidasi ulang
-  setiap dibaca; data rusak/kosong tidak boleh membuat halaman crash.
+- Identitas pelanggan kanonik ada di Laravel session; `SharedProps.customer?:
+  CustomerIdentity | null` (`name`, `phone`, `has_discount_access`,
+  `has_identity`, `table_code`, `table_number`) hanya tersedia di route
+  `customer.*` dan tidak pernah dikirim ke `/pesanan/{order}`. Data rusak/kosong
+  tidak boleh membuat halaman crash.
+- `sessionStorage.minepos_customer` hanya cache/prefill (bukan sumber
+  kebenaran), divalidasi ulang setiap dibaca; helper di `customerSession.ts`
+  menyediakan validasi phone 10–15 digit, write/clear cache,
+  `hydrateFromServerCustomer(server, cached)` (server canonical, menulis cache),
+  dan `syncIdentityToServer(session)`: axios JSON POST ke
+  `customer.identity.submit` dengan `Accept: application/json`,
+  `withXSRFToken: true`, `withCredentials: true` (CSRF lewat cookie XSRF-TOKEN).
+- `Identity.tsx`: prefill cache hanya bila table cocok; server
+  `customer.has_identity` + table cocok → langsung menu (server juga redirect
+  `/pelanggan?meja=...`); cache-only valid (nama + phone valid + table cocok)
+  auto-sync POST sekali sebelum menu; cache invalid/empty phone tidak auto-skip
+  dan form tetap prefill; submit manual wajib phone 10–15 digit, POST JSON ke
+  server, menulis cache, lalu navigasi menu; busy/error state; submit
+  local-only lama sudah dihapus. `CustomerLayout` hydrate cache dari server
+  customer dan tidak menghapus cart bila server identity ada. `Menu/Index`
+  memakai shared `customer` + cache: identity server langsung ready, cache-only
+  menunggu POST sync sebelum ready, gagal sync clear cache/cart dan redirect
+  entry, lalu meneruskan effective customer ke panel cart. `Cart/Index`
+  hydrate cache dan background sync cache-only sekali; `CustomerCartPanel`
+  menerima prop `customer` opsional/fallback cache dan memakai identity kanonik
+  untuk diskon/meja/payload checkout (server tetap canonical saat checkout).
+  `History/Index` hydrate cache dari server; bila server missing + cache valid,
+  POST sync sekali lalu `router.reload({ only: ['orders','filters','customer']
+  })` agar order lama muncul tanpa membuat order baru; gagal sync tidak
+  reload/loop. `Receipt/Show` tidak melakukan sync client; publik tetap
+  read-only; owner bekerja setelah server session sync.
 - Alur pembayaran pelanggan: halaman `Payment/Choose` menerima prop top-level
   `qrisProofEnabled` (dan `table_number` integer|null), tidak menampilkan badge
   status belum dikonfirmasi maupun modal tunai; memilih tunai mengirim pilihan
@@ -141,7 +170,8 @@ Aturan:
   `receipt_title` dan `receipt_header`; `receiptUrl` = `/pesanan/{public_id}`;
   `isOwner` dikirim server; props top-level `qrisProofEnabled` dan
   `whatsappShareEnabled` mengikuti `Feature::enabled('qris_proof')` dan
-  `Feature::enabled('receipt_whatsapp')`. Tampilan publik read-only tanpa
+  `Feature::enabled('receipt_whatsapp')`; shared prop `customer` tidak dikirim
+  di halaman ini. Tampilan publik read-only tanpa
   tautan kembali, aksi pemilik, polling, teks polling, atau navigasi pelanggan;
   satu-satunya aksi opsional di publik adalah tombol share WhatsApp (`wa.me`)
   bila `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Pemilik
@@ -290,28 +320,36 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **333 test di 32 file** (latest `af876b6e`, 67.66s;
-  previous 74.24s at `1a26a4af` historical; full at `70b0f382` parallel lane
-  88.74s historical/parallel; typecheck pass; mencakup QRIS defer/upload/back/
-  skip, bottom-only receipt nav, primary awaiting **Kembali ke Riwayat**, helper
-  cue `Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.`,
-  loading guard; sebelumnya 328/32 di `452ba01e` historis, 323/32 di
-  `757de2e4`, 317/33 di `0afef8de`, 313/33 di `6819403b`, dan 299/32 pada
-  2026-12-15 historis); eslint/stylelint/prettier lulus per lane (hanya warning
-  file ignored pre-existing). Peringatan stderr React `preserveScroll`
-  pre-existing/non-failing. Coverage terakhir terukur di `b7bb07b9`: total lines
-  **79.83%** dan design-system lines **100%** (belum diukur ulang). Angka ini
-  evidence lokal operator (gitignored), bukan job CI.
-- Playwright Chromium (lokal terakhir; last measured at `67f3921a`; no
-  Playwright run after `8cc79fe0` docs + `af876b6e` cue/docblock/test-only, cue
-  not asserted, behavior unchanged): **114 passed / 0 failed / 0 skipped** di
-  `67f3921a` (7.7m), termasuk regresi QRIS draft-before-upload/back ke Choose,
-  bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**;
-  spec berubah `e2e-critical.spec.ts` + `customer-menu-ux.spec.ts`; tidak ada
-  baseline berubah (`public-receipt` 4/4 byte-identical); axe **0 critical / 0
-  serious** untuk 32 skenario visual (29 moderate); console errors kosong; CSS
-  budget **20,540 B gzip** (20.06 KB / 120 KB total; 20.06 KB / 60 KB per
-  route), Filament theme excluded **71,340 B gzip** (69.67 KB); build manifest
+- Suite Vitest saat ini: **367 test di 34 file** (latest `490eea64`, 50.42s;
+  frontend lane prior run 58.39s historical/parallel; typecheck pass; mencakup
+  identity server/cache sync, phone 10–15 digit, Identity/Menu/Cart/History/
+  Layout hydration/sync, `customerSession` helpers, QRIS defer/upload/back/skip,
+  bottom-only receipt nav, primary awaiting **Kembali ke Riwayat**, helper cue
+  `Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.`;
+  sebelumnya 333/32 di `af876b6e` 67.66s historis, 74.24s di `1a26a4af`, 328/32
+  di `452ba01e` historis, 323/32 di `757de2e4`, 317/33 di `0afef8de`, 313/33 di
+  `6819403b`, dan 299/32 pada 2026-12-15 historis); eslint/stylelint/prettier
+  lulus per lane (hanya warning file ignored pre-existing). Peringatan stderr
+  React `preserveScroll` pre-existing/non-failing. Coverage terakhir terukur di
+  `b7bb07b9`: total lines **79.83%** dan design-system lines **100%** (belum
+  diukur ulang). Angka ini evidence lokal operator (gitignored), bukan job CI.
+- Playwright Chromium (lokal terakhir): **116 passed / 0 failed / 0 skipped**
+  di `4391f76e` (5.7m), termasuk 2 regresi baru identity server-canonical
+  (returning customer via Identity dan cache-only sync di Riwayat; order lama
+  muncul tanpa POST order baru), serta regresi QRIS draft-before-upload/back ke
+  Choose, bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**;
+  7 spec Playwright berubah; tidak ada baseline berubah (`visual diff` kosong);
+  axe **0 critical / 0 serious** untuk 32 skenario visual (29 moderate);
+  console errors kosong; CSS budget **20,540 B gzip** (20.06 KB / 120 KB total;
+  20.06 KB / 60 KB per route), Filament theme excluded **71,340 B gzip** (69.67
+  KB); evidence `.omo/evidence/ux/playwright-customer-session/`.
+- Playwright Chromium (previous lokal final, historis): **114 passed / 0 failed
+  / 0 skipped** di `67f3921a` (7.7m), termasuk regresi QRIS
+  draft-before-upload/back ke Choose, bottom-only receipt nav, dan primary
+  awaiting **Kembali ke Riwayat**; spec berubah `e2e-critical.spec.ts` +
+  `customer-menu-ux.spec.ts`; tidak ada baseline berubah (`public-receipt` 4/4
+  byte-identical); axe **0 critical / 0 serious** untuk 32 skenario visual (29
+  moderate); console errors kosong; CSS budget **20,540 B gzip**; build manifest
   `Show-CiBElHJ6.js`, CSS `app-BpA7Ysuo.css`; evidence
   `.omo/evidence/ux/playwright-qris-defer/`.
 - Playwright Chromium (previous lokal final, historis): **114 passed / 0 failed
@@ -362,11 +400,12 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
 - Visual regression memerlukan baseline yang direview; riwayat terakhir: run
-  Chromium terakhir `67f3921a` lulus 114/114 tanpa baseline berubah
+  Chromium terakhir `4391f76e` lulus 116/116 tanpa baseline berubah (visual
+  diff kosong; 7 spec Playwright diperbarui untuk identity server-canonical);
+  sebelumnya `67f3921a` lulus 114/114 tanpa baseline berubah
   (`public-receipt` 4/4 byte-identical) dan spec `e2e-critical`/
   `customer-menu-ux` diperbarui untuk QRIS defer-upload, bottom-only nav, dan
-  **Kembali ke Riwayat** (tidak ada run Playwright setelah `8cc79fe0`/`af876b6e`;
-  cue not asserted); sebelumnya `987b0b7b` lulus 114/114 dengan 1 baseline
+  **Kembali ke Riwayat**; sebelumnya `987b0b7b` lulus 114/114 dengan 1 baseline
   berubah (`customer-cart-360.png`); `757de2e4` lulus 114/114 dengan 8
   baseline disegarkan (`customer-cart-{360,768,1024,1440}.png` dan
   `public-receipt-{360,768,1024,1440}.png`); `0afef8de` lulus 114/114 tanpa

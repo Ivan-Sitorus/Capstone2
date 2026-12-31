@@ -1,7 +1,12 @@
 # Diskon Menu
 
 - Field input pelanggan/kasir: `has_discount_access` (boolean). Pelanggan boleh
-  mencentang sendiri; kasir juga boleh mencentang untuk pesanan kasir.
+  mencentang sendiri; kasir juga boleh mencentang untuk pesanan kasir. Untuk
+  pelanggan, nilai di Laravel session (`CustomerSession::DISCOUNT_KEY =
+  'customer_discount_access'`, `bindDiscountAccess(bool)`, `discountAccess():
+  ?bool`) adalah kanonik saat checkout: nilai non-null server menimpa payload
+  (eksplisit `false` dipertahankan); tanpa identity server, payload dipakai
+  sebagai fallback (API/test/backward compatibility).
 - Sumber harga diskon hanya `menus.discounted_price`. Admin mengisinya di form
   menu dan server memvalidasi `0 < discounted_price < price`.
 - Backend memakai `Menu::priceFor($hasDiscountAccess)`: diskon diterapkan hanya
