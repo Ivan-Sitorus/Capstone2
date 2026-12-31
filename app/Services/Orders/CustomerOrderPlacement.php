@@ -21,9 +21,13 @@ use Illuminate\Validation\ValidationException;
  * Use case: membuat draft pesanan QR pelanggan dan menahan stok selama TTL.
  *
  * Draft belum menjadi pesanan yang dikonfirmasi: status tetap Draft dan
- * payment_method null sampai pelanggan menekan Konfirmasi Pembayaran. Draft
- * sebelumnya milik sesi yang sama diganti agar tidak ada pesanan/reservasi
- * ganda.
+ * payment_method null sejak "Lanjut Pembayaran" melewati pilihan pembayaran
+ * hingga keputusan unggah/lewati bukti QRIS. Tunai atau QRIS dengan bukti
+ * nonaktif (`qris_proof` off) dikonfirmasi saat "Konfirmasi Pembayaran";
+ * QRIS dengan bukti aktif tetap Draft di halaman QRIS sampai bukti diunggah
+ * atau dilewati, dan kembali dari halaman QRIS meninggalkan pesanan sebagai
+ * Draft. Draft sebelumnya milik sesi yang sama diganti agar tidak ada
+ * pesanan/reservasi ganda.
  *
  * Transaction: yes (order, item, reservasi stok, dan sesi pelanggan).
  * Side effects: orders, order_items, stock_reservations, customer session.

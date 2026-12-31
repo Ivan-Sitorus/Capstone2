@@ -102,7 +102,7 @@ draft --(upload bukti qris-proof)--> submitted/qris/proof_submitted --(kasir ter
   |                                             |
   |                                             +--(kasir tolak)--> rejected --(upload ulang, max 3)--> proof_submitted
   |
-  +--(lewati bukti / qris-init)--> submitted/qris (proof_submitted via upload) --(pelanggan lewati bukti)--> accepted (tanpa bukti, pending) --> processing
+  +--(lewati bukti / qris-init)--> submitted/qris (tanpa bukti) --(kasir terima)--> accepted (tanpa bukti, pending) --> processing
 ```
 
 - Draft yang diunggah buktinya langsung menjadi `submitted` dengan
@@ -120,10 +120,15 @@ draft --(upload bukti qris-proof)--> submitted/qris/proof_submitted --(kasir ter
   `qris_status = accepted`; `processing` baru dicapai lewat `startProcessing`
   dari `pending` (QRIS wajib `accepted`). `OrderCard` kasir menonaktifkan menu
   `Diproses` (`processing`) selama QRIS `pending` belum diterima (`c9bed1de`).
-- Bukti hanya boleh diunggah untuk `payment_method = qris` pada status
-  `submitted`/`pending`; unggahan ditolak 409 bila bukti sudah diterima, dan
-  pengunggahan ulang dibatasi maksimal 3 kali. Unggah/tolak bukti tidak
-  memperpanjang TTL penerimaan kasir.
+- Draft (`payment_method = null`) boleh mengunggah bukti sebagai
+  upload-and-submit atomik: `Draft → Submitted` dengan `payment_method = qris`,
+  `qris_status = proof_submitted`, dan `updated_at = now()` sehingga TTL
+  penerimaan kasir dimulai atau direset. Pada status `submitted`/`pending`
+  QRIS yang belum diterima (`qris_status != accepted`), unggah atau unggah
+  ulang bukti (termasuk penggantian bukti dan setelah ditolak) diizinkan
+  dengan batas maksimal 3 kali unggah ulang; `updated_at`/TTL penerimaan kasir
+  dipertahankan (tidak diperpanjang). Pesanan accepted/terminal atau non-QRIS
+  ditolak 409. Perilaku penolakan dan unggah ulang bukti tidak berubah.
 
 ## Halaman pelanggan terpadu
 

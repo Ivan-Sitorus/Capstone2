@@ -190,11 +190,14 @@ Aturan:
   dihapus.
 - Riwayat tidak membuka modal struk: `history()` mengirim `receipt_url` dan
   tombol **Detail** pada `HistoryCard` adalah tautan ke `/pesanan/{public_id}`
-  di tab yang sama. Halaman publik tidak memberi tautan kembali; pemilik
-  memakai **Kembali** ke `/pelanggan/riwayat`. Footer struk (`receipt_footer`,
-  dua baris footer, dan CSS `.receipt__foot*`/`.receipt__code`/
-  `.receipt__footer-text`) sudah dihapus; catatan luar "Struk digital ini dapat
-  dibuka kapan saja melalui tautan yang sama." tetap ada. Bagian WhatsApp hanya
+  di tab yang sama. Halaman publik tidak memberi tautan kembali dan pemilik
+  tidak memiliki tautan back di atas; navigasi pemilik bottom-only di
+  `.receipt-page__actions` dengan aksi **Kembali ke Riwayat** ke
+  `/pelanggan/riwayat` (lihat matriks aksi bottom-only di atas). Footer struk
+  (`receipt_footer`, dua baris footer, dan CSS
+  `.receipt__foot*`/`.receipt__code`/`.receipt__footer-text`) sudah dihapus;
+  catatan luar "Struk digital ini dapat dibuka kapan saja melalui tautan yang
+  sama." tetap ada. Bagian WhatsApp hanya
   dirender bila `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur
   (tanpa teks petunjuk; tombol tersedia untuk publik maupun pemilik), `No.
   Pesanan` memakai ukuran yang sama dengan metadata lain, dan padding

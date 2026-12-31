@@ -52,6 +52,8 @@ describe('customer payment choose draft cue', () => {
         const button = screen.getByRole('button', { name: 'Konfirmasi Pembayaran' });
         expect(button).toBeDisabled();
 
-        expect(screen.getByText('Pesanan baru dibuat setelah Anda menekan Konfirmasi Pembayaran.')).toBeInTheDocument();
+        expect(
+            screen.getByText('Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.'),
+        ).toBeInTheDocument();
     });
 });

@@ -222,6 +222,14 @@ class QrisProofUploadTest extends TestCase
             'payment_proof' => 'qris-proofs/old.png',
         ]);
 
+        DB::table('orders')->where('id', $order->id)->update([
+            'updated_at' => now()->subHours(2)->toDateTimeString(),
+        ]);
+
+        $updatedAtBefore = (string) DB::table('orders')
+            ->where('id', $order->id)
+            ->value('updated_at');
+
         $this->upload($order)->assertOk();
 
         $fresh = $order->fresh();
@@ -230,6 +238,16 @@ class QrisProofUploadTest extends TestCase
         $this->assertNull($fresh->rejection_note);
         $this->assertNotNull($fresh->payment_proof);
         Storage::disk(UploadQrisProofAction::disk())->assertMissing('qris-proofs/old.png');
+
+        $updatedAtAfter = (string) DB::table('orders')
+            ->where('id', $order->id)
+            ->value('updated_at');
+
+        $this->assertSame(
+            $updatedAtBefore,
+            $updatedAtAfter,
+            'Unggah ulang Submitted/Pending harus mempertahankan updated_at/TTL penerimaan kasir.',
+        );
     }
 
     public function test_resubmit_cap_is_enforced(): void

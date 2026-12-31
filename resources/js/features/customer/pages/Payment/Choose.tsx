@@ -176,7 +176,7 @@ export default function PaymentChoose({
                         {loading ? 'Memproses...' : 'Konfirmasi Pembayaran'}
                     </Button>
                     <Subtitle as="p" style={{ marginTop: 'var(--space-2)', marginBottom: 0, textAlign: 'center' }}>
-                        Pesanan baru dibuat setelah Anda menekan Konfirmasi Pembayaran.
+                        Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.
                     </Subtitle>
                 </div>
             </div>

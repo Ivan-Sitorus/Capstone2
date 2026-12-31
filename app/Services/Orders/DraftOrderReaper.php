@@ -13,11 +13,14 @@ use Throwable;
 /**
  * Reaper for abandoned customer draft orders.
  *
- * A Draft order only exists between "Lanjut Pembayaran" and the customer
- * pressing "Konfirmasi Pembayaran". Its stock reservation TTL is the natural
- * lifetime; once TTL plus a small margin has elapsed the draft is deleted and
- * any active reservation is released first. Non-draft orders are never
- * touched.
+ * A Draft order persists from "Lanjut Pembayaran" through payment choice and
+ * the QRIS upload/skip decision. Cash and proof-disabled QRIS (`qris_proof`
+ * off) submit when the customer presses "Konfirmasi Pembayaran"; proof-enabled
+ * QRIS stays Draft on the QR upload page until proof upload or skip, and back
+ * from that page leaves the Draft in place. Its stock reservation TTL is the
+ * natural lifetime; once TTL plus a small margin has elapsed the draft is
+ * deleted and any active reservation is released first. Non-draft orders are
+ * never touched.
  *
  * Called opportunistically from order creation and stock availability reads
  * (the hooks that already release expired reservations) and from the
