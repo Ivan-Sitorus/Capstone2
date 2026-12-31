@@ -810,7 +810,7 @@ test.describe('public order receipt page', () => {
     await expect(page.getByText('Halaman ini otomatis update setiap 15 detik')).toHaveCount(0);
     await expect(
       page.getByRole('button', {
-        name: /Oke|Pesan Lagi|Upload Ulang Bukti|Kembali ke Riwayat|Lihat Riwayat/,
+        name: /Pesan Lagi|Upload Ulang Bukti|Kembali ke Riwayat|Lihat Riwayat/,
       }),
     ).toHaveCount(0);
 

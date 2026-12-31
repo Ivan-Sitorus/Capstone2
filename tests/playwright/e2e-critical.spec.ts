@@ -341,10 +341,10 @@ test.describe('critical cashier and admin flows on the vps profile', () => {
         ).toHaveCount(0);
         const ownerActions = customerPage.locator('.receipt-page__actions');
         await expect(ownerActions).toBeVisible();
-        await expect(ownerActions.getByRole('button', { name: 'Oke', exact: true })).toBeVisible();
+        await expect(ownerActions.getByRole('button', { name: 'Kembali ke Riwayat', exact: true })).toBeVisible();
 
-        // "Oke" leads from the waiting order page to customer history.
-        await customerPage.getByRole('button', { name: 'Oke', exact: true }).click();
+        // "Kembali ke Riwayat" leads from the waiting order page to customer history.
+        await customerPage.getByRole('button', { name: 'Kembali ke Riwayat', exact: true }).click();
         await customerPage.waitForURL(/\/pelanggan\/riwayat$/);
 
         // Read the generated order code from the real customer history UI.
