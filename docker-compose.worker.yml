@@ -3,7 +3,7 @@
 #
 # Topologi queue sekarang bagian dari tiap compose stack:
 #
-#   development : docker compose -f docker-compose.yml up -d
+#   development : docker compose up -d
 #   production  : docker compose -f docker-compose.vps.yml up -d
 #
 # Tiga peran queue di semua stack:

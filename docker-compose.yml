@@ -4,12 +4,8 @@ name: minepos
 # Development stack: SQLite WAL di volume `minepos-dev-data`, kode dari bind
 # mount host. Bukan topologi produksi; untuk VPS pakai docker-compose.vps.yml.
 #
-#   docker compose -f docker-compose.yml up -d --build
-#   docker compose -f docker-compose.yml exec -u www-data app php artisan migrate
-#
-# Selalu sertakan `-f docker-compose.yml`. docker-compose.override.yml adalah
-# overlay lama untuk topologi database yang sudah dihapus dan tidak lagi
-# kompatibel; tanpa `-f`, Compose memuatnya otomatis.
+#   docker compose up -d --build
+#   docker compose exec -u www-data app php artisan migrate
 #
 # `datamining` (FastAPI) opsional lewat `--profile mining`. Hanya ada SATU
 # service scheduler, menjalankan `schedule:work`.
