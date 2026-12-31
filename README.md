@@ -1,172 +1,137 @@
-# MinePOS: Sistem Point of Sale
+# MinePOS
 
-Sistem POS untuk kafe (studi kasus MinePOS STIE Totalwin Semarang). Satu
-codebase Laravel dengan **tiga profil deployment**: `vps`, `vercel`, dan
-`android`. Perbedaan profil adalah komposisi konfigurasi, bukan fork kode.
-
-**Fase aktif:** transaksi kasir + pelanggan, panel admin Filament, data mining,
-dan modernisasi SQLite/Turso.
-
----
-
-## Tech Stack
-
-| Layer | Teknologi |
-|---|---|
-| Backend | Laravel 13 (13.40), PHP 8.4–8.5 |
-| Admin Panel | Filament 5.11 (Livewire 4) |
-| Frontend | React 19.3 + Inertia 3.11, TypeScript |
-| CSS | Native CSS + token; Tailwind 4 hanya untuk Filament |
-| Build | Vite 7, Node 24 (engines `>=24.22.1`) |
-| Database | SQLite (VPS/local/Android), Turso/libSQL (Vercel) |
-| Queue/scheduler | Database queue; worker + `schedule:work` per profil server |
-| Auth | Session multi-guard (`web`/`admin`); Android auto-login owner |
-| Data Mining | Python 3.15 + FastAPI stateless, payload v2 data-only |
-| Payment | Manual (tunai/QRIS) |
-| Deployment | Docker Compose (VPS), Vercel container (draft), NativePHP (draft) |
-
-Tidak ada driver database di luar keluarga SQLite. Chart data mining adalah
-spec JSON di `datamining_runs.payload`, bukan file gambar.
-
----
+Sistem POS kafe (studi kasus STIE Totalwin Semarang): satu codebase Laravel
+untuk kasir, pelanggan, admin, dan data mining, dengan tiga profil deployment:
+`vps`, `vercel`, dan `android`.
 
 ## Profil Deployment
 
-| Profil | Database | Runtime | Status | Dokumen |
-|---|---|---|---|---|
-| `vps` | SQLite `/data/database.sqlite` | NGINX + PHP-FPM 8.5.12 | **UNVERIFIED LIVE** | [docs/deployment/vps.md](docs/deployment/vps.md) |
-| `vercel` | Turso/libSQL | FrankenPHP + daemon | **WAIVED — Hobby smoke only** | [docs/deployment/vercel.md](docs/deployment/vercel.md) |
-| `android` | SQLite app storage | NativePHP 4.9.0 / PHP 8.4.28 | **WAIVED — testing only** | [docs/deployment/android.md](docs/deployment/android.md) |
+| Profil | Database | Status gate | Catatan |
+|---|---|---|---|
+| `vps` | SQLite `/data/database.sqlite` | **UNVERIFIED LIVE** | NGINX + PHP-FPM; belum dibuktikan live. |
+| `vercel` | Turso/libSQL | **WAIVED — Hobby smoke only** | Smoke Hobby; ganti password demo sebelum handover. Bukan production-ready. |
+| `android` | SQLite app storage | **WAIVED — testing only** | NativePHP; tanpa login/PIN (auto-login owner) = risiko diterima. |
 
-`APP_PROFILE` wajib di produksi. Nilai valid: `vps`, `vercel`, `android`.
-Profil tidak dikenal fail closed saat boot.
+- `APP_PROFILE` wajib di produksi; nilai valid `vps`, `vercel`, `android`.
+  Nilai tidak dikenal fail closed saat boot.
+- Kontrak Turso (`phpunit.turso.xml`) **UNVERIFIED / belum PASS**; jangan
+  dianggap terbukti.
+- Status di atas adalah status gate, bukan klaim deploy live.
 
-Status di atas adalah status gate, bukan klaim deploy. VPS belum diprovision;
-Vercel hanya Hobby smoke dengan Turso; release APK Android terverifikasi di
-SM-T225 untuk testing saja.
+## Tech Stack
 
----
+- Laravel 13, PHP 8.4–8.5, Filament 5 (Livewire 4)
+- React 19 + Inertia 3 + TypeScript, Vite 7, Node 24
+- Native CSS + token; Tailwind 4 hanya untuk Filament
+- SQLite (VPS/local/Android) dan Turso/libSQL (Vercel)
+- Python 3.15 + FastAPI stateless untuk data mining (payload v2)
 
-## Cara Install (local)
+Tidak ada driver database di luar keluarga SQLite.
+
+## Setup Lokal
 
 ```bash
-# 1. Dependency
 composer install
 npm install
 
-# 2. Environment
 cp .env.example .env
 php artisan key:generate
-
-# 3. Database SQLite lokal
 touch database/database.sqlite
 php artisan migrate
-# Opsional data demo (hanya local/testing):
+# Opsional, hanya local/testing:
 # php artisan migrate:fresh --seed
 
-# 4. Build frontend
-npm run dev
-# atau: npm run build
+npm run dev        # atau: npm run build
+php artisan serve  # terminal lain
 ```
 
-Jalankan `php artisan serve` di terminal lain. Login admin pertama:
+Demo seed (`migrate:fresh --seed`) membuat akun:
 
-```bash
-php artisan make:filament-user
-```
+| Akun | Peran |
+|---|---|
+| `admin@minepos.com` | admin |
+| `kasir@minepos.com` | kasir |
+| `siti@minepos.com` | kasir |
+| `budi@minepos.com` | kasir |
 
-Seed demo (`migrate:fresh --seed`, hanya local/testing) membuat `admin@minepos.com`
-dan tiga akun kasir demo dengan password konstan `password`, kecuali `DEMO_PASSWORD`
-diatur saat seeding. Jangan memakai `DatabaseSeeder`/`DemoCafeSeeder`/`UserSeeder`
-di produksi. Instalasi produksi memakai `ProductionSeeder` dengan `MINE_OWNER_PASSWORD`.
+Password demo konstan `password` kecuali `DEMO_PASSWORD` diatur saat seeding.
+**Jangan pernah menjalankan demo seed di produksi.** Produksi memakai
+`ProductionSeeder` dan wajib menyetel `MINE_OWNER_PASSWORD`.
 
----
-
-## Perintah Penting
-
-```bash
-# Profil dan database
-php artisan profile:check
-php artisan db:doctor
-php artisan migrate:status
-
-# Test (default file-backed SQLite; buat file dulu)
-touch database/testing.sqlite
-php artisan test
-vendor/bin/phpunit -c phpunit.memory.xml
-
-# Frontend
-npm run lint
-npm run typecheck
-npm run build
-
-# Code style
-composer lint
-```
-
-Kontrak Turso (`phpunit.turso.xml`) belum punya bukti PASS; driver libSQL
-vendor + patch terpasang, tetapi secret/instance Turso belum tersedia. Jangan
-melaporkannya sebagai PASS.
-
----
-
-## Struktur Singkat
-
-```text
-app/
-├── Actions, Services, Models, Policies
-├── Filament/{Resources,Pages,Widgets}
-├── Http/{Controllers,Middleware,Requests}
-├── Profiles/{Profile,ProfileManager}
-├── Providers/ProfileServiceProvider
-└── Support/{DbDialect,LimitGuard,QueryGuard,...}
-
-resources/js/
-├── Pages/            # shell Inertia tipis
-├── features/         # cashier, customer, receipt
-└── components/       # design system + UI
-
-database/migrations/  # 23 create-only + 6 additive (29)
-database/migrations-archive/  # 3 data migration lama
-datamining/           # FastAPI stateless
-docs/                 # dokumentasi + indeks
-```
-
-Arsitektur lengkap: [docs/architecture.md](docs/architecture.md). Indeks
-dokumentasi dengan owner/status/last_verified: [docs/README.md](docs/README.md).
-
----
-
-## Halaman Utama
+## Rute Utama
 
 | Area | URL |
 |---|---|
 | Admin Filament | `/admin` |
 | Login kasir | `/kasir/login` |
-| Dashboard kasir | `/kasir/dasbor` |
+| Dasbor kasir | `/kasir/dasbor` |
 | Pesanan baru | `/kasir/pesanan-baru` |
 | Pesanan aktif | `/kasir/pesanan-aktif` |
 | Riwayat pesanan | `/kasir/riwayat-pesanan` |
 | Pelanggan | `/pelanggan/menu` |
-| Halaman pesanan/struk publik | `/pesanan/{public_id}` |
+| Struk/pesanan terpadu | `/pesanan/{public_id}` |
 
-Android memotong customer web/API, halaman pesanan publik `/pesanan/*`,
-upload gambar/QRIS proof, export, dan run data mining. Panel Android memakai
-Filament whitelist.
+`/pesanan/{public_id}` memakai UUID v4 `public_id`: pemilik melihat sebagai
+owner, publik hanya read-only.
 
----
+## Perilaku Penting
 
-## Data Mining
+- **Identitas pelanggan:** sesi server adalah sumber kanonik; telepon wajib
+  10–15 digit. `sessionStorage` hanya cache UI. Prop `customer` hanya
+  dibagikan ke route `customer.*`.
+- **QRIS:** pesanan tetap `Draft` sampai bukti diunggah atau pembayaran
+  dikonfirmasi lewat jalur lewati (skip); setelah itu `Submitted`.
+- **Struk terpadu:** satu halaman `/pesanan/{uuid}` untuk publik dan pemilik;
+  Draft milik publik 404.
+- **Feature flag:** `customer_web`, `customer_api`, `qris_proof`,
+  `receipt_whatsapp`, `datamining`, `exports`; baca lewat `Feature::enabled()`.
+- **Data mining v2:** stateless, data-only spec JSON; tidak menulis database
+  aplikasi.
 
-Layanan FastAPI di `datamining/` bersifat stateless: Laravel mengirim dataset
-bounded, Python mengembalikan `summary`/`tables`/`charts` spec JSON
-(`payload_schema_version` 2), dan tidak menulis database. Widget Filament
-merender chart dari spec data-only; tidak ada PNG/SVG/base64.
+## Android (Cut Summary)
 
-Run disimpan di `datamining_runs` dengan retensi 90 hari atau 3 run/tipe.
-Payload v1 lama tidak didukung; data dev direset dengan `migrate:fresh --seed`.
+Android (`testing only`) memotong customer web/API, halaman publik
+`/pesanan/*`/WhatsApp, upload gambar, bukti QRIS, export, run data mining, QR
+meja, user management, dan printer. Panel admin memakai whitelist Filament.
+Tanpa login/PIN aplikasi: auto-login owner, sehingga perangkat unlocked memberi
+akses penuh (risiko diterima).
 
----
+## Perintah
+
+```bash
+php artisan profile:check
+php artisan db:doctor
+php artisan migrate:status
+
+# Test
+php vendor/bin/phpunit -c phpunit.memory.xml
+touch database/testing.sqlite && php vendor/bin/phpunit -c phpunit.xml
+npx vitest run
+PLAYWRIGHT_WEB_SERVER=1 npx playwright test --project=chromium
+
+# Frontend & style
+npm run typecheck
+npm run build
+npm run lint
+composer lint
+
+# Guard
+bash tools/check-tests.sh
+bash tools/check-migrations.sh
+bash tools/turso/check-install.sh
+```
+
+## Struktur Singkat
+
+```text
+app/                  # Actions, Services, Models, Http, Filament, Profiles, Support
+resources/js/         # Pages shell, features (cashier/customer/receipt), components
+database/migrations/  # 23 create-only + 6 additive = 29
+database/seeders/     # demo/local vs ProductionSeeder
+datamining/           # FastAPI stateless
+docker/               # VPS/Android/Vercel entrypoint + monitoring
+tests/                # PHPUnit + Playwright
+```
 
 ## Tim
 

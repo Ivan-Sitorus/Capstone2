@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Livewire 4, dan Alpine mengevaluasi ekspresi lewat `new Function()` serta
  * menyisipkan <script>/<style> inline. Tanpa keduanya panel admin dan halaman
  * Inertia rusak. Trade-off ini tetap memblokir script dari origin asing,
- * object/embed, dan framing lintas situs; lihat docs/security-hardening.md.
+ * object/embed, dan framing lintas situs.
  */
 class SecurityHeaders
 {

@@ -41,7 +41,7 @@ def create_app() -> FastAPI:
     # Guard the public POST /run before FastAPI buffers the body. Added before
     # CORS so CORS stays the outermost middleware and can decorate 4xx replies.
     # The limiter lives on this app, so each worker/container has its own
-    # budget; a global limit needs the Vercel edge/WAF (docs/deployment/vercel.md).
+    # budget; a global limit needs the Vercel edge/WAF or a reverse proxy.
     app.add_middleware(
         MiningRequestGuardMiddleware,
         max_request_bytes=MAX_REQUEST_BYTES,

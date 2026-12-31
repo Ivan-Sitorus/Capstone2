@@ -7,9 +7,9 @@ use PHPUnit\Framework\TestCase;
 /**
  * Kontrak P9-03 untuk matriks environment dan secret.
  *
- * Test ini statis: hanya membaca `.env.example`, `.env.vercel.example`, dan
- * `docs/security/secrets.md`. Tidak ada deploy, koneksi Turso/R2, atau klaim
- * bahwa rotasi secret pernah dijalankan.
+ * Test ini statis: hanya membaca `.env.example` dan `.env.vercel.example`.
+ * Tidak ada deploy, koneksi Turso/R2, atau klaim bahwa rotasi secret pernah
+ * dijalankan.
  */
 class SecretsEnvMatrixTest extends TestCase
 {
@@ -18,8 +18,6 @@ class SecretsEnvMatrixTest extends TestCase
     private const ENV_EXAMPLE = '.env.example';
 
     private const VERCEL_EXAMPLE = '.env.vercel.example';
-
-    private const SECRETS_DOC = 'docs/security/secrets.md';
 
     /**
      * @var list<string>
@@ -249,41 +247,6 @@ class SecretsEnvMatrixTest extends TestCase
                 $this->assertArrayNotHasKey($key, array_flip(self::SECRET_KEYS));
             }
         }
-    }
-
-    public function test_secrets_document_covers_inventory_rotation_and_non_claims(): void
-    {
-        $document = $this->contents(self::SECRETS_DOC);
-
-        foreach ([
-            'APP_KEY',
-            'APP_PREVIOUS_KEYS',
-            'TURSO_AUTH_TOKEN',
-            'R2_ACCESS_KEY_ID',
-            'R2_SECRET_ACCESS_KEY',
-            'CRON_SECRET',
-            'DATAMINING_API_KEY',
-            'MAIL_PASSWORD',
-            'TRUSTED_PROXIES',
-            'SESSION_SECURE_COOKIE',
-            'SESSION_ENCRYPT',
-            'VITE_',
-        ] as $needle) {
-            $this->assertStringContainsString($needle, $document, "Dokumen secret harus menyebut [{$needle}].");
-        }
-
-        foreach ([
-            'Owner',
-            '90 hari',
-            'Hanya insiden',
-            'Least privilege',
-            'Revocation',
-            'Tidak ada rotasi secret live',
-        ] as $needle) {
-            $this->assertStringContainsString($needle, $document, "Dokumen secret harus memuat [{$needle}].");
-        }
-
-        $this->assertNoCredentialShape($document, self::SECRETS_DOC);
     }
 
     /**

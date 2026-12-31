@@ -6,7 +6,7 @@
 #
 # Tidak ada service database jaringan atau Redis di profil ini. Database,
 # upload, dokumen privat, dan ekspor disimpan di named volume supaya tetap ada
-# saat container dibuat ulang. Lihat docs/deployment/lite-sqlite.md.
+# saat container dibuat ulang.
 #
 # Catatan teknis: volume `lite-database` menutupi direktori database/ dari
 # image, jadi migrations/seeders/factories di-bind ulang read-only di

@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
 |
 | Trusted proxy tidak dibaca di file ini. `bootstrap/app.php` hanya
 | memercayai IP/CIDR eksplisit dari TRUSTED_PROXIES dan tidak memakai
-| wildcard; lihat docs/security/secrets.md untuk aturan operasionalnya.
+| wildcard; hanya IP/CIDR reverse proxy nyata yang boleh dipercaya.
 |
 */
 

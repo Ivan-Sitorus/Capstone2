@@ -24,8 +24,8 @@ The rate limiter deliberately keeps its windows in process memory. It is a
 **per container instance** limit, not a global one: Vercel may run N instances,
 so the effective fleet budget is N times the configured value, and a restart or
 cold start resets every window. That is bounded and useful against a single
-abusive client, but a global limit requires the Vercel edge/WAF. See
-``docs/deployment/vercel.md``.
+abusive client, but a global limit requires a platform-level limit such as
+the Vercel edge/WAF or a reverse proxy.
 
 Side effects: the limiter stores one small window entry per recently seen
 client in memory; entries expire after ``RATE_LIMIT_WINDOW_SECONDS``.

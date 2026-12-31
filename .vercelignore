@@ -60,12 +60,10 @@ vitest.config.*
 vitest.setup.*
 
 # Documentation and thesis material (not read by the runtime)
-/docs
 *.md
 /skripsi
 /template-skripsi.docx
 /contoh-skripsi.md
-/CLAUDE.md
 /FILAMENT_V4_UPGRADE_PREP.md
 /sudo-commands.md
 

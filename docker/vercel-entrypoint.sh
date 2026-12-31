@@ -9,9 +9,9 @@
 # - SQLite fallback runs at boot because every container instance owns its own
 #   ephemeral file; there is no shared writer to race.
 # - Turso/libSQL is a shared remote database. Migrations are a release step
-#   (see docs/deployment/vercel.md), not a container-boot step. Vercel may boot
-#   several instances concurrently and the Laravel migrator has no
-#   cross-process lock, so boot-time migrations can race.
+#   (`php artisan migrate --force` before deploy), not a container-boot step.
+#   Vercel may boot several instances concurrently and the Laravel migrator
+#   has no cross-process lock, so boot-time migrations can race.
 
 set -eu
 

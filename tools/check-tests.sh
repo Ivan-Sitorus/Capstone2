@@ -44,7 +44,7 @@ while IFS=: read -r file line _content; do
 done < <(grep -RInE --include='test_*.py' '@unittest\.skip|skipTest\(' datamining 2>/dev/null || true)
 
 if ((violations > 0)); then
-  printf '\n%d stale-test violation(s). See docs/testing.md.\n' "$violations" >&2
+  printf '\n%d stale-test violation(s): remove placeholder assertions, or add an issue reference and expiry date to skips.\n' "$violations" >&2
   exit 1
 fi
 
