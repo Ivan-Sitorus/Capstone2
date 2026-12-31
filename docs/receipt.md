@@ -180,11 +180,14 @@ QRIS off, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran `No.
 Pesanan`, padding baris 5px, spacing mobile kartu keranjang, serta regresi QRIS
 draft-before-upload/back-ke-Choose.
 
-Verifikasi lokal terbaru 2026-12-31: PHPUnit **1697 test / 20989 assertion**
-(6 skipped, memory 05:21.203, 230.50 MB, `4d566515`; final file-DB 12:02.052,
-230.50 MB, `70b0f382`; sebelumnya 1690/20832 di `3dad9df7` dan 1688/20784 di
-`54499965` historis; file-DB `c92ff373` 07:28.716 historis); Vitest **333 test
-/ 32 file** (`1a26a4af`, 74.24s; typecheck pass; sebelumnya 328/32 di
-`452ba01e` historis); Playwright Chromium **114/114** (`67f3921a`, 7.7m; CSS
+Verifikasi lokal terbaru 2026-12-31: PHPUnit **1697 test / 20990 assertion**
+(6 skipped, memory 04:29.898, 230.50 MB, `af876b6e`; file-DB terakhir
+`70b0f382` 12:02.052, 1697/20989 historis, belum dijalankan ulang setelah
+`af876b6e`; sebelumnya 1697/20989 di `4d566515`/`70b0f382`, 1690/20832 di
+`3dad9df7` dan 1688/20784 di `54499965` historis; file-DB `c92ff373` 07:28.716
+historis); Vitest **333 test / 32 file** (`af876b6e`, 67.66s; typecheck pass;
+sebelumnya `1a26a4af` 74.24s historis; 328/32 di `452ba01e` historis);
+Playwright Chromium **114/114** (`67f3921a`, 7.7m; last measured, no Playwright
+run after `8cc79fe0`/`af876b6e`, cue not asserted, behavior unchanged; CSS
 budget 20,540 B gzip; tidak ada baseline berubah; sebelumnya 114/114 di
 `987b0b7b` historis).

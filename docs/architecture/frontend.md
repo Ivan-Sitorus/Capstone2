@@ -124,7 +124,10 @@ Aturan:
   halaman unggah `/pelanggan/pesanan/{public_id}/pembayaran/qris` dan order
   tetap `Draft` (`payment_method = null`). Bila `qrisProofEnabled=false`, klien
   POST `qris-init` lalu langsung menavigasi ke `/pesanan/{public_id}` tanpa
-  menyentuh route unggah (route tetap 404 saat flag mati). Halaman
+  menyentuh route unggah (route tetap 404 saat flag mati). Helper cue di
+  `Choose` adalah `Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah
+  pembayaran.` Draft bertahan sejak "Lanjut Pembayaran" melewati pilih
+  pembayaran dan QRIS upload/skip; back mempertahankan Draft. Halaman
   `Customer/Order/Status` (`Order/Status.tsx`), `QrisStatus`, dan tipe
   `CustomerQrisStatusPageProps` sudah dihapus; state status/receipt digabung ke
   halaman `Receipt/Show` (`resources/js/features/receipt/pages/Show.tsx`,
@@ -287,19 +290,23 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **333 test di 32 file** (latest `1a26a4af`, 74.24s;
-  full at `70b0f382` parallel lane 88.74s historical/parallel; typecheck pass;
-  mencakup QRIS defer/upload/back/skip, bottom-only receipt nav, primary awaiting
-  **Kembali ke Riwayat**, loading guard; sebelumnya 328/32 di `452ba01e`
-  historis, 323/32 di `757de2e4`, 317/33 di `0afef8de`, 313/33 di `6819403b`,
-  dan 299/32 pada 2026-12-15 historis); eslint/stylelint/prettier lulus per
-  lane (hanya warning file ignored pre-existing). Peringatan stderr React
-  `preserveScroll` pre-existing/non-failing. Coverage terakhir terukur di
-  `b7bb07b9`: total lines **79.83%** dan design-system lines **100%** (belum
-  diukur ulang). Angka ini evidence lokal operator (gitignored), bukan job CI.
-- Playwright Chromium (lokal terakhir): **114 passed / 0 failed / 0 skipped**
-  di `67f3921a` (7.7m), termasuk regresi QRIS draft-before-upload/back ke
-  Choose, bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**;
+- Suite Vitest saat ini: **333 test di 32 file** (latest `af876b6e`, 67.66s;
+  previous 74.24s at `1a26a4af` historical; full at `70b0f382` parallel lane
+  88.74s historical/parallel; typecheck pass; mencakup QRIS defer/upload/back/
+  skip, bottom-only receipt nav, primary awaiting **Kembali ke Riwayat**, helper
+  cue `Pesanan dikirim ke kasir setelah Anda menyelesaikan langkah pembayaran.`,
+  loading guard; sebelumnya 328/32 di `452ba01e` historis, 323/32 di
+  `757de2e4`, 317/33 di `0afef8de`, 313/33 di `6819403b`, dan 299/32 pada
+  2026-12-15 historis); eslint/stylelint/prettier lulus per lane (hanya warning
+  file ignored pre-existing). Peringatan stderr React `preserveScroll`
+  pre-existing/non-failing. Coverage terakhir terukur di `b7bb07b9`: total lines
+  **79.83%** dan design-system lines **100%** (belum diukur ulang). Angka ini
+  evidence lokal operator (gitignored), bukan job CI.
+- Playwright Chromium (lokal terakhir; last measured at `67f3921a`; no
+  Playwright run after `8cc79fe0` docs + `af876b6e` cue/docblock/test-only, cue
+  not asserted, behavior unchanged): **114 passed / 0 failed / 0 skipped** di
+  `67f3921a` (7.7m), termasuk regresi QRIS draft-before-upload/back ke Choose,
+  bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**;
   spec berubah `e2e-critical.spec.ts` + `customer-menu-ux.spec.ts`; tidak ada
   baseline berubah (`public-receipt` 4/4 byte-identical); axe **0 critical / 0
   serious** untuk 32 skenario visual (29 moderate); console errors kosong; CSS
@@ -358,7 +365,8 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
   Chromium terakhir `67f3921a` lulus 114/114 tanpa baseline berubah
   (`public-receipt` 4/4 byte-identical) dan spec `e2e-critical`/
   `customer-menu-ux` diperbarui untuk QRIS defer-upload, bottom-only nav, dan
-  **Kembali ke Riwayat**; sebelumnya `987b0b7b` lulus 114/114 dengan 1 baseline
+  **Kembali ke Riwayat** (tidak ada run Playwright setelah `8cc79fe0`/`af876b6e`;
+  cue not asserted); sebelumnya `987b0b7b` lulus 114/114 dengan 1 baseline
   berubah (`customer-cart-360.png`); `757de2e4` lulus 114/114 dengan 8
   baseline disegarkan (`customer-cart-{360,768,1024,1440}.png` dan
   `public-receipt-{360,768,1024,1440}.png`); `0afef8de` lulus 114/114 tanpa
