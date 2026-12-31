@@ -118,12 +118,13 @@ Aturan:
 - Alur pembayaran pelanggan: halaman `Payment/Choose` menerima prop top-level
   `qrisProofEnabled` (dan `table_number` integer|null), tidak menampilkan badge
   status belum dikonfirmasi maupun modal tunai; memilih tunai mengirim pilihan
-  lalu menavigasi ke `/pesanan/{public_id}` (`order.show`), sedangkan memilih
-  QRIS selalu memanggil `POST /api/pesanan/{order}/bayar/qris` (`qris-init`):
-  bila `qrisProofEnabled=true` lalu menavigasi ke halaman unggah
-  `/pelanggan/pesanan/{public_id}/pembayaran/qris` terlebih dahulu; bila false
-  langsung menavigasi ke `/pesanan/{public_id}` tanpa memanggil/menavigasi ke
-  route unggah (route tetap 404 saat flag mati). Halaman
+  lalu menavigasi ke `/pesanan/{public_id}` (`order.show`). Untuk QRIS: bila
+  `qrisProofEnabled=true`, konfirmasi QRIS **tidak** memanggil `POST
+  /api/pesanan/{order}/bayar/qris` (`qris-init`); klien langsung menavigasi ke
+  halaman unggah `/pelanggan/pesanan/{public_id}/pembayaran/qris` dan order
+  tetap `Draft` (`payment_method = null`). Bila `qrisProofEnabled=false`, klien
+  POST `qris-init` lalu langsung menavigasi ke `/pesanan/{public_id}` tanpa
+  menyentuh route unggah (route tetap 404 saat flag mati). Halaman
   `Customer/Order/Status` (`Order/Status.tsx`), `QrisStatus`, dan tipe
   `CustomerQrisStatusPageProps` sudah dihapus; state status/receipt digabung ke
   halaman `Receipt/Show` (`resources/js/features/receipt/pages/Show.tsx`,
@@ -141,19 +142,21 @@ Aturan:
   tautan kembali, aksi pemilik, polling, teks polling, atau navigasi pelanggan;
   satu-satunya aksi opsional di publik adalah tombol share WhatsApp (`wa.me`)
   bila `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Pemilik
-  mendapat tautan **Kembali** ke `/pelanggan/riwayat` dan aksi kondisional:
-  **Oke** ke Riwayat, **Upload Bukti Pembayaran (opsional)** untuk QRIS belum
-  diterima dan belum `proof_submitted` hanya bila `qrisProofEnabled=true`,
-  catatan "Bukti pembayaran sudah dikirim. Menunggu verifikasi kasir." untuk
-  `proof_submitted`, **Upload Ulang Bukti** untuk bukti ditolak bila
-  `qrisProofEnabled=true` (bila false fallback **Kembali ke Riwayat** dengan
-  deskripsi `Hubungi kasir untuk bantuan lebih lanjut.`), heading/notice
-  penolakan tetap tampil untuk semua, **Lihat Riwayat** untuk `pending`
-  accepted/`processing`, **Pesan Lagi** untuk `completed`, **Kembali ke
-  Riwayat** untuk `cancelled` (tanpa banner "Pesanan Dibatalkan"; hanya baris
-  Status + notice **Alasan** opsional), serta notice **Alasan** bila
-  `rejection_note` ada. `completed`/`cancelled` tidak menampilkan banner
-  menunggu; baris **Status** struk selalu dirender. Kontrak tipe:
+  navigasi/aksi bottom-only di `.receipt-page__actions` (`.receipt-page__top`/
+  `.receipt-page__back` dihapus): primary awaiting **Kembali ke Riwayat**,
+  secondary opsional **Upload Bukti Pembayaran
+  (opsional)** untuk QRIS belum diterima dan belum `proof_submitted` hanya bila
+  `qrisProofEnabled=true`, catatan "Bukti pembayaran sudah dikirim. Menunggu
+  verifikasi kasir." untuk `proof_submitted`, rejected proof-enabled primary
+  **Upload Ulang Bukti** + secondary **Kembali ke Riwayat** (bila flag false
+  fallback **Kembali ke Riwayat** dengan deskripsi `Hubungi kasir untuk bantuan
+  lebih lanjut.`), heading/notice penolakan tetap tampil untuk semua, **Lihat
+  Riwayat** untuk accepted `pending`/`processing`/`unpaid`/default, `completed`
+  primary **Pesan Lagi** + secondary **Kembali ke Riwayat**, `cancelled`
+  **Kembali ke Riwayat** (tanpa banner "Pesanan Dibatalkan"; hanya baris Status
+  + notice **Alasan** opsional), serta notice **Alasan** bila `rejection_note`
+  ada. `completed`/`cancelled` tidak menampilkan banner menunggu; baris
+  **Status** struk selalu dirender. Kontrak tipe:
   `ReceiptPayment` menambah `payment_method`, `ReceiptOrder.table_number` dan
   `CustomerPaymentChoosePageProps.table_number` menjadi `number | null`,
   `phone` dihapus dari `ReceiptOrder`, dan seluruh komentar `ULID` di
@@ -167,17 +170,24 @@ Aturan:
   dengan penolakan backend 422.
 - `Payment/QrisUpload` (route `GET
   /pelanggan/pesanan/{order}/pembayaran/qris` digate `feature:qris_proof`,
-  404 saat flag mati) hanya merender form unggah untuk
-  `submitted`/`pending` yang belum diterima atau `rejected`; `showQrisUpload`
-  mengalihkan draft ke halaman pilih pembayaran dan `pending` accepted/
-  `processing`/`completed`/`cancelled` ke `/pesanan/{order}` (`orderData()`
-  dihapus). Setelah unggah sukses atau **Lewati unggah bukti**, klien
-  menavigasi ke `/pesanan/{order}`; tidak ada layar sukses "Bukti Dikirim!".
-  `Choose` dan `QrisUpload` menjaga tombol submit/upload (serta kontrol
-  lewati/kembali) tetap loading dan nonaktif selama navigasi Inertia setelah
-  sukses; state hanya di-reset saat error (`0afef8de`). Tipe respons tak
-  terpakai `ChooseCashResponse`/`ChooseQrisResponse`/`PaymentActionResponse`
-  dan field `CustomerHistoryRow.customer_name` sudah dihapus.
+  404 saat flag mati) dirender untuk Draft milik pemilik dan untuk
+  `submitted`/`pending` belum diterima atau `rejected`; `showQrisUpload` tidak
+  lagi mengalihkan Draft ke halaman pilih pembayaran, sedangkan `pending`
+  accepted/`processing`/`completed`/`cancelled` dialihkan ke `/pesanan/{order}`.
+  Payload `order` menyertakan `status` string (`draft|submitted|pending|...`);
+  `QrisUploadOrder.status: OrderStatus`, `OrderStatus` TS kini memuat `draft`,
+  dan label kasir memetakan `draft: 'Belum Dikonfirmasi'`. Pada Draft, back
+  menuju `customer.payment.choose` (`Kembali ke pilihan pembayaran`), skip
+  memanggil `qris-init` lalu `order.show`, dan upload bukti melakukan
+  upload-and-submit QRIS lalu `order.show`. Pada order non-draft, back menuju
+  `order.show` (`Kembali ke halaman pesanan`), skip langsung ke `order.show`
+  tanpa POST, dan upload bukti POST lalu `order.show`. Tidak ada layar sukses
+  "Bukti Dikirim!". `Choose` dan `QrisUpload` menjaga tombol submit/upload
+  (serta kontrol lewati/kembali) tetap loading dan nonaktif selama proses/
+  navigasi setelah sukses; state hanya di-reset saat error (`0afef8de`). Tipe
+  respons tak terpakai `ChooseCashResponse`/`ChooseQrisResponse`/
+  `PaymentActionResponse` dan field `CustomerHistoryRow.customer_name` sudah
+  dihapus.
 - Riwayat tidak membuka modal struk: `history()` mengirim `receipt_url` dan
   tombol **Detail** pada `HistoryCard` adalah tautan ke `/pesanan/{public_id}`
   di tab yang sama. Halaman publik tidak memberi tautan kembali; pemilik
@@ -274,33 +284,39 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Playwright mencakup smoke, visual regression, CSS budget, cutover TypeScript,
   dan alur pelanggan/kasir. Baseline screenshot disimpan di
   `tests/playwright/__screenshots__`.
-- Suite Vitest saat ini: **328 test di 32 file** (diukur 2026-12-17 pada
-  `452ba01e`, 53.21s; pengukuran terakhir sebelum commit seeder-only `54499965`
-  dan PHP/test/docs-only `3dad9df7`, tidak ada perubahan JS/CSS pada commit
-  tersebut; mencakup `Receipt/Show` publik/pemilik dengan flag
-  `qrisProofEnabled`/`whatsappShareEnabled`, `Payment/Choose` flag QRIS,
-  filter status riwayat server-side, `Pagination` DS dengan kelas caller
-  arbitrer, dan loading guard; sebelumnya 323/32 di `757de2e4` historis,
-  317/33 di `0afef8de` historis, 313/33 di `6819403b` historis, dan 299/32
-  historis); `npm run typecheck` lulus (2026-12-17), eslint/stylelint/prettier
-  lulus per lane (hanya warning file ignored pre-existing). Peringatan stderr
-  React `preserveScroll` sudah ada sebelumnya dan non-failing. Coverage
-  terakhir terukur di `b7bb07b9`: total lines **79.83%** dan design-system
-  lines **100%** (belum diukur ulang setelah gelombang ini). Angka ini evidence
-  lokal di operator machine (gitignored), bukan job CI.
-- Playwright Chromium (lokal terakhir, sebelum seeder-only `54499965` dan PHP/test/docs-only `3dad9df7`, unchanged): **114 passed / 0 failed / 0 skipped** di
-  `987b0b7b` (366.19 s / 6.1m), e2e-critical **8/8** dalam full run; spec
-  `customer-menu-ux.spec.ts` (+11 baris) menguji pada 360px computed
-  `margin-bottom` `4px` dan gap nama→harga 3.5–4.5px dengan tinggi kartu
-  ≤100px; baseline berubah tepat 1 (`customer-cart-360.png`); axe **0 critical
-  / 0 serious** untuk 32 skenario visual; console errors kosong; CSS budget
-  **20,602 B gzip** (20.12 KB / 120 KB total; 20.12 KB / 60 KB per route),
-  Filament theme excluded **71,340 B gzip** (69.67 KB); evidence
+- Suite Vitest saat ini: **333 test di 32 file** (latest `1a26a4af`, 74.24s;
+  full at `70b0f382` parallel lane 88.74s historical/parallel; typecheck pass;
+  mencakup QRIS defer/upload/back/skip, bottom-only receipt nav, primary awaiting
+  **Kembali ke Riwayat**, loading guard; sebelumnya 328/32 di `452ba01e`
+  historis, 323/32 di `757de2e4`, 317/33 di `0afef8de`, 313/33 di `6819403b`,
+  dan 299/32 pada 2026-12-15 historis); eslint/stylelint/prettier lulus per
+  lane (hanya warning file ignored pre-existing). Peringatan stderr React
+  `preserveScroll` pre-existing/non-failing. Coverage terakhir terukur di
+  `b7bb07b9`: total lines **79.83%** dan design-system lines **100%** (belum
+  diukur ulang). Angka ini evidence lokal operator (gitignored), bukan job CI.
+- Playwright Chromium (lokal terakhir): **114 passed / 0 failed / 0 skipped**
+  di `67f3921a` (7.7m), termasuk regresi QRIS draft-before-upload/back ke
+  Choose, bottom-only receipt nav, dan primary awaiting **Kembali ke Riwayat**;
+  spec berubah `e2e-critical.spec.ts` + `customer-menu-ux.spec.ts`; tidak ada
+  baseline berubah (`public-receipt` 4/4 byte-identical); axe **0 critical / 0
+  serious** untuk 32 skenario visual (29 moderate); console errors kosong; CSS
+  budget **20,540 B gzip** (20.06 KB / 120 KB total; 20.06 KB / 60 KB per
+  route), Filament theme excluded **71,340 B gzip** (69.67 KB); build manifest
+  `Show-CiBElHJ6.js`, CSS `app-BpA7Ysuo.css`; evidence
+  `.omo/evidence/ux/playwright-qris-defer/`.
+- Playwright Chromium (previous lokal final, historis): **114 passed / 0 failed
+  / 0 skipped** di `987b0b7b` (366.19 s / 6.1m), e2e-critical **8/8** dalam
+  full run; spec `customer-menu-ux.spec.ts` (+11 baris) menguji pada 360px
+  computed `margin-bottom` `4px` dan gap nama→harga 3.5–4.5px dengan tinggi
+  kartu ≤100px; baseline berubah tepat 1 (`customer-cart-360.png`); axe **0
+  critical / 0 serious** untuk 32 skenario visual; console errors kosong; CSS
+  budget **20,602 B gzip** (20.12 KB / 120 KB total; 20.12 KB / 60 KB per
+  route), Filament theme excluded **71,340 B gzip** (69.67 KB); evidence
   `.omo/evidence/ux/playwright-review-fixes/`.
 - Playwright Chromium (previous lokal final, historis): **114 passed / 0
   failed / 0 skipped** di `757de2e4` (340 s / 5.6m), e2e-critical **8/8**
-  (QRIS-first → halaman unggah → halaman terpadu pemilik → Oke → riwayat
-  dengan filter server; Detail link same-tab), 8 baseline disegarkan
+  (QRIS-first → halaman unggah → halaman terpadu pemilik → Kembali ke Riwayat
+  → riwayat dengan filter server; Detail link same-tab), 8 baseline disegarkan
   (`customer-cart-{360,768,1024,1440}.png`,
   `public-receipt-{360,768,1024,1440}.png`), axe **0 critical / 0 serious**
   untuk 32 skenario visual, CSS budget **20,601 B gzip** (20.12 KB / 120 KB
@@ -336,8 +352,11 @@ npx playwright test      # butuh app berjalan atau PLAYWRIGHT_WEB_SERVER=1
 - Belum ada test Playwright yang dijalankan pada tiga browser di PR; PR hanya
   Chromium, nightly menjalankan Firefox/WebKit.
 - Visual regression memerlukan baseline yang direview; riwayat terakhir: run
-  Chromium terakhir (sebelum seeder-only `54499965` dan PHP/test/docs-only `3dad9df7`, unchanged) `987b0b7b` lulus 114/114 dengan 1 baseline berubah
-  (`customer-cart-360.png`); previous `757de2e4` lulus 114/114 dengan 8
+  Chromium terakhir `67f3921a` lulus 114/114 tanpa baseline berubah
+  (`public-receipt` 4/4 byte-identical) dan spec `e2e-critical`/
+  `customer-menu-ux` diperbarui untuk QRIS defer-upload, bottom-only nav, dan
+  **Kembali ke Riwayat**; sebelumnya `987b0b7b` lulus 114/114 dengan 1 baseline
+  berubah (`customer-cart-360.png`); `757de2e4` lulus 114/114 dengan 8
   baseline disegarkan (`customer-cart-{360,768,1024,1440}.png` dan
   `public-receipt-{360,768,1024,1440}.png`); `0afef8de` lulus 114/114 tanpa
   perubahan spec/baseline; historis `6819403b` lulus 114/114 dengan 8 baseline

@@ -173,9 +173,10 @@ Shell: `.app-shell` → `.app-shell__backdrop` → `.app-shell__inner` → `.app
 `menu-page`, `chips-wrap`/`ds-filter-chips__item`, `menu-grid`/`menu-card`, `cart-bar`, `cart-aside`,
 `cart-page`/`cart-item`/`summary`, `history-page`/`history-card`, `identity-page`/
 `identity-hero`/`identity-card`, `about-page`, `payment-page`/`method`,
-`qris-page`/`qris-card`, `receipt-page`/`receipt`, `receipt-page__top`/
-`receipt-page__back`, `receipt-status`, `receipt-page__actions`/
-`receipt-page__notice`/`receipt-page__proof-note`/`receipt-page__note`.
+`qris-page`/`qris-card`, `receipt-page`/`receipt`, `receipt-status`,
+`receipt-page__actions`/`receipt-page__notice`/`receipt-page__proof-note`/
+`receipt-page__note`. Kelas `receipt-page__top`/`receipt-page__back` sudah
+dihapus (navigasi pemilik bottom-only).
 
 Halaman pesanan/struk terpadu (tunai maupun QRIS, publik maupun pemilik)
 memakai `receipt-page`/`receipt` di `/pesanan/{order}`. Kelas `order-status*`
@@ -217,11 +218,16 @@ dan kelas halaman `QrisStatus` terpisah sudah dihapus.
   tanpa tautan kembali, aksi pemilik, polling, atau navigasi pelanggan; satu-
   satunya aksi opsional di publik adalah tombol share WhatsApp (`wa.me`) bila
   `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Pemilik
-  memakai `.receipt-page__top`/`.receipt-page__back` (**Kembali** ke Riwayat),
-  banner `.receipt-status` dan aksi `.receipt-page__actions` (unggah bukti
+  memakai banner `.receipt-status` dan navigasi/aksi bottom-only di
+  `.receipt-page__actions` (tanpa `.receipt-page__top`/`.receipt-page__back`):
+  awaiting primary **Kembali ke Riwayat**, rejected
+  proof-enabled primary **Upload Ulang Bukti** + secondary **Kembali ke
+  Riwayat**, `completed` primary **Pesan Lagi** + secondary **Kembali ke
+  Riwayat**, `cancelled` **Kembali ke Riwayat**, accepted
+  `pending`/`processing`/`unpaid`/default **Lihat Riwayat**; unggah bukti
   opsional/unggah ulang hanya bila `qrisProofEnabled=true`; rejected fallback
   **Kembali ke Riwayat** dengan deskripsi `Hubungi kasir untuk bantuan lebih
-  lanjut.` bila flag false), serta polling 15 detik hanya pada status aktif
+  lanjut.` bila flag false; polling 15 detik hanya pada status aktif
   non-rejected. Baris **Status** struk selalu ada; banner menunggu/polling
   tidak tampil pada `completed`/`cancelled` (cancelled tanpa banner "Pesanan
   Dibatalkan", hanya Status + notice **Alasan** opsional + **Kembali ke

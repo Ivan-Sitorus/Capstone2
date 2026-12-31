@@ -159,7 +159,19 @@ Alur order pelanggan, draft, dan submitted:
   `OrderPaymentChoice::chooseCash()`/`chooseQris()`. Transisi `draft → submitted`
   dan `payment_method` ditulis lewat conditional update `WHERE status = draft`,
   sehingga konfirmasi bersamaan hanya menghasilkan satu pemenang; memilih tunai
-  menetapkan kode order unik.
+  menetapkan kode order unik. Untuk QRIS dengan `qrisProofEnabled=true`,
+  `Payment/Choose` tidak memanggil `qris-init`; klien langsung menuju halaman
+  unggah dan order tetap `Draft` (`payment_method = null`). `qris-init` tetap
+  dipakai untuk QRIS saat flag false dan untuk **Lewati unggah bukti** Draft.
+- `UploadQrisProofAction` untuk Draft melakukan upload-and-submit QRIS atomik
+  dalam transaksi terproteksi (`WHERE id AND status = draft AND payment_method
+  IS NULL`): `Draft → Submitted`, `payment_method = qris`, `qris_status =
+  proof_submitted`, `payment_proof = path`, `rejection_note = null`, `qris_note
+  = null`, `qris_resubmit_attempts = 0`, `updated_at = now()` (mereset TTL
+  penerimaan). Respons `{message, order_code, proof_url}`; file di disk privat
+  dihapus saat konflik/error. Submitted/Pending upload/resubmit lama tetap:
+  TTL tidak diperpanjang, attempts naik dibatasi 3, accepted/terminal/non-QRIS
+  409; konflik Draft bersamaan 409 dan order tidak berubah.
 - Penerimaan kasir: `acceptSubmitted` memindahkan `submitted → pending` hanya
   untuk tunai (QRIS ditolak); endpoint terima QRIS (`POST
   /kasir/pesanan/{order}/qris/terima`) memanggil `OrderStateMachine::acceptQris`
@@ -199,18 +211,25 @@ Halaman pesanan/struk terpadu, riwayat, dan route Indonesia (`4f782c77`,
   diarahkan ke `customer.payment.choose`; publik mendapat 404. Tampilan publik
   read-only: tanpa tautan kembali, aksi pemilik, polling, atau navigasi
   pelanggan; satu-satunya aksi opsional di publik adalah tombol share WhatsApp
-  bila `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Aksi
-  pemilik/polling hanya untuk pemilik di frontend; tombol upload bukti
-  opsional/unggah ulang mengikuti `qrisProofEnabled`, dan rejected owner
-  mendapat fallback **Kembali ke Riwayat** dengan copy `Hubungi kasir untuk
-  bantuan lebih lanjut.` saat flag QRIS mati; heading/notice penolakan tetap
-  tampil untuk semua. `cancelled` tidak menampilkan banner "Pesanan Dibatalkan"
-  (hanya baris Status + notice `Alasan` opsional).
+  bila `whatsappShareEnabled=true` dan `cafe.whatsapp_number` diatur. Navigasi
+  pemilik bottom-only di `.receipt-page__actions` (top back dihapus): awaiting
+  primary **Kembali ke Riwayat**, rejected proof-enabled primary **Upload Ulang
+  Bukti** + secondary **Kembali ke Riwayat**, `completed` primary **Pesan
+  Lagi** + secondary **Kembali ke Riwayat**, `cancelled` **Kembali ke
+  Riwayat**, accepted `pending`/`processing`/`unpaid`/default **Lihat
+  Riwayat**. Aksi pemilik/polling hanya untuk pemilik di frontend; tombol
+  upload bukti opsional/unggah ulang mengikuti `qrisProofEnabled`, dan rejected
+  owner mendapat fallback **Kembali ke Riwayat** dengan copy `Hubungi kasir
+  untuk bantuan lebih lanjut.` saat flag QRIS mati; heading/notice penolakan
+  tetap tampil untuk semua. `cancelled` tidak menampilkan banner "Pesanan
+  Dibatalkan" (hanya baris Status + notice `Alasan` opsional).
 - Backend tests (`PublicReceiptTest`, `ReceiptWhatsAppGateTest`,
-  `CustomerQrisPaymentPageTest`, `OrderPublicIdContractTest`,
+  `CustomerQrisPaymentPageTest`, `QrisProofUploadTest`, `OrderPublicIdContractTest`,
   `DraftOrderFlowTest`, `SubmittedOrderLifecycleTest`) mencakup default props
-  flag `true`, missing `order.phone`, serta perilaku flag low
-  `receipt_whatsapp=false`/`qris_proof=false`.
+  flag `true`, missing `order.phone`, perilaku flag low
+  `receipt_whatsapp=false`/`qris_proof=false`, Draft QRIS upload-and-submit vs
+  skip, konflik Draft bersamaan 409, `showChoose` non-draft redirect, serta
+  `showQrisUpload` Draft/non-draft dan `order.status`.
 - Route lama `/struk-pesanan/{order:receipt_token}` (`receipt.show-by-token`),
   `/pelanggan/pesanan/{order}/status` (`customer.order.status`),
   `CustomerOrderController::showStatus()`, dan `Customer/Order/Status` sudah
@@ -224,18 +243,20 @@ Halaman pesanan/struk terpadu, riwayat, dan route Indonesia (`4f782c77`,
   mengirim props `orders` + `filters.status`. Total/pagination mengikuti hasil
   filter. Setiap baris membawa `receipt_url` dari `Order::receipt_url`
   (`/pesanan/{public_id}`).
-- `CustomerPaymentController::showChoose()` melayani draft/submitted/pending
-  dan mengalihkan status terminal ke `order.show`. Payload `order`/`items` dari
-  cache ditambah top-level `qrisProofEnabled` = `Feature::enabled('qris_proof')`
-  di luar cache (tidak stale) dan `table_number` integer|null.
-  `showQrisUpload()` (route digate `feature:qris_proof`, 404 saat flag mati)
-  merender `QrisUpload` hanya untuk `submitted`/`pending` belum diterima atau
-  `rejected`; draft diarahkan ke `customer.payment.choose`, sedangkan `pending`
-  accepted/`processing`/`completed`/`cancelled` diarahkan ke `order.show`. Saat
-  `FEATURE_QRIS_PROOF=false`, Choose QRIS tetap memanggil `POST
-  /api/pesanan/{order}/bayar/qris` (`qris-init`) lalu menavigasi langsung ke
-  `/pesanan/{order}` tanpa memanggil/menavigasi ke route unggah; alur tunai
-  tidak berubah.
+- `CustomerPaymentController::showChoose()` hanya merender Draft; semua status
+  non-draft (`Submitted`, `Pending`, `Processing`, `Completed`, `Cancelled`,
+  `Unpaid`) dialihkan ke `order.show`. Payload `order`/`items` dari cache
+  ditambah top-level `qrisProofEnabled` = `Feature::enabled('qris_proof')` di
+  luar cache (tidak stale) dan `table_number` integer|null (dipertahankan untuk
+  Draft). `showQrisUpload()` (route digate `feature:qris_proof`, 404 saat flag
+  mati) merender `QrisUpload` untuk Draft milik pemilik (tanpa redirect
+  Draft→choose) serta `submitted`/`pending` belum diterima atau `rejected`;
+  `pending` accepted/`processing`/`completed`/`cancelled` dialihkan ke
+  `order.show`. Payload `order` menyertakan `status` string
+  (`draft|submitted|pending|...`). Saat `FEATURE_QRIS_PROOF=false`, Choose QRIS
+  tetap memanggil `POST /api/pesanan/{order}/bayar/qris` (`qris-init`) lalu
+  menavigasi langsung ke `/pesanan/{order}` tanpa memanggil/menavigasi ke route
+  unggah; alur tunai tidak berubah.
 - Path Indonesia tanpa alias: `GET /pelanggan/pesanan/{order}/pembayaran`,
   `GET /pelanggan/pesanan/{order}/pembayaran/qris`,
   `POST /api/pesanan/{order}/bayar/tunai`, `POST /api/pesanan/{order}/bayar/qris`,

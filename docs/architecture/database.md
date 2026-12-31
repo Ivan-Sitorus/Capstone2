@@ -128,11 +128,22 @@ atau `submitted`; kolom status yang sudah ada menerima nilai baru.
   dalam satu transaksi. Checkout ulang oleh sesi yang sama melepas reservasi
   dan menghapus draft sebelumnya di transaksi yang sama; order yang sudah
   terkonfirmasi tidak disentuh.
-- **Konfirmasi metode bayar.** `ChooseCash`/`ChooseQris` (lewat
-  `OrderPaymentChoice`) memindahkan `draft → submitted` secara conditional
-  (`WHERE status = draft`); hanya satu konfirmasi bersamaan yang menang dan
-  pemilihan tunai menetapkan kode order unik. Transisi sah dari draft hanya
-  `submitted` atau `cancelled` (`OrderStateMachine`).
+- **Konfirmasi metode bayar dan deferred QRIS.** `ChooseCash` dan `ChooseQris`
+  (lewat `OrderPaymentChoice`) memindahkan `draft → submitted` secara
+  conditional (`WHERE status = draft`); hanya satu konfirmasi bersamaan yang
+  menang dan pemilihan tunai menetapkan kode order unik. Untuk QRIS dengan
+  `qrisProofEnabled=true`, `Payment/Choose` tidak memanggil `qris-init` dan
+  order tetap `draft` (`payment_method = null`) sampai pelanggan mengunggah
+  bukti atau memilih **Lewati unggah bukti**. Unggah bukti Draft adalah
+  upload-and-submit atomik (`WHERE status = draft AND payment_method IS NULL`):
+  `draft → submitted`, `payment_method = qris`, `qris_status = proof_submitted`,
+  `payment_proof = path`, `rejection_note = null`, `qris_note = null`,
+  `qris_resubmit_attempts = 0`, dan `updated_at = now()` (mereset TTL
+  acceptance). Skip Draft memakai `qris-init` (`draft → submitted`,
+  `payment_method = qris`, `qris_status = null`, tanpa proof). Konfirmasi Draft
+  bersamaan tetap hanya menghasilkan satu pemenang; transisi sah dari draft
+  hanya `submitted` atau `cancelled` (`OrderStateMachine`). Unggah ulang
+  Submitted/Pending tidak memperpanjang TTL dan dibatasi 3 attempts.
 - **Penerimaan kasir.** Pesanan `submitted` menunggu diterima kasir dalam
   `limits.customer_acceptance_ttl_minutes` (default 15 menit,
   `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`). Tunai diterima lewat

@@ -22,6 +22,9 @@ Route hanya ada di `routes/customer-web.php` dengan middleware
 `profile.capability:receipt` (tanpa `feature:receipt_whatsapp`); flag
 `receipt_whatsapp` hanya mengatur visibilitas tautan/share WhatsApp dan tidak
 mematikan halaman publik. Tidak memakai signed URL dan tidak kedaluwarsa.
+Kepemilikan dihitung server-side: `isOwner = CustomerSession::owns($order)`
+(ownership = order id yang diingat sesi atau sesi dengan nomor telepon yang
+cocok); publik tidak pernah menerima aksi/back pemilik.
 
 Controller: `App\Http\Controllers\ReceiptController::show(Order $order)`
 merender Inertia `Receipt/Show` (halaman fitur
@@ -89,22 +92,30 @@ design system (`Card`, `Button`, `MoneyText`, `PageTitle`, dll.) dan CSS
   `cancelled` tidak menampilkan banner menunggu dan tidak melakukan polling;
   baris Status di struk tetap ada.
 - **Pemilik (`isOwner=true`)**:
-  - Tautan **Kembali** ke `/pelanggan/riwayat`.
-  - Banner/aksi kondisional: status menunggu menampilkan **Oke** ke Riwayat;
-    QRIS belum diterima dan belum `proof_submitted` menampilkan **Upload Bukti
-    Pembayaran (opsional)** ke `/pelanggan/pesanan/{order}/pembayaran/qris`
-    hanya bila `qrisProofEnabled=true` (bila false tombol opsional
-    disembunyikan); `proof_submitted` menampilkan catatan "Bukti pembayaran
-    sudah dikirim. Menunggu verifikasi kasir."; bukti ditolak menampilkan
-    **Upload Ulang Bukti** bila `qrisProofEnabled=true`, sedangkan bila
-    `qrisProofEnabled=false` menampilkan fallback **Kembali ke Riwayat** dengan
-    deskripsi banner `Hubungi kasir untuk bantuan lebih lanjut.`; heading
-    penolakan dan notice **Alasan** tetap tampil untuk publik maupun pemilik;
-    `pending` accepted/`processing` menampilkan **Lihat Riwayat**; `completed`
-    menampilkan **Pesan Lagi** (menu); `cancelled` menampilkan **Kembali ke
-    Riwayat** tanpa banner "Pesanan Dibatalkan" (hanya baris Status + notice
-    **Alasan** opsional bila ada `rejection_note`); notice **Alasan** tampil
-    untuk bukti ditolak atau pembatalan yang memiliki `rejection_note`.
+  - Seluruh navigasi pemilik hanya ada di bottom action
+    `.receipt-page__actions`; blok/tombol back di atas halaman
+    (`.receipt-page__top`/`.receipt-page__back`) sudah dihapus beserta CSS dan
+    impor `Link`/`ChevronLeft`.
+  - Banner/aksi kondisional bottom-only:
+    - `submitted`/menunggu (`isAwaitingConfirmation`): primary **Kembali ke
+      Riwayat** ke `/pelanggan/riwayat`; secondary opsional
+      **Upload Bukti Pembayaran (opsional)** ke
+      `/pelanggan/pesanan/{order}/pembayaran/qris` hanya bila QRIS belum
+      diterima, `qrisProofEnabled=true`, dan belum `proof_submitted` (bila flag
+      false tombol opsional disembunyikan); `proof_submitted` menampilkan
+      catatan "Bukti pembayaran sudah dikirim. Menunggu verifikasi kasir.".
+    - rejected QRIS + `qrisProofEnabled=true`: primary **Upload Ulang Bukti**,
+      lalu secondary **Kembali ke Riwayat**.
+    - rejected QRIS + `qrisProofEnabled=false`: primary **Kembali ke Riwayat**
+      dengan deskripsi banner `Hubungi kasir untuk bantuan lebih lanjut.`.
+    - `completed`: primary **Pesan Lagi** (menu), lalu secondary **Kembali ke
+      Riwayat**.
+    - `cancelled`: primary **Kembali ke Riwayat** tanpa banner "Pesanan
+      Dibatalkan" (hanya baris Status + notice **Alasan** opsional bila ada
+      `rejection_note`).
+    - accepted `pending`/`processing`/`unpaid`/default: **Lihat Riwayat**.
+  - Heading penolakan dan notice **Alasan** tetap tampil untuk publik maupun
+    pemilik untuk bukti ditolak atau pembatalan yang memiliki `rejection_note`.
   - Polling 15 detik (`usePoll(15_000, { only: ['order'] })`, teks "Halaman ini
     otomatis update setiap 15 detik") hanya berjalan untuk pemilik pada status
     aktif dan bukan bukti ditolak; berhenti untuk `completed`, `cancelled`, dan
@@ -161,13 +172,19 @@ untuk sesi pemilik, draft pemilik redirect vs publik 404, route lama
 `/struk-pesanan` dan status pelanggan 404, WhatsApp dengan/tanpa nomor, serta
 rincian pembayaran `pay_later`. Test frontend/Playwright mencakup tampilan
 publik read-only (tanpa back/aksi pemilik/polling/footer, catatan luar tetap,
-opsional share WhatsApp sesuai flag+nomor), aksi pemilik dan fallback rejected
-saat flag QRIS off, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran
-`No. Pesanan`, padding baris 5px, dan spacing mobile kartu keranjang.
+opsional share WhatsApp sesuai flag+nomor), tidak ada top back
+(`.receipt-page__top`/`.receipt-page__back`), navigasi pemilik bottom-only,
+primary awaiting **Kembali ke Riwayat**, secondary
+**Kembali ke Riwayat** pada rejected/completed, fallback rejected saat flag
+QRIS off, tautan **Detail** riwayat ke `/pesanan/{public_id}`, ukuran `No.
+Pesanan`, padding baris 5px, spacing mobile kartu keranjang, serta regresi QRIS
+draft-before-upload/back-ke-Choose.
 
-Verifikasi lokal terbaru 2026-12-31: PHPUnit **1690 test / 20832 assertion**
-(6 skipped, memory 04:44.708, 230.50 MB, `3dad9df7`; file-DB terakhir 07:28.716
-di `c92ff373` historis; sebelumnya 1688/20784 di `54499965` historis); Vitest
-**328 test / 32 file** (`452ba01e`, sebelum `54499965` dan PHP/test/docs-only
-`3dad9df7`, unchanged); Playwright Chromium **114/114** (`987b0b7b`, sebelum
-`54499965`/`3dad9df7`, unchanged; CSS budget 20,602 B gzip).
+Verifikasi lokal terbaru 2026-12-31: PHPUnit **1697 test / 20989 assertion**
+(6 skipped, memory 05:21.203, 230.50 MB, `4d566515`; final file-DB 12:02.052,
+230.50 MB, `70b0f382`; sebelumnya 1690/20832 di `3dad9df7` dan 1688/20784 di
+`54499965` historis; file-DB `c92ff373` 07:28.716 historis); Vitest **333 test
+/ 32 file** (`1a26a4af`, 74.24s; typecheck pass; sebelumnya 328/32 di
+`452ba01e` historis); Playwright Chromium **114/114** (`67f3921a`, 7.7m; CSS
+budget 20,540 B gzip; tidak ada baseline berubah; sebelumnya 114/114 di
+`987b0b7b` historis).

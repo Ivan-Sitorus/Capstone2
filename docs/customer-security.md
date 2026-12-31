@@ -42,17 +42,24 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   melepas reservasi dan menghapus draft sebelumnya; order non-draft tidak
   disentuh, dan kegagalan checkout baru me-rollback sehingga draft lama tetap
   ada.
-- `POST /api/pesanan/{order}/bayar/tunai` dan `/bayar/qris` mengonfirmasi draft:
-  `draft → submitted` dengan metode bayar terpilih lewat conditional update
-  (`WHERE status = draft`); pemilihan tunai juga menetapkan kode order unik.
+- `POST /api/pesanan/{order}/bayar/tunai` dan `/bayar/qris` mengonfirmasi draft
+  (`draft → submitted` dengan metode bayar terpilih lewat conditional update
+  `WHERE status = draft`; pemilihan tunai juga menetapkan kode order unik).
   Konfirmasi bersamaan hanya menghasilkan satu pemenang; order non-draft
-  mendapat 409. Pemilihan QRIS selalu memanggil `POST
-  /api/pesanan/{order}/bayar/qris`: bila `qrisProofEnabled=true`
-  (`FEATURE_QRIS_PROOF=true`), klien diarahkan ke halaman unggah
-  `/pelanggan/pesanan/{order}/pembayaran/qris` terlebih dahulu; bila false,
-  klien langsung ke `/pesanan/{order}` tanpa menyentuh route unggah (route
-  unggah tetap 404). Pemilihan tunai selalu ke halaman pesanan
-  `/pesanan/{order}`.
+  mendapat 409. Untuk QRIS dengan `qrisProofEnabled=true`
+  (`FEATURE_QRIS_PROOF=true`), `Payment/Choose` tidak memanggil `qris-init`;
+  klien langsung ke halaman unggah
+  `/pelanggan/pesanan/{order}/pembayaran/qris` dan order tetap `Draft`
+  (`payment_method = null`). Draft mengunggah bukti sebagai upload-and-submit
+  atomik (`Draft → Submitted`, `payment_method = qris`, `qris_status =
+  proof_submitted`, `updated_at = now()` mereset TTL) atau memilih **Lewati
+  unggah bukti** yang memanggil `qris-init` lalu ke `/pesanan/{order}`. Bila
+  `qrisProofEnabled=false`, Choose QRIS memanggil `qris-init` lalu langsung ke
+  `/pesanan/{order}` tanpa menyentuh route unggah (route unggah tetap 404).
+  Pemilihan tunai selalu ke halaman pesanan `/pesanan/{order}`.
+  `showChoose` hanya merender Draft (non-draft dialihkan ke `order.show`);
+  `showQrisUpload` merender Draft pemilik serta submitted/pending belum
+  diterima atau rejected.
 - Pesanan `submitted` menunggu penerimaan kasir dalam
   `limits.customer_acceptance_ttl_minutes` (default 15 menit,
   `LIMIT_CUSTOMER_ACCEPTANCE_TTL_MINUTES`). Tunai diterima lewat
@@ -65,7 +72,8 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   `Tidak diterima kasir (kedaluwarsa)` dan melepas reservasi aktifnya.
 - Draft tidak muncul di riwayat pelanggan, daftar/query kasir dan aktif,
   dashboard, export, Filament, maupun piutang. Form unggah QRIS dan halaman
-  pesanan untuk draft mengarahkan pemilik ke halaman "Pilih Cara Bayar";
+  pesanan `/pesanan/{order}` untuk draft mengarahkan pemilik ke halaman "Pilih
+  Cara Bayar" (`showQrisUpload` Draft dirender untuk pemilik tanpa redirect);
   publik yang membuka `/pesanan/{order}` untuk draft mendapat 404. Submitted
   tampil di riwayat pelanggan serta daftar/hitungan pending kasir, tetapi
   dikecualikan dari penjualan dashboard dan export Penjualan/Pendapatan & Laba
@@ -92,18 +100,25 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
 - Kasir melihat bukti lewat URL bertanda tangan berumur 5 menit
   (`kasir.order.qris.proof`, middleware `signed`).
 - Validasi unggahan: JPG/JPEG/PNG/WebP, maksimal 5 MB.
-- Unggah hanya untuk `payment_method = qris` berstatus `submitted`/`pending`;
-  unggahan ditolak 409 bila bukti sudah diterima, maksimal 3 pengunggahan
-  ulang, dan unggah/tolak bukti tidak memperpanjang TTL penerimaan kasir. File
-  lama dihapus saat diganti atau saat bukti diterima/ditolak.
+- Draft pemilik dapat mengunggah bukti QRIS sebagai upload-and-submit atomik
+  (`WHERE status = draft AND payment_method IS NULL`): `Draft → Submitted`,
+  `payment_method = qris`, `qris_status = proof_submitted`, `updated_at =
+  now()` mereset TTL, file di disk privat dihapus saat konflik/error. Unggah
+  ulang untuk `payment_method = qris` berstatus `submitted`/`pending` tetap
+  seperti sebelumnya; unggahan ditolak 409 bila bukti sudah diterima/terminal/
+  non-QRIS, maksimal 3 pengunggahan ulang, dan unggah/tolak bukti tidak
+  memperpanjang TTL penerimaan kasir. File lama dihapus saat diganti atau saat
+  bukti diterima/ditolak.
 - Route `GET /pelanggan/pesanan/{order}/pembayaran` (`customer.payment.choose`)
-  adalah halaman pilih pembayaran dan mengirim top-level `qrisProofEnabled`
-  (dihitung di luar cache) serta `table_number` integer|null;
-  `GET /pelanggan/pesanan/{order}/pembayaran/qris` (`customer.payment.qris`,
-  middleware `feature:qris_proof`, 404 saat flag mati) hanya merender form unggah
-  `QrisUpload` untuk `submitted`/`pending` yang belum diterima atau `rejected`;
-  `pending` yang sudah `accepted`, `processing`, `completed`, dan `cancelled`
-  dialihkan ke `/pesanan/{order}`.
+  hanya merender Draft; seluruh status non-draft dialihkan ke `order.show`.
+  Untuk Draft ia mengirim top-level `qrisProofEnabled` (dihitung di luar cache)
+  serta `table_number` integer|null. `GET
+  /pelanggan/pesanan/{order}/pembayaran/qris` (`customer.payment.qris`,
+  middleware `feature:qris_proof`, 404 saat flag mati) merender form unggah
+  `QrisUpload` untuk Draft pemilik serta `submitted`/`pending` yang belum
+  diterima atau `rejected`; `pending` yang sudah `accepted`, `processing`,
+  `completed`, dan `cancelled` dialihkan ke `/pesanan/{order}`. Payload
+  `order` di halaman unggah memuat `status` string (`draft|submitted|...`).
 - Route `GET /pesanan/{order}` (`order.show`, `ReceiptController::show`,
   middleware `profile.capability:receipt`) adalah halaman pesanan/struk terpadu
   untuk tunai maupun QRIS, publik maupun pemilik. `order` di-resolve dari
@@ -114,10 +129,15 @@ pembuatan pesanan, API pelanggan, cookie sesi, bukti QRIS, dan diskon.
   top-level `qrisProofEnabled` dan `whatsappShareEnabled`; **tanpa** `phone`
   pelanggan. Tampilan publik read-only tanpa back/aksi pemilik/polling (satu-
   satunya aksi opsional adalah share WhatsApp bila `whatsappShareEnabled` true
-  dan `cafe.whatsapp_number` diatur); pemilik mendapat aksi dan polling 15
-  detik hanya pada status aktif non-rejected. Aksi upload/unggah ulang QRIS
-  mengikuti `qrisProofEnabled`; rejected owner mendapat fallback **Kembali ke
-  Riwayat** saat flag QRIS mati. Halaman status lama
+  dan `cafe.whatsapp_number` diatur); pemilik memakai navigasi/aksi bottom-only
+  di `.receipt-page__actions` (tanpa top back): awaiting primary **Kembali ke
+  Riwayat**, rejected proof-enabled primary **Upload Ulang Bukti** + secondary
+  **Kembali ke Riwayat**, `completed` primary **Pesan Lagi** + secondary
+  **Kembali ke Riwayat**, `cancelled` **Kembali ke Riwayat**, accepted
+  pending/processing/unpaid/default **Lihat Riwayat**, serta polling 15 detik
+  hanya pada status aktif non-rejected. Aksi upload/unggah ulang QRIS mengikuti
+  `qrisProofEnabled`; rejected owner mendapat fallback **Kembali ke Riwayat**
+  saat flag QRIS mati. Halaman status lama
   `/pelanggan/pesanan/{order}/status`, `customer.order.status`, `showStatus`,
   dan `QrisStatus` sudah dihapus; footer struk (`receipt_footer`) juga dihapus.
 - Lihat [`qris.md`](qris.md) untuk state machine dan [`receipt.md`](receipt.md)

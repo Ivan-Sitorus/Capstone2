@@ -95,8 +95,12 @@ API baru. Jangan menganggap setiap Action sudah memiliki policy.
 - SQLite tidak terenkripsi. Enkripsi volume/host, FBE Android, dan backup
   terenkripsi adalah kontrol yang harus diverifikasi, bukan diasumsikan.
 - Bukti QRIS disimpan di disk privat dan dihapus setelah 90 hari; record
-  pembayaran tetap. Unggah bukti hanya untuk QRIS `submitted`/`pending` yang
-  belum diterima (bukti yang sudah diterima ditolak 409; maksimal 3 resubmit).
+  pembayaran tetap. Unggah bukti Draft adalah upload-and-submit QRIS atomik
+  (`WHERE status = draft AND payment_method IS NULL`; `Draft → Submitted`,
+  `payment_method = qris`, `qris_status = proof_submitted`, `updated_at =
+  now()` mereset TTL); Submitted/Pending yang sudah ada mempertahankan TTL dan
+  dibatasi maksimal 3 resubmit. Bukti yang sudah diterima/terminal/non-QRIS
+  ditolak 409; file konflik dihapus.
 - Pesanan `submitted` dibatalkan otomatis oleh `SubmittedOrderReaper` setelah
   TTL penerimaan kasir (`limits.customer_acceptance_ttl_minutes`, default 15
   menit) dan reservasi stok aktifnya dilepas.
