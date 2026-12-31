@@ -3,8 +3,7 @@
 /*
  | Batas query dan mode degradasi.
  |
- | Semua nilai bisa ditimpa lewat environment variable agar profil
- | prod-postgres, prod-tidb, dan lite-sqlite memakai angka yang berbeda
+ | Semua nilai bisa ditimpa lewat environment variable per deployment
  | tanpa mengubah kode. Angka di bawah adalah default awal dari plan
  | (bagian 19.2) dan boleh disesuaikan setelah benchmark Gate T0.
  */
