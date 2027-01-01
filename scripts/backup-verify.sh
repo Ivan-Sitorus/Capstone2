@@ -121,6 +121,6 @@ if "$PHP_BIN" "$ARTISAN" backup:verify "${ARGS[@]}"; then
     exit 0
 else
     status=$?
-    log "ALERT: backup verification failed (exit $status). Do not prune backups; take a fresh backup and follow docker/monitoring/RUNBOOK.md (Backup section)."
+    log "ALERT: backup verification failed (exit $status). Do not prune backups; take a fresh backup and investigate the backup job."
     exit "$status"
 fi

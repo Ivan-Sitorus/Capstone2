@@ -30,7 +30,7 @@ Panduan kerja singkat untuk agen dan kontributor di repo ini.
 
 - Hanya keluarga SQLite (SQLite lokal/VPS/Android, Turso/libSQL untuk Vercel).
 - 29 migrasi: 23 create-only (`2026_06_28_*`) + 6 additive (`2026_12_07_*`).
-- Tidak boleh ada data-writing migration; data lama ada di `database/migrations-archive/`.
+- Tidak boleh ada data-writing migration; migrasi aktif hanya create-only/additive schema.
 - `migrate:fresh --seed` hanya local/testing/demo, tidak pernah produksi.
 - Produksi: `ProductionSeeder` wajib `MINE_OWNER_PASSWORD`.
 - Seed demo memakai password konstan `password` kecuali `DEMO_PASSWORD` diatur; dilarang di produksi.

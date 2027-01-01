@@ -17,8 +17,8 @@ use RecursiveIteratorIterator;
  * comments intentionally mention `env()`, `DB::`, and `request()`.
  *
  * The scanner is deliberately limited to mechanical checks. It does not try
- * to type-infer receivers; see tests/Feature/Architecture/README.md for the
- * exact limits of every rule.
+ * to type-infer receivers, so each rule covers only the syntactic patterns
+ * implemented in this class.
  */
 final class SourceScanner
 {

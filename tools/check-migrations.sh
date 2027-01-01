@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Migration guard for P2-09: the active migration path must stay create-only.
 #
-# Scope: database/migrations/*.php and database/migrations-archive/*.php.
+# Scope: database/migrations/*.php.
 # Enforced:
 #   1. No data writes in database/migrations: DB::insert/update/delete/
 #      statement/unprepared, DB::table(...)->insert/update/delete (or any
@@ -10,9 +10,7 @@
 #   2. No legacy data-migration names in database/migrations: file names or
 #      contents matching normalize_ingredient, rebrand_persisted, or
 #      backfill_menu_ingredient.
-#   3. database/migrations-archive/ still contains exactly the 3 legacy data
-#      migrations that must never run.
-#   4. Exactly 29 migrations: 23 baseline (2026_06_28_*) + 6 additive
+#   3. Exactly 29 migrations: 23 baseline (2026_06_28_*) + 6 additive
 #      (2026_12_07_*). Every migration must use Schema::create,
 #      Schema::table, or Schema::dropIfExists for DDL, with only read-only
 #      Schema::hasTable/hasColumn/hasIndex introspection otherwise.
@@ -35,7 +33,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 MIGRATIONS_DIR="database/migrations"
-ARCHIVE_DIR="database/migrations-archive"
 EXPECTED_TOTAL=29
 EXPECTED_BASELINE=23
 EXPECTED_ADDITIVE=6
@@ -43,11 +40,6 @@ BASELINE_PREFIX="2026_06_28_"
 ADDITIVE_PREFIX="2026_12_07_"
 
 LEGACY_NAMES=(normalize_ingredient rebrand_persisted backfill_menu_ingredient)
-ARCHIVED_FILES=(
-  "2026_10_30_000001_normalize_ingredient_batch_codes.php"
-  "2026_10_31_000001_rebrand_persisted_posmine_to_minepos.php"
-  "2026_10_31_000002_backfill_menu_ingredient_units.php"
-)
 
 problems=0
 write_count=0
@@ -64,13 +56,8 @@ if [[ ! -d "$MIGRATIONS_DIR" ]]; then
   printf 'check-migrations: FAILED (%d problem(s))\n' "$problems" >&2
   exit 1
 fi
-if [[ ! -d "$ARCHIVE_DIR" ]]; then
-  fail "missing directory: $ARCHIVE_DIR"
-fi
-
 shopt -s nullglob
 migration_files=("$MIGRATIONS_DIR"/*.php)
-archive_files=("$ARCHIVE_DIR"/*.php)
 
 total=${#migration_files[@]}
 baseline_count=0
@@ -95,33 +82,6 @@ if (( additive_count != EXPECTED_ADDITIVE )); then
   fail "expected $EXPECTED_ADDITIVE additive migrations (${ADDITIVE_PREFIX}*), found $additive_count"
 fi
 
-# 3. The archive must hold exactly the three legacy data migrations.
-if [[ -d "$ARCHIVE_DIR" ]]; then
-  for expected in "${ARCHIVED_FILES[@]}"; do
-    if [[ ! -f "$ARCHIVE_DIR/$expected" ]]; then
-      fail "archived data migration missing: $ARCHIVE_DIR/$expected"
-    fi
-  done
-
-  for actual in "${archive_files[@]}"; do
-    base="${actual##*/}"
-    found=0
-    for expected in "${ARCHIVED_FILES[@]}"; do
-      if [[ "$base" == "$expected" ]]; then
-        found=1
-        break
-      fi
-    done
-    if (( found == 0 )); then
-      fail "unexpected file in $ARCHIVE_DIR: $base"
-    fi
-  done
-
-  if (( ${#archive_files[@]} != ${#ARCHIVED_FILES[@]} )); then
-    fail "expected exactly ${#ARCHIVED_FILES[@]} archived *.php files, found ${#archive_files[@]}"
-  fi
-fi
-
 # 2. Legacy data-migration names must not reappear in the active path.
 for file in "${migration_files[@]}"; do
   base="${file##*/}"
@@ -138,7 +98,7 @@ while IFS=: read -r file line content; do
   legacy_hits=$((legacy_hits + 1))
 done < <(grep -RInE 'normalize_ingredient|rebrand_persisted|backfill_menu_ingredient' --include='*.php' "$MIGRATIONS_DIR" 2>/dev/null || true)
 
-# 4. Each migration must be a create/additive schema migration. DDL may only
+# 3. Each migration must be a create/additive schema migration. DDL may only
 # use create/table/dropIfExists; hasTable/hasColumn/hasIndex are read-only
 # schema introspection and are allowed.
 for file in "${migration_files[@]}"; do
@@ -378,22 +338,13 @@ if (( ${#migration_files[@]} > 0 )); then
   ' "${migration_files[@]}")
 fi
 
-printf 'check-migrations: measured %d migrations (%d baseline + %d additive), %d archived, %d data-writing, %d legacy names, %d read-only guard queries\n' \
-  "$total" "$baseline_count" "$additive_count" "${#archive_files[@]}" "$write_count" "$legacy_hits" "$whitelist_uses"
+printf 'check-migrations: measured %d migrations (%d baseline + %d additive), %d data-writing, %d legacy names, %d read-only guard queries\n' \
+  "$total" "$baseline_count" "$additive_count" "$write_count" "$legacy_hits" "$whitelist_uses"
 
 if (( problems > 0 )); then
   printf 'check-migrations: FAILED (%d problem(s))\n' "$problems" >&2
   exit 1
 fi
 
-archived_list=""
-for archived in "${ARCHIVED_FILES[@]}"; do
-  if [[ -z "$archived_list" ]]; then
-    archived_list="$archived"
-  else
-    archived_list="$archived_list, $archived"
-  fi
-done
-printf 'check-migrations: archived %d: %s\n' "${#ARCHIVED_FILES[@]}" "$archived_list"
 printf 'check-migrations: OK — %d migrations (%d baseline + %d additive), %d data-writing, %d legacy names\n' \
   "$total" "$baseline_count" "$additive_count" "$write_count" "$legacy_hits"

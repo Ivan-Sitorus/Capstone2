@@ -5,9 +5,8 @@ namespace Tests\Feature\Migrations;
 use Tests\TestCase;
 
 /**
- * P2-01/P2-02: the active migration path is create-only, portable to the
- * SQLite family, and the three legacy data migrations live only in the
- * archive directory.
+ * P2-01: the active migration path is create-only and portable to the
+ * SQLite family.
  */
 class MigrationPortabilityTest extends TestCase
 {
@@ -16,12 +15,6 @@ class MigrationPortabilityTest extends TestCase
         '2026_06_28_000015_create_cashier_histories_table.php',
         '2026_06_28_000019_create_jobs_tables.php',
         '2026_12_07_000003_create_operational_schema_tables.php',
-    ];
-
-    private const ARCHIVED_MIGRATIONS = [
-        '2026_10_30_000001_normalize_ingredient_batch_codes.php',
-        '2026_10_31_000001_rebrand_persisted_posmine_to_minepos.php',
-        '2026_10_31_000002_backfill_menu_ingredient_units.php',
     ];
 
     public function test_23_create_only_baseline_migrations_are_schema_only(): void
@@ -84,19 +77,6 @@ class MigrationPortabilityTest extends TestCase
         $this->assertStringContainsString('Schema::hasIndex(', $contents);
         $this->assertStringContainsString('$blueprint->index(', $contents);
         $this->assertStringContainsString('$blueprint->dropIndex(', $contents);
-    }
-
-    public function test_legacy_data_migrations_are_archived_and_not_active(): void
-    {
-        $active = array_map('basename', $this->migrationFiles());
-        $archive = database_path('migrations-archive');
-
-        foreach (self::ARCHIVED_MIGRATIONS as $migration) {
-            $this->assertNotContains($migration, $active);
-            $this->assertFileExists($archive.DIRECTORY_SEPARATOR.$migration);
-        }
-
-        $this->assertFileExists($archive.DIRECTORY_SEPARATOR.'README.md');
     }
 
     public function test_documented_use_current_exceptions_are_the_only_ones(): void

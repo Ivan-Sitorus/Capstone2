@@ -50,7 +50,6 @@
 
 # Tests, test output, and local screenshots
 /tests
-/k6
 /test-results
 /.phpunit.result.cache
 /.phpunit.cache

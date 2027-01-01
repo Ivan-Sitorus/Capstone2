@@ -55,7 +55,7 @@ class BackupVerify extends Command
             fwrite(
                 STDERR,
                 'Action: do not delete or restore this backup. Keep the last known-good copy, '
-                .'take a fresh backup, and follow docker/monitoring/RUNBOOK.md (Backup section).'.PHP_EOL,
+                .'take a fresh backup, and investigate the backup job.'.PHP_EOL,
             );
 
             return self::FAILURE;

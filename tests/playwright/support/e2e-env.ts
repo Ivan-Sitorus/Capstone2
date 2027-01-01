@@ -19,7 +19,7 @@ export const E2E_CRITICAL_DB_FILE = path.resolve(
 );
 export const E2E_CRITICAL_BASE_URL = 'http://127.0.0.1:8010';
 
-// BASE_URL alias lets Playwright and k6 share one env var; PLAYWRIGHT_BASE_URL wins.
+// BASE_URL is accepted as a fallback alias; PLAYWRIGHT_BASE_URL wins.
 export const E2E_BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.BASE_URL ?? 'http://127.0.0.1:8000';
 
 export const E2E_CASHIER_EMAIL = process.env.E2E_CASHIER_EMAIL ?? 'kasir@minepos.com';

@@ -129,7 +129,7 @@ resources/js/         # Pages shell, features (cashier/customer/receipt), compon
 database/migrations/  # 23 create-only + 6 additive = 29
 database/seeders/     # demo/local vs ProductionSeeder
 datamining/           # FastAPI stateless
-docker/               # VPS/Android/Vercel entrypoint + monitoring
+docker/               # VPS/Android/Vercel entrypoint
 tests/                # PHPUnit + Playwright
 ```
 

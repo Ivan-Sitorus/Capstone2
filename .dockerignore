@@ -32,7 +32,6 @@ supervisord.*
 
 # Testing
 tests
-k6
 .phpunit.result.cache
 phpunit*
 
