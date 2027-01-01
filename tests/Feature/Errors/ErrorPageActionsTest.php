@@ -40,6 +40,16 @@ class ErrorPageActionsTest extends TestCase
         Route::get('/kasir/__errors/503', function () {
             abort(503, '', ['Retry-After' => '60']);
         });
+
+        foreach ([403, 404, 405, 419, 429, 500, 503] as $status) {
+            Route::get("/pelanggan/__errors/{$status}", function () use ($status) {
+                $headers = in_array($status, [429, 503], true)
+                    ? ['Retry-After' => '60']
+                    : [];
+
+                abort($status, '', $headers);
+            });
+        }
     }
 
     /**
@@ -88,8 +98,9 @@ class ErrorPageActionsTest extends TestCase
         $response->assertNotFound()
             ->assertSee('Masuk Admin')
             ->assertSee('href="'.url('/admin/login').'"', false)
+            ->assertSee('<title>Halaman Tidak Ditemukan</title>', false)
             ->assertDontSee('/kasir/login')
-            ->assertSee('MinePOS')
+            ->assertDontSee('MinePOS')
             ->assertSee('#111827', false)
             ->assertDontSee('#C4531C', false);
     }
@@ -147,17 +158,41 @@ class ErrorPageActionsTest extends TestCase
         $this->assertTrue($actions[0]['primary']);
     }
 
-    public function test_guest_on_unknown_path_gets_menu_action_on_vps_profile(): void
+    public function test_guest_on_unknown_path_gets_no_action_on_vps_profile(): void
     {
-        $response = $this->withHeader('X-Inertia', 'true')->get('/halaman-tidak-ada');
+        $inertia = $this->withHeader('X-Inertia', 'true')->get('/halaman-tidak-ada');
 
-        $response->assertNotFound();
+        $inertia->assertNotFound();
 
-        $actions = $response->json('props.actions');
+        $this->assertSame([], $inertia->json('props.actions'));
+        $inertia->assertDontSee('Buka Menu');
+        $inertia->assertDontSee('MinePOS');
 
-        $this->assertSame('Buka Menu', $actions[0]['label']);
-        $this->assertSame(url('/pelanggan/menu'), $actions[0]['href']);
-        $this->assertTrue($actions[0]['primary']);
+        $blade = $this->get('/halaman-tidak-ada');
+
+        $blade->assertNotFound()
+            ->assertSee('Halaman Tidak Ditemukan')
+            ->assertDontSee('Buka Menu')
+            ->assertDontSee('/pelanggan/menu', false)
+            ->assertDontSee('MinePOS');
+    }
+
+    public function test_guest_on_root_gets_no_action_on_vps_profile(): void
+    {
+        $inertia = $this->withHeader('X-Inertia', 'true')->get('/');
+
+        $inertia->assertNotFound();
+
+        $this->assertSame([], $inertia->json('props.actions'));
+        $inertia->assertDontSee('Buka Menu');
+
+        $blade = $this->get('/');
+
+        $blade->assertNotFound()
+            ->assertSee('Halaman Tidak Ditemukan')
+            ->assertDontSee('Buka Menu')
+            ->assertDontSee('/pelanggan/menu', false)
+            ->assertDontSee('MinePOS');
     }
 
     public function test_android_unknown_path_never_links_to_customer_menu(): void
@@ -226,13 +261,11 @@ class ErrorPageActionsTest extends TestCase
 
         $actions = $response->json('props.actions');
 
+        $this->assertCount(1, $actions);
         $this->assertSame('Coba Lagi', $actions[0]['label']);
         $this->assertSame(url("/__errors/{$status}?dari=uji"), $actions[0]['href']);
         $this->assertTrue($actions[0]['primary']);
-
-        $this->assertSame('Buka Menu', $actions[1]['label']);
-        $this->assertSame(url('/pelanggan/menu'), $actions[1]['href']);
-        $this->assertFalse($actions[1]['primary']);
+        $this->assertStringNotContainsString('Buka Menu', (string) $response->getContent());
     }
 
     public function test_transient_status_keeps_area_action_as_secondary(): void
@@ -255,7 +288,7 @@ class ErrorPageActionsTest extends TestCase
     #[DataProvider('navigationStatuses')]
     public function test_navigation_status_keeps_area_action_primary(int $status): void
     {
-        $response = $this->withHeader('X-Inertia', 'true')->get("/__errors/{$status}");
+        $response = $this->withHeader('X-Inertia', 'true')->get("/pelanggan/__errors/{$status}");
 
         $response->assertStatus($status);
 
@@ -267,6 +300,17 @@ class ErrorPageActionsTest extends TestCase
         $this->assertStringNotContainsString('Coba Lagi', (string) $response->getContent());
     }
 
+    #[DataProvider('navigationStatuses')]
+    public function test_navigation_status_on_unknown_path_has_no_actions(int $status): void
+    {
+        $response = $this->withHeader('X-Inertia', 'true')->get("/__errors/{$status}");
+
+        $response->assertStatus($status);
+
+        $this->assertSame([], $response->json('props.actions'));
+        $response->assertDontSee('Buka Menu');
+    }
+
     public function test_retryable_status_blade_fallback_renders_retry_action(): void
     {
         $response = $this->get('/__errors/500');
@@ -274,7 +318,9 @@ class ErrorPageActionsTest extends TestCase
         $response->assertStatus(500)
             ->assertSee('Terjadi Kesalahan')
             ->assertSee('Coba Lagi')
-            ->assertSee('href="'.url('/__errors/500').'"', false);
+            ->assertSee('href="'.url('/__errors/500').'"', false)
+            ->assertDontSee('Buka Menu')
+            ->assertDontSee('MinePOS');
     }
 
     private function user(UserRole $role): User

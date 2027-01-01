@@ -179,17 +179,23 @@ final class ErrorPage
             return self::loginAction('Masuk Kasir', 'kasir.login', '/kasir/login');
         }
 
-        // Area pelanggan dan path tak dikenal sama-sama menawarkan menu hanya
-        // bila capability customer_web aktif (VPS/Vercel, bukan Android).
-        $menu = self::routeAction('Buka Menu', 'customer.menu', '/pelanggan/menu', true);
+        if ($area === self::AREA_CUSTOMER) {
+            // Area pelanggan menawarkan menu hanya bila capability customer_web
+            // aktif (VPS/Vercel, bukan Android).
+            $menu = self::routeAction('Buka Menu', 'customer.menu', '/pelanggan/menu', true);
 
-        if ($menu !== [] && self::customerMenuEnabled()) {
-            return $menu;
+            if ($menu !== [] && self::customerMenuEnabled()) {
+                return $menu;
+            }
+
+            // Android memotong customer_web dan auth sekaligus: jangan pernah
+            // mengirim CTA ke halaman yang tidak terdaftar di profil aktif.
+            return self::loginAction('Masuk Kasir', 'kasir.login', '/kasir/login');
         }
 
-        // Android memotong customer_web dan auth sekaligus: jangan pernah
-        // mengirim CTA ke halaman yang tidak terdaftar di profil aktif.
-        return self::loginAction('Masuk Kasir', 'kasir.login', '/kasir/login');
+        // Path tak dikenal (termasuk root) tidak punya konteks area, sehingga
+        // tidak menawarkan CTA navigasi apa pun.
+        return [];
     }
 
     /**

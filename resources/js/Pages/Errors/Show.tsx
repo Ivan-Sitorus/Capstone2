@@ -1,3 +1,4 @@
+import { Head } from '@inertiajs/react';
 import { WHITE, GRAY_50, INK_DARK, GRAY_600, GRAY_200, GRAY_900 } from '@/theme';
 
 interface ErrorAction {
@@ -41,18 +42,7 @@ export default function ErrorPage({
                 textAlign: 'center',
             }}
         >
-            <p
-                style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: GRAY_600,
-                    margin: '0 0 24px',
-                }}
-            >
-                MinePOS
-            </p>
+            <Head title={title} />
 
             <p
                 style={{

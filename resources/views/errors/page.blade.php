@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#FAFAFA">
-    <title>{{ $page['title'] }} · MinePOS</title>
+    <title>{{ $page['title'] }}</title>
     <style>
         :root { color-scheme: light; }
         * { box-sizing: border-box; }
@@ -26,14 +26,6 @@
             width: 100%;
             max-width: 420px;
             text-align: center;
-        }
-        .error-page__brand {
-            margin: 0 0 24px;
-            font-size: 13px;
-            font-weight: 600;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: #6C757D;
         }
         .error-page__status {
             margin: 0;
@@ -81,7 +73,6 @@
 </head>
 <body>
     <main class="error-page">
-        <p class="error-page__brand">MinePOS</p>
         <p class="error-page__status" aria-hidden="true">{{ $page['status'] }}</p>
         <h1>{{ $page['title'] }}</h1>
         <p class="error-page__description">{{ $page['description'] }}</p>
