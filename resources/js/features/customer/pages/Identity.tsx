@@ -18,7 +18,7 @@ import {
     writeCustomerSession,
 } from '@/features/customer/lib/customerSession';
 import { extractApiErrorMessage } from '@/features/customer/lib/validationErrors';
-import { BodyText, Button, Card, CardTitle, Input, PageTitle, SectionLabel, Subtitle } from '@/Components/ui/ds';
+import { BodyText, Button, Card, CardTitle, Input, PageTitle, Subtitle } from '@/Components/ui/ds';
 import type { CustomerSession } from '@/features/customer/lib/customerSession';
 import type { CustomerIdentityPageProps } from '@/types/pages';
 
@@ -169,9 +169,6 @@ export default function Identitas({ table, customer: serverCustomer }: CustomerI
                 <div className="identity-bare-card">
                     <Card as="section" className="identity-card" padding="none">
                         <header className="identity-intro">
-                            <SectionLabel as="p" className="identity-intro__label">
-                                Meja
-                            </SectionLabel>
                             <PageTitle as="h1" className="identity-intro__title">
                                 Meja {table.table_number}
                             </PageTitle>

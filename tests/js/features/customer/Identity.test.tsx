@@ -130,6 +130,8 @@ describe('Customer Identity page', () => {
         expect(card).toContainElement(intros[0]);
         expect(intros[0]).toContainElement(heading);
         expect(intros[0]).toContainElement(introText);
+        expect(intros[0].firstElementChild).toBe(heading);
+        expect(screen.queryByText('Meja', { exact: true })).not.toBeInTheDocument();
         expect(card).toContainElement(screen.getByLabelText(/^Nama/));
         expect(card).toContainElement(screen.getByLabelText(/Nomor Telepon/));
         expect(card).toContainElement(screen.getByRole('checkbox'));
