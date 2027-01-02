@@ -165,21 +165,21 @@ export default function Identitas({ table, customer: serverCustomer }: CustomerI
                 <title>Selamat Datang - MinePOS</title>
             </Head>
 
-            <div className="identity-page">
-                <main className="identity-main">
-                    <header className="identity-intro">
-                        <SectionLabel as="p" className="identity-intro__label">
-                            Meja
-                        </SectionLabel>
-                        <PageTitle as="h1" hero className="identity-intro__title">
-                            Meja {table.table_number}
-                        </PageTitle>
-                        <Subtitle className="identity-intro__subtitle">
-                            Selamat datang! Lengkapi data diri untuk mulai memesan.
-                        </Subtitle>
-                    </header>
-
+            <main className="identity-page" data-variant="bare">
+                <div className="identity-bare-card">
                     <Card as="section" className="identity-card" padding="none">
+                        <header className="identity-intro">
+                            <SectionLabel as="p" className="identity-intro__label">
+                                Meja
+                            </SectionLabel>
+                            <PageTitle as="h1" className="identity-intro__title">
+                                Meja {table.table_number}
+                            </PageTitle>
+                            <Subtitle className="identity-intro__subtitle">
+                                Selamat datang! Lengkapi data diri untuk mulai memesan.
+                            </Subtitle>
+                        </header>
+
                         <Input
                             label="Nama"
                             type="text"
@@ -249,8 +249,8 @@ export default function Identitas({ table, customer: serverCustomer }: CustomerI
                             </Button>
                         </div>
                     </Card>
-                </main>
-            </div>
+                </div>
+            </main>
         </CustomerLayout>
     );
 }

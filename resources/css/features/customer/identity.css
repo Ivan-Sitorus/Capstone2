@@ -19,34 +19,31 @@
     text-align: center;
 }
 
-.identity-main {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    padding: var(--space-10) var(--shell-gutter) var(--space-12);
-}
-
 .identity-intro {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: var(--space-1);
+    text-align: center;
 }
 
-.identity-intro__label,
 .identity-intro__title {
-    margin: 0;
+    font-size: var(--text-3xl);
 }
 
 .identity-intro__subtitle {
-    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-md);
+    font-weight: var(--weight-regular);
 }
 
 .identity-card {
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
+    width: 100%;
     padding: var(--space-6);
+    text-align: left;
 }
 
 .identity-card .ds-input-wrap .ds-input {
@@ -116,7 +113,7 @@
     flex-direction: column;
     gap: var(--space-2);
     width: 100%;
-    max-width: 360px;
+    max-width: 400px;
 }
 
 .identity-bare__title,
@@ -158,8 +155,6 @@
     border-radius: var(--radius-md);
     object-fit: cover;
 }
-
-
 
 .about-brand__address {
     margin-top: 2px;

@@ -117,6 +117,25 @@ describe('Customer Identity page', () => {
         expect(axiosMock.post).not.toHaveBeenCalled();
     });
 
+    it('keeps the table intro and form inside the same identity card', () => {
+        const { container } = render(<Identitas table={table} />);
+
+        const card = container.querySelector<HTMLElement>('.identity-card');
+        const intros = container.querySelectorAll<HTMLElement>('.identity-intro');
+        const heading = screen.getByRole('heading', { name: 'Meja 5' });
+        const introText = screen.getByText('Selamat datang! Lengkapi data diri untuk mulai memesan.');
+
+        expect(card).not.toBeNull();
+        expect(intros).toHaveLength(1);
+        expect(card).toContainElement(intros[0]);
+        expect(intros[0]).toContainElement(heading);
+        expect(intros[0]).toContainElement(introText);
+        expect(card).toContainElement(screen.getByLabelText(/^Nama/));
+        expect(card).toContainElement(screen.getByLabelText(/Nomor Telepon/));
+        expect(card).toContainElement(screen.getByRole('checkbox'));
+        expect(card).toContainElement(screen.getByRole('button', { name: 'Masuk' }));
+    });
+
     it('auto-syncs a matching cached session to the server then navigates to the menu', async () => {
         seedCache();
 

@@ -84,15 +84,6 @@
         gap: var(--space-4);
     }
 
-    .identity-main {
-        padding-inline: var(--space-10);
-    }
-
-    .identity-card {
-        max-width: var(--content-max);
-        margin: 0 auto;
-    }
-
     .payment-page,
     .qris-page {
         max-width: var(--content-max);
